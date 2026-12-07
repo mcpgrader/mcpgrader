@@ -8,8 +8,9 @@
 #        Cargo.lock, and a CHANGELOG.md section for the new version (Unreleased moves under it).
 #        Branch release/vX.Y.Z, PR "chore: release X.Y.Z". The npm packages carry no version in
 #        git (0.0.0-dev); they are stamped at release time.
-# skill  version in skills/mcpgrader/package.json (and skills/mcpgrader/CHANGELOG.md if it exists).
-#        Branch release/skill-vX.Y.Z, PR "chore: release skill X.Y.Z". Errors until the skill exists.
+# skill  version in skills/mcpgrader/package.json, a skills/mcpgrader/CHANGELOG.md section for the new
+#        version (Unreleased moves under it), and the plugin copy: scripts/sync-skill.sh stamps the version into
+#        plugins/mcpgrader/.claude-plugin/plugin.json. Branch release/skill-vX.Y.Z, PR "chore: release skill X.Y.Z".
 #
 # patch, minor and major follow npm: from a pre-release, patch/minor/major finish it when that is
 # the next release (0.2.0-alpha.7 patch -> 0.2.0). pre counts the pre-release up (alpha.7 -> alpha.8).
@@ -57,11 +58,7 @@ case "$stream" in
     branch_prefix="release/skill-v"
     title_prefix="chore: release skill "
     changelog="skills/mcpgrader/CHANGELOG.md"
-    if [ ! -f "$version_file" ]; then
-      echo "the skill release stream is not set up yet: $version_file does not exist." >&2
-      echo "It is added with the skill, together with .github/workflows/release-skill.yml." >&2
-      exit 1
-    fi
+    [ -f "$version_file" ] || { echo "$version_file does not exist" >&2; exit 1; }
     ;;
   *) usage ;;
 esac
@@ -115,7 +112,7 @@ Merging this starts the release: once CI passes on main, tag-release.yml tags \`
 if [ "$stream" = cli ]; then
   files_note="Cargo.toml (workspace version and the internal \`=\` pins), Cargo.lock, CHANGELOG.md"
 else
-  files_note="$version_file"
+  files_note="$version_file, $changelog, plugins/mcpgrader/.claude-plugin/plugin.json (stamped by scripts/sync-skill.sh)"
 fi
 
 if [ "$dry" -eq 1 ]; then
@@ -199,7 +196,8 @@ apply() {
       fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + "\n");
     ' "$version_file" "$new"
     add_changelog_section "$changelog"
-    git add "$version_file"
+    "$root/scripts/sync-skill.sh"
+    git add "$version_file" plugins/mcpgrader/.claude-plugin/plugin.json plugins/mcpgrader/skills/mcpgrader/SKILL.md
     [ -f "$changelog" ] && git add "$changelog"
   fi
 

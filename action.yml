@@ -129,8 +129,8 @@ runs:
         esac
         tag="$MCPGRADER_VERSION"
         if [ -z "$tag" ] || [ "$tag" = latest ]; then
-          # Newest published release, pre-releases included; skip drafts still being built.
-          tag="$(gh release list --repo "$MCPGRADER_REPO" --limit 20 --json tagName,isDraft --jq '[.[] | select(.isDraft | not)][0].tagName // empty')" \
+          # Newest published CLI release (tag vX.Y.Z, not skill-vX.Y.Z), pre-releases included; skip drafts still being built.
+          tag="$(gh release list --repo "$MCPGRADER_REPO" --limit 20 --json tagName,isDraft --jq '[.[] | select((.isDraft | not) and (.tagName | test("^v[0-9]")))][0].tagName // empty')" \
             || { echo "::error::Could not list releases of $MCPGRADER_REPO."; exit 1; }
           [ -n "$tag" ] || { echo "::error::No published mcpgrader release found."; exit 1; }
         fi
