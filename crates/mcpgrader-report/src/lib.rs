@@ -5,7 +5,7 @@
 
 use mcpgrader_checks::{
     Grade, MIGRATION_RULES_VERSION, PERF_RULES_VERSION, QualityScores, Readiness,
-    SeverityOverrides, grade, readiness, rubric::RUBRIC_VERSION,
+    SeverityOverrides, allocate_quality_deductions, grade, readiness, rubric::RUBRIC_VERSION,
     security_rules::SECURITY_RULES_VERSION, tool_hash, tools_list_metrics,
 };
 use mcpgrader_core::{EXCERPT_CHARS, Era, Finding, Severity, Snapshot, Target, clean, excerpt};
@@ -22,7 +22,7 @@ pub use site::{SiteFile, SiteOptions, build_site, valid_site_name};
 pub const MARKDOWN_MAX_CHARS: usize = 60_000;
 
 /// Version of the JSON report layout.
-const SCHEMA_VERSION: &str = "1";
+const SCHEMA_VERSION: &str = "2";
 
 /// The graded result for one server, in the shape of the JSON report.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -34,7 +34,7 @@ pub struct Report {
     pub tool: String,
     /// Version of mcpgrader that produced the report.
     pub version: String,
-    /// Quality rubric version, e.g. `v1`.
+    /// Quality rubric version, e.g. `v2`.
     pub rubric: String,
     /// Security rules version, e.g. `v1`.
     pub security_rules: String,
@@ -50,8 +50,11 @@ pub struct Report {
     pub grade: Grade,
     /// Weighted overall score from 0 to 100, before caps.
     pub score: u32,
-    /// Why the grade was lowered, e.g. `capped at C: SEC002 (suspicious unicode)`.
+    /// Why the grade was lowered, e.g. `capped at C: 2 errors (SPEC002 on a, b)`.
     pub caps: Vec<String>,
+    /// The biggest reasons the grade is below A, biggest first, at most three. Left out for an A.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub why_not_a: Vec<String>,
     pub scores: Scores,
     /// Readiness for 2026-07-28. Informational for a legacy server: it does not change the grade.
     pub migration: Readiness,
@@ -154,6 +157,8 @@ impl Report {
         disabled: &[String],
     ) -> Self {
         let grading = grade(snapshot, &findings, &quality);
+        // The deduction shown next to a quality finding is its rule's share-based penalty.
+        let findings = allocate_quality_deductions(snapshot, findings);
         let migration = readiness(snapshot, &findings, disabled);
         let list = tools_list_metrics(snapshot);
         // Server text in a message is cleaned, kept on one line and cut short.
@@ -190,7 +195,8 @@ impl Report {
             protocol_version: clean(&snapshot.protocol_version),
             grade: grading.grade,
             score: grading.score,
-            caps: grading.caps,
+            caps: grading.caps.iter().map(|cap| clean(cap)).collect(),
+            why_not_a: grading.why_not_a.iter().map(|text| clean(text)).collect(),
             scores: Scores {
                 spec: grading.scores.spec,
                 quality: grading.scores.quality,
@@ -397,7 +403,8 @@ mod tests {
     fn json_has_the_documented_keys() {
         let value = serde_json::to_value(report_for(GOOD)).unwrap();
         assert_eq!(value["tool"], "mcpgrader");
-        assert_eq!(value["rubric"], "v1.1");
+        assert_eq!(value["rubric"], "v2");
+        assert_eq!(value["performanceRules"], "v5");
         assert_eq!(value["target"]["type"], "stdio");
         assert_eq!(value["era"], "legacy");
         assert_eq!(value["protocolVersion"], "2025-11-25");
@@ -405,7 +412,7 @@ mod tests {
         assert!(value["tools"][0]["quality"].is_u64());
         let hash = value["tools"][0]["hash"].as_str().unwrap();
         assert!(hash.starts_with("sha256:") && hash.len() == 71);
-        assert_eq!(value["schemaVersion"], "1");
+        assert_eq!(value["schemaVersion"], "2");
         assert_eq!(value["securityRules"], "v6");
         assert_eq!(value["migrationRules"], "v4");
         assert_eq!(

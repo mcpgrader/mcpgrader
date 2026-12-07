@@ -1,0 +1,51 @@
+---
+source: crates/mcpgrader-report/tests/calibration.rs
+expression: table
+---
+atlassian-bitbucket-aashari B 80
+atlassian-confluence-aashari C 71
+atlassian-jira-aashari C 70
+aws-documentation-mcp C 76
+browser-tools-mcp B 86
+browserbase-mcp C 75
+context7-mcp A 90
+desktop-commander D 56
+duckduckgo-mcp C 76
+exa-mcp-server B 89
+executeautomation-playwright C 79
+firecrawl-mcp D 50
+heroku-mcp C 75
+hyperbrowser-mcp C 70
+mcp-atlassian C 77
+mcp-obsidian B 86
+mcp-server-fetch B 84
+mcp-server-git B 84
+mcp-server-time B 87
+mcp-webresearch B 89
+notion-mcp-server D 67
+playwright-mcp B 87
+remote-astro-docs B 89
+remote-cloudflare-docs B 89
+remote-context7 B 88
+remote-deepwiki B 87
+remote-gitmcp-servers B 89
+remote-huggingface B 81
+remote-medusa-docs C 75
+remote-ms-learn A 95
+sentry-mcp D 59
+server-aws-kb-retrieval A 90
+server-brave-search A 92
+server-everart B 89
+server-everything A 93
+server-filesystem B 84
+server-github B 80
+server-gitlab B 81
+server-google-maps B 88
+server-memory B 89
+server-postgres C 70
+server-puppeteer C 79
+server-sequential-thinking A 91
+server-slack A 92
+supabase-mcp D 64
+tavily-mcp B 89
+youtube-transcript B 86

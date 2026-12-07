@@ -1,0 +1,88 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@modelcontextprotocol/server-aws-kb-retrieval"
+    ]
+  },
+  "server": {
+    "name": "aws-kb-retrieval-server",
+    "version": "0.2.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "tools": {}
+  },
+  "tools": [
+    {
+      "description": "Performs retrieval from the AWS Knowledge Base using the provided query and Knowledge Base ID.",
+      "inputSchema": {
+        "properties": {
+          "knowledgeBaseId": {
+            "description": "The ID of the AWS Knowledge Base",
+            "type": "string"
+          },
+          "n": {
+            "default": 3,
+            "description": "Number of results to retrieve",
+            "type": "number"
+          },
+          "query": {
+            "description": "The query to perform retrieval on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "knowledgeBaseId"
+        ],
+        "type": "object"
+      },
+      "name": "retrieve_from_aws_kb"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Performs retrieval from the AWS Knowledge Base using the provided query and Knowledge Base ID.",
+      "inputSchema": {
+        "properties": {
+          "knowledgeBaseId": {
+            "description": "The ID of the AWS Knowledge Base",
+            "type": "string"
+          },
+          "n": {
+            "default": 3,
+            "description": "Number of results to retrieve",
+            "type": "number"
+          },
+          "query": {
+            "description": "The query to perform retrieval on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query",
+          "knowledgeBaseId"
+        ],
+        "type": "object"
+      },
+      "name": "retrieve_from_aws_kb"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 3830,
+    "listMs": {
+      "tools/list": 0
+    }
+  },
+  "stderrTail": "npm warn deprecated @modelcontextprotocol/server-aws-kb-retrieval@0.6.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.\nAWS KB Retrieval Server running on stdio\n",
+  "errors": []
+}

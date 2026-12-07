@@ -4,8 +4,9 @@ expression: "report_for(\"malicious.json\")"
 ---
 {
   "caps": [
-    "capped at C: SEC001 (suspicious hidden instructions)",
-    "capped at C: SEC003 (terminal control characters)"
+    "capped at C: 4 errors (SEC001 on add, summarize; SEC003 on notes)",
+    "capped at F: SEC001 (suspicious hidden instructions)",
+    "capped at D: SEC003 (terminal control characters)"
   ],
   "era": "legacy",
   "findings": [
@@ -90,7 +91,7 @@ expression: "report_for(\"malicious.json\")"
       "tool": null
     }
   ],
-  "grade": "C",
+  "grade": "F",
   "metrics": {
     "startupMs": 120,
     "toolsListBytes": 1588,
@@ -107,13 +108,13 @@ expression: "report_for(\"malicious.json\")"
     "total": 2
   },
   "migrationRules": "v4",
-  "performanceRules": "v4",
+  "performanceRules": "v5",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1.1",
-  "schemaVersion": "1",
-  "score": 75,
+  "rubric": "v2",
+  "schemaVersion": "2",
+  "score": 70,
   "scores": {
     "performance": 100,
     "quality": 100,
@@ -159,5 +160,9 @@ expression: "report_for(\"malicious.json\")"
       "tokens": 97
     }
   ],
-  "version": "[version]"
+  "version": "[version]",
+  "whyNotA": [
+    "Security 0: SEC001 on add, summarize (-80), SEC003 on notes (-80)",
+    "capped at F: SEC001 (suspicious hidden instructions)"
+  ]
 }

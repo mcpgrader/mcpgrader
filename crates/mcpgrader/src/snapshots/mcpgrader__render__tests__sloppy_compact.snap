@@ -2,28 +2,37 @@
 source: crates/mcpgrader/src/render.rs
 expression: "stable(&super::terminal(&report, false, true))"
 ---
-mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
 
-  sloppy-server 0.3.1                                 Grade  B  (83)
+  sloppy-server 0.3.1                                 Grade  D  (68)
 
-  Spec           90  ██████████████████░░  2 warn
-  Quality        52  ██████████░░░░░░░░░░  33 findings across 9 tools
+  Spec           88  ██████████████████░░  2 warn
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings across 9 tools
   Security      100  ████████████████████  no findings
   Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
+
+  Why not A
+  - Quality 0: QUAL002 on 4 of 9 tools (-16), QUAL011 on 9 of 9 tools (-15)
+  - Spec 88: SPEC005 on get data, run (-12)
+
   Migration readiness for 2026-07-28: 0/2
+  Migration readiness is tracked separately and does not affect the grade.
   not yet migrated: MIG001 server/discover, MIG002 initialize handshake (run with -v for details)
 
+  Caps
+  capped at B: 1 error (QUAL001 on getData)
+
   Top findings
-  ERROR  QUAL001  getData: Tool has no description  (-40)
+  ERROR  QUAL001  getData: Tool has no description  (-13)
                   fix: Add a `description` saying what the tool does and when to use it
-  WARN   QUAL002  do_stuff: Description is too short (10 characters, 2 words)  (-20)
+  WARN   QUAL002  Description is shorter than 20 characters or 4 words  (-16 across 4 tools)
                   fix: Write at least a full sentence: what the tool does, on what, and what comes back
-  WARN   QUAL002  get data: Description is too short (9 characters, 2 words)  (-20)
-                  fix: Write at least a full sentence: what the tool does, on what, and what comes back
-  WARN   QUAL002  run: Description is too short (17 characters, 3 words)  (-20)
-                  fix: Write at least a full sentence: what the tool does, on what, and what comes back
-  WARN   QUAL002  ping: Description is too short (5 characters, 1 words)  (-20)
-                  fix: Write at least a full sentence: what the tool does, on what, and what comes back
+  WARN   QUAL003  Description only restates the name or is mostly vague words  (-13 across 4 tools)
+                  fix: Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository"
+  WARN   QUAL005  Parameter has no description  (-10 across 2 tools)
+                  fix: Add a "description" to each property in inputSchema
+  WARN   QUAL006  Parameter has no type, or is an untyped object with no properties  (-7 across 2 tools)
+                  fix: Give each property a "type", and list "properties" for object params
 
   Findings by rule (run with -v for every finding)
   ERROR  QUAL001 × 1 tool        Tool has a missing or empty description
@@ -43,14 +52,14 @@ mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
   INFO   QUAL013 × 1 finding     Description does not say what the tool returns
 
   Tool quality (worst first)
-   37  ████░░░░░░  do_stuff
-   52  █████░░░░░  getData
-   59  ██████░░░░  get data
-   60  ██████░░░░  run
-   74  ███████░░░  run
-   74  ███████░░░  search_items
-   75  ████████░░  ping
-   84  ████████░░  lookup_records
-   84  ████████░░  search_item
+    0  ░░░░░░░░░░  do_stuff
+   12  █░░░░░░░░░  getData
+   24  ██░░░░░░░░  get data
+   29  ███░░░░░░░  run
+   37  ████░░░░░░  run
+   44  ████░░░░░░  search_items
+   51  █████░░░░░  ping
+   56  ██████░░░░  search_item
+   62  ██████░░░░  lookup_records
 
   9 tools · 35 findings · 2 migration findings folded (run with -v)

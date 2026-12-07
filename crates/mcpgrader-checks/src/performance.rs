@@ -7,12 +7,16 @@ use mcpgrader_core::{Category, Finding, LIST_BASELINE_CAP_MS, Severity, Snapshot
 use crate::Rule;
 use crate::metrics::{byte_split, tools_list_metrics};
 
-/// Printed in every report. Bump it when a PERF threshold or the token bonus changes.
-pub const PERF_RULES_VERSION: &str = "v4";
+/// Printed in every report. Bump it when a PERF threshold or the Performance score bands change.
+pub const PERF_RULES_VERSION: &str = "v5";
 
-/// PERF004: a tool list over this many `o200k_base` tokens warns, over the error limit fails.
+/// PERF004 describes the token band of the tool list: nothing up to `TOKENS_NOTE`
+/// `o200k_base` tokens, an info note up to `TOKENS_WARN`, a warning up to
+/// `TOKENS_ERROR` and an error above. The Performance score takes the band's points
+/// (see grading.rs), not this finding.
+const TOKENS_NOTE: usize = 1_500;
 const TOKENS_WARN: usize = 5_000;
-const TOKENS_ERROR: usize = 15_000;
+const TOKENS_ERROR: usize = 20_000;
 /// PERF004 names this many of the most expensive tools.
 const TOP_TOOLS: usize = 5;
 /// PERF005 only reports a tool list larger than this many bytes.
@@ -59,8 +63,8 @@ pub const PERF004: Rule = Rule {
     id: "PERF004",
     help_uri: None,
     category: Category::Performance,
-    severity: Severity::Warn,
-    description: "tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in o200k_base",
+    severity: Severity::Info,
+    description: "tools/list costs over 1,500 tokens (info), 5,000 (warn) or 20,000 (error) in o200k_base",
     run: list_tokens,
 };
 
@@ -189,7 +193,7 @@ fn fixture_errors(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
 fn list_tokens(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let metrics = tools_list_metrics(snapshot);
     let total = metrics.tokens.o200k_base;
-    if total <= TOKENS_WARN {
+    if total <= TOKENS_NOTE {
         return Vec::new();
     }
     let mut costs: Vec<(usize, &str, usize)> = snapshot
@@ -221,6 +225,8 @@ fn list_tokens(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
         .with_pointer("/tools");
     if total > TOKENS_ERROR {
         finding.severity = Severity::Error;
+    } else if total > TOKENS_WARN {
+        finding.severity = Severity::Warn;
     }
     vec![finding]
 }

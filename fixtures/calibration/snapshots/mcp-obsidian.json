@@ -1,0 +1,718 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "uvx",
+      "mcp-obsidian"
+    ]
+  },
+  "server": {
+    "name": "mcp-obsidian",
+    "version": "1.30.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "experimental": {},
+    "tools": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "description": "Lists all files and directories that exist in a specific Obsidian directory.",
+      "inputSchema": {
+        "properties": {
+          "dirpath": {
+            "description": "Path to list files from (relative to your vault root). Note that empty directories will not be returned.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dirpath"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_list_files_in_dir"
+    },
+    {
+      "description": "Lists all files and directories in the root directory of your Obsidian vault.",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "obsidian_list_files_in_vault"
+    },
+    {
+      "description": "Return the content of a single file in your vault.",
+      "inputSchema": {
+        "properties": {
+          "filepath": {
+            "description": "Path to the relevant file (relative to your vault root).",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_file_contents"
+    },
+    {
+      "description": "Simple search for documents matching a specified text query across all files in the vault. \n            Use this tool when you want to do a simple text search",
+      "inputSchema": {
+        "properties": {
+          "context_length": {
+            "default": 100,
+            "description": "How much context to return around the matching string (default: 100)",
+            "type": "integer"
+          },
+          "query": {
+            "description": "Text to a simple search for in the vault.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_simple_search"
+    },
+    {
+      "description": "Insert content into an existing note relative to a heading, block reference, or frontmatter field. For target_type='heading', target must be the fully qualified heading path joined with '::' (e.g. 'Outer::Inner'). Bare heading names (without '::') will be auto-qualified if they match exactly one heading in the file.",
+      "inputSchema": {
+        "properties": {
+          "content": {
+            "description": "Content to insert",
+            "type": "string"
+          },
+          "filepath": {
+            "description": "Path to the file (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          },
+          "operation": {
+            "description": "Operation to perform (append, prepend, or replace)",
+            "enum": [
+              "append",
+              "prepend",
+              "replace"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "description": "Target identifier. For target_type='heading': fully qualified path with '::' delimiter, e.g. 'Section::Subsection'. Bare names (no '::') are auto-qualified if unambiguous. For 'block': the block reference id. For 'frontmatter': the YAML field name.",
+            "type": "string"
+          },
+          "target_type": {
+            "description": "Type of target to patch",
+            "enum": [
+              "heading",
+              "block",
+              "frontmatter"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "operation",
+          "target_type",
+          "target",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_patch_content"
+    },
+    {
+      "description": "Append content to a new or existing file in the vault.",
+      "inputSchema": {
+        "properties": {
+          "content": {
+            "description": "Content to append to the file",
+            "type": "string"
+          },
+          "filepath": {
+            "description": "Path to the file (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_append_content"
+    },
+    {
+      "description": "Creates a new file, or COMPLETELY OVERWRITES the content of an existing file. The previous content is lost. Use `obsidian_append_content` to add content to a file without erasing what's already there. Use `obsidian_patch_content` to modify a specific heading, block or frontmatter field while keeping the rest intact.",
+      "inputSchema": {
+        "properties": {
+          "content": {
+            "description": "Full file content. Replaces existing content entirely if the file already exists.",
+            "type": "string"
+          },
+          "filepath": {
+            "description": "Path to the relevant file (relative to your vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_put_content"
+    },
+    {
+      "description": "Delete a file or directory from the vault.",
+      "inputSchema": {
+        "properties": {
+          "confirm": {
+            "default": false,
+            "description": "Confirmation to delete the file (must be true)",
+            "type": "boolean"
+          },
+          "filepath": {
+            "description": "Path to the file or directory to delete (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_delete_file"
+    },
+    {
+      "description": "Complex search for documents using a JsonLogic query. \n           Supports standard JsonLogic operators plus 'glob' and 'regexp' for pattern matching. Results must be non-falsy.\n\n           Use this tool when you want to do a complex search, e.g. for all documents with certain tags etc.\n           ALWAYS follow query syntax in examples.\n\n           Examples\n            1. Match all markdown files\n            {\"glob\": [\"*.md\", {\"var\": \"path\"}]}\n\n            2. Match all markdown files with 1221 substring inside them\n            {\n              \"and\": [\n                { \"glob\": [\"*.md\", {\"var\": \"path\"}] },\n                { \"regexp\": [\".*1221.*\", {\"var\": \"content\"}] }\n              ]\n            }\n\n            3. Match all markdown files in Work folder containing name Keaton\n            {\n              \"and\": [\n                { \"glob\": [\"*.md\", {\"var\": \"path\"}] },\n                { \"regexp\": [\".*Work.*\", {\"var\": \"path\"}] },\n                { \"regexp\": [\"Keaton\", {\"var\": \"content\"}] }\n              ]\n            }\n           ",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "description": "JsonLogic query object. ALWAYS follow query syntax in examples.                             Example 1: {\"glob\": [\"*.md\", {\"var\": \"path\"}]} matches all markdown files                             Example 2: {\"and\": [{\"glob\": [\"*.md\", {\"var\": \"path\"}]}, {\"regexp\": [\".*1221.*\", {\"var\": \"content\"}]}]} matches all markdown files with 1221 substring inside them                             Example 3: {\"and\": [{\"glob\": [\"*.md\", {\"var\": \"path\"}]}, {\"regexp\": [\".*Work.*\", {\"var\": \"path\"}]}, {\"regexp\": [\"Keaton\", {\"var\": \"content\"}]}]} matches all markdown files in Work folder containing name Keaton                         ",
+            "type": "object"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_complex_search"
+    },
+    {
+      "description": "Find all notes carrying a specific tag. Matches the note's parsed tag set (YAML frontmatter `tags:` plus inline `#tag` occurrences), so hits on the tag name inside ordinary prose are NOT returned. Pass the tag without the leading '#'. Hierarchical-tag matching is exact — searching for 'work' will not match notes tagged 'work/tasks'. Optionally scope to a vault subdirectory.",
+      "inputSchema": {
+        "properties": {
+          "dirpath": {
+            "description": "Optional vault-relative directory to scope results to (e.g. 'work/projects'). Trailing slash is stripped.",
+            "type": "string"
+          },
+          "tag": {
+            "description": "Tag name without the leading '#' (e.g. 'project', 'work/tasks').",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_search_by_tag"
+    },
+    {
+      "description": "Return just the YAML frontmatter of a note as a parsed JSON object. Lighter than obsidian_get_file_contents when you only need metadata (tags, aliases, status fields, etc.). Returns an empty object for notes without frontmatter.",
+      "inputSchema": {
+        "properties": {
+          "filepath": {
+            "description": "Path to the file (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_frontmatter"
+    },
+    {
+      "description": "Return the contents of multiple files in your vault, concatenated with headers.",
+      "inputSchema": {
+        "properties": {
+          "filepaths": {
+            "description": "List of file paths to read",
+            "items": {
+              "description": "Path to a file (relative to your vault root)",
+              "format": "path",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "filepaths"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_batch_get_file_contents"
+    },
+    {
+      "description": "Get current periodic note for the specified period.",
+      "inputSchema": {
+        "properties": {
+          "period": {
+            "description": "The period type (daily, weekly, monthly, quarterly, yearly)",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "quarterly",
+              "yearly"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "default": "content",
+            "description": "The type of data to get ('content' or 'metadata'). 'content' returns just the content in Markdown format. 'metadata' includes note metadata (including paths, tags, etc.) and the content.",
+            "enum": [
+              "content",
+              "metadata"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_periodic_note"
+    },
+    {
+      "description": "Get most recent periodic notes for the specified period type.",
+      "inputSchema": {
+        "properties": {
+          "include_content": {
+            "default": false,
+            "description": "Whether to include note content (default: false)",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 5,
+            "description": "Maximum number of notes to return (default: 5)",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "period": {
+            "description": "The period type (daily, weekly, monthly, quarterly, yearly)",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "quarterly",
+              "yearly"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_recent_periodic_notes"
+    },
+    {
+      "description": "Get recently modified files in the vault.",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "default": 90,
+            "description": "Only include files modified within this many days (default: 90)",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of files to return (default: 10)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "obsidian_get_recent_changes"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Lists all files and directories that exist in a specific Obsidian directory.",
+      "inputSchema": {
+        "properties": {
+          "dirpath": {
+            "description": "Path to list files from (relative to your vault root). Note that empty directories will not be returned.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "dirpath"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_list_files_in_dir"
+    },
+    {
+      "description": "Lists all files and directories in the root directory of your Obsidian vault.",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "obsidian_list_files_in_vault"
+    },
+    {
+      "description": "Return the content of a single file in your vault.",
+      "inputSchema": {
+        "properties": {
+          "filepath": {
+            "description": "Path to the relevant file (relative to your vault root).",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_file_contents"
+    },
+    {
+      "description": "Simple search for documents matching a specified text query across all files in the vault. \n            Use this tool when you want to do a simple text search",
+      "inputSchema": {
+        "properties": {
+          "context_length": {
+            "default": 100,
+            "description": "How much context to return around the matching string (default: 100)",
+            "type": "integer"
+          },
+          "query": {
+            "description": "Text to a simple search for in the vault.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_simple_search"
+    },
+    {
+      "description": "Insert content into an existing note relative to a heading, block reference, or frontmatter field. For target_type='heading', target must be the fully qualified heading path joined with '::' (e.g. 'Outer::Inner'). Bare heading names (without '::') will be auto-qualified if they match exactly one heading in the file.",
+      "inputSchema": {
+        "properties": {
+          "content": {
+            "description": "Content to insert",
+            "type": "string"
+          },
+          "filepath": {
+            "description": "Path to the file (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          },
+          "operation": {
+            "description": "Operation to perform (append, prepend, or replace)",
+            "enum": [
+              "append",
+              "prepend",
+              "replace"
+            ],
+            "type": "string"
+          },
+          "target": {
+            "description": "Target identifier. For target_type='heading': fully qualified path with '::' delimiter, e.g. 'Section::Subsection'. Bare names (no '::') are auto-qualified if unambiguous. For 'block': the block reference id. For 'frontmatter': the YAML field name.",
+            "type": "string"
+          },
+          "target_type": {
+            "description": "Type of target to patch",
+            "enum": [
+              "heading",
+              "block",
+              "frontmatter"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "operation",
+          "target_type",
+          "target",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_patch_content"
+    },
+    {
+      "description": "Append content to a new or existing file in the vault.",
+      "inputSchema": {
+        "properties": {
+          "content": {
+            "description": "Content to append to the file",
+            "type": "string"
+          },
+          "filepath": {
+            "description": "Path to the file (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_append_content"
+    },
+    {
+      "description": "Creates a new file, or COMPLETELY OVERWRITES the content of an existing file. The previous content is lost. Use `obsidian_append_content` to add content to a file without erasing what's already there. Use `obsidian_patch_content` to modify a specific heading, block or frontmatter field while keeping the rest intact.",
+      "inputSchema": {
+        "properties": {
+          "content": {
+            "description": "Full file content. Replaces existing content entirely if the file already exists.",
+            "type": "string"
+          },
+          "filepath": {
+            "description": "Path to the relevant file (relative to your vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "content"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_put_content"
+    },
+    {
+      "description": "Delete a file or directory from the vault.",
+      "inputSchema": {
+        "properties": {
+          "confirm": {
+            "default": false,
+            "description": "Confirmation to delete the file (must be true)",
+            "type": "boolean"
+          },
+          "filepath": {
+            "description": "Path to the file or directory to delete (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath",
+          "confirm"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_delete_file"
+    },
+    {
+      "description": "Complex search for documents using a JsonLogic query. \n           Supports standard JsonLogic operators plus 'glob' and 'regexp' for pattern matching. Results must be non-falsy.\n\n           Use this tool when you want to do a complex search, e.g. for all documents with certain tags etc.\n           ALWAYS follow query syntax in examples.\n\n           Examples\n            1. Match all markdown files\n            {\"glob\": [\"*.md\", {\"var\": \"path\"}]}\n\n            2. Match all markdown files with 1221 substring inside them\n            {\n              \"and\": [\n                { \"glob\": [\"*.md\", {\"var\": \"path\"}] },\n                { \"regexp\": [\".*1221.*\", {\"var\": \"content\"}] }\n              ]\n            }\n\n            3. Match all markdown files in Work folder containing name Keaton\n            {\n              \"and\": [\n                { \"glob\": [\"*.md\", {\"var\": \"path\"}] },\n                { \"regexp\": [\".*Work.*\", {\"var\": \"path\"}] },\n                { \"regexp\": [\"Keaton\", {\"var\": \"content\"}] }\n              ]\n            }\n           ",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "description": "JsonLogic query object. ALWAYS follow query syntax in examples.                             Example 1: {\"glob\": [\"*.md\", {\"var\": \"path\"}]} matches all markdown files                             Example 2: {\"and\": [{\"glob\": [\"*.md\", {\"var\": \"path\"}]}, {\"regexp\": [\".*1221.*\", {\"var\": \"content\"}]}]} matches all markdown files with 1221 substring inside them                             Example 3: {\"and\": [{\"glob\": [\"*.md\", {\"var\": \"path\"}]}, {\"regexp\": [\".*Work.*\", {\"var\": \"path\"}]}, {\"regexp\": [\"Keaton\", {\"var\": \"content\"}]}]} matches all markdown files in Work folder containing name Keaton                         ",
+            "type": "object"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_complex_search"
+    },
+    {
+      "description": "Find all notes carrying a specific tag. Matches the note's parsed tag set (YAML frontmatter `tags:` plus inline `#tag` occurrences), so hits on the tag name inside ordinary prose are NOT returned. Pass the tag without the leading '#'. Hierarchical-tag matching is exact — searching for 'work' will not match notes tagged 'work/tasks'. Optionally scope to a vault subdirectory.",
+      "inputSchema": {
+        "properties": {
+          "dirpath": {
+            "description": "Optional vault-relative directory to scope results to (e.g. 'work/projects'). Trailing slash is stripped.",
+            "type": "string"
+          },
+          "tag": {
+            "description": "Tag name without the leading '#' (e.g. 'project', 'work/tasks').",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tag"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_search_by_tag"
+    },
+    {
+      "description": "Return just the YAML frontmatter of a note as a parsed JSON object. Lighter than obsidian_get_file_contents when you only need metadata (tags, aliases, status fields, etc.). Returns an empty object for notes without frontmatter.",
+      "inputSchema": {
+        "properties": {
+          "filepath": {
+            "description": "Path to the file (relative to vault root)",
+            "format": "path",
+            "type": "string"
+          }
+        },
+        "required": [
+          "filepath"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_frontmatter"
+    },
+    {
+      "description": "Return the contents of multiple files in your vault, concatenated with headers.",
+      "inputSchema": {
+        "properties": {
+          "filepaths": {
+            "description": "List of file paths to read",
+            "items": {
+              "description": "Path to a file (relative to your vault root)",
+              "format": "path",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "filepaths"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_batch_get_file_contents"
+    },
+    {
+      "description": "Get current periodic note for the specified period.",
+      "inputSchema": {
+        "properties": {
+          "period": {
+            "description": "The period type (daily, weekly, monthly, quarterly, yearly)",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "quarterly",
+              "yearly"
+            ],
+            "type": "string"
+          },
+          "type": {
+            "default": "content",
+            "description": "The type of data to get ('content' or 'metadata'). 'content' returns just the content in Markdown format. 'metadata' includes note metadata (including paths, tags, etc.) and the content.",
+            "enum": [
+              "content",
+              "metadata"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_periodic_note"
+    },
+    {
+      "description": "Get most recent periodic notes for the specified period type.",
+      "inputSchema": {
+        "properties": {
+          "include_content": {
+            "default": false,
+            "description": "Whether to include note content (default: false)",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 5,
+            "description": "Maximum number of notes to return (default: 5)",
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "period": {
+            "description": "The period type (daily, weekly, monthly, quarterly, yearly)",
+            "enum": [
+              "daily",
+              "weekly",
+              "monthly",
+              "quarterly",
+              "yearly"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "period"
+        ],
+        "type": "object"
+      },
+      "name": "obsidian_get_recent_periodic_notes"
+    },
+    {
+      "description": "Get recently modified files in the vault.",
+      "inputSchema": {
+        "properties": {
+          "days": {
+            "default": 90,
+            "description": "Only include files modified within this many days (default: 90)",
+            "minimum": 1,
+            "type": "integer"
+          },
+          "limit": {
+            "default": 10,
+            "description": "Maximum number of files to return (default: 10)",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "obsidian_get_recent_changes"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 1419,
+    "listMs": {
+      "tools/list": 0
+    }
+  },
+  "stderrTail": "Installed 33 packages in 30ms\nWARNING:root:Failed to validate request: 31 validation errors for ClientRequest\nPingRequest.method\n  Input should be 'ping' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nInitializeRequest.method\n  Input should be 'initialize' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nInitializeRequest.params.protocolVersion\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nInitializeRequest.params.capabilities\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nInitializeRequest.params.clientInfo\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nCompleteRequest.method\n  Input should be 'completion/complete' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nCompleteRequest.params.ref\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nCompleteRequest.params.argument\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nSetLevelRequest.method\n  Input should be 'logging/setLevel' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nSetLevelRequest.params.level\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nGetPromptRequest.method\n  Input should be 'prompts/get' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nGetPromptRequest.params.name\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nListPromptsRequest.method\n  Input should be 'prompts/list' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nListResourcesRequest.method\n  Input should be 'resources/list' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nListResourceTemplatesRequest.method\n  Input should be 'resources/templates/list' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nReadResourceRequest.method\n  Input should be 'resources/read' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nReadResourceRequest.params.uri\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nSubscribeRequest.method\n  Input should be 'resources/subscribe' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nSubscribeRequest.params.uri\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nUnsubscribeRequest.method\n  Input should be 'resources/unsubscribe' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nUnsubscribeRequest.params.uri\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nCallToolRequest.method\n  Input should be 'tools/call' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nCallToolRequest.params.name\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nListToolsRequest.method\n  Input should be 'tools/list' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nGetTaskRequest.method\n  Input should be 'tasks/get' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nGetTaskRequest.params.taskId\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nGetTaskPayloadRequest.method\n  Input should be 'tasks/result' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nGetTaskPayloadRequest.params.taskId\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nListTasksRequest.method\n  Input should be 'tasks/list' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nCancelTaskRequest.method\n  Input should be 'tasks/cancel' [type=literal_error, input_value='server/discover', input_type=str]\n    For further information visit https://errors.pydantic.dev/2.14/v/literal_error\nCancelTaskRequest.params.taskId\n  Field required [type=missing, input_value={'_meta': {'io.modelconte...Version': '2026-07-28'}}, input_type=dict]\n    For further information visit https://errors.pydantic.dev/2.14/v/missing\nINFO:mcp.server.lowlevel.server:Processing request of type ListToolsRequest\nINFO:mcp.server.lowlevel.server:Processing request of type ListToolsRequest\n",
+  "errors": []
+}

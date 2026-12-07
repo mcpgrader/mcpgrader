@@ -37,9 +37,10 @@ Source: the official changelog and the basic, tools, versioning, caching, Stream
 | SPEC003 | error | `inputSchema`/`outputSchema` not valid under its declared dialect (default 2020-12). Uses an unresolved external `$ref`. |
 | SPEC004 | error | Tool declares `outputSchema`, but the `structuredContent` of the first fixture call result doesn't validate against it, offline, in the declared dialect or 2020-12. Only with opt-in call fixtures. The message gives the failing keyword and the schema path (e.g. `#/properties/items/type (type)`), never an instance path or a value. `structuredContent` is not serialized, so `check --snapshot` cannot re-run it. |
 | SPEC005 | warn | Tool name breaks naming rules: 1–128 chars, `[A-Za-z0-9_.-]`, no spaces or commas, unique. |
-| SPEC006 | error | Uses an error code in the reserved `-32020..-32099` range that the spec doesn't define. |
-| SPEC007 | warn | Unknown tool returns something other than a JSON-RPC `-32602` protocol error. |
-| SPEC008 | info | Icons use a scheme other than `https:` or `data:`. |
+| SPEC006 | warn | A list other than `tools/list` (`resources/list`, `resources/templates/list`, `prompts/list`) failed although the capability is advertised. A failed `tools/list` fails the grade instead. |
+| SPEC007 | error | Uses an error code in the reserved `-32020..-32099` range that the spec doesn't define. |
+| SPEC008 | warn | Unknown tool returns something other than a JSON-RPC `-32602` protocol error. |
+| SPEC009 | info | Icons use a scheme other than `https:` or `data:`. |
 | MIG001 | error* | No `server/discover` (MUST in 2026-07-28). |
 | MIG002 | error* | Server requires `initialize` before other requests (stateless spec removes the handshake). |
 | MIG003 | error* | Request missing the required `_meta` keys (`io.modelcontextprotocol/protocolVersion`, `.../clientCapabilities`) is not rejected with `-32602`. |
@@ -71,26 +72,28 @@ The README should say plainly that the official suite is the authority on confor
 
 ### 2.2 Tool description quality (deterministic rubric)
 
-Score each tool from 0–100, then average across tools, weighting each tool equally. No LLM by default. Every deduction is a named finding, so the score always explains itself.
+Share-based, no LLM by default. Each rule costs `1.45 × weight × sqrt(share of tools affected)`, and Quality is 100 minus the sum (formula and weights in [rubric.md](rubric.md)). Every penalty is attributed to a named finding, so the score always explains itself.
 
-| Id | Sev | Rule | Deduction |
+| Id | Sev | Rule | Weight |
 |---|---|---|---|
-| QUAL001 | error | Missing or empty `description` | −40 |
-| QUAL002 | warn | Description < 20 chars or < 4 words | −20 |
-| QUAL003 | warn | Vague: only restates the name, or is mostly vague words ("does stuff", "helper", "utility", "handles") with no verb + object | −15 |
-| QUAL004 | warn | Overlong: > 1,024 chars, or > 300 tokens (cl100k proxy) | −10, and another −10 if > 2,048 |
-| QUAL005 | warn | Param lacks `description` | −5 per param, capped at −25 |
-| QUAL006 | warn | Param lacks `type`, or is an untyped `object` with no `properties` | −5 each, cap −15 |
-| QUAL007 | info | String, integer or number param (never object, array or untyped) whose description states a closed set ("one of: a, b", "options: x \| y", "possible/allowed/valid values: ...", "either X or Y", "must be 'X' or 'Y'", two quoted values joined by "or" or "\|") with no `enum`, `const`, `oneOf` or `anyOf`. Examples ("e.g.", "for example", "such as", "like", "example:") a single quoted value, "not exhaustive", "common values", "provide either", an "either X or Y" naming other params of the same tool, quoted pairs in text with a `{`, and text past the first 2,000 characters never count | −3 |
-| QUAL008 | warn | `required` lists unknown properties, or the schema has no `required` but the description says "required" | −10 |
-| QUAL009 | info | No-param tool doesn't use `{type: object, additionalProperties: false}` | −2 |
-| QUAL010 | info | Naming: mixed conventions within one server (snake/camel/kebab), generic names (`run`, `execute`, `query`) with no namespace, or names near-duplicated (Levenshtein ≤ 2). Pairs that differ only in one verb from get, list, post, put, patch, delete, create, update, set, add, remove, read, write, search, fetch, start, stop, enable, disable, on, off, open, close, drop, drag, show, hide, lock, unlock, attach, detach (`jira_get` / `jira_put`), and names whose words differ only in singular/plural (`get_issue` / `get_issues`, `get_issue_x` / `get_issues_x`), are not near-duplicates | −5 |
-| QUAL011 | info | Missing `title` or `annotations` (`readOnlyHint` etc.) **[annotation field names unverified against 2026-07-28]** | −3 |
-| QUAL012 | warn | Two tools with very similar descriptions (Jaccard of word sets > 0.8): agents can't tell them apart | −10 both |
-| QUAL013 | info | Read-style tool (`readOnlyHint: true`, or a name that starts with get, list, search, find, fetch, read, query, describe, show, lookup, count or check) whose description doesn't mention what it returns. One finding per server lists the tools (first 10, then "+N more") | −3 per listed tool, applied as a server-level deduction |
-| QUAL014 | info | Prompt argument without `description` (server-level, deducted from the category score) | −2 each, cap −10 |
+| QUAL001 | error | Missing or empty `description` | 45 |
+| QUAL002 | warn | Description < 20 chars or < 4 words | 28 |
+| QUAL003 | warn | Vague: only restates the name, or is mostly vague words ("does stuff", "helper", "utility", "handles") with no verb + object | 22 |
+| QUAL004 | warn | Overlong: > 1,024 chars, or > 300 tokens (cl100k proxy) | 12 |
+| QUAL005 | warn | Param lacks `description` | 25 |
+| QUAL006 | warn | Param lacks `type`, or is an untyped `object` with no `properties` | 18 |
+| QUAL007 | info | String, integer or number param (never object, array or untyped) whose description states a closed set ("one of: a, b", "options: x \| y", "possible/allowed/valid values: ...", "either X or Y", "must be 'X' or 'Y'", two quoted values joined by "or" or "\|") with no `enum`, `const`, `oneOf` or `anyOf`. Examples ("e.g.", "for example", "such as", "like", "example:") a single quoted value, "not exhaustive", "common values", "provide either", an "either X or Y" naming other params of the same tool, quoted pairs in text with a `{`, and text past the first 2,000 characters never count | 5 |
+| QUAL008 | warn | `required` lists unknown properties, or the schema has no `required` but the description says "required" | 12 |
+| QUAL009 | info | No-param tool doesn't use `{type: object, additionalProperties: false}` | 3 |
+| QUAL010 | info | Naming: mixed conventions within one server (snake/camel/kebab), generic names (`run`, `execute`, `query`) with no namespace, or names near-duplicated (Levenshtein ≤ 2). Pairs that differ only in one verb from get, list, post, put, patch, delete, create, update, set, add, remove, read, write, search, fetch, start, stop, enable, disable, on, off, open, close, drop, drag, show, hide, lock, unlock, attach, detach (`jira_get` / `jira_put`), and names whose words differ only in singular/plural (`get_issue` / `get_issues`, `get_issue_x` / `get_issues_x`), are not near-duplicates | 8 |
+| QUAL011 | info | Missing `title` or `annotations` (`readOnlyHint` etc.) **[annotation field names unverified against 2026-07-28]** | 18 |
+| QUAL012 | warn | Two tools with very similar descriptions (Jaccard of word sets > 0.8): agents can't tell them apart | 18 |
+| QUAL013 | info | Read-style tool (`readOnlyHint: true`, or a name that starts with get, list, search, find, fetch, read, query, describe, show, lookup, count or check) whose description doesn't mention what it returns. One finding per server lists the tools (first 10, then "+N more") | 8 |
+| QUAL014 | info | Prompt argument without `description` (server-level, half the weight per finding) | 4 |
 
-The per-tool score floors at 0. The rubric lives in one versioned Rust module (`rubric v1.1`). Every report prints the rubric version, so grades are comparable over time. Changing a weight means bumping the version.
+| QUAL015 | warn | Thin REST-proxy tool: the last word of the name is get, post, put, patch or delete, there is a string param named path, endpoint, route, api_path or url_path, and a free-form object param or at most 3 params. Agents must know the API's paths and bodies | 24 |
+
+The rubric lives in one versioned Rust module (`rubric v2`). Every report prints the rubric version, so grades are comparable over time. Changing a weight means bumping the version.
 
 **Later: optional LLM-judge (`--judge anthropic|openai|ollama`).** It is opt-in, it sends descriptions to the provider (the CLI says so), and its score is reported **alongside** the deterministic grade, never mixed into it. Ollama keeps it local.
 
@@ -119,35 +122,37 @@ All heuristics produce **"suspicious"**, not "malicious". Wording matters for th
 | PERF001 | warn > 2 s, error > 10 s | **Startup / first response:** spawn → first valid `server/discover` (or `initialize`) response. HTTP: first-byte latency of the first request. For `npx`, `uvx`, `pipx run`, `bunx`, `pnpm dlx` and `yarn dlx` the server is started once first and stopped after its first reply (or a timeout), and the second start is timed (`timings.startupWarm`), so download time is left out. The warm-up starts the server twice and repeats its startup side effects, and it counts toward the total timeout. If the warm-up fails, or with `--no-warmup`, the first start is timed and the message says "includes package-manager time". `docker run`, any command with an `mcp-remote` argument (its startup opens OAuth flows) and other commands are never started twice for this, because a server can have startup side effects. `lock` never warms up; `scan --grade` and `batch` do unless `--no-warmup` is passed (`scan`) or `no_warmup = true` is set (`batch`). |
 | PERF002 | warn > 500 ms | **List latency:** median of 5 `tools/list` runs over one HTTP session (`listSamples`; stdio takes one), minus the network baseline, floored at 0. The baseline (`listBaselineMs`) is the minimum of up to 5 HTTP `OPTIONS` requests to the endpoint with the same client and headers (new connection per request, so connect, TLS and one round trip), which the server answers without any MCP work. It is capped at 1000 ms (the message says so when the cap applies), the series shares one 5 s timeout that counts toward the total timeout, and it stops at the first request that times out. `listMs` is the median. A server a long way from the grader is not penalised. |
 | PERF003 | warn p95 > 1 s | **Tool call latency**, only for tools with a `[[probe.fixture]]` that passes the call rules (see Opt-in call fixtures). One unmeasured warm-up call comes first; `calls` measured calls follow (20 by default, at most 50). Only calls that got a result are samples, and with fewer than 10 there is no finding. Reports p50/p95/max per tool. PERF006 (info, no deduction) notes, with counts only, when every call failed (`isError` or a JSON-RPC error). |
-| PERF004 | warn > 5k, error > 15k | **Token cost of the tool list**, i.e. the serialized `tools/list` as a client would inject it. Reported per tokenizer: `o200k_base` and `cl100k_base` (exact, via `tiktoken-rs`), plus a **Claude estimate** (labelled *approximate*; Anthropic's tokenizer isn't public offline). Also lists the top 5 most expensive tools. |
+| PERF004 | info > 1.5k, warn > 5k, error > 20k | **Token cost of the tool list**, i.e. the serialized `tools/list` as a client would inject it. Reported per tokenizer: `o200k_base` and `cl100k_base` (exact, via `tiktoken-rs`), plus a **Claude estimate** (labelled *approximate*; Anthropic's tokenizer isn't public offline). Also lists the top 5 most expensive tools. |
 | PERF005 | info | Payload size of `tools/list` in bytes, and the share taken by descriptions vs schemas. |
 
-Hosts now defer tools behind search (e.g. Claude Code), so token cost matters less per session. But it still matters for clients that inject everything, and for tool-search ranking. The doc should be honest about that. Weight is modest (see §3).
+Hosts now defer tools behind search (e.g. Claude Code), so token cost matters less per session. But it still matters for clients that inject everything, and for tool-search ranking. The doc should be honest about that. The Performance score takes a band from the token count (see §3).
 
 ---
 
 ## 3. Grading
 
+The full rubric, with every weight and the calibration method, is in [rubric.md](rubric.md). In short:
+
 **Category scores (0–100):**
 
-- **Spec** = 100 − Σ deductions (error −15, warn −5, info −1), floored at 0. MIG checks count fully only for servers that claim 2026-07-28. Otherwise they show as a separate "Migration readiness: x/14" line that doesn't change the grade.
-- **Quality** = average per-tool rubric score (§2.2).
-- **Security** = 100 − Σ (error −25, warn −8, info −2), floored at 0.
-- **Performance** = 100 − Σ (error −20, warn −7). A tool list under 2k tokens earns +5 (cap 100).
+- **Quality** = 100 − Σ over rules of `1.45 × weight × sqrt(share of tools affected)` (§2.2). Server-level findings cost half their weight.
+- **Security** = 100 − Σ (error −40, warn −15 capped at −30 per rule, info −3 capped at −6 per rule).
+- **Spec** = 100 − Σ (error −20, warn −6, info −1). MIG checks count only for servers that claim 2026-07-28. Otherwise they show as a separate "Migration readiness: x/14" line that doesn't change the grade.
+- **Performance** = a band on the `tools/list` o200k token count (100 up to 1,500, then 94, 86, 72, 52, and 30 above 20,000), −16 when the average tool costs over 600 tokens (−8 over 300), and −10 per warn or −25 per error from PERF001 to PERF003. PERF004 describes the band and costs nothing extra.
 
-**Overall** = 0.30·Spec + 0.30·Quality + 0.25·Security + 0.15·Perf.
+**Overall** = round(0.30·Security + 0.30·Quality + 0.25·Perf + 0.15·Spec), with the weights scaled up when Quality is absent.
 
 **Letter:** A ≥ 90, B ≥ 80, C ≥ 70, D ≥ 60, else F. The letter comes from the overall score rounded half-up (89.5 → 90 → A).
 
-Within Security, each rule's warn/info deductions are capped at 16 points, so a heuristic that fires on many tools can't zero the category. Errors are uncapped.
+**Caps** (the worst applicable one wins, each is listed in the report): exactly 1 error of any category caps at B, 2 or more at C, any Security error at D, an SEC001 error at F, a tool list over 20,000 tokens at C, and a failed `tools/list` gives F. F never rests on heuristic warn and info findings alone: such a server is floored at D.
 
-**Caps:** any Security `error` caps the grade at C. A server that fails to start or list tools gets F. Caps are shown explicitly ("capped at C by SEC002").
+**Why not A.** Below A, the report lists the one to three biggest reasons (`whyNotA`), ranked by weighted points lost.
 
 ### Terminal mockup
 
 ```
 $ mcpgrader -- npx -y @acme/mcp-server
-mcpgrader 0.1.0 · rubric v1 · stdio · era: legacy (2025-11-25)
+mcpgrader 0.1.0 · rubric v2 · stdio · era: legacy (2025-11-25)
 
   @acme/mcp-server 1.4.2                                 Grade  B  (83)
 
@@ -198,7 +203,7 @@ Output uses colour only when stdout is a TTY. Exit codes: `0` ok, `1` below `--f
 ```
 crates/
   mcpgrader/          # clap args, output rendering (terminal, md), exit codes
-  mcpgrader-core/     # Check trait, registry, Finding, scoring, rubric v1, config
+  mcpgrader-core/     # Check trait, registry, Finding, scoring, rubric v2, config
   mcpgrader-probe/    # connects via rmcp; collects a Snapshot (discover/init, lists, timings, raw frames)
   mcpgrader-checks/   # spec, mig, qual, sec, perf modules: pure fns Snapshot -> Vec<Finding>
   mcpgrader-report/   # json, sarif, junit serializers (serde)
@@ -244,7 +249,7 @@ headers = { Authorization = "Bearer ${MCP_TOKEN}" }   # env interpolation
 fail_under = "B"
 target_spec = "2026-07-28"
 disable = ["QUAL011"]                    # rule ids
-severity = { PERF004 = "info" }          # per-rule overrides
+severity = { QUAL003 = "info" }          # per-rule overrides
 
 [[probe.fixture]]
 tool = "search_issues"

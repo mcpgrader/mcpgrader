@@ -1,4 +1,4 @@
-//! Rules about a tool's parameters: QUAL005 to QUAL009.
+//! Rules about a tool's parameters: QUAL005 to QUAL009 and QUAL015.
 //!
 //! Only the top-level `inputSchema.properties` are inspected in rubric v1;
 //! nested objects and array items are not walked.
@@ -10,7 +10,7 @@ use regex::Regex;
 use serde_json::{Map, Value};
 
 use crate::rubric;
-use crate::text::words;
+use crate::text::{name_words, words};
 use crate::view::{pointer_escape, tools};
 use crate::{Rule, quality::TOOLS_SPEC_URL};
 
@@ -57,6 +57,15 @@ pub const QUAL009: Rule = Rule {
     severity: Severity::Info,
     description: "Tool with no parameters does not use `additionalProperties: false`",
     run: loose_empty_schema,
+};
+
+pub const QUAL015: Rule = Rule {
+    id: "QUAL015",
+    help_uri: Some(crate::quality::TOOLS_SPEC_URL),
+    category: Category::Quality,
+    severity: Severity::Warn,
+    description: "Thin REST-proxy tool: an HTTP verb name with a `path` param and free-form or few params",
+    run: thin_rest_proxy,
 };
 
 /// Properties whose value is a schema object. Boolean schemas (`true`/`false`) are skipped.
@@ -365,6 +374,39 @@ fn loose_empty_schema(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
         .collect()
 }
 
+/// A tool named after an HTTP verb (`jira_get`, `post`) that takes the API path as a
+/// string param plus a free-form object or at most three params in all.
+fn thin_rest_proxy(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    tools(snapshot)
+        .filter_map(|tool| {
+            let name = tool.name()?;
+            let last_word = name_words(name).pop()?;
+            if !rubric::HTTP_VERBS.contains(&last_word.as_str()) {
+                return None;
+            }
+            let props = tool.properties()?;
+            let has_path = props.iter().any(|(key, schema)| {
+                rubric::PATH_PARAMS.contains(&key.to_lowercase().as_str())
+                    && schema.get("type").and_then(Value::as_str) == Some("string")
+            });
+            let free_form = param_schemas(props).any(|(_, schema)| {
+                schema.get("type").and_then(Value::as_str) == Some("object")
+                    && !schema.contains_key("properties")
+            });
+            (has_path && (free_form || props.len() <= rubric::THIN_PROXY_MAX_PARAMS)).then(|| {
+                tool.finding(
+                    rule,
+                    "Generic REST-proxy tool: agents must know the API's paths and bodies",
+                )
+                .with_fix("Replace it with task-shaped tools (one per job, such as `get_issue` or `create_comment`) that take typed params")
+                .with_spec_url(TOOLS_SPEC_URL)
+                .with_pointer(tool.pointer("/inputSchema/properties"))
+                .with_deduction(0)
+            })
+        })
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use serde_json::json;
@@ -559,5 +601,57 @@ mod tests {
         assert!(run(&QUAL009, strict).is_empty());
         let with_params = json!({ "type": "object", "properties": { "a": { "type": "string" } } });
         assert!(run(&QUAL009, with_params).is_empty());
+    }
+
+    #[test]
+    fn qual015_flags_thin_rest_proxies() {
+        let proxy = |name: &str, schema: Value| {
+            QUAL015.run(&snapshot_with_tools(vec![
+                json!({ "name": name, "inputSchema": schema }),
+            ]))
+        };
+        let jira = json!({ "type": "object", "properties": {
+            "path": { "type": "string" },
+            "queryParams": { "type": "object" },
+            "body": { "type": "object" },
+            "jq": { "type": "string" }
+        }});
+        assert_eq!(proxy("jira_get", jira.clone()).len(), 1);
+        assert_eq!(proxy("get", jira).len(), 1);
+        let few = json!({ "properties": {
+            "endpoint": { "type": "string" }, "id": { "type": "string" }
+        }});
+        assert_eq!(proxy("api-delete", few.clone()).len(), 1);
+        assert_eq!(proxy("jiraPost", few.clone()).len(), 1);
+        // The verb must be the last word.
+        assert!(proxy("get_transcript", few).is_empty());
+        // Many typed params and no free-form object.
+        let wide = json!({ "properties": {
+            "path": { "type": "string" }, "a": { "type": "string" },
+            "b": { "type": "string" }, "c": { "type": "string" }
+        }});
+        assert!(proxy("jira_get", wide).is_empty());
+        // Not a path param.
+        assert!(
+            proxy(
+                "get_transcript",
+                json!({ "properties": { "url": { "type": "string" } } })
+            )
+            .is_empty()
+        );
+        assert!(
+            proxy(
+                "read_file",
+                json!({ "properties": { "path": { "type": "string" } } })
+            )
+            .is_empty()
+        );
+        assert!(
+            proxy(
+                "http_get",
+                json!({ "properties": { "url": { "type": "string" } } })
+            )
+            .is_empty()
+        );
     }
 }

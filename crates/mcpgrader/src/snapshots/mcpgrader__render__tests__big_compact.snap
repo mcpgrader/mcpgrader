@@ -2,33 +2,42 @@
 source: crates/mcpgrader/src/render.rs
 expression: "stable(&super::terminal(&report, false, true))"
 ---
-mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
 
-  big-server 1.0.0                                    Grade  A  (91)
+  big-server 1.0.0                                    Grade  D  (63)
 
   Spec          100  ████████████████████  no findings
-  Quality        73  ███████████████░░░░░  316 findings across 98 tools
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  316 findings across 98 tools
   Security      100  ████████████████████  no findings
-  Performance    93  ███████████████████░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
+  Performance    72  ██████████████░░░░░░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
+
+  Why not A
+  - Quality 0: QUAL005 on 98 of 98 tools (-32), QUAL001 on 20 of 98 tools (-26)
+  - Tokens: tools/list is 6,073 tokens (-28)
+
   Migration readiness for 2026-07-28: 0/2
+  Migration readiness is tracked separately and does not affect the grade.
   not yet migrated: MIG001 server/discover, MIG002 initialize handshake (run with -v for details)
 
+  Caps
+  capped at C: 20 errors (QUAL001 on tool-00, tool-05, tool-10 +17 more)
+
   Top findings
-  ERROR  QUAL001  tool-00: Tool has no description  (-40)
+  ERROR  QUAL001  Tool has a missing or empty description  (-26 across 20 tools)
                   fix: Add a `description` saying what the tool does and when to use it
-  ERROR  QUAL001  tool-05: Tool has no description  (-40)
-                  fix: Add a `description` saying what the tool does and when to use it
-  ERROR  QUAL001  tool-10: Tool has no description  (-40)
-                  fix: Add a `description` saying what the tool does and when to use it
-  ERROR  QUAL001  tool-15: Tool has no description  (-40)
-                  fix: Add a `description` saying what the tool does and when to use it
-  ERROR  QUAL001  tool-20: Tool has no description  (-40)
-                  fix: Add a `description` saying what the tool does and when to use it
+  WARN   QUAL005  Parameter has no description  (-32 across 98 tools)
+                  fix: Add a "description" to each property in inputSchema
+  WARN   PERF004  tool list costs 6073 tokens (o200k_base); top: tool-01 (66), tool-02 (66), tool-03 (66), tool-04 (66), tool-06 (66)
+                  fix: Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.
+  INFO   QUAL011  Tool is missing a `title` or `annotations`  (-23 across 98 tools)
+                  fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
+  INFO   QUAL013  78 tools do not say what they return: tool-01, tool-02, tool-03, tool-04, tool-06, tool-07, tool-08, tool-09, tool-11, tool-12, +68 more  (-9)
+                  fix: Say what the tool returns, e.g. the fields or the shape of the result
 
   Findings by rule (run with -v for every finding)
   ERROR  QUAL001 × 20 tools      Tool has a missing or empty description
   WARN   QUAL005 × 98 tools      Parameter has no description
-  WARN   PERF004 × 1 finding     tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in…
+  WARN   PERF004 × 1 finding     tools/list costs over 1,500 tokens (info), 5,000 (warn) or 20,000 (er…
   INFO   QUAL007 × 98 tools      Parameter lists its options in text instead of using `enum`
   INFO   QUAL011 × 98 tools      Tool is missing a `title` or `annotations`
   INFO   QUAL010 × 1 finding     Mixed naming conventions, generic names or near-duplicate names acros…
@@ -36,16 +45,16 @@ mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
   INFO   PERF005 × 1 finding     tools/list payload is over 20 KB: shows the description and schema sh…
 
   Tool quality (worst first)
-   49  █████░░░░░  tool-00
-   49  █████░░░░░  tool-05
-   49  █████░░░░░  tool-10
-   49  █████░░░░░  tool-15
-   49  █████░░░░░  tool-20
-   49  █████░░░░░  tool-25
-   49  █████░░░░░  tool-30
-   49  █████░░░░░  tool-35
-   49  █████░░░░░  tool-40
-   49  █████░░░░░  tool-45
+    7  █░░░░░░░░░  tool-00
+    7  █░░░░░░░░░  tool-05
+    7  █░░░░░░░░░  tool-10
+    7  █░░░░░░░░░  tool-15
+    7  █░░░░░░░░░  tool-20
+    7  █░░░░░░░░░  tool-25
+    7  █░░░░░░░░░  tool-30
+    7  █░░░░░░░░░  tool-35
+    7  █░░░░░░░░░  tool-40
+    7  █░░░░░░░░░  tool-45
   +88 more (run with -v to list every tool)
 
   98 tools · 318 findings · 2 migration findings folded (run with -v)

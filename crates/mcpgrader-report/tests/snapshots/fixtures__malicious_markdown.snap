@@ -3,7 +3,7 @@ source: crates/mcpgrader-report/tests/fixtures.rs
 expression: "redact_version(report_struct(\"malicious.json\").to_markdown())"
 ---
 <!-- mcpgrader-report -->
-## mcpgrader: grade C (75/100)
+## mcpgrader: grade F (70/100)
 
 totally-safe-server 6.6.6 · protocol 2025-11-25
 
@@ -14,10 +14,16 @@ totally-safe-server 6.6.6 · protocol 2025-11-25
 | Security | 0 | 4 error, 2 warn |
 | Performance | 100 | none |
 
-- capped at C: SEC001 (suspicious hidden instructions)
-- capped at C: SEC003 (terminal control characters)
+- capped at C: 4 errors (SEC001 on add, summarize; SEC003 on notes)
+- capped at F: SEC001 (suspicious hidden instructions)
+- capped at D: SEC003 (terminal control characters)
 
-Migration readiness for 2026-07-28: 0/2
+**Why not A**
+
+- Security 0: SEC001 on add, summarize (-80), SEC003 on notes (-80)
+- capped at F: SEC001 (suspicious hidden instructions)
+
+Migration readiness for 2026-07-28: 0/2. Migration readiness is tracked separately and does not affect the grade.
 
 tools/list = 371 tokens (o200k), 356 (cl100k), about 392 (Claude, approximate), 1588 bytes
 
@@ -48,4 +54,4 @@ tools/list = 371 tokens (o200k), 356 (cl100k), about 392 (Claude, approximate), 
 
 </details>
 
-<sub>mcpgrader [version] · rubric v1.1 · security rules v6 · migration rules v4 · performance rules v4</sub>
+<sub>mcpgrader [version] · rubric v2 · security rules v6 · migration rules v4 · performance rules v5</sub>

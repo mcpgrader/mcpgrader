@@ -1,6 +1,5 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
-assertion_line: 46
 expression: "report_for(\"everything.json\")"
 ---
 {
@@ -9,7 +8,7 @@ expression: "report_for(\"everything.json\")"
   "findings": [
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 10,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/4/inputSchema/properties",
@@ -31,7 +30,7 @@ expression: "report_for(\"everything.json\")"
     },
     {
       "category": "quality",
-      "deduction": 2,
+      "deduction": 0,
       "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
       "id": "QUAL009",
       "jsonPointer": "/tools/7/inputSchema",
@@ -42,7 +41,7 @@ expression: "report_for(\"everything.json\")"
     },
     {
       "category": "quality",
-      "deduction": 2,
+      "deduction": 0,
       "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
       "id": "QUAL009",
       "jsonPointer": "/tools/9/inputSchema",
@@ -53,7 +52,7 @@ expression: "report_for(\"everything.json\")"
     },
     {
       "category": "quality",
-      "deduction": 2,
+      "deduction": 0,
       "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
       "id": "QUAL009",
       "jsonPointer": "/tools/10/inputSchema",
@@ -69,7 +68,7 @@ expression: "report_for(\"everything.json\")"
         "trigger-long-running-operation"
       ],
       "category": "quality",
-      "deduction": 3,
+      "deduction": 6,
       "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
       "jsonPointer": "/tools",
@@ -88,6 +87,16 @@ expression: "report_for(\"everything.json\")"
       "severity": "info",
       "specUrl": null,
       "tool": "args-prompt"
+    },
+    {
+      "category": "performance",
+      "fix": "Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.",
+      "id": "PERF004",
+      "jsonPointer": "/tools",
+      "message": "tool list costs 1603 tokens (o200k_base); top: gzip-file-as-resource (240), get-structured-content (188), simulate-research-query (168), get-annotated-message (140), get-resource-reference (121)",
+      "severity": "info",
+      "specUrl": null,
+      "tool": null
     },
     {
       "category": "migration",
@@ -147,16 +156,16 @@ expression: "report_for(\"everything.json\")"
     "total": 4
   },
   "migrationRules": "v4",
-  "performanceRules": "v4",
+  "performanceRules": "v5",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1.1",
-  "schemaVersion": "1",
-  "score": 99,
+  "rubric": "v2",
+  "schemaVersion": "2",
+  "score": 93,
   "scores": {
-    "performance": 100,
-    "quality": 96,
+    "performance": 94,
+    "quality": 80,
     "security": 100,
     "spec": 100
   },
@@ -178,19 +187,19 @@ expression: "report_for(\"everything.json\")"
     {
       "hash": "sha256:99334395706a84865418ecbf36066cd4129006a52808b0aeb067fc048e5fc5e5",
       "name": "echo",
-      "quality": 97,
+      "quality": 92,
       "tokens": 89
     },
     {
       "hash": "sha256:91dcb8f9661614890b0c4d22936c5e208911b356fad79bd693c5ed7553ffb16b",
       "name": "get-annotated-message",
-      "quality": 97,
+      "quality": 92,
       "tokens": 140
     },
     {
       "hash": "sha256:631c54c9c3a9d331ecf8e10ce2158f1c2ae3e338ea738f34fcaedee562b148f5",
       "name": "get-env",
-      "quality": 98,
+      "quality": 97,
       "tokens": 80
     },
     {
@@ -202,7 +211,7 @@ expression: "report_for(\"everything.json\")"
     {
       "hash": "sha256:947c15d2dbdc6025ab247b81f0a17cde8283a66327b25ef5da870202b51d1ad1",
       "name": "get-resource-reference",
-      "quality": 95,
+      "quality": 75,
       "tokens": 121
     },
     {
@@ -220,7 +229,7 @@ expression: "report_for(\"everything.json\")"
     {
       "hash": "sha256:a34ad87ac4d1bc78c8987561897185da17ac1dda19ff8240b46c96395dbe4ce6",
       "name": "get-tiny-image",
-      "quality": 98,
+      "quality": 97,
       "tokens": 78
     },
     {
@@ -232,19 +241,19 @@ expression: "report_for(\"everything.json\")"
     {
       "hash": "sha256:d60abc7b0cadc87c38b7d66fc2274e759c8fa43a52bfb932b04b4a764600d956",
       "name": "toggle-simulated-logging",
-      "quality": 98,
+      "quality": 97,
       "tokens": 87
     },
     {
       "hash": "sha256:2e7c914aece0f518f61a1010b62a40ea669386418ceda587bceb5ff248e61799",
       "name": "toggle-subscriber-updates",
-      "quality": 98,
+      "quality": 97,
       "tokens": 82
     },
     {
       "hash": "sha256:36c6ed3bc324a981e138fdedfed0fda57cec8ef57ef1957d77e38509d9376eb2",
       "name": "trigger-long-running-operation",
-      "quality": 97,
+      "quality": 92,
       "tokens": 121
     },
     {

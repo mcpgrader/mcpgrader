@@ -1,0 +1,193 @@
+{
+  "rubric": "v1.1",
+  "servers": {
+    "atlassian-bitbucket-aashari": {
+      "grade": "A",
+      "score": 99
+    },
+    "atlassian-confluence-aashari": {
+      "grade": "A",
+      "score": 98
+    },
+    "atlassian-jira-aashari": {
+      "grade": "A",
+      "score": 97
+    },
+    "aws-documentation-mcp": {
+      "grade": "A",
+      "score": 93
+    },
+    "browser-tools-mcp": {
+      "grade": "A",
+      "score": 97
+    },
+    "browserbase-mcp": {
+      "grade": "A",
+      "score": 96
+    },
+    "context7-mcp": {
+      "grade": "A",
+      "score": 97
+    },
+    "desktop-commander": {
+      "grade": "B",
+      "score": 87
+    },
+    "duckduckgo-mcp": {
+      "grade": "A",
+      "score": 94
+    },
+    "exa-mcp-server": {
+      "grade": "A",
+      "score": 98
+    },
+    "executeautomation-playwright": {
+      "grade": "F",
+      "score": 95
+    },
+    "firecrawl-mcp": {
+      "grade": "B",
+      "score": 87
+    },
+    "heroku-mcp": {
+      "grade": "A",
+      "score": 93
+    },
+    "hyperbrowser-mcp": {
+      "grade": "A",
+      "score": 96
+    },
+    "mcp-atlassian": {
+      "grade": "A",
+      "score": 96
+    },
+    "mcp-obsidian": {
+      "grade": "A",
+      "score": 98
+    },
+    "mcp-server-fetch": {
+      "grade": "A",
+      "score": 97
+    },
+    "mcp-server-git": {
+      "grade": "A",
+      "score": 98
+    },
+    "mcp-server-time": {
+      "grade": "A",
+      "score": 98
+    },
+    "mcp-webresearch": {
+      "grade": "F",
+      "score": 99
+    },
+    "notion-mcp-server": {
+      "grade": "A",
+      "score": 93
+    },
+    "playwright-mcp": {
+      "grade": "A",
+      "score": 97
+    },
+    "remote-astro-docs": {
+      "grade": "A",
+      "score": 98
+    },
+    "remote-cloudflare-docs": {
+      "grade": "A",
+      "score": 99
+    },
+    "remote-context7": {
+      "grade": "A",
+      "score": 96
+    },
+    "remote-deepwiki": {
+      "grade": "A",
+      "score": 97
+    },
+    "remote-gitmcp-servers": {
+      "grade": "A",
+      "score": 98
+    },
+    "remote-huggingface": {
+      "grade": "A",
+      "score": 97
+    },
+    "remote-medusa-docs": {
+      "grade": "A",
+      "score": 95
+    },
+    "remote-ms-learn": {
+      "grade": "A",
+      "score": 99
+    },
+    "sentry-mcp": {
+      "grade": "A",
+      "score": 92
+    },
+    "server-aws-kb-retrieval": {
+      "grade": "A",
+      "score": 98
+    },
+    "server-brave-search": {
+      "grade": "A",
+      "score": 99
+    },
+    "server-everart": {
+      "grade": "F",
+      "score": 98
+    },
+    "server-everything": {
+      "grade": "A",
+      "score": 99
+    },
+    "server-filesystem": {
+      "grade": "A",
+      "score": 98
+    },
+    "server-github": {
+      "grade": "A",
+      "score": 96
+    },
+    "server-gitlab": {
+      "grade": "B",
+      "score": 85
+    },
+    "server-google-maps": {
+      "grade": "A",
+      "score": 98
+    },
+    "server-memory": {
+      "grade": "A",
+      "score": 99
+    },
+    "server-postgres": {
+      "grade": "F",
+      "score": 93
+    },
+    "server-puppeteer": {
+      "grade": "F",
+      "score": 96
+    },
+    "server-sequential-thinking": {
+      "grade": "A",
+      "score": 94
+    },
+    "server-slack": {
+      "grade": "A",
+      "score": 99
+    },
+    "supabase-mcp": {
+      "grade": "A",
+      "score": 90
+    },
+    "tavily-mcp": {
+      "grade": "A",
+      "score": 99
+    },
+    "youtube-transcript": {
+      "grade": "A",
+      "score": 97
+    }
+  }
+}

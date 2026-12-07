@@ -1,0 +1,143 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@mzxrai/mcp-webresearch"
+    ]
+  },
+  "server": {
+    "name": "webresearch",
+    "version": "0.1.7",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "prompts": {},
+    "resources": {},
+    "tools": {}
+  },
+  "tools": [
+    {
+      "description": "Search Google for a query",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "description": "Search query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_google"
+    },
+    {
+      "description": "Visit a webpage and extract its content",
+      "inputSchema": {
+        "properties": {
+          "takeScreenshot": {
+            "description": "Whether to take a screenshot",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "URL to visit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "visit_page"
+    },
+    {
+      "description": "Take a screenshot of the current page",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "take_screenshot"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Search Google for a query",
+      "inputSchema": {
+        "properties": {
+          "query": {
+            "description": "Search query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_google"
+    },
+    {
+      "description": "Visit a webpage and extract its content",
+      "inputSchema": {
+        "properties": {
+          "takeScreenshot": {
+            "description": "Whether to take a screenshot",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "URL to visit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "visit_page"
+    },
+    {
+      "description": "Take a screenshot of the current page",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "take_screenshot"
+    }
+  ],
+  "prompts": [
+    {
+      "arguments": [
+        {
+          "description": "The topic or question to research",
+          "name": "topic",
+          "required": true
+        }
+      ],
+      "description": "Conduct iterative web research on a topic, exploring it thoroughly through multiple steps while maintaining a dialogue with the user",
+      "name": "agentic-research"
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 580,
+    "listMs": {
+      "prompts/list": 0,
+      "resources/list": 0,
+      "resources/templates/list": 0,
+      "tools/list": 0
+    }
+  },
+  "stderrTail": "",
+  "errors": [
+    "resources/templates/list failed: Mcp error: -32601: Method not found"
+  ]
+}

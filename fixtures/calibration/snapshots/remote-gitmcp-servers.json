@@ -1,0 +1,207 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "http",
+    "url": "https://gitmcp.io/modelcontextprotocol/servers"
+  },
+  "server": {
+    "name": "GitMCP",
+    "version": "1.1.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-03-26",
+  "capabilities": {
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "annotations": {},
+      "description": "Fetch entire documentation file from GitHub repository: modelcontextprotocol/servers. Useful for general questions. Always call this tool first if asked about modelcontextprotocol/servers.",
+      "inputSchema": {
+        "type": "object"
+      },
+      "name": "fetch_servers_documentation"
+    },
+    {
+      "description": "Semantically search within the fetched documentation from GitHub repository: modelcontextprotocol/servers. Useful for specific queries.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "The search query to find relevant documentation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_servers_documentation"
+    },
+    {
+      "description": "Search for code within the GitHub repository: \"modelcontextprotocol/servers\" using the GitHub Search API (exact match). Returns matching files for you to query further if relevant.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "description": "Page number to retrieve (starting from 1). Each page contains 30 results.",
+            "type": "number"
+          },
+          "query": {
+            "description": "The search query to find relevant code files",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_servers_code"
+    },
+    {
+      "description": "Generic tool to fetch content from any absolute URL, respecting robots.txt rules. Use this to retrieve referenced urls (absolute urls) that were mentioned in previously fetched documentation.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "The URL of the document or page to fetch",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "fetch_generic_url_content"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "annotations": {},
+      "description": "Fetch entire documentation file from GitHub repository: modelcontextprotocol/servers. Useful for general questions. Always call this tool first if asked about modelcontextprotocol/servers.",
+      "inputSchema": {
+        "type": "object"
+      },
+      "name": "fetch_servers_documentation"
+    },
+    {
+      "description": "Semantically search within the fetched documentation from GitHub repository: modelcontextprotocol/servers. Useful for specific queries.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "The search query to find relevant documentation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_servers_documentation"
+    },
+    {
+      "description": "Search for code within the GitHub repository: \"modelcontextprotocol/servers\" using the GitHub Search API (exact match). Returns matching files for you to query further if relevant.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "page": {
+            "description": "Page number to retrieve (starting from 1). Each page contains 30 results.",
+            "type": "number"
+          },
+          "query": {
+            "description": "The search query to find relevant code files",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_servers_code"
+    },
+    {
+      "description": "Generic tool to fetch content from any absolute URL, respecting robots.txt rules. Use this to retrieve referenced urls (absolute urls) that were mentioned in previously fetched documentation.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "description": "The URL of the document or page to fetch",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "fetch_generic_url_content"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 760,
+    "listMs": {
+      "tools/list": 51
+    }
+  },
+  "stderrTail": "",
+  "errors": [],
+  "raw": {
+    "discover": {
+      "error": {
+        "code": -32601,
+        "message": "Method not found"
+      },
+      "httpStatus": 200
+    },
+    "toolsLists": [
+      {
+        "names": [
+          "fetch_servers_documentation",
+          "search_servers_documentation",
+          "search_servers_code",
+          "fetch_generic_url_content"
+        ],
+        "fields": {}
+      },
+      {
+        "names": [
+          "fetch_servers_documentation",
+          "search_servers_documentation",
+          "search_servers_code",
+          "fetch_generic_url_content"
+        ],
+        "fields": {}
+      },
+      {
+        "names": [
+          "fetch_servers_documentation",
+          "search_servers_documentation",
+          "search_servers_code",
+          "fetch_generic_url_content"
+        ],
+        "fields": {}
+      }
+    ],
+    "errorCodes": [
+      -32601
+    ]
+  }
+}

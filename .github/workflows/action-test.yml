@@ -53,6 +53,6 @@ jobs:
         run: |
           [ "$GOOD_GRADE" = A ] || { echo "good grade was '$GOOD_GRADE', expected A"; exit 1; }
           [ "$SLOPPY_OUTCOME" = failure ] || { echo "sloppy outcome was '$SLOPPY_OUTCOME', expected failure"; exit 1; }
-          [ "$SLOPPY_GRADE" = B ] || { echo "sloppy grade was '$SLOPPY_GRADE', expected B"; exit 1; }
+          [ "$SLOPPY_GRADE" = D ] || { echo "sloppy grade was '$SLOPPY_GRADE', expected D"; exit 1; }
           [ -n "$SLOPPY_SCORE" ] || { echo "sloppy score output is empty"; exit 1; }
           [ -f "$SLOPPY_REPORT" ] || { echo "sloppy report-json is not a file"; exit 1; }

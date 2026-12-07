@@ -1,0 +1,57 @@
+{
+  "mcpgraderVersion": "0.1.0",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "legit-server.js"
+    ]
+  },
+  "server": {
+    "name": "qual015-positive",
+    "version": "1.0.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "tools": {}
+  },
+  "tools": [
+    {
+      "name": "bitbucket_get",
+      "title": "bitbucket_get",
+      "description": "Sends a GET request to the Bitbucket API and returns the response body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "API path, such as /2.0/repositories."
+          },
+          "queryParams": {
+            "type": "object",
+            "description": "Query string parameters."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 120,
+    "listMs": {
+      "tools/list": 5
+    }
+  },
+  "stderrTail": "",
+  "errors": []
+}

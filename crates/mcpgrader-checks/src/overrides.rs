@@ -10,10 +10,10 @@ pub type SeverityOverrides = BTreeMap<String, Severity>;
 /// Give every finding whose rule has an override that severity.
 ///
 /// Run this before scoring, so deductions and grade caps follow the new
-/// severity: SEC001 overridden to `warn` no longer caps the grade at C. Quality
-/// findings carry fixed rubric points rather than a severity weight, so an
-/// override to `info` removes their deduction, and `warn` or `error` leave it
-/// as it is. Pure: no I/O.
+/// severity: SEC001 overridden to `warn` no longer caps the grade at F. Quality
+/// rules are weighted by the rubric rather than by severity, so an override to
+/// `info` takes the rule out of the Quality score, and `warn` or `error` leave
+/// it as it is. Pure: no I/O.
 pub fn apply_overrides(findings: Vec<Finding>, overrides: &SeverityOverrides) -> Vec<Finding> {
     if overrides.is_empty() {
         return findings;

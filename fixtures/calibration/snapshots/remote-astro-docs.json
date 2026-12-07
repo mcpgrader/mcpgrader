@@ -1,0 +1,105 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "http",
+    "url": "https://mcp.docs.astro.build/mcp"
+  },
+  "server": {
+    "name": "Astro Docs server",
+    "version": "1.0.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-06-18",
+  "capabilities": {
+    "logging": {},
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "description": "Search the official Astro framework docs",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "Search query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_astro_docs",
+      "title": "Search Astro Docs"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Search the official Astro framework docs",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "query": {
+            "description": "Search query",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_astro_docs",
+      "title": "Search Astro Docs"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 676,
+    "listMs": {
+      "tools/list": 52
+    }
+  },
+  "stderrTail": "",
+  "errors": [],
+  "raw": {
+    "discover": {
+      "error": {
+        "code": -32601,
+        "message": "Method not found"
+      },
+      "httpStatus": 200
+    },
+    "toolsLists": [
+      {
+        "names": [
+          "search_astro_docs"
+        ],
+        "fields": {}
+      },
+      {
+        "names": [
+          "search_astro_docs"
+        ],
+        "fields": {}
+      },
+      {
+        "names": [
+          "search_astro_docs"
+        ],
+        "fields": {}
+      }
+    ],
+    "errorCodes": [
+      -32601
+    ]
+  }
+}

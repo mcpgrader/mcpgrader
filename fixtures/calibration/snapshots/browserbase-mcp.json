@@ -1,0 +1,216 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@browserbasehq/mcp"
+    ]
+  },
+  "server": {
+    "name": "Browserbase MCP Server",
+    "version": "3.0.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "resources": {
+      "listChanged": true,
+      "subscribe": true
+    },
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "description": "Create or reuse a Browserbase session",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "start"
+    },
+    {
+      "description": "Close the current Browserbase session",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "end"
+    },
+    {
+      "description": "Navigate to a URL",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "navigate"
+    },
+    {
+      "description": "Perform an action on the page",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "act"
+    },
+    {
+      "description": "Observe actionable elements on the page",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "instruction": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction"
+        ],
+        "type": "object"
+      },
+      "name": "observe"
+    },
+    {
+      "description": "Extract data from the page",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "instruction": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "extract"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Create or reuse a Browserbase session",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "start"
+    },
+    {
+      "description": "Close the current Browserbase session",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "end"
+    },
+    {
+      "description": "Navigate to a URL",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "navigate"
+    },
+    {
+      "description": "Perform an action on the page",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "act"
+    },
+    {
+      "description": "Observe actionable elements on the page",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "instruction": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "instruction"
+        ],
+        "type": "object"
+      },
+      "name": "observe"
+    },
+    {
+      "description": "Extract data from the page",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "instruction": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "extract"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 8911,
+    "listMs": {
+      "resources/list": 0,
+      "resources/templates/list": 0,
+      "tools/list": 2
+    }
+  },
+  "stderrTail": "npm warn ERESOLVE overriding peer dependency\nnpm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn deprecated @browserbasehq/mcp@3.0.0: This package is no longer maintained.\n",
+  "errors": []
+}

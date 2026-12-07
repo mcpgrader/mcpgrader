@@ -484,7 +484,7 @@ fn check_with_huge_error_text_stays_short_in_every_format() {
             ],
         );
         let text = stdout(&output);
-        assert!(text.len() < 20_000, "{format}: {}", text.len());
+        assert!(text.len() < 25_000, "{format}: {}", text.len());
         assert!(text.matches("not here").count() < 20, "{format}");
         assert!(
             !anstream::adapter::strip_str(&text)

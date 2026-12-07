@@ -194,7 +194,7 @@ fn a_severity_override_changes_the_grade_and_is_reported() {
         "--format",
         "json",
     ]));
-    assert_eq!(plain["grade"], "C");
+    assert_eq!(plain["grade"], "F");
     assert!(!plain["caps"].as_array().unwrap().is_empty());
     assert!(plain.get("severityOverrides").is_none());
 
@@ -206,7 +206,7 @@ fn a_severity_override_changes_the_grade_and_is_reported() {
     let lowered = json(&check_json(&config, "malicious.json"));
     assert_eq!(lowered["caps"], serde_json::json!([]));
     assert!(lowered["score"].as_u64() > plain["score"].as_u64());
-    assert_ne!(lowered["grade"], "C");
+    assert_ne!(lowered["grade"], "F");
     assert_eq!(
         lowered["severityOverrides"],
         serde_json::json!({ "SEC001": "info", "SEC003": "info" })

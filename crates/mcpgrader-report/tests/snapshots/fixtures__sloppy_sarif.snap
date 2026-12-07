@@ -1,6 +1,5 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
-assertion_line: 74
 expression: value
 ---
 {
@@ -102,11 +101,11 @@ expression: value
             "primaryLocationLineHash": "6aa38aa8438e681e:1"
           },
           "properties": {
-            "deduction": 40,
+            "deduction": 13,
             "jsonPointer": "/tools/1"
           },
           "ruleId": "QUAL001",
-          "ruleIndex": 4
+          "ruleIndex": 5
         },
         {
           "level": "warning",
@@ -136,11 +135,11 @@ expression: value
             "primaryLocationLineHash": "850d9b6e24d90dcb:1"
           },
           "properties": {
-            "deduction": 20,
+            "deduction": 16,
             "jsonPointer": "/tools/0/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -170,11 +169,11 @@ expression: value
             "primaryLocationLineHash": "0f96bd937448799a:1"
           },
           "properties": {
-            "deduction": 20,
+            "deduction": 0,
             "jsonPointer": "/tools/2/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -204,11 +203,11 @@ expression: value
             "primaryLocationLineHash": "7cd1afdb6e28eeab:1"
           },
           "properties": {
-            "deduction": 20,
+            "deduction": 0,
             "jsonPointer": "/tools/4/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -238,11 +237,11 @@ expression: value
             "primaryLocationLineHash": "c43eb09290f589d1:1"
           },
           "properties": {
-            "deduction": 20,
+            "deduction": 0,
             "jsonPointer": "/tools/8/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -272,11 +271,11 @@ expression: value
             "primaryLocationLineHash": "6a0149561dfc5151:1"
           },
           "properties": {
-            "deduction": 15,
+            "deduction": 13,
             "jsonPointer": "/tools/0/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 6
+          "ruleIndex": 7
         },
         {
           "level": "warning",
@@ -306,11 +305,11 @@ expression: value
             "primaryLocationLineHash": "f2273eca5b914598:1"
           },
           "properties": {
-            "deduction": 15,
+            "deduction": 0,
             "jsonPointer": "/tools/2/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 6
+          "ruleIndex": 7
         },
         {
           "level": "warning",
@@ -340,11 +339,11 @@ expression: value
             "primaryLocationLineHash": "5e743d6aa2b55c51:1"
           },
           "properties": {
-            "deduction": 15,
+            "deduction": 0,
             "jsonPointer": "/tools/3/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 6
+          "ruleIndex": 7
         },
         {
           "level": "warning",
@@ -374,11 +373,11 @@ expression: value
             "primaryLocationLineHash": "f4ef696f39b07228:1"
           },
           "properties": {
-            "deduction": 15,
+            "deduction": 0,
             "jsonPointer": "/tools/4/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 6
+          "ruleIndex": 7
         },
         {
           "level": "warning",
@@ -408,11 +407,11 @@ expression: value
             "primaryLocationLineHash": "256ac80254ea56d1:1"
           },
           "properties": {
-            "deduction": 10,
+            "deduction": 4,
             "jsonPointer": "/tools/7/description"
           },
           "ruleId": "QUAL004",
-          "ruleIndex": 7
+          "ruleIndex": 8
         },
         {
           "level": "warning",
@@ -442,11 +441,11 @@ expression: value
             "primaryLocationLineHash": "e78546b32ffde43d:1"
           },
           "properties": {
-            "deduction": 15,
+            "deduction": 10,
             "jsonPointer": "/tools/0/inputSchema/properties"
           },
           "ruleId": "QUAL005",
-          "ruleIndex": 8
+          "ruleIndex": 9
         },
         {
           "level": "warning",
@@ -476,11 +475,11 @@ expression: value
             "primaryLocationLineHash": "68e3c43a63ad710c:1"
           },
           "properties": {
-            "deduction": 5,
+            "deduction": 0,
             "jsonPointer": "/tools/1/inputSchema/properties"
           },
           "ruleId": "QUAL005",
-          "ruleIndex": 8
+          "ruleIndex": 9
         },
         {
           "level": "warning",
@@ -510,11 +509,11 @@ expression: value
             "primaryLocationLineHash": "135ddfe8e9191fe2:1"
           },
           "properties": {
-            "deduction": 10,
+            "deduction": 7,
             "jsonPointer": "/tools/0/inputSchema/properties"
           },
           "ruleId": "QUAL006",
-          "ruleIndex": 9
+          "ruleIndex": 10
         },
         {
           "level": "warning",
@@ -544,11 +543,11 @@ expression: value
             "primaryLocationLineHash": "ec7e1d51ed9adffe:1"
           },
           "properties": {
-            "deduction": 5,
+            "deduction": 0,
             "jsonPointer": "/tools/3/inputSchema/properties"
           },
           "ruleId": "QUAL006",
-          "ruleIndex": 9
+          "ruleIndex": 10
         },
         {
           "level": "note",
@@ -578,11 +577,11 @@ expression: value
             "primaryLocationLineHash": "4790ebf562a0783d:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 2,
             "jsonPointer": "/tools/3/inputSchema/properties/mode"
           },
           "ruleId": "QUAL007",
-          "ruleIndex": 10
+          "ruleIndex": 11
         },
         {
           "level": "warning",
@@ -612,11 +611,11 @@ expression: value
             "primaryLocationLineHash": "5c1d8ab90e3d683b:1"
           },
           "properties": {
-            "deduction": 10,
+            "deduction": 3,
             "jsonPointer": "/tools/5/inputSchema/required"
           },
           "ruleId": "QUAL008",
-          "ruleIndex": 11
+          "ruleIndex": 12
         },
         {
           "level": "note",
@@ -646,11 +645,11 @@ expression: value
             "primaryLocationLineHash": "2681d78d97089f1c:1"
           },
           "properties": {
-            "deduction": 2,
+            "deduction": 1,
             "jsonPointer": "/tools/4/inputSchema"
           },
           "ruleId": "QUAL009",
-          "ruleIndex": 12
+          "ruleIndex": 13
         },
         {
           "level": "note",
@@ -680,11 +679,11 @@ expression: value
             "primaryLocationLineHash": "163ed2aaa4be74b3:1"
           },
           "properties": {
-            "deduction": 2,
+            "deduction": 0,
             "jsonPointer": "/tools/8/inputSchema"
           },
           "ruleId": "QUAL009",
-          "ruleIndex": 12
+          "ruleIndex": 13
         },
         {
           "level": "note",
@@ -714,11 +713,11 @@ expression: value
             "primaryLocationLineHash": "3776dd43f9465698:1"
           },
           "properties": {
-            "deduction": 5,
+            "deduction": 2,
             "jsonPointer": "/tools"
           },
           "ruleId": "QUAL010",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -748,11 +747,11 @@ expression: value
             "primaryLocationLineHash": "096b52f1510995fb:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 15,
             "jsonPointer": "/tools/0"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -782,11 +781,11 @@ expression: value
             "primaryLocationLineHash": "d1557cac108aece2:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/1"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -816,11 +815,11 @@ expression: value
             "primaryLocationLineHash": "72aec22938b08f32:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/2"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -850,11 +849,11 @@ expression: value
             "primaryLocationLineHash": "a20309d504470c70:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/3"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -884,11 +883,11 @@ expression: value
             "primaryLocationLineHash": "3685661a3b0ffaad:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/4"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -918,11 +917,11 @@ expression: value
             "primaryLocationLineHash": "218c57aee5f2d6c8:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/5"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -952,11 +951,11 @@ expression: value
             "primaryLocationLineHash": "257ccb7a10758042:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/6"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -986,11 +985,11 @@ expression: value
             "primaryLocationLineHash": "3159805b196a6c97:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/7"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -1020,11 +1019,11 @@ expression: value
             "primaryLocationLineHash": "48ca4e9cb059f990:1"
           },
           "properties": {
-            "deduction": 3,
+            "deduction": 0,
             "jsonPointer": "/tools/8"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "warning",
@@ -1054,11 +1053,11 @@ expression: value
             "primaryLocationLineHash": "4168e6cdc7e4b6e0:1"
           },
           "properties": {
-            "deduction": 10,
+            "deduction": 7,
             "jsonPointer": "/tools/5/description"
           },
           "ruleId": "QUAL012",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "warning",
@@ -1088,11 +1087,11 @@ expression: value
             "primaryLocationLineHash": "2d84a5fe4467e0b9:1"
           },
           "properties": {
-            "deduction": 10,
+            "deduction": 0,
             "jsonPointer": "/tools/6/description"
           },
           "ruleId": "QUAL012",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1128,12 +1127,11 @@ expression: value
               "search_item",
               "lookup_records"
             ],
-            "deduction": 3,
-            "jsonPointer": "/tools",
-            "pointsLost": 12
+            "deduction": 5,
+            "jsonPointer": "/tools"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 16
+          "ruleIndex": 17
         },
         {
           "level": "note",
@@ -1163,11 +1161,11 @@ expression: value
             "primaryLocationLineHash": "fbb47a03b5eccf92:1"
           },
           "properties": {
-            "deduction": 6,
+            "deduction": 2,
             "jsonPointer": "/prompts/0/arguments"
           },
           "ruleId": "QUAL014",
-          "ruleIndex": 17
+          "ruleIndex": 18
         },
         {
           "level": "note",
@@ -1197,11 +1195,11 @@ expression: value
             "primaryLocationLineHash": "c1fc83775405bbf6:1"
           },
           "properties": {
-            "deduction": 4,
+            "deduction": 0,
             "jsonPointer": "/prompts/1/arguments"
           },
           "ruleId": "QUAL014",
-          "ruleIndex": 17
+          "ruleIndex": 18
         },
         {
           "level": "note",
@@ -1232,7 +1230,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG001",
-          "ruleIndex": 35
+          "ruleIndex": 37
         },
         {
           "level": "note",
@@ -1263,7 +1261,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG002",
-          "ruleIndex": 36
+          "ruleIndex": 38
         }
       ],
       "tool": {
@@ -1309,6 +1307,15 @@ expression: value
               "id": "SPEC005",
               "shortDescription": {
                 "text": "Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SPEC006",
+              "shortDescription": {
+                "text": "A prompts or resources list failed although the capability is advertised (a failed tools/list fails the grade instead)"
               }
             },
             {
@@ -1453,6 +1460,16 @@ expression: value
             },
             {
               "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL015",
+              "shortDescription": {
+                "text": "Thin REST-proxy tool: an HTTP verb name with a `path` param and free-form or few params"
+              }
+            },
+            {
+              "defaultConfiguration": {
                 "level": "error"
               },
               "id": "SEC001",
@@ -1579,11 +1596,11 @@ expression: value
             },
             {
               "defaultConfiguration": {
-                "level": "warning"
+                "level": "note"
               },
               "id": "PERF004",
               "shortDescription": {
-                "text": "tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in o200k_base"
+                "text": "tools/list costs over 1,500 tokens (info), 5,000 (warn) or 20,000 (error) in o200k_base"
               }
             },
             {

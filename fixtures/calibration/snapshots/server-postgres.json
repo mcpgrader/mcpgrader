@@ -1,0 +1,67 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@modelcontextprotocol/server-postgres",
+      "postgresql://localhost:5999/example"
+    ]
+  },
+  "server": {
+    "name": "example-servers/postgres",
+    "version": "0.1.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "resources": {},
+    "tools": {}
+  },
+  "tools": [
+    {
+      "description": "Run a read-only SQL query",
+      "inputSchema": {
+        "properties": {
+          "sql": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "query"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Run a read-only SQL query",
+      "inputSchema": {
+        "properties": {
+          "sql": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "query"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 1728,
+    "listMs": {
+      "resources/list": 7,
+      "resources/templates/list": 0,
+      "tools/list": 0
+    }
+  },
+  "stderrTail": "npm warn deprecated @modelcontextprotocol/server-postgres@0.6.2: Archived and unmaintained; no security guarantees. See https://github.com/modelcontextprotocol/servers-archived\n",
+  "errors": [
+    "resources/list failed: Mcp error: -32603:",
+    "resources/templates/list failed: Mcp error: -32601: Method not found"
+  ]
+}

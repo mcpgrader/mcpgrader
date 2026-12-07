@@ -266,6 +266,7 @@ fn write_finding(out: &mut String, finding: &Finding, dim: Style) {
         .unwrap_or_default();
     let cost = finding
         .points_lost()
+        .filter(|points| *points > 0)
         .map(|points| paint(dim, format!("  (-{points})")))
         .unwrap_or_default();
     let _ = writeln!(
@@ -275,6 +276,10 @@ fn write_finding(out: &mut String, finding: &Finding, dim: Style) {
         clean(&finding.id),
         clean(&finding.message),
     );
+    write_fix(out, finding, dim);
+}
+
+fn write_fix(out: &mut String, finding: &Finding, dim: Style) {
     if let Some(fix) = &finding.fix {
         let _ = writeln!(
             out,
@@ -282,6 +287,36 @@ fn write_finding(out: &mut String, finding: &Finding, dim: Style) {
             paint(dim, format!("{BODY_INDENT}fix: {}", clean(fix)))
         );
     }
+}
+
+/// The points a rule's findings cost in total: the rule's whole penalty sits on its first finding.
+fn rule_cost(group: &[&Finding]) -> u32 {
+    group
+        .iter()
+        .filter_map(|finding| finding.points_lost())
+        .sum()
+}
+
+/// One line for a rule in "Top findings": the finding itself for a rule with one
+/// finding, otherwise what the rule looks for and its total across all its tools.
+fn write_rule_line(out: &mut String, group: &[&Finding], dim: Style) {
+    if group.len() == 1 {
+        write_finding(out, group[0], dim);
+        return;
+    }
+    let first = group[0];
+    let cost = match rule_cost(group) {
+        0 => String::new(),
+        points => paint(dim, format!("  (-{points} across {})", count_noun(group))),
+    };
+    let _ = writeln!(
+        out,
+        "  {}  {}  {}{cost}",
+        severity_tag(first, dim),
+        clean(&first.id),
+        rule_text(group),
+    );
+    write_fix(out, first, dim);
 }
 
 /// The findings of each severity, in report order (errors first, then by
@@ -376,10 +411,7 @@ fn write_grouped_findings(out: &mut String, findings: &[&Finding], dim: Style, g
             continue;
         }
         let first = group[0];
-        let cost: u32 = group
-            .iter()
-            .filter_map(|finding| finding.points_lost())
-            .sum();
+        let cost = rule_cost(&group);
         let cost = if cost > 0 {
             format!(" (-{cost})")
         } else {
@@ -450,18 +482,18 @@ fn write_compact_findings(
     if findings.is_empty() {
         return;
     }
-    let mut top: Vec<&Finding> = findings.to_vec();
-    // Errors first, then the biggest deductions; the sort is stable, so ties keep report order.
-    top.sort_by_key(|finding| {
+    let mut top = group_by_rule(findings);
+    // Errors first, then the rules with the biggest total; the sort is stable, so ties keep report order.
+    top.sort_by_key(|group| {
         (
-            severity_rank(finding.severity),
-            std::cmp::Reverse(finding.points_lost().unwrap_or(0)),
+            severity_rank(group[0].severity),
+            std::cmp::Reverse(rule_cost(group)),
         )
     });
     let _ = writeln!(out);
     let _ = writeln!(out, "  {}", paint(bold, "Top findings"));
-    for finding in top.into_iter().take(TOP_FINDINGS) {
-        write_finding(out, finding, dim);
+    for group in top.iter().take(TOP_FINDINGS) {
+        write_rule_line(out, group, dim);
     }
 
     let mut groups = group_by_rule(findings);
@@ -492,6 +524,29 @@ fn write_compact_findings(
             paint(dim, rule_text(&group))
         );
     }
+}
+
+/// The cap lines, the one that set the grade first and the others as `also capped at B: ...`.
+/// When the score alone set the grade no cap is binding and every line is left as it is.
+fn cap_lines(caps: &[String], grade: Grade) -> Vec<String> {
+    let binding = caps
+        .iter()
+        .position(|cap| cap.starts_with(&format!("capped at {grade}")))
+        .or_else(|| caps.iter().position(|cap| cap.starts_with("floored")));
+    let Some(binding) = binding else {
+        return caps.to_vec();
+    };
+    let mut lines = vec![caps[binding].clone()];
+    for (index, cap) in caps.iter().enumerate() {
+        if index == binding {
+            continue;
+        }
+        lines.push(match cap.strip_prefix("capped at ") {
+            Some(rest) => format!("also capped at {rest}"),
+            None => cap.clone(),
+        });
+    }
+    lines
 }
 
 fn severity_rank(severity: Severity) -> u8 {
@@ -623,6 +678,15 @@ pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
         let _ = writeln!(out, "{}", score_line(label, score, &detail, dim, glyphs));
     }
 
+    if !report.why_not_a.is_empty() {
+        let _ = writeln!(out);
+        let _ = writeln!(out, "  {}", paint(bold, "Why not A"));
+        for reason in &report.why_not_a {
+            let _ = writeln!(out, "  - {}", clean(reason));
+        }
+        let _ = writeln!(out);
+    }
+
     if let Some(summary) = report.override_summary() {
         let file = report.config_file.as_deref().unwrap_or("the config");
         let _ = writeln!(
@@ -657,6 +721,14 @@ pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
             )
         )
     );
+    let _ = writeln!(
+        out,
+        "  {}",
+        paint(
+            dim,
+            "Migration readiness is tracked separately and does not affect the grade."
+        )
+    );
 
     if fold_migration && let Some(line) = not_yet_migrated(&report.findings) {
         let _ = writeln!(out, "  {}", paint(dim, line));
@@ -664,8 +736,9 @@ pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
 
     if !report.caps.is_empty() {
         let _ = writeln!(out);
-        for cap in &report.caps {
-            let _ = writeln!(out, "  {}", paint(fg(AnsiColor::Red), clean(cap)));
+        let _ = writeln!(out, "  {}", paint(bold, "Caps"));
+        for cap in cap_lines(&report.caps, report.grade) {
+            let _ = writeln!(out, "  {}", paint(fg(AnsiColor::Red), clean(&cap)));
         }
     }
 
@@ -824,12 +897,12 @@ mod tests {
             "../../../fixtures/snapshots/sloppy.json"
         ))));
         assert!(text.starts_with("mcpgrader "), "{text}");
-        assert!(text.contains("rubric v1.1 · stdio · era: legacy (2025-11-25)"));
+        assert!(text.contains("rubric v2 · stdio · era: legacy (2025-11-25)"));
         assert!(text.contains("Quality "));
         assert!(text.contains("Spec "));
         assert!(text.contains("Security "));
         assert!(text.contains("Performance "));
-        assert!(text.contains("Grade  B  (83)"), "{text}");
+        assert!(text.contains("Grade  D  (68)"), "{text}");
         assert!(text.contains("ERROR  QUAL001"));
         assert!(text.contains("fix: "));
         assert!(text.contains("Tool quality (worst first)"));
@@ -949,9 +1022,9 @@ mod tests {
         let text = plain(&terminal(&report(include_str!(
             "../../../fixtures/snapshots/malicious.json"
         ))));
-        assert!(text.contains("Grade  C  (75)"), "{text}");
+        assert!(text.contains("Grade  F  (70)"), "{text}");
         assert!(
-            text.contains("capped at C: SEC001 (suspicious hidden instructions)"),
+            text.contains("capped at F: SEC001 (suspicious hidden instructions)"),
             "{text}"
         );
         assert!(
@@ -960,7 +1033,7 @@ mod tests {
         );
         // Caps come after the bars and before the findings.
         let bars = text.find("Performance").unwrap();
-        let cap = text.find("capped at C").unwrap();
+        let cap = text.find("capped at F").unwrap();
         let finding = text.find("ERROR  SEC001").unwrap();
         assert!(bars < cap && cap < finding);
     }
@@ -1119,10 +1192,44 @@ mod tests {
             .collect();
         assert_eq!(top.len(), TOP_FINDINGS, "{top:?}");
         assert!(top[0].contains("ERROR  QUAL001"), "{top:?}");
-        assert!(
-            top[1..].iter().all(|line| line.contains("(-20)")),
-            "{top:?}"
+        // Then the warnings with the biggest rule penalties first.
+        let costs: Vec<u32> = top[1..]
+            .iter()
+            .map(|line| {
+                let at = line.rfind("(-").unwrap();
+                let digits: String = line[at + 2..]
+                    .chars()
+                    .take_while(char::is_ascii_digit)
+                    .collect();
+                digits.parse().unwrap()
+            })
+            .collect();
+        assert!(costs.windows(2).all(|pair| pair[0] >= pair[1]), "{top:?}");
+        // One line per rule.
+        let ids: std::collections::BTreeSet<&str> = top
+            .iter()
+            .filter_map(|line| line.split_whitespace().nth(1))
+            .collect();
+        assert_eq!(ids.len(), top.len(), "{top:?}");
+        // A rule total spread over several tools says so.
+        assert!(top.iter().any(|line| line.contains(" across ")), "{top:?}");
+    }
+
+    #[test]
+    fn caps_come_under_a_label_with_the_binding_one_first() {
+        let caps = vec![
+            "capped at B: 1 error (SPEC002)".to_string(),
+            "capped at C: 21,000-token tool list (over 20,000)".to_string(),
+        ];
+        assert_eq!(
+            cap_lines(&caps, Grade::C),
+            [
+                "capped at C: 21,000-token tool list (over 20,000)",
+                "also capped at B: 1 error (SPEC002)"
+            ]
         );
+        let floored = vec!["floored at D: F would rest on heuristic findings".to_string()];
+        assert_eq!(cap_lines(&floored, Grade::D), floored);
     }
 
     #[test]

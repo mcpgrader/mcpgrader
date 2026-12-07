@@ -2,23 +2,32 @@
 source: crates/mcpgrader/src/render.rs
 expression: "stable(&super::terminal(&report, true, true))"
 ---
-mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
 
-  big-server 1.0.0                                    Grade  A  (91)
+  big-server 1.0.0                                    Grade  D  (63)
 
   Spec          100  ████████████████████  no findings
-  Quality        73  ███████████████░░░░░  316 findings across 98 tools
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  316 findings across 98 tools
   Security      100  ████████████████████  no findings
-  Performance    93  ███████████████████░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
-  Migration readiness for 2026-07-28: 0/2
+  Performance    72  ██████████████░░░░░░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
 
-  ERROR  QUAL001 × 20 tools (-800): tool-00, tool-05, tool-10, tool-15, tool-20, tool-25,
+  Why not A
+  - Quality 0: QUAL005 on 98 of 98 tools (-32), QUAL001 on 20 of 98 tools (-26)
+  - Tokens: tools/list is 6,073 tokens (-28)
+
+  Migration readiness for 2026-07-28: 0/2
+  Migration readiness is tracked separately and does not affect the grade.
+
+  Caps
+  capped at C: 20 errors (QUAL001 on tool-00, tool-05, tool-10 +17 more)
+
+  ERROR  QUAL001 × 20 tools (-26): tool-00, tool-05, tool-10, tool-15, tool-20, tool-25,
                   tool-30, tool-35, tool-40, tool-45, tool-50, tool-55, tool-60, tool-65, tool-70,
                   tool-75, tool-80, tool-85, tool-90, tool-95
                   Tool has no description
                   fix: Add a `description` saying what the tool does and when to use it
 
-  WARN   QUAL005 × 98 tools (-490): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
+  WARN   QUAL005 × 98 tools (-32): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
                   tool-06, tool-07, tool-08, tool-09, tool-10, tool-11, tool-12, tool-13, tool-14,
                   tool-15, tool-16, tool-17, tool-18, tool-19, tool-20, tool-21, tool-22, tool-23,
                   tool-24, tool-25, tool-26, tool-27, tool-28, tool-29, tool-30, tool-31, tool-32,
@@ -35,7 +44,7 @@ mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
   WARN   PERF004  tool list costs 6073 tokens (o200k_base); top: tool-01 (66), tool-02 (66), tool-03 (66), tool-04 (66), tool-06 (66)
                   fix: Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.
 
-  INFO   QUAL007 × 98 tools (-294): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
+  INFO   QUAL007 × 98 tools (-6): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
                   tool-06, tool-07, tool-08, tool-09, tool-10, tool-11, tool-12, tool-13, tool-14,
                   tool-15, tool-16, tool-17, tool-18, tool-19, tool-20, tool-21, tool-22, tool-23,
                   tool-24, tool-25, tool-26, tool-27, tool-28, tool-29, tool-30, tool-31, tool-32,
@@ -49,9 +58,9 @@ mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
                   tool-96, tool-97
                   Param `mode` lists its options in text
                   fix: Declare the allowed values with "enum" in the property schema
-  INFO   QUAL010  Naming: near-duplicate names (tool-00 / tool-01; tool-00 / tool-02; tool-00 / tool-03)  (-5)
+  INFO   QUAL010  Naming: near-duplicate names (tool-00 / tool-01; tool-00 / tool-02; tool-00 / tool-03)  (-4)
                   fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different
-  INFO   QUAL011 × 98 tools (-294): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
+  INFO   QUAL011 × 98 tools (-23): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
                   tool-06, tool-07, tool-08, tool-09, tool-10, tool-11, tool-12, tool-13, tool-14,
                   tool-15, tool-16, tool-17, tool-18, tool-19, tool-20, tool-21, tool-22, tool-23,
                   tool-24, tool-25, tool-26, tool-27, tool-28, tool-29, tool-30, tool-31, tool-32,
@@ -65,7 +74,7 @@ mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
                   tool-96, tool-97
                   Tool is missing title
                   fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
-  INFO   QUAL013  78 tools do not say what they return: tool-01, tool-02, tool-03, tool-04, tool-06, tool-07, tool-08, tool-09, tool-11, tool-12, +68 more  (-234)
+  INFO   QUAL013  78 tools do not say what they return: tool-01, tool-02, tool-03, tool-04, tool-06, tool-07, tool-08, tool-09, tool-11, tool-12, +68 more  (-9)
                   fix: Say what the tool returns, e.g. the fields or the shape of the result
   INFO   PERF005  tool list is 25033 bytes: descriptions 4360 bytes (17%), schemas 12642 bytes (50%)
   INFO   MIG001  No working `server/discover` (method not found or not answered)
@@ -74,103 +83,103 @@ mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
                   fix: Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`
 
   Tool quality (worst first)
-   49  █████░░░░░  tool-00
-   49  █████░░░░░  tool-05
-   49  █████░░░░░  tool-10
-   49  █████░░░░░  tool-15
-   49  █████░░░░░  tool-20
-   49  █████░░░░░  tool-25
-   49  █████░░░░░  tool-30
-   49  █████░░░░░  tool-35
-   49  █████░░░░░  tool-40
-   49  █████░░░░░  tool-45
-   49  █████░░░░░  tool-50
-   49  █████░░░░░  tool-55
-   49  █████░░░░░  tool-60
-   49  █████░░░░░  tool-65
-   49  █████░░░░░  tool-70
-   49  █████░░░░░  tool-75
-   49  █████░░░░░  tool-80
-   49  █████░░░░░  tool-85
-   49  █████░░░░░  tool-90
-   49  █████░░░░░  tool-95
-   86  █████████░  tool-01
-   86  █████████░  tool-02
-   86  █████████░  tool-03
-   86  █████████░  tool-04
-   86  █████████░  tool-06
-   86  █████████░  tool-07
-   86  █████████░  tool-08
-   86  █████████░  tool-09
-   86  █████████░  tool-11
-   86  █████████░  tool-12
-   86  █████████░  tool-13
-   86  █████████░  tool-14
-   86  █████████░  tool-16
-   86  █████████░  tool-17
-   86  █████████░  tool-18
-   86  █████████░  tool-19
-   86  █████████░  tool-21
-   86  █████████░  tool-22
-   86  █████████░  tool-23
-   86  █████████░  tool-24
-   86  █████████░  tool-26
-   86  █████████░  tool-27
-   86  █████████░  tool-28
-   86  █████████░  tool-29
-   86  █████████░  tool-31
-   86  █████████░  tool-32
-   86  █████████░  tool-33
-   86  █████████░  tool-34
-   86  █████████░  tool-36
-   86  █████████░  tool-37
-   86  █████████░  tool-38
-   86  █████████░  tool-39
-   86  █████████░  tool-41
-   86  █████████░  tool-42
-   86  █████████░  tool-43
-   86  █████████░  tool-44
-   86  █████████░  tool-46
-   86  █████████░  tool-47
-   86  █████████░  tool-48
-   86  █████████░  tool-49
-   86  █████████░  tool-51
-   86  █████████░  tool-52
-   86  █████████░  tool-53
-   86  █████████░  tool-54
-   86  █████████░  tool-56
-   86  █████████░  tool-57
-   86  █████████░  tool-58
-   86  █████████░  tool-59
-   86  █████████░  tool-61
-   86  █████████░  tool-62
-   86  █████████░  tool-63
-   86  █████████░  tool-64
-   86  █████████░  tool-66
-   86  █████████░  tool-67
-   86  █████████░  tool-68
-   86  █████████░  tool-69
-   86  █████████░  tool-71
-   86  █████████░  tool-72
-   86  █████████░  tool-73
-   86  █████████░  tool-74
-   86  █████████░  tool-76
-   86  █████████░  tool-77
-   86  █████████░  tool-78
-   86  █████████░  tool-79
-   86  █████████░  tool-81
-   86  █████████░  tool-82
-   86  █████████░  tool-83
-   86  █████████░  tool-84
-   86  █████████░  tool-86
-   86  █████████░  tool-87
-   86  █████████░  tool-88
-   86  █████████░  tool-89
-   86  █████████░  tool-91
-   86  █████████░  tool-92
-   86  █████████░  tool-93
-   86  █████████░  tool-94
-   86  █████████░  tool-96
-   86  █████████░  tool-97
+    7  █░░░░░░░░░  tool-00
+    7  █░░░░░░░░░  tool-05
+    7  █░░░░░░░░░  tool-10
+    7  █░░░░░░░░░  tool-15
+    7  █░░░░░░░░░  tool-20
+    7  █░░░░░░░░░  tool-25
+    7  █░░░░░░░░░  tool-30
+    7  █░░░░░░░░░  tool-35
+    7  █░░░░░░░░░  tool-40
+    7  █░░░░░░░░░  tool-45
+    7  █░░░░░░░░░  tool-50
+    7  █░░░░░░░░░  tool-55
+    7  █░░░░░░░░░  tool-60
+    7  █░░░░░░░░░  tool-65
+    7  █░░░░░░░░░  tool-70
+    7  █░░░░░░░░░  tool-75
+    7  █░░░░░░░░░  tool-80
+    7  █░░░░░░░░░  tool-85
+    7  █░░░░░░░░░  tool-90
+    7  █░░░░░░░░░  tool-95
+   44  ████░░░░░░  tool-01
+   44  ████░░░░░░  tool-02
+   44  ████░░░░░░  tool-03
+   44  ████░░░░░░  tool-04
+   44  ████░░░░░░  tool-06
+   44  ████░░░░░░  tool-07
+   44  ████░░░░░░  tool-08
+   44  ████░░░░░░  tool-09
+   44  ████░░░░░░  tool-11
+   44  ████░░░░░░  tool-12
+   44  ████░░░░░░  tool-13
+   44  ████░░░░░░  tool-14
+   44  ████░░░░░░  tool-16
+   44  ████░░░░░░  tool-17
+   44  ████░░░░░░  tool-18
+   44  ████░░░░░░  tool-19
+   44  ████░░░░░░  tool-21
+   44  ████░░░░░░  tool-22
+   44  ████░░░░░░  tool-23
+   44  ████░░░░░░  tool-24
+   44  ████░░░░░░  tool-26
+   44  ████░░░░░░  tool-27
+   44  ████░░░░░░  tool-28
+   44  ████░░░░░░  tool-29
+   44  ████░░░░░░  tool-31
+   44  ████░░░░░░  tool-32
+   44  ████░░░░░░  tool-33
+   44  ████░░░░░░  tool-34
+   44  ████░░░░░░  tool-36
+   44  ████░░░░░░  tool-37
+   44  ████░░░░░░  tool-38
+   44  ████░░░░░░  tool-39
+   44  ████░░░░░░  tool-41
+   44  ████░░░░░░  tool-42
+   44  ████░░░░░░  tool-43
+   44  ████░░░░░░  tool-44
+   44  ████░░░░░░  tool-46
+   44  ████░░░░░░  tool-47
+   44  ████░░░░░░  tool-48
+   44  ████░░░░░░  tool-49
+   44  ████░░░░░░  tool-51
+   44  ████░░░░░░  tool-52
+   44  ████░░░░░░  tool-53
+   44  ████░░░░░░  tool-54
+   44  ████░░░░░░  tool-56
+   44  ████░░░░░░  tool-57
+   44  ████░░░░░░  tool-58
+   44  ████░░░░░░  tool-59
+   44  ████░░░░░░  tool-61
+   44  ████░░░░░░  tool-62
+   44  ████░░░░░░  tool-63
+   44  ████░░░░░░  tool-64
+   44  ████░░░░░░  tool-66
+   44  ████░░░░░░  tool-67
+   44  ████░░░░░░  tool-68
+   44  ████░░░░░░  tool-69
+   44  ████░░░░░░  tool-71
+   44  ████░░░░░░  tool-72
+   44  ████░░░░░░  tool-73
+   44  ████░░░░░░  tool-74
+   44  ████░░░░░░  tool-76
+   44  ████░░░░░░  tool-77
+   44  ████░░░░░░  tool-78
+   44  ████░░░░░░  tool-79
+   44  ████░░░░░░  tool-81
+   44  ████░░░░░░  tool-82
+   44  ████░░░░░░  tool-83
+   44  ████░░░░░░  tool-84
+   44  ████░░░░░░  tool-86
+   44  ████░░░░░░  tool-87
+   44  ████░░░░░░  tool-88
+   44  ████░░░░░░  tool-89
+   44  ████░░░░░░  tool-91
+   44  ████░░░░░░  tool-92
+   44  ████░░░░░░  tool-93
+   44  ████░░░░░░  tool-94
+   44  ████░░░░░░  tool-96
+   44  ████░░░░░░  tool-97
 
   98 tools · 320 findings

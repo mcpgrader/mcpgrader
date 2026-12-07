@@ -3,14 +3,15 @@ source: crates/mcpgrader-report/tests/fixtures.rs
 expression: "redact_version(report_struct(\"malicious.json\").to_junit())"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="mcpgrader" tests="48" failures="6">
-  <testsuite name="spec" tests="4" failures="0">
+<testsuites name="mcpgrader" tests="50" failures="6">
+  <testsuite name="spec" tests="5" failures="0">
     <testcase classname="mcpgrader.spec" name="SPEC002"/>
     <testcase classname="mcpgrader.spec" name="SPEC003"/>
     <testcase classname="mcpgrader.spec" name="SPEC004"/>
     <testcase classname="mcpgrader.spec" name="SPEC005"/>
+    <testcase classname="mcpgrader.spec" name="SPEC006"/>
   </testsuite>
-  <testsuite name="quality" tests="14" failures="0">
+  <testsuite name="quality" tests="15" failures="0">
     <testcase classname="mcpgrader.quality" name="QUAL001"/>
     <testcase classname="mcpgrader.quality" name="QUAL002"/>
     <testcase classname="mcpgrader.quality" name="QUAL003"/>
@@ -25,6 +26,7 @@ expression: "redact_version(report_struct(\"malicious.json\").to_junit())"
     <testcase classname="mcpgrader.quality" name="QUAL012"/>
     <testcase classname="mcpgrader.quality" name="QUAL013"/>
     <testcase classname="mcpgrader.quality" name="QUAL014"/>
+    <testcase classname="mcpgrader.quality" name="QUAL015"/>
   </testsuite>
   <testsuite name="security" tests="12" failures="6">
     <testcase classname="mcpgrader.security" name="SEC001 add">

@@ -31,7 +31,7 @@ pub use metrics::{ByteSplit, TokenCounts, ToolsListMetrics, byte_split, tools_li
 pub use migration::{MIGRATION_RULES_VERSION, MIGRATION_TARGET, Readiness, readiness};
 pub use overrides::{SeverityOverrides, apply_overrides};
 pub use performance::PERF_RULES_VERSION;
-pub use scoring::{QualityScores, ToolScore, score_quality};
+pub use scoring::{QualityScores, ToolScore, allocate_quality_deductions, score_quality};
 
 use mcpgrader_core::{Category, Finding, Severity, Snapshot};
 
@@ -115,6 +115,7 @@ static RULES: &[&Rule] = &[
     &spec::SPEC003,
     &spec::SPEC004,
     &spec::SPEC005,
+    &spec::SPEC006,
     &quality::description::QUAL001,
     &quality::description::QUAL002,
     &quality::description::QUAL003,
@@ -129,6 +130,7 @@ static RULES: &[&Rule] = &[
     &quality::server::QUAL012,
     &quality::description::QUAL013,
     &quality::server::QUAL014,
+    &quality::params::QUAL015,
     &security::SEC001,
     &security::SEC002,
     &security::SEC003,
@@ -215,11 +217,11 @@ mod tests {
     #[test]
     fn registry_ids_are_unique_and_known() {
         let checks = registry();
-        assert_eq!(checks.len(), 47);
+        assert_eq!(checks.len(), 49);
         let mut ids: Vec<_> = checks.iter().map(|check| check.id()).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 47);
+        assert_eq!(ids.len(), 49);
         assert!(is_known_rule("qual001"));
         assert!(!is_known_rule("NOPE"));
     }

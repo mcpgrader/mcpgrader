@@ -69,9 +69,6 @@ fn result(finding: &Finding, rule_index: Option<usize>, file: &str, repeat: bool
     }
     if !finding.affected_tool_names.is_empty() {
         properties.insert("affectedTools".into(), json!(finding.affected_tool_names));
-        if let Some(points) = finding.points_lost() {
-            properties.insert("pointsLost".into(), json!(points));
-        }
     }
     if let Some(default) = finding.default_severity {
         properties.insert("defaultLevel".into(), json!(level(default)));
@@ -255,7 +252,7 @@ mod tests {
     }
 
     #[test]
-    fn a_grouped_finding_carries_its_tools_and_points_and_a_stable_fingerprint() {
+    fn a_grouped_finding_carries_its_tools_and_a_stable_fingerprint() {
         let grouped = |message: &str, names: &[&str]| {
             let mut finding = Finding::new("QUAL013", Severity::Warn, Category::Quality, message)
                 .with_pointer("/tools")
@@ -276,8 +273,7 @@ mod tests {
         );
         let results = value["runs"][0]["results"].as_array().unwrap();
         assert_eq!(results[0]["properties"]["affectedTools"], json!(["a", "b"]));
-        assert_eq!(results[0]["properties"]["pointsLost"], 6);
-        assert_eq!(results[1]["properties"]["pointsLost"], 9);
+        assert_eq!(results[0]["properties"]["deduction"], 3);
         // Same rule and pointer: the first keeps the fingerprint that ignores the message.
         let first = &results[0]["partialFingerprints"]["mcpgraderFinding/v1"];
         let plain = fingerprint(&grouped("anything", &["a"]), false);

@@ -676,6 +676,26 @@
       "annotations": {
         "readOnlyHint": false
       }
+    },
+    {
+      "name": "get_transcript",
+      "title": "get_transcript",
+      "description": "Returns the transcript of the video at the given URL.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Video URL."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
     }
   ],
   "prompts": [],

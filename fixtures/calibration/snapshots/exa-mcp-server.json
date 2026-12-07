@@ -1,0 +1,630 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "exa-mcp-server"
+    ]
+  },
+  "server": {
+    "name": "exa-search-server",
+    "version": "3.5.1",
+    "title": "Exa"
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "prompts": {
+      "listChanged": true
+    },
+    "resources": {
+      "listChanged": true
+    },
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Search the web for any topic and get clean, ready-to-use content.\n\n      Best for: Finding current information, news, facts, people, companies, or answering questions about any topic.\n      Returns: Clean text content from top search results.\n\n      Query tips:\n      describe the ideal page, not keywords. \"blog post comparing React and Vue performance\" not \"React vs Vue\".\n      Use category:people / category:company to search through Linkedin profiles / companies respectively.\n      If highlights are insufficient, follow up with web_fetch_exa on the best URLs.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "numResults": {
+            "description": "Number of search results to return (default: 10).",
+            "type": "number"
+          },
+          "query": {
+            "description": "Natural language search query. Should be a semantically rich description of the ideal page, not just keywords. Optionally include category:<type> (company, people) to focus results — e.g. 'category:people John Doe software engineer'.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "web_search_exa",
+      "title": "Web Search"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Read a webpage's full content as clean markdown. Use after web_search_exa when highlights are insufficient or to read any URL.\n\nBest for: Extracting full content from known URLs. Batch multiple URLs in one call.\nReturns: Clean text content and metadata from the page(s).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxCharacters": {
+            "description": "Maximum characters to extract per page (default: 3000)",
+            "minimum": 1,
+            "type": "number"
+          },
+          "urls": {
+            "description": "URLs to read. Batch multiple URLs in one call.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "urls"
+        ],
+        "type": "object"
+      },
+      "name": "web_fetch_exa",
+      "title": "Fetch Web Pages"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Start or resume an Exa Agent run for multi-step research, list-building, or enrichment. Use it instead of running many searches yourself when a task needs multiple searches, cross-source verification, or a structured table of results. Long-running: returns a run ID; resume with runId when the tool reports the run is still running. Not for a single question or lookup or reading a known URL. An interrupted tool call is not an explicit cancellation request.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "additionalProperties": false,
+            "description": "Per-run spend and duration limits for the metered auto and ultra efforts. Set it when the user names a cost or time limit.",
+            "properties": {
+              "maxCostDollars": {
+                "description": "Maximum spend for the run in US dollars, $1–$100. Only for effort auto or ultra; defaults to $5 for auto and $20 for ultra.",
+                "type": "number"
+              },
+              "maxDurationSeconds": {
+                "description": "Soft wall-clock limit in seconds, 300–10800. Only for effort ultra; the run returns what it has found as it nears the limit.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "dataSources": {
+            "description": "Exa Connect providers to enable for this run.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "provider": {
+                  "description": "Exa Connect provider ID. Self-serve providers: fiber, financial_datasets, similarweb, baselayer, affiliate, particle, jinko, polymarket, macrobond. Other providers work only when enabled for your Exa team.",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "effort": {
+            "description": "Agent effort level. Defaults to low.",
+            "enum": [
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "ultra",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "description": "Known rows/entities to enrich or process.",
+                "items": {
+                  "additionalProperties": {},
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "exclusion": {
+                "description": "Entities, rows, or records Agent should avoid returning again.",
+                "items": {
+                  "additionalProperties": {},
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "additionalProperties": {},
+            "description": "JSON Schema describing the desired research output. Prefer a top-level object with bounded arrays and source/evidence fields.",
+            "type": "object"
+          },
+          "previousRunId": {
+            "description": "ID of a completed prior run to use as context for a new run.",
+            "pattern": "^agent_run_",
+            "type": "string"
+          },
+          "query": {
+            "description": "Natural-language research or enrichment objective. Provide query or runId, not both.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "runId": {
+            "description": "ID returned by an earlier call. Use it to check or continue waiting for the same run. Do not start a duplicate run.",
+            "pattern": "^agent_run_",
+            "type": "string"
+          },
+          "systemPrompt": {
+            "description": "System-level guidance for the Agent.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "agent_run",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "costDollars": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "error": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "id": {
+            "description": "agent_run_... ID. Pass as runId to resume a running run.",
+            "type": "string"
+          },
+          "message": {
+            "description": "Next-step guidance for running runs.",
+            "type": "string"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "properties": {
+                  "files": {
+                    "items": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "grounding": {
+                    "description": "Per-field citations and confidence."
+                  },
+                  "structured": {
+                    "description": "Output matching the caller-supplied outputSchema, if any."
+                  },
+                  "text": {
+                    "anyOf": [
+                      {
+                        "minLength": 0,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Prose answer."
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputReady": {
+            "description": "True only when status is completed.",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "running",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "stopReason": {
+            "anyOf": [
+              {
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the run stopped, e.g. complete, cancelled, error."
+          },
+          "success": {
+            "description": "True for completed and running runs; false for failed and cancelled.",
+            "type": "boolean"
+          },
+          "usage": {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        },
+        "required": [
+          "success",
+          "id",
+          "status",
+          "outputReady"
+        ],
+        "type": "object"
+      },
+      "title": "Run Exa Agent"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Search the web for any topic and get clean, ready-to-use content.\n\n      Best for: Finding current information, news, facts, people, companies, or answering questions about any topic.\n      Returns: Clean text content from top search results.\n\n      Query tips:\n      describe the ideal page, not keywords. \"blog post comparing React and Vue performance\" not \"React vs Vue\".\n      Use category:people / category:company to search through Linkedin profiles / companies respectively.\n      If highlights are insufficient, follow up with web_fetch_exa on the best URLs.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "numResults": {
+            "description": "Number of search results to return (default: 10).",
+            "type": "number"
+          },
+          "query": {
+            "description": "Natural language search query. Should be a semantically rich description of the ideal page, not just keywords. Optionally include category:<type> (company, people) to focus results — e.g. 'category:people John Doe software engineer'.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "web_search_exa",
+      "title": "Web Search"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Read a webpage's full content as clean markdown. Use after web_search_exa when highlights are insufficient or to read any URL.\n\nBest for: Extracting full content from known URLs. Batch multiple URLs in one call.\nReturns: Clean text content and metadata from the page(s).",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxCharacters": {
+            "description": "Maximum characters to extract per page (default: 3000)",
+            "minimum": 1,
+            "type": "number"
+          },
+          "urls": {
+            "description": "URLs to read. Batch multiple URLs in one call.",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "urls"
+        ],
+        "type": "object"
+      },
+      "name": "web_fetch_exa",
+      "title": "Fetch Web Pages"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true
+      },
+      "description": "Start or resume an Exa Agent run for multi-step research, list-building, or enrichment. Use it instead of running many searches yourself when a task needs multiple searches, cross-source verification, or a structured table of results. Long-running: returns a run ID; resume with runId when the tool reports the run is still running. Not for a single question or lookup or reading a known URL. An interrupted tool call is not an explicit cancellation request.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "budget": {
+            "additionalProperties": false,
+            "description": "Per-run spend and duration limits for the metered auto and ultra efforts. Set it when the user names a cost or time limit.",
+            "properties": {
+              "maxCostDollars": {
+                "description": "Maximum spend for the run in US dollars, $1–$100. Only for effort auto or ultra; defaults to $5 for auto and $20 for ultra.",
+                "type": "number"
+              },
+              "maxDurationSeconds": {
+                "description": "Soft wall-clock limit in seconds, 300–10800. Only for effort ultra; the run returns what it has found as it nears the limit.",
+                "type": "integer"
+              }
+            },
+            "type": "object"
+          },
+          "dataSources": {
+            "description": "Exa Connect providers to enable for this run.",
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "provider": {
+                  "description": "Exa Connect provider ID. Self-serve providers: fiber, financial_datasets, similarweb, baselayer, affiliate, particle, jinko, polymarket, macrobond. Other providers work only when enabled for your Exa team.",
+                  "minLength": 1,
+                  "type": "string"
+                }
+              },
+              "required": [
+                "provider"
+              ],
+              "type": "object"
+            },
+            "maxItems": 5,
+            "type": "array"
+          },
+          "effort": {
+            "description": "Agent effort level. Defaults to low.",
+            "enum": [
+              "minimal",
+              "low",
+              "medium",
+              "high",
+              "xhigh",
+              "ultra",
+              "auto"
+            ],
+            "type": "string"
+          },
+          "input": {
+            "additionalProperties": false,
+            "properties": {
+              "data": {
+                "description": "Known rows/entities to enrich or process.",
+                "items": {
+                  "additionalProperties": {},
+                  "type": "object"
+                },
+                "type": "array"
+              },
+              "exclusion": {
+                "description": "Entities, rows, or records Agent should avoid returning again.",
+                "items": {
+                  "additionalProperties": {},
+                  "type": "object"
+                },
+                "type": "array"
+              }
+            },
+            "type": "object"
+          },
+          "outputSchema": {
+            "additionalProperties": {},
+            "description": "JSON Schema describing the desired research output. Prefer a top-level object with bounded arrays and source/evidence fields.",
+            "type": "object"
+          },
+          "previousRunId": {
+            "description": "ID of a completed prior run to use as context for a new run.",
+            "pattern": "^agent_run_",
+            "type": "string"
+          },
+          "query": {
+            "description": "Natural-language research or enrichment objective. Provide query or runId, not both.",
+            "minLength": 1,
+            "type": "string"
+          },
+          "runId": {
+            "description": "ID returned by an earlier call. Use it to check or continue waiting for the same run. Do not start a duplicate run.",
+            "pattern": "^agent_run_",
+            "type": "string"
+          },
+          "systemPrompt": {
+            "description": "System-level guidance for the Agent.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "agent_run",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "costDollars": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "error": {
+            "additionalProperties": {},
+            "type": "object"
+          },
+          "id": {
+            "description": "agent_run_... ID. Pass as runId to resume a running run.",
+            "type": "string"
+          },
+          "message": {
+            "description": "Next-step guidance for running runs.",
+            "type": "string"
+          },
+          "output": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "properties": {
+                  "files": {
+                    "items": {
+                      "additionalProperties": {},
+                      "type": "object"
+                    },
+                    "type": "array"
+                  },
+                  "grounding": {
+                    "description": "Per-field citations and confidence."
+                  },
+                  "structured": {
+                    "description": "Output matching the caller-supplied outputSchema, if any."
+                  },
+                  "text": {
+                    "anyOf": [
+                      {
+                        "minLength": 0,
+                        "type": "string"
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ],
+                    "description": "Prose answer."
+                  }
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "outputReady": {
+            "description": "True only when status is completed.",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "completed",
+              "running",
+              "failed",
+              "cancelled"
+            ],
+            "type": "string"
+          },
+          "stopReason": {
+            "anyOf": [
+              {
+                "minLength": 0,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the run stopped, e.g. complete, cancelled, error."
+          },
+          "success": {
+            "description": "True for completed and running runs; false for failed and cancelled.",
+            "type": "boolean"
+          },
+          "usage": {
+            "additionalProperties": {},
+            "type": "object"
+          }
+        },
+        "required": [
+          "success",
+          "id",
+          "status",
+          "outputReady"
+        ],
+        "type": "object"
+      },
+      "title": "Run Exa Agent"
+    }
+  ],
+  "prompts": [
+    {
+      "description": "Get help with web search using Exa",
+      "name": "web_search_help"
+    },
+    {
+      "arguments": [
+        {
+          "description": "The research task to turn into an Exa Agent run",
+          "name": "task",
+          "required": false
+        }
+      ],
+      "description": "Get help structuring a multi-step Exa Agent research run.",
+      "name": "agent_research_help"
+    }
+  ],
+  "resources": [
+    {
+      "description": "List of available Exa tools and their descriptions",
+      "mimeType": "application/json",
+      "name": "tools_list",
+      "uri": "exa://tools/list"
+    },
+    {
+      "description": "Exa Agent research workflow, schema rules, and coverage guidance",
+      "mimeType": "text/markdown",
+      "name": "agent_research_guide",
+      "uri": "exa://agent/skill"
+    },
+    {
+      "description": "Starter JSON Schema templates for common Agent workflows",
+      "mimeType": "application/json",
+      "name": "agent_schema_templates",
+      "uri": "exa://agent/schema-templates"
+    }
+  ],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 3920,
+    "listMs": {
+      "prompts/list": 0,
+      "resources/list": 0,
+      "resources/templates/list": 0,
+      "tools/list": 2
+    }
+  },
+  "stderrTail": "",
+  "errors": []
+}

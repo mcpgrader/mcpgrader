@@ -1,0 +1,162 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@modelcontextprotocol/server-gitlab"
+    ]
+  },
+  "server": {
+    "name": "gitlab-mcp-server",
+    "version": "0.5.1",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "tools": {}
+  },
+  "tools": [
+    {
+      "description": "Create or update a single file in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_or_update_file"
+    },
+    {
+      "description": "Search for GitLab projects",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "search_repositories"
+    },
+    {
+      "description": "Create a new GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_repository"
+    },
+    {
+      "description": "Get the contents of a file or directory from a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "get_file_contents"
+    },
+    {
+      "description": "Push multiple files to a GitLab project in a single commit",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "push_files"
+    },
+    {
+      "description": "Create a new issue in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_issue"
+    },
+    {
+      "description": "Create a new merge request in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_merge_request"
+    },
+    {
+      "description": "Fork a GitLab project to your account or specified namespace",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "fork_repository"
+    },
+    {
+      "description": "Create a new branch in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_branch"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Create or update a single file in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_or_update_file"
+    },
+    {
+      "description": "Search for GitLab projects",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "search_repositories"
+    },
+    {
+      "description": "Create a new GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_repository"
+    },
+    {
+      "description": "Get the contents of a file or directory from a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "get_file_contents"
+    },
+    {
+      "description": "Push multiple files to a GitLab project in a single commit",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "push_files"
+    },
+    {
+      "description": "Create a new issue in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_issue"
+    },
+    {
+      "description": "Create a new merge request in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_merge_request"
+    },
+    {
+      "description": "Fork a GitLab project to your account or specified namespace",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "fork_repository"
+    },
+    {
+      "description": "Create a new branch in a GitLab project",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#"
+      },
+      "name": "create_branch"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 1743,
+    "listMs": {
+      "tools/list": 2
+    }
+  },
+  "stderrTail": "npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn deprecated @modelcontextprotocol/server-gitlab@2025.4.25: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.\nGitLab MCP Server running on stdio\n",
+  "errors": []
+}

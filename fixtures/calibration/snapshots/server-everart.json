@@ -1,0 +1,99 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@modelcontextprotocol/server-everart"
+    ]
+  },
+  "server": {
+    "name": "example-servers/everart",
+    "version": "0.2.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "resources": {},
+    "tools": {}
+  },
+  "tools": [
+    {
+      "description": "Generate images using EverArt Models and returns a clickable link to view the generated image. The tool will return a URL that can be clicked to view the image in a browser. Available models:\n- 5000:FLUX1.1: Standard quality\n- 9000:FLUX1.1-ultra: Ultra high quality\n- 6000:SD3.5: Stable Diffusion 3.5\n- 7000:Recraft-Real: Photorealistic style\n- 8000:Recraft-Vector: Vector art style\n\nThe response will contain a direct link to view the generated image.",
+      "inputSchema": {
+        "properties": {
+          "image_count": {
+            "default": 1,
+            "description": "Number of images to generate",
+            "type": "number"
+          },
+          "model": {
+            "default": "5000",
+            "description": "Model ID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Text description of desired image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "name": "generate_image"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Generate images using EverArt Models and returns a clickable link to view the generated image. The tool will return a URL that can be clicked to view the image in a browser. Available models:\n- 5000:FLUX1.1: Standard quality\n- 9000:FLUX1.1-ultra: Ultra high quality\n- 6000:SD3.5: Stable Diffusion 3.5\n- 7000:Recraft-Real: Photorealistic style\n- 8000:Recraft-Vector: Vector art style\n\nThe response will contain a direct link to view the generated image.",
+      "inputSchema": {
+        "properties": {
+          "image_count": {
+            "default": 1,
+            "description": "Number of images to generate",
+            "type": "number"
+          },
+          "model": {
+            "default": "5000",
+            "description": "Model ID (5000:FLUX1.1, 9000:FLUX1.1-ultra, 6000:SD3.5, 7000:Recraft-Real, 8000:Recraft-Vector)",
+            "type": "string"
+          },
+          "prompt": {
+            "description": "Text description of desired image",
+            "type": "string"
+          }
+        },
+        "required": [
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "name": "generate_image"
+    }
+  ],
+  "prompts": [],
+  "resources": [
+    {
+      "mimeType": "image/png",
+      "name": "Generated Images",
+      "uri": "everart://images"
+    }
+  ],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 2977,
+    "listMs": {
+      "resources/list": 0,
+      "resources/templates/list": 0,
+      "tools/list": 0
+    }
+  },
+  "stderrTail": "npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn deprecated uuid@9.0.1: uuid@10 and below is no longer supported.  For ESM codebases, update to uuid@latest.  For CommonJS codebases, use uuid@11 (but be aware this version will likely be deprecated in 2028).\nnpm warn deprecated @modelcontextprotocol/server-everart@0.6.2: Package no longer supported. Contact Support at https://www.npmjs.com/support for more info.\nEverArt MCP Server running on stdio\n",
+  "errors": [
+    "resources/templates/list failed: Mcp error: -32601: Method not found"
+  ]
+}

@@ -1,4 +1,4 @@
-//! Spec conformance checks: SPEC002, SPEC003, SPEC004 and SPEC005.
+//! Spec conformance checks: SPEC002 to SPEC006.
 //!
 //! Snapshots taken through rmcp normally pass SPEC002, because rmcp's types
 //! already insist on a name and a schema. It matters for hand-made
@@ -6,7 +6,7 @@
 
 use std::collections::HashMap;
 
-use mcpgrader_core::{Category, Finding, Severity, Snapshot};
+use mcpgrader_core::{Category, Finding, Severity, Snapshot, failed_list_method};
 use serde_json::Value;
 
 use crate::view::{ToolView, pointer_escape, tools};
@@ -50,6 +50,33 @@ pub const SPEC005: Rule = Rule {
     description: "Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique",
     run: tool_names,
 };
+
+pub const SPEC006: Rule = Rule {
+    id: "SPEC006",
+    help_uri: None,
+    category: Category::Spec,
+    severity: Severity::Warn,
+    description: "A prompts or resources list failed although the capability is advertised (a failed tools/list fails the grade instead)",
+    run: list_failures,
+};
+
+/// One warning per failed list other than `tools/list`, which caps the grade at F instead.
+fn list_failures(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    snapshot
+        .errors
+        .iter()
+        .filter_map(|error| failed_list_method(error))
+        .filter(|method| *method != "tools/list")
+        .map(|method| {
+            rule.finding(format!(
+                "{method} failed although the capability is advertised"
+            ))
+            .with_fix(
+                "Answer the list request with an empty list, or stop advertising the capability.",
+            )
+        })
+        .collect()
+}
 
 fn tool_shape(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let mut findings = Vec::new();
@@ -653,5 +680,25 @@ mod tests {
             ],
         );
         assert!(findings.is_empty());
+    }
+
+    #[test]
+    fn spec006_warns_for_failed_lists_other_than_tools() {
+        let mut snapshot = snapshot_with_tools(vec![]);
+        snapshot.errors = vec![
+            "resources/list failed: -32601 method not found".into(),
+            "tools/list failed: timed out".into(),
+            "prompts/list failed: boom".into(),
+        ];
+        let findings = SPEC006.run(&snapshot);
+        let messages: Vec<_> = findings.iter().map(|f| f.message.as_str()).collect();
+        assert_eq!(
+            messages,
+            [
+                "resources/list failed although the capability is advertised",
+                "prompts/list failed although the capability is advertised"
+            ]
+        );
+        assert!(findings.iter().all(|f| f.severity == Severity::Warn));
     }
 }

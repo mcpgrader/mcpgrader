@@ -343,9 +343,17 @@ pub fn render(report: &Report, max_chars: usize) -> String {
     if !report.caps.is_empty() {
         let _ = writeln!(out);
     }
+    if !report.why_not_a.is_empty() {
+        let _ = writeln!(out, "**Why not A**");
+        let _ = writeln!(out);
+        for reason in &report.why_not_a {
+            let _ = writeln!(out, "- {}", short(reason));
+        }
+        let _ = writeln!(out);
+    }
     let _ = writeln!(
         out,
-        "Migration readiness for {}: {}/{}",
+        "Migration readiness for {}: {}/{}. Migration readiness is tracked separately and does not affect the grade.",
         report.migration.target, report.migration.passed, report.migration.total
     );
     let _ = writeln!(out);

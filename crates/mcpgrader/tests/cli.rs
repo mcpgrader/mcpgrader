@@ -79,7 +79,7 @@ fn check_grades_a_good_snapshot_without_findings() {
         "--format",
         "json",
     ]);
-    assert_eq!(report["rubric"], "v1.1");
+    assert_eq!(report["rubric"], "v2");
     assert!(report["scores"]["quality"].as_u64().unwrap() >= 95);
     // A legacy server only gets the migration readiness notes.
     assert_eq!(finding_ids(&report), ["MIG001", "MIG002"]);
@@ -180,7 +180,7 @@ fn reports_carry_a_grade_and_caps() {
         "--format",
         "json",
     ]);
-    assert_eq!(good["schemaVersion"], "1");
+    assert_eq!(good["schemaVersion"], "2");
     assert_eq!(good["grade"], "A");
     assert_eq!(good["caps"], serde_json::json!([]));
 
@@ -350,8 +350,8 @@ fn a_sloppy_modern_server_loses_spec_points_and_a_legacy_one_does_not() {
     for id in ["MIG003", "MIG004", "MIG005"] {
         assert!(ids.contains(&id), "{ids:?}");
     }
-    // MIG003 and MIG004 are errors (-15 each), MIG005 a warning (-5).
-    assert_eq!(sloppy["scores"]["spec"], 65);
+    // MIG003 and MIG004 are errors (-20 each), MIG005 a warning (-6).
+    assert_eq!(sloppy["scores"]["spec"], 54);
 
     let legacy = json_report(&[
         "--format",
@@ -463,7 +463,7 @@ fn flags_before_a_subcommand_are_rejected_instead_of_ignored() {
         "--disable",
         "QUAL001",
     ]);
-    assert_eq!(report["rubric"], "v1.1");
+    assert_eq!(report["rubric"], "v2");
 }
 
 #[test]

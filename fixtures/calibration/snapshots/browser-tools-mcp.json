@@ -1,0 +1,2726 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@agentdeskai/browser-tools-mcp"
+    ]
+  },
+  "server": {
+    "name": "browser-tools-mcp",
+    "version": "2.0.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "prompts": {
+      "listChanged": true
+    },
+    "resources": {
+      "listChanged": true
+    },
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List browser tabs"
+      },
+      "description": "Every browser tab that currently has DevTools open, with the tabId you can pass to any other tool. Call this when a result reported otherTabs above 0, or when the user mentions a page other than the one you have been reading. The tab marked isCurrent is the one every other tool uses when you do not pass tabId.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "listBrowserTabs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "connectedTabs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currentTabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "tabs": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tabs",
+          "currentTabId",
+          "connectedTabs"
+        ],
+        "type": "object"
+      },
+      "title": "List browser tabs"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get console logs"
+      },
+      "description": "Console output from the current tab. Use keywords and limit to keep responses small — an unfiltered read can be large. Pass tabId for a different tab, or allTabs to read every tab; the result reports which tab it came from.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "keywords": {
+            "description": "Case-insensitive substrings; an entry matches if it contains any of them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getConsoleLogs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get console logs"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get console errors"
+      },
+      "description": "Only error-level console output and uncaught exceptions from the current tab. Start here when diagnosing a failure. Pass tabId for a different tab, or allTabs to read every tab.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "keywords": {
+            "description": "Case-insensitive substrings; an entry matches if it contains any of them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getConsoleErrors",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get console errors"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get network requests"
+      },
+      "description": "XHR and fetch requests from the current tab, including status and timing. Credential headers are redacted. Pass tabId for a different tab, or allTabs to read every tab.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "bodyKeywords": {
+            "description": "Match against the request or response body",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "urlKeywords": {
+            "description": "Match against the request URL",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "getNetworkLogs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get network requests"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get failed network requests"
+      },
+      "description": "Only requests that failed or returned a 4xx/5xx status. An empty result means there were no failures, which is a success, not an error.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "urlKeywords": {
+            "description": "Match against the request URL",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "getNetworkErrors",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get failed network requests"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get selected element"
+      },
+      "description": "The DOM element the user has selected in the Chrome DevTools Elements panel, with its attributes and markup.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getSelectedElement",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "title": "Get selected element"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get current page"
+      },
+      "description": "Which page the browser is currently on. Call this before reading telemetry so you know what the logs describe. If connectedTabs is above 1, call listBrowserTabs before assuming this is the page the user means.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "getPageInfo",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "connectedTabs": {
+            "description": "How many tabs have DevTools open. Above 1 means other pages exist.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "extensionConnected": {
+            "type": "boolean"
+          },
+          "tabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "tabId",
+          "extensionConnected",
+          "connectedTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get current page"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Check browser connection"
+      },
+      "description": "Whether the Chrome extension is connected and how much telemetry has been captured. Call this first when something returns nothing.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "getConnectionStatus",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "connections": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "currentTabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "extensionConnected": {
+            "type": "boolean"
+          },
+          "screenshotDir": {
+            "type": "string"
+          },
+          "tabs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "extensionConnected",
+          "connections",
+          "tabs",
+          "currentTabId",
+          "screenshotDir",
+          "counts"
+        ],
+        "type": "object"
+      },
+      "title": "Check browser connection"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Take a screenshot"
+      },
+      "description": "Captures the visible area of the current tab and returns the image directly, plus the path it was saved to and the url captured. Pass tabId to capture a different tab.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "name": {
+            "description": "Filename to save as, relative to the screenshot directory",
+            "type": "string"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "takeScreenshot",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "imageIncluded": {
+            "type": "boolean"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "tabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The page captured — check this is the one you meant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "mimeType",
+          "bytes",
+          "imageIncluded",
+          "tabId",
+          "url"
+        ],
+        "type": "object"
+      },
+      "title": "Take a screenshot"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Reload the page"
+      },
+      "description": "Reloads the inspected tab. Useful for capturing a clean reproduction after calling wipeLogs.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "refreshBrowser",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "title": "Reload the page"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Inspect browser storage"
+      },
+      "description": "Lists localStorage, sessionStorage and cookie entries for the current page. Values are withheld unless includeValues is set, because they routinely contain session tokens.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "includeValues": {
+            "description": "Return the actual values. Only set this when the user has asked for them — these are credentials.",
+            "type": "boolean"
+          },
+          "kinds": {
+            "description": "Which stores to read. Defaults to localStorage and sessionStorage.",
+            "items": {
+              "enum": [
+                "localStorage",
+                "sessionStorage",
+                "cookies"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getBrowserStorage",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "includedValues": {
+            "type": "boolean"
+          },
+          "storage": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "storage",
+          "includedValues"
+        ],
+        "type": "object"
+      },
+      "title": "Inspect browser storage"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Clear captured telemetry"
+      },
+      "description": "Discards captured console and network entries for every tab, or one tab if you name it. Use before reproducing a problem so the next read contains only relevant output.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "wipeLogs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "title": "Clear captured telemetry"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run an accessibility audit"
+      },
+      "description": "Lighthouse accessibility audit of the current page: contrast, labels, semantics and screen-reader support. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runAccessibilityAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run an accessibility audit"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run a performance audit"
+      },
+      "description": "Lighthouse performance audit of the current page, including Core Web Vitals. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runPerformanceAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run a performance audit"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run an SEO audit"
+      },
+      "description": "Lighthouse SEO audit of the current page: metadata, indexability and crawlability. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runSEOAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run an SEO audit"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run a best-practices audit"
+      },
+      "description": "Lighthouse best-practices audit of the current page: security, deprecated APIs and modern-web hygiene. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runBestPracticesAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run a best-practices audit"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "List browser tabs"
+      },
+      "description": "Every browser tab that currently has DevTools open, with the tabId you can pass to any other tool. Call this when a result reported otherTabs above 0, or when the user mentions a page other than the one you have been reading. The tab marked isCurrent is the one every other tool uses when you do not pass tabId.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "listBrowserTabs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "connectedTabs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "currentTabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "tabs": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "tabs",
+          "currentTabId",
+          "connectedTabs"
+        ],
+        "type": "object"
+      },
+      "title": "List browser tabs"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get console logs"
+      },
+      "description": "Console output from the current tab. Use keywords and limit to keep responses small — an unfiltered read can be large. Pass tabId for a different tab, or allTabs to read every tab; the result reports which tab it came from.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "keywords": {
+            "description": "Case-insensitive substrings; an entry matches if it contains any of them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getConsoleLogs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get console logs"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get console errors"
+      },
+      "description": "Only error-level console output and uncaught exceptions from the current tab. Start here when diagnosing a failure. Pass tabId for a different tab, or allTabs to read every tab.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "keywords": {
+            "description": "Case-insensitive substrings; an entry matches if it contains any of them",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getConsoleErrors",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get console errors"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get network requests"
+      },
+      "description": "XHR and fetch requests from the current tab, including status and timing. Credential headers are redacted. Pass tabId for a different tab, or allTabs to read every tab.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "bodyKeywords": {
+            "description": "Match against the request or response body",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "urlKeywords": {
+            "description": "Match against the request URL",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "getNetworkLogs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get network requests"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get failed network requests"
+      },
+      "description": "Only requests that failed or returned a 4xx/5xx status. An empty result means there were no failures, which is a success, not an error.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "allTabs": {
+            "description": "Read every connected tab at once instead of just the current one.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum entries to return",
+            "maximum": 1000,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "offset": {
+            "description": "How many of the most recent entries to skip, for paging backwards",
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "urlKeywords": {
+            "description": "Match against the request URL",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "type": "object"
+      },
+      "name": "getNetworkErrors",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "entries": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "otherTabs": {
+            "description": "Connected tabs NOT covered here. If above 0, call listBrowserTabs.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "returned": {
+            "description": "Entries actually included",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "tabId": {
+            "description": "The tab these entries came from, or null when reading every tab",
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "total": {
+            "description": "Entries matching the filter before paging",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "truncated": {
+            "description": "True when some matching entries were withheld",
+            "type": "boolean"
+          },
+          "url": {
+            "description": "The page that tab is on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "entries",
+          "total",
+          "returned",
+          "truncated",
+          "tabId",
+          "url",
+          "otherTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get failed network requests"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get selected element"
+      },
+      "description": "The DOM element the user has selected in the Chrome DevTools Elements panel, with its attributes and markup.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getSelectedElement",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "element": {
+            "anyOf": [
+              {
+                "additionalProperties": {},
+                "propertyNames": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "element"
+        ],
+        "type": "object"
+      },
+      "title": "Get selected element"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Get current page"
+      },
+      "description": "Which page the browser is currently on. Call this before reading telemetry so you know what the logs describe. If connectedTabs is above 1, call listBrowserTabs before assuming this is the page the user means.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "getPageInfo",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "connectedTabs": {
+            "description": "How many tabs have DevTools open. Above 1 means other pages exist.",
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "extensionConnected": {
+            "type": "boolean"
+          },
+          "tabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "tabId",
+          "extensionConnected",
+          "connectedTabs"
+        ],
+        "type": "object"
+      },
+      "title": "Get current page"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Check browser connection"
+      },
+      "description": "Whether the Chrome extension is connected and how much telemetry has been captured. Call this first when something returns nothing.",
+      "inputSchema": {
+        "properties": {},
+        "type": "object"
+      },
+      "name": "getConnectionStatus",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "connections": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "currentTabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "extensionConnected": {
+            "type": "boolean"
+          },
+          "screenshotDir": {
+            "type": "string"
+          },
+          "tabs": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "version": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "extensionConnected",
+          "connections",
+          "tabs",
+          "currentTabId",
+          "screenshotDir",
+          "counts"
+        ],
+        "type": "object"
+      },
+      "title": "Check browser connection"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Take a screenshot"
+      },
+      "description": "Captures the visible area of the current tab and returns the image directly, plus the path it was saved to and the url captured. Pass tabId to capture a different tab.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "name": {
+            "description": "Filename to save as, relative to the screenshot directory",
+            "type": "string"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "takeScreenshot",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "bytes": {
+            "maximum": 9007199254740991,
+            "minimum": -9007199254740991,
+            "type": "integer"
+          },
+          "imageIncluded": {
+            "type": "boolean"
+          },
+          "mimeType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          },
+          "tabId": {
+            "type": [
+              "number",
+              "string",
+              "null"
+            ]
+          },
+          "url": {
+            "description": "The page captured — check this is the one you meant",
+            "type": "string"
+          }
+        },
+        "required": [
+          "path",
+          "name",
+          "mimeType",
+          "bytes",
+          "imageIncluded",
+          "tabId",
+          "url"
+        ],
+        "type": "object"
+      },
+      "title": "Take a screenshot"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Reload the page"
+      },
+      "description": "Reloads the inspected tab. Useful for capturing a clean reproduction after calling wipeLogs.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "refreshBrowser",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "title": "Reload the page"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true,
+        "title": "Inspect browser storage"
+      },
+      "description": "Lists localStorage, sessionStorage and cookie entries for the current page. Values are withheld unless includeValues is set, because they routinely contain session tokens.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "includeValues": {
+            "description": "Return the actual values. Only set this when the user has asked for them — these are credentials.",
+            "type": "boolean"
+          },
+          "kinds": {
+            "description": "Which stores to read. Defaults to localStorage and sessionStorage.",
+            "items": {
+              "enum": [
+                "localStorage",
+                "sessionStorage",
+                "cookies"
+              ],
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "getBrowserStorage",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "includedValues": {
+            "type": "boolean"
+          },
+          "storage": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "storage",
+          "includedValues"
+        ],
+        "type": "object"
+      },
+      "title": "Inspect browser storage"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": false,
+        "title": "Clear captured telemetry"
+      },
+      "description": "Discards captured console and network entries for every tab, or one tab if you name it. Use before reproducing a problem so the next read contains only relevant output.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          }
+        },
+        "type": "object"
+      },
+      "name": "wipeLogs",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "type": "object"
+      },
+      "title": "Clear captured telemetry"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run an accessibility audit"
+      },
+      "description": "Lighthouse accessibility audit of the current page: contrast, labels, semantics and screen-reader support. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runAccessibilityAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run an accessibility audit"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run a performance audit"
+      },
+      "description": "Lighthouse performance audit of the current page, including Core Web Vitals. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runPerformanceAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run a performance audit"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run an SEO audit"
+      },
+      "description": "Lighthouse SEO audit of the current page: metadata, indexability and crawlability. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runSEOAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run an SEO audit"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": true,
+        "title": "Run a best-practices audit"
+      },
+      "description": "Lighthouse best-practices audit of the current page: security, deprecated APIs and modern-web hygiene. Takes up to a minute and launches a separate headless browser.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "tabId": {
+            "anyOf": [
+              {
+                "maximum": 9007199254740991,
+                "minimum": -9007199254740991,
+                "type": "integer"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Which browser tab to use, from listBrowserTabs. Omit to use the current tab — the one DevTools was most recently opened on, which is right in almost every session. Only pass this when a result reported otherTabs above 0 and you need a specific tab."
+          },
+          "url": {
+            "description": "Page to audit. Defaults to the page currently open in the browser. Pages on localhost or a private network can only be audited while open in a connected tab.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "runBestPracticesAudit",
+      "outputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "category": {
+            "type": "string"
+          },
+          "groups": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "issues": {
+            "items": {
+              "additionalProperties": {},
+              "propertyNames": {
+                "type": "string"
+              },
+              "type": "object"
+            },
+            "type": "array"
+          },
+          "metadata": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "metrics": {
+            "additionalProperties": {},
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "score": {
+            "description": "0-100, or null if the category was not measured",
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "category",
+          "score",
+          "metadata",
+          "summary",
+          "issues"
+        ],
+        "type": "object"
+      },
+      "title": "Run a best-practices audit"
+    }
+  ],
+  "prompts": [
+    {
+      "description": "A systematic workflow for diagnosing a problem on the live page using console and network telemetry.",
+      "name": "debuggerMode",
+      "title": "Debug this page"
+    },
+    {
+      "description": "A workflow for running and interpreting accessibility, performance, SEO and best-practices audits.",
+      "name": "auditMode",
+      "title": "Audit this page"
+    },
+    {
+      "description": "SEO review tailored to Next.js applications, combining a live SEO audit with framework-specific causes.",
+      "name": "nextjsSeoAudit",
+      "title": "Next.js SEO audit"
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [
+    {
+      "description": "Every console entry captured for a tab, with no per-call size budget applied. Use 'all' for every tab, or a tabId from listBrowserTabs.",
+      "mimeType": "application/json",
+      "name": "console-history",
+      "title": "Full console history",
+      "uriTemplate": "browser-tools://console/{scope}"
+    },
+    {
+      "description": "Every captured request for a tab, including bodies, with no per-call size budget applied. Use 'all' for every tab, or a tabId.",
+      "mimeType": "application/json",
+      "name": "network-history",
+      "title": "Full network history",
+      "uriTemplate": "browser-tools://network/{scope}"
+    },
+    {
+      "description": "Captured network activity in HTTP Archive (HAR 1.2) format, readable by browsers and HTTP tooling. Use 'all' for every tab, or a tabId.",
+      "mimeType": "application/json",
+      "name": "network-har",
+      "title": "Network activity as HAR",
+      "uriTemplate": "browser-tools://har/{scope}"
+    },
+    {
+      "description": "A screenshot previously taken with takeScreenshot, by the name reported in its result.",
+      "name": "screenshot",
+      "title": "Captured screenshot",
+      "uriTemplate": "browser-tools://screenshot/{name}"
+    },
+    {
+      "description": "The unabridged Lighthouse result behind an audit summary, by the reportId in that summary. Large — read it only when the summary is not enough.",
+      "mimeType": "application/json",
+      "name": "audit-report",
+      "title": "Full Lighthouse report",
+      "uriTemplate": "browser-tools://audit/{reportId}"
+    }
+  ],
+  "timings": {
+    "startupMs": 4557,
+    "listMs": {
+      "prompts/list": 0,
+      "resources/list": 0,
+      "resources/templates/list": 0,
+      "tools/list": 4
+    }
+  },
+  "stderrTail": "INFO [connector] Connector listening on http://127.0.0.1:3025\nINFO [main] Telemetry source: embedded connector on port 3025\nINFO [mcp] Registered 16 tools, 3 prompts and 5 resource templates\nINFO [main] MCP server ready with tools: listBrowserTabs, getConsoleLogs, getConsoleErrors, getNetworkLogs, getNetworkErrors, getSelectedElement, getPageInfo, getConnectionStatus, takeScreenshot, refreshBrowser, getBrowserStorage, wipeLogs, runAccessibilityAudit, runPerformanceAudit, runSEOAudit, runBestPracticesAudit\nINFO [main] Received stdin close, shutting down\n",
+  "errors": []
+}
