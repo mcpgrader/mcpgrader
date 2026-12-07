@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+
+
 ### `scan` usability
 - A project file that is the same file as a user-level one (running `scan` from `~`) is listed once, as the user-level entry. Paths are canonicalised first.
 - Sources show as `~/...` or `<project folder>/<file>`, never the absolute home path or user name, in the table, the JSON list, progress lines, notes and `index.json`. Absolute paths in a command are shortened too. Per-project servers from `~/.claude.json` have level `local` and name `<server> (<folder>)`. Wide cells end in `…` and the table stays within about 120 columns. The JSON list has a new `scope` field.
