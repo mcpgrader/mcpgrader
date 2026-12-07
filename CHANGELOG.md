@@ -2,10 +2,18 @@
 
 ## Unreleased
 
+### Fixes
+- `--out` and `--report` create missing parent directories instead of failing with "No such file or directory" (exit 4) after the probe.
+
 ### Homebrew tap
 - Stable releases update `Formula/mcpgrader.rb` in `mcpgrader/homebrew-tap` (`brew install mcpgrader/tap/mcpgrader`), using a `HOMEBREW_TAP_TOKEN` secret in the `release` environment.
 
-
+### Agent skill
+- New `mcpgrader` agent skill (`skills/mcpgrader/SKILL.md`): an agent grades your MCP server with the CLI, fixes the findings in your source with small edits, and re-runs to your target grade. It checks the CLI version and report schema first, never calls tools, never renames tools without asking, and treats server text as untrusted data. Own release stream: tags `skill-vX.Y.Z`, version in `skills/mcpgrader/package.json`, notes in `skills/mcpgrader/CHANGELOG.md`.
+- Install it as a Claude Code plugin (`/plugin marketplace add mcpgrader/mcpgrader`, `/plugin install mcpgrader@mcpgrader`, with a `/mcpgrader [grade]` command), with `npx @mcpgrader/skill`, from a zip for the Claude app, or by copying the file. README: "Fix your server with an agent".
+- `scripts/sync-skill.sh` copies the skill into the plugin and stamps the plugin version. CI fails when they drift.
+- `fixtures/agent-demo/`: a deliberately sloppy working MCP server (graded D) for trying the skill.
+- `install.sh` and the Action's `latest` ignore `skill-v*` releases.
 
 ### `scan` usability
 - A project file that is the same file as a user-level one (running `scan` from `~`) is listed once, as the user-level entry. Paths are canonicalised first.

@@ -759,9 +759,19 @@ fn render_report(
     })
 }
 
+/// Create the missing parent directories of an output file.
+fn create_parent_dirs(path: &Path) -> anyhow::Result<()> {
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => std::fs::create_dir_all(parent)
+            .with_context(|| format!("creating {}", parent.display())),
+        _ => Ok(()),
+    }
+}
+
 /// Write `text` to `path`. A file never gets colour codes.
 fn write_report_file(path: &Path, text: &str) -> anyhow::Result<()> {
     let plain = anstream::adapter::strip_str(text).to_string();
+    create_parent_dirs(path)?;
     std::fs::write(path, plain).with_context(|| format!("writing {}", path.display()))
 }
 
@@ -1200,6 +1210,7 @@ async fn snapshot(args: SnapshotArgs, verbose: bool) -> anyhow::Result<u8> {
     match args.out {
         // `with_context` adds a message to the error; `?` then returns it.
         Some(path) => {
+            create_parent_dirs(&path)?;
             std::fs::write(&path, format!("{json}\n"))
                 .with_context(|| format!("writing {}", path.display()))?;
             eprintln!(

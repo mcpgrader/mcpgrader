@@ -1,0 +1,17 @@
+{
+  "name": "mcpgrader",
+  "description": "Plugins from mcpgrader, the report card for MCP servers",
+  "owner": {
+    "name": "mcpgrader",
+    "url": "https://github.com/mcpgrader"
+  },
+  "plugins": [
+    {
+      "name": "mcpgrader",
+      "source": "./plugins/mcpgrader",
+      "description": "Grade an MCP server with the mcpgrader CLI and fix the findings in its source",
+      "category": "development",
+      "tags": ["mcp", "lint", "grade"]
+    }
+  ]
+}

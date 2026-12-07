@@ -37,7 +37,8 @@ Snapshot tests use `insta`. Review the diff of every changed `.snap` file before
 | `mcpgrader-fixture-server` | Test-only MCP server (stdio, or Streamable HTTP with `--http <port>`) that serves tools from a JSON file |
 
 Other places:
-- `npm/` holds the npm packages: the `mcpgrader` launcher (`npm/mcpgrader`, tested with `node --test` in that directory) and the five `@mcpgrader/<platform>` binary packages. Release scripts are in `scripts/` (`bump.sh`, `npm-stage.sh`, `first-publish-npm.sh`, `semver.js`).
+- `npm/` holds the npm packages: the `mcpgrader` launcher (`npm/mcpgrader`, tested with `node --test` in that directory) and the five `@mcpgrader/<platform>` binary packages. Release scripts are in `scripts/` (`bump.sh`, `npm-stage.sh`, `first-publish-npm.sh`, `semver.js`, `sync-skill.sh`).
+- `skills/mcpgrader/` is the agent skill and its own release stream (`SKILL.md`, `package.json` with the version and the supported CLI range, `CHANGELOG.md`). Edit `SKILL.md` only there. `plugins/mcpgrader/` (the Claude Code plugin, listed by `.claude-plugin/marketplace.json`) holds a generated copy: run `scripts/sync-skill.sh` after changing the skill, CI runs it with `--check`. `npm/skill/` is the `@mcpgrader/skill` installer (`node --test` in that directory), staged at release time by `npm/skill/scripts/stage.js` and published by `release-skill.yml`. `fixtures/agent-demo/` is a sloppy demo server for the skill. Never put a real version in `npm/skill/package.json` (it is `0.0.0-dev` and private).
 - `fixtures/snapshots/` holds hand-written and real-server snapshots used as regression tests.
 - `action.yml` is the composite GitHub Action. Every input goes through `env:` and is used as `"$VAR"`, never interpolated into a `run:` script (script injection). It is tested by `.github/workflows/action-test.yml`.
 - `docs/design.md` explains the checks, grading and architecture.
@@ -67,4 +68,4 @@ Other places:
 - Work on a branch. Never commit directly to `main`.
 - One focused PR at a time. PRs are squash-merged after review and green CI.
 - PR titles and commit messages describe the change itself. Roadmap milestones are called "phases".
-- Releases: run `scripts/bump.sh cli patch|minor|major|pre|<version>` and merge its PR. `tag-release.yml` then tags the commit once CI passes on `main`, and `release.yml` builds the binaries, publishes the GitHub release, the npm packages and the crates (after one approval of the `release` environment). Never commit a real version into `npm/`: the packages carry `0.0.0-dev` and `scripts/npm-stage.sh` stamps them. See `docs/releasing.md`.
+- Releases: run `scripts/bump.sh cli patch|minor|major|pre|<version>` (or `skill ...` for the agent skill, released by `release-skill.yml`) and merge its PR. `tag-release.yml` then tags the commit once CI passes on `main`, and `release.yml` builds the binaries, publishes the GitHub release, the npm packages and the crates (after one approval of the `release` environment). Never commit a real version into `npm/`: the packages carry `0.0.0-dev` and `scripts/npm-stage.sh` stamps them. See `docs/releasing.md`.
