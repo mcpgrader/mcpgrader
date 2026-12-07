@@ -33,6 +33,12 @@ jobs:
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      - name: Demo leaderboard script
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          bash -n scripts/leaderboard-demo.sh
+          scripts/leaderboard-demo.sh "$RUNNER_TEMP/demo"
+          test -f "$RUNNER_TEMP/demo/site/index.html"
 
   # Build every release target on PRs so a dependency that breaks cross-compiling
   # (C code, TLS backends) is caught before a release tag is pushed.

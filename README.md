@@ -554,6 +554,8 @@ site, pages of servers that are no longer in the batch are removed.
 Host the `site` directory on any static host (GitHub Pages, Netlify, S3, or
 `python3 -m http.server -d site`). Rebuild it after each `batch` run.
 
+The manual `Leaderboard` workflow builds the site from demo or live data and can publish it to GitHub Pages; see [docs/leaderboard.md](docs/leaderboard.md).
+
 ### Grade the servers you have installed
 
 `mcpgrader scan` finds the MCP servers set up in your AI clients and lists them.
