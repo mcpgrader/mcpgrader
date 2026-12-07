@@ -8,7 +8,7 @@ license.workspace = true
 repository.workspace = true
 homepage.workspace = true
 readme = "README.md"
-keywords = ["mcp", "model-context-protocol", "mcpgrader"]
+keywords = ["mcp", "mcpgrader"]
 categories = ["development-tools"]
 
 [dependencies]

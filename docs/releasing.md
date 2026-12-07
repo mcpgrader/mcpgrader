@@ -48,3 +48,9 @@ crates.io Trusted Publishing needs each crate to exist first, so do the first pu
 4. Run `cargo publish --workspace` with `CARGO_REGISTRY_TOKEN` set to the action's `token` output.
 
 Run the publish job after the tag-matches-version check, and keep a long-lived token out of the repository secrets.
+
+### Notes
+
+- In CI you can skip `cargo login` and set the `CARGO_REGISTRY_TOKEN` environment variable instead. With trusted publishing there's no stored token at all.
+- When registering a trusted publisher, the workflow file name (and the environment, if you set one) must match the workflow exactly, or the token exchange is refused.
+- Some `#[cfg(test)]` modules in `mcpgrader-checks` and `mcpgrader-report` read fixtures from the repository root. That means `cargo test` only works from a repository checkout, not from the published `.crate` files. Users of the crates are not affected.
