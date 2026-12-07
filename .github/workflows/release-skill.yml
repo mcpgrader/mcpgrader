@@ -85,6 +85,9 @@ jobs:
           zip="dist/mcpgrader-skill-$version.zip"
           if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --clobber
+            prerelease="--prerelease=false"
+            if [[ "$version" == *-* ]]; then prerelease="--prerelease"; fi
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --latest=false $prerelease
           else
             prerelease=""
             if [[ "$version" == *-* ]]; then prerelease="--prerelease"; fi

@@ -91,6 +91,42 @@ test('refuses to overwrite a modified copy without --force, and overwrites with 
   assert.doesNotMatch(fs.readFileSync(file, 'utf8'), /my own note/);
 });
 
+test('refuses to write through a symlinked skill file or directory without --force', () => {
+  const { run, user } = setup();
+  const outside = tmp('outside');
+  fs.mkdirSync(user, { recursive: true });
+  const target = path.join(outside, 'target.md');
+  fs.writeFileSync(target, 'keep me');
+  fs.symlinkSync(target, path.join(user, 'SKILL.md'));
+  const refused = run([]);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout + refused.stderr, /symbolic link/);
+  assert.equal(fs.readFileSync(target, 'utf8'), 'keep me');
+  assert.ok(fs.lstatSync(path.join(user, 'SKILL.md')).isSymbolicLink());
+
+  const forced = run(['--force']);
+  assert.equal(forced.status, 0, forced.stderr);
+  assert.equal(fs.readFileSync(target, 'utf8'), 'keep me');
+  assert.ok(!fs.lstatSync(path.join(user, 'SKILL.md')).isSymbolicLink());
+  assert.deepEqual(fs.readFileSync(path.join(user, 'SKILL.md')), fs.readFileSync(path.join(skillSource, 'SKILL.md')));
+});
+
+test('a symlinked skill directory is refused, and replaced with --force', () => {
+  const { run, user } = setup();
+  const outside = tmp('outside-dir');
+  fs.mkdirSync(path.dirname(user), { recursive: true });
+  fs.symlinkSync(outside, user);
+  const refused = run([]);
+  assert.equal(refused.status, 1);
+  assert.deepEqual(fs.readdirSync(outside), []);
+
+  const forced = run(['--force']);
+  assert.equal(forced.status, 0, forced.stderr);
+  assert.deepEqual(fs.readdirSync(outside), []);
+  assert.ok(!fs.lstatSync(user).isSymbolicLink());
+  assert.ok(fs.existsSync(path.join(user, 'SKILL.md')));
+});
+
 test('a hand-copied SKILL.md that differs counts as modified', () => {
   const { run, user } = setup();
   fs.mkdirSync(user, { recursive: true });

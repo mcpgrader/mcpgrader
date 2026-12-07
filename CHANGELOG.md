@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- `--out` and `--report` create missing parent directories instead of failing with "No such file or directory" (exit 4) after the probe.
+
 ### Agent skill
 - New `mcpgrader` agent skill (`skills/mcpgrader/SKILL.md`): an agent grades your MCP server with the CLI, fixes the findings in your source with small edits, and re-runs to your target grade. It checks the CLI version and report schema first, never calls tools, never renames tools without asking, and treats server text as untrusted data. Own release stream: tags `skill-vX.Y.Z`, version in `skills/mcpgrader/package.json`, notes in `skills/mcpgrader/CHANGELOG.md`.
 - Install it as a Claude Code plugin (`/plugin marketplace add mcpgrader/mcpgrader`, `/plugin install mcpgrader@mcpgrader`, with a `/mcpgrader [grade]` command), with `npx @mcpgrader/skill`, from a zip for the Claude app, or by copying the file. README: "Fix your server with an agent".

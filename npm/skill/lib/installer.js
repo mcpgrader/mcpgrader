@@ -85,6 +85,15 @@ function compareVersions(a, b) {
   return Math.sign(x.pre.length - y.pre.length);
 }
 
+// The path itself when it is a symlink (not followed), else null.
+function symlinkAt(file) {
+  try {
+    return fs.lstatSync(file).isSymbolicLink() ? file : null;
+  } catch {
+    return null;
+  }
+}
+
 // Returns { code, lines }. Writes nothing when it refuses.
 function install({ project = false, force = false, cwd = process.cwd(), home = os.homedir(), root = PACKAGE_ROOT } = {}) {
   const packaged = loadPackaged(root);
@@ -92,6 +101,18 @@ function install({ project = false, force = false, cwd = process.cwd(), home = o
   const dir = targetDir({ project, cwd, home });
   const shown = project ? path.join('.claude', 'skills', SKILL_NAME) : path.join('~', '.claude', 'skills', SKILL_NAME);
   const found = inspectInstalled(dir, packaged);
+
+  const names = [...Object.keys(packaged.files), MANIFEST_FILE];
+  const links = [dir, ...names.map((name) => path.join(dir, name))].filter(symlinkAt);
+  if (links.length && !force) {
+    return {
+      code: 1,
+      lines: [
+        `${shown} contains a symbolic link, so nothing was written (it could write outside the skills directory).`,
+        'Remove the link, or run again with --force to replace it with a real file or directory.',
+      ],
+    };
+  }
 
   if (found.state === 'modified' && !force) {
     return {
@@ -119,6 +140,7 @@ function install({ project = false, force = false, cwd = process.cwd(), home = o
     if (found.state === 'modified') lines.push('The modified copy was overwritten because of --force.');
   }
 
+  for (const link of links) fs.rmSync(link, { force: true });
   fs.mkdirSync(dir, { recursive: true });
   for (const [name, content] of Object.entries(packaged.files)) {
     fs.writeFileSync(path.join(dir, name), content);

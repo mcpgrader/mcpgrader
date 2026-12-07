@@ -8,6 +8,6 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## 0.1.0
 
-- First release of the `mcpgrader` skill: checks the CLI version and report schema, finds how to start the server, runs `mcpgrader --no-config --format json`, and loops on the findings (errors, caps, warns, infos) with small edits until the target grade.
+- First release of the `mcpgrader` skill: checks the CLI version and report schema, finds how to start the server, runs `mcpgrader --no-config --format json`, and loops on the findings (errors, caps, warns, infos) with small edits until the target grade. Handles exit codes, `${VAR}` headers, grouped findings, `deduction` ranking and MIG rules.
 - Supports CLI `>=0.2.0-alpha.7 <0.4.0` and report schema `"2"`.
 - Distributed as a Claude Code plugin (`/plugin marketplace add mcpgrader/mcpgrader`), `npx @mcpgrader/skill`, and a zip for the Claude app.
