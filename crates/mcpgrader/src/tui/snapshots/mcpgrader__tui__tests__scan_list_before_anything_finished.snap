@@ -1,0 +1,12 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: "scan_frame(&mut view, \"\", 80, 8)"
+---
+  mcpgrader   0/3 graded   ⠋ grading
+ Servers ───────────────────────────────────────────────────────────────────────
+  waiting for the first server to finish
+
+
+
+
+↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit

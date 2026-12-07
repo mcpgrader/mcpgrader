@@ -31,6 +31,7 @@ use crate::batch::{
     truncate_start,
 };
 use crate::config::ServerSpec;
+use crate::tui::{self, RowUpdate};
 use crate::{CallPolicy, DEFAULT_TIMEOUT, EXIT_OK, EXIT_USAGE, ProbeRequest, loggable_url};
 
 /// Characters of a stdio command line shown in a listing.
@@ -1045,7 +1046,7 @@ fn print_json(servers: &[Server]) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn run(args: ScanArgs, verbose: bool) -> anyhow::Result<u8> {
+pub async fn run(args: ScanArgs, verbose: bool, interactive: bool) -> anyhow::Result<u8> {
     let list = match sources(&args) {
         Ok(list) => list,
         Err(message) => {
@@ -1105,7 +1106,23 @@ pub async fn run(args: ScanArgs, verbose: bool) -> anyhow::Result<u8> {
     if let Some(out) = &args.out {
         std::fs::create_dir_all(out)?;
     }
-    let mut finished = run_jobs(jobs, args.out.clone(), args.jobs, verbose).await?;
+    let mut finished = if interactive {
+        let known = entries
+            .iter()
+            .map(|entry| {
+                let name = entry["name"].as_str().unwrap_or_default();
+                RowUpdate {
+                    label: skipped_labels.get(name).cloned().unwrap_or_default(),
+                    entry: entry.clone(),
+                    report: None,
+                    detail: None,
+                }
+            })
+            .collect();
+        tui::run_jobs(jobs, args.out.clone(), args.jobs, verbose, known).await?
+    } else {
+        run_jobs(jobs, args.out.clone(), args.jobs, verbose, None).await?
+    };
     entries.append(&mut finished.entries);
     for entry in &mut entries {
         let name = entry["name"].as_str().unwrap_or_default().to_string();

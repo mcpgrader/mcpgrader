@@ -1,0 +1,34 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: "report_frame(&report(SLOPPY), \"?\", 100, 30)"
+---
+  sloppy-server 0.3.1   Grade  D  (68)
+
+  Spec           88  ██████████████████░░  2 findings: 2 warn
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
+  Security      100  ████████████████████  no findings
+  Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
+
+  Why not A     ┌ Help ────────────────────────────────────────────────────────────┐
+  - Quality 0: Q│Keys                                                              │
+  - Spec 88: SPE│                                                                  │
+  Caps          │Up / Down, k / j       move                                       │
+  capped at B: 1│Enter, Right, l        expand                                     │
+  Migration read│Left, h                collapse, or go to the parent              │
+  Migration read│e                      expand all                                 │
+ Findings ──────│c                      collapse all                               │────────────────
+> ▸ Spec        │f                      filter (errors and warnings, or failures)  │
+  ▸ Quality     │/                      search (Enter keeps it, Esc clears it)     │
+    Security    │PgUp, PgDn, Home, End  jump                                       │
+    Performance │?                      this help                                  │
+  ▸ Migration   │q, Esc, Ctrl-C         quit                                       │
+                │                                                                  │
+                │Press any key to close.                                           │
+                └──────────────────────────────────────────────────────────────────┘
+
+
+
+
+
+
+↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit
