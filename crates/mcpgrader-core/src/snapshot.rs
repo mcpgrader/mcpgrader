@@ -92,6 +92,18 @@ pub struct RawProbe {
     /// The reply to a `tools/list` sent without the required `_meta`. Modern servers only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub no_meta: Option<RawReply>,
+    /// The reply to a `tools/list` POST whose `Mcp-Method` header named another method.
+    /// Modern HTTP servers only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method_header_mismatch: Option<RawReply>,
+    /// The reply to a `tools/list` POST sent without an `Mcp-Method` header.
+    /// Modern HTTP servers only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub method_header_missing: Option<RawReply>,
+    /// How many `notifications/message` arrived while the raw requests (none of which
+    /// carried `io.modelcontextprotocol/logLevel`) were in flight.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub notifications_message: u32,
     /// The `error` object of a `resources/read` for a URI that does not exist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource_read_error: Option<Value>,

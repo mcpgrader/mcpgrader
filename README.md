@@ -71,9 +71,9 @@ mcpgrader --fail-under B -- node build/index.js
 |---|---|---|
 | SPEC | Tool names, input and output schemas | SPEC002, SPEC003, SPEC004, SPEC005 |
 | QUAL | Descriptions, parameters, naming, annotations | QUAL001 to QUAL014 |
-| SEC | Hidden instructions, suspicious Unicode, control characters, tool shadowing, exfiltration hints, command-like parameters, destructive tools without hints, plain HTTP, changed tools | SEC001 to SEC010 |
+| SEC | Hidden instructions, suspicious Unicode, control characters, tool shadowing, exfiltration hints, command-like parameters, destructive tools without hints, plain HTTP, changed tools, secret-looking parameters mirrored into HTTP headers | SEC001 to SEC011 |
 | PERF | Response time, tool call latency (opt-in) and the token cost of `tools/list` | PERF001, PERF002, PERF003, PERF004, PERF005, PERF006 |
-| MIG | Readiness for MCP 2026-07-28 | MIG001 to MIG005, MIG007, MIG008, MIG009, MIG011 |
+| MIG | Readiness for MCP 2026-07-28 | MIG001 to MIG005, MIG007, MIG008, MIG009, MIG011 to MIG014 |
 
 Security heuristics say "suspicious", never "malicious". `--disable <ID>` skips a
 rule, and `mcpgrader.toml` can change a rule's severity.
@@ -169,13 +169,26 @@ counts for clients that inject every tool.
 After the normal probe, mcpgrader opens a second short session and sends a few
 read-only raw JSON-RPC requests (`server/discover`, three `tools/list` calls, a
 `tools/list` without `_meta`, and a `resources/read` of a URI that does not
-exist). The MIG rules use them to report readiness for MCP 2026-07-28, shown as
+exist). Over HTTP to a 2026-07-28 server it also sends two more `tools/list`
+requests, one whose `Mcp-Method` header names another method and one without that
+header (MIG012). The MIG rules use them to report readiness for MCP 2026-07-28, shown as
 `Migration readiness for 2026-07-28: n/m` under the score bars. For a server
 that claims 2026-07-28, MIG errors and warnings count towards the Spec score.
 For an older server they are `info` and never change the grade. A raw probe
 that fails only adds a note. Raw requests wait 3 seconds each after the first. For a command (stdio)
 target, the first one also allows for server start-up. The raw session stops at
 the first one that times out.
+
+MIG012 (HTTP only) fires when the server accepts a wrong or missing `Mcp-Method`
+header instead of answering HTTP 400 with `-32020`. MIG013 checks `x-mcp-header`
+annotations on the tool schemas. Value, type and uniqueness rules are checked on
+direct properties of `inputSchema` only, and a header anywhere that is not a
+chain of `properties` keys is reported as unreachable. Nested properties are not
+checked further. Over HTTP some clients drop a tool with invalid annotations
+before mcpgrader sees it, so MIG013 is most useful over stdio and on saved
+snapshots. MIG014 fires when a server sends `notifications/message` while
+handling the raw requests, none of which carry `io.modelcontextprotocol/logLevel`.
+SEC011 (info) notes a parameter that looks like a secret and has `x-mcp-header`.
 
 For a command (stdio) target the raw probes start the server a second time, so
 any startup side effects happen twice. `--no-raw` avoids this and skips the raw

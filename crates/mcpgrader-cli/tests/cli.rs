@@ -85,7 +85,7 @@ fn check_grades_a_good_snapshot_without_findings() {
     assert_eq!(finding_ids(&report), ["MIG001", "MIG002"]);
     assert_eq!(report["migration"]["passed"], 0);
     assert_eq!(report["migration"]["total"], 2);
-    assert_eq!(report["migrationRules"], "v2");
+    assert_eq!(report["migrationRules"], "v3");
     assert_eq!(report["scores"]["spec"], 100);
 }
 
@@ -328,7 +328,7 @@ fn live_probe_of_a_modern_fixture_server_is_migration_ready() {
     ]);
     assert_eq!(
         report["migration"],
-        serde_json::json!({ "target": "2026-07-28", "passed": 7, "total": 7, "era": "modern" })
+        serde_json::json!({ "target": "2026-07-28", "passed": 8, "total": 8, "era": "modern" })
     );
     assert!(finding_ids(&report).iter().all(|id| !id.starts_with("MIG")));
 }
@@ -379,7 +379,7 @@ fn terminal_report_shows_the_migration_readiness_line() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let text = String::from_utf8_lossy(&output.stdout);
     assert!(
-        text.contains("Migration readiness for 2026-07-28: 7/7"),
+        text.contains("Migration readiness for 2026-07-28: 8/8"),
         "{text}"
     );
 }

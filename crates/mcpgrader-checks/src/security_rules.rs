@@ -1,4 +1,4 @@
-//! Security rules v4: every keyword and pattern the SEC checks use.
+//! Security rules v5: every keyword and pattern the SEC checks use.
 //!
 //! Changing any value here changes findings and grades, so bump
 //! [`SECURITY_RULES_VERSION`] when you do. All matching is case-insensitive.
@@ -7,7 +7,7 @@
 //! server that takes file paths, URLs or API keys must not be marked down.
 
 /// Printed in every report so results stay comparable over time.
-pub const SECURITY_RULES_VERSION: &str = "v4";
+pub const SECURITY_RULES_VERSION: &str = "v5";
 
 /// SEC001 (error): regexes for hidden instructions aimed at the model. Each one
 /// is unambiguous on its own.
@@ -119,3 +119,18 @@ pub const UNENCRYPTED_SCHEME: &str = "http://";
 /// SEC010: host names that never leave the machine. Loopback IP addresses
 /// (127.0.0.0/8 and ::1) are exempt too, and are recognised by parsing.
 pub const LOCAL_HOST_NAMES: &[&str] = &["localhost"];
+
+/// SEC011: whole words that mark a parameter as holding a secret. Names and
+/// descriptions are split into words first (on `-`, `_`, `.`, spaces and
+/// camelCase), so `api_key` and `apiKey` match `key`, and `keyboard` does not.
+pub const SECRET_PARAM_WORDS: &[&str] = &[
+    "password",
+    "passwd",
+    "secret",
+    "token",
+    "apikey",
+    "key",
+    "credential",
+    "auth",
+    "bearer",
+];

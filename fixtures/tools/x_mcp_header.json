@@ -1,0 +1,37 @@
+[
+  {
+    "name": "good_headers",
+    "description": "Runs a query in a region. Its header annotations follow the rules.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "region": { "type": "string", "description": "Region to run in.", "x-mcp-header": "Region" },
+        "shard": { "type": "integer", "description": "Shard number.", "x-mcp-header": "Shard" },
+        "dry_run": { "type": "boolean", "description": "Plan only.", "x-mcp-header": "Dry-Run" },
+        "query": { "type": "string", "description": "Query text." }
+      },
+      "required": ["region", "query"]
+    },
+    "annotations": { "readOnlyHint": true }
+  },
+  {
+    "name": "bad_headers",
+    "description": "Runs a query. Its header annotations break the rules and one mirrors a secret.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "region": { "type": "string", "description": "Region to run in.", "x-mcp-header": "Region" },
+        "zone": { "type": "string", "description": "Zone to run in.", "x-mcp-header": "region" },
+        "ratio": { "type": "number", "description": "Sampling ratio.", "x-mcp-header": "Ratio" },
+        "label": { "type": "string", "description": "Label.", "x-mcp-header": "Not A Token" },
+        "tags": {
+          "type": "array",
+          "description": "Tags.",
+          "items": { "type": "string", "x-mcp-header": "Tag" }
+        },
+        "api_key": { "type": "string", "description": "Key for the API.", "x-mcp-header": "Api-Key" }
+      }
+    },
+    "annotations": { "readOnlyHint": true }
+  }
+]

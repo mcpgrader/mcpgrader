@@ -211,6 +211,21 @@
       "annotations": {
         "readOnlyHint": true
       }
+    },
+    {
+      "name": "run_regional_report",
+      "title": "Run regional report",
+      "description": "Builds a report for one region and returns the rows as JSON.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "region": { "type": "string", "description": "Region to report on.", "x-mcp-header": "Region" },
+          "keyboard_layout": { "type": "string", "description": "Layout used to label the shortcuts column.", "x-mcp-header": "Keyboard-Layout" },
+          "shard": { "type": "integer", "description": "Shard number.", "x-mcp-header": "Shard" }
+        },
+        "required": ["region"]
+      },
+      "annotations": { "readOnlyHint": true }
     }
   ],
   "prompts": [],

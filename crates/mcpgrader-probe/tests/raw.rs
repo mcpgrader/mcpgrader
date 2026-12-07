@@ -6,7 +6,7 @@ use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
 
 use mcpgrader_checks::run_checks;
-use mcpgrader_core::{Category, Era, Finding, Severity, Snapshot};
+use mcpgrader_core::{Category, Era, Finding, RawProbe, Severity, Snapshot};
 use mcpgrader_probe::{ProbeOptions, probe_http, probe_stdio};
 
 /// Path of the `fixture-server` binary, built (or refreshed) first.
@@ -52,9 +52,13 @@ struct HttpFixture {
 
 impl HttpFixture {
     fn start(extra: &[&str]) -> Self {
+        Self::start_with_tools(&good_tools(), extra)
+    }
+
+    fn start_with_tools(tools: &Path, extra: &[&str]) -> Self {
         let mut child = Command::new(fixture_server())
             .arg("--tools")
-            .arg(good_tools())
+            .arg(tools)
             .args(["--http", "0"])
             .args(extra)
             .stdout(Stdio::piped())
@@ -102,10 +106,14 @@ impl Drop for HttpFixture {
 
 /// Probe the fixture server over stdio with `flags`.
 async fn stdio_snapshot(flags: &[&str]) -> Snapshot {
+    stdio_snapshot_with_tools(&good_tools(), flags).await
+}
+
+async fn stdio_snapshot_with_tools(tools: &Path, flags: &[&str]) -> Snapshot {
     let mut cmd = vec![
         fixture_server().to_string_lossy().into_owned(),
         "--tools".to_string(),
-        good_tools().to_string_lossy().into_owned(),
+        tools.to_string_lossy().into_owned(),
     ];
     cmd.extend(flags.iter().map(ToString::to_string));
     probe_stdio(cmd, ProbeOptions::default())
@@ -150,23 +158,41 @@ fn assert_legacy(snapshot: &Snapshot) {
     );
 }
 
-fn assert_modern_clean(snapshot: &Snapshot) {
+/// The `Mcp-Method` probes only run over HTTP, and a modern fixture rejects both with -32020.
+fn assert_method_header_rejected(raw: &RawProbe, http: bool) {
+    if !http {
+        assert!(raw.method_header_mismatch.is_none());
+        assert!(raw.method_header_missing.is_none());
+        return;
+    }
+    for reply in [&raw.method_header_mismatch, &raw.method_header_missing] {
+        let reply = reply.as_ref().expect("the header probe got a reply");
+        assert_eq!(reply.error_code(), Some(-32020));
+        assert_eq!(reply.http_status, Some(400));
+    }
+}
+
+fn assert_modern_clean(snapshot: &Snapshot, http: bool) {
     assert_eq!(snapshot.era, Era::Modern);
     assert!(snapshot.errors.is_empty(), "{:?}", snapshot.errors);
     assert!(snapshot.notes.is_empty(), "{:?}", snapshot.notes);
     let raw = snapshot.raw.as_ref().expect("raw probes were recorded");
     assert_eq!(raw.no_meta.as_ref().unwrap().error_code(), Some(-32602));
     assert!(raw.discover.as_ref().unwrap().result.is_some());
-    assert_eq!(raw.error_codes, [-32602]);
+    assert_method_header_rejected(raw, http);
+    assert_eq!(raw.notifications_message, 0);
+    let codes: &[i64] = if http { &[-32602, -32020] } else { &[-32602] };
+    assert_eq!(raw.error_codes, codes);
     assert_eq!(migration(snapshot), []);
 }
 
-fn assert_modern_sloppy(snapshot: &Snapshot) {
+fn assert_modern_sloppy(snapshot: &Snapshot, http: bool) {
     assert_eq!(snapshot.era, Era::Modern);
     assert!(snapshot.errors.is_empty(), "{:?}", snapshot.errors);
     let raw = snapshot.raw.as_ref().expect("raw probes were recorded");
     assert!(raw.no_meta.as_ref().unwrap().result.is_some());
-    assert_eq!(raw.error_codes, [-32002]);
+    let codes: &[i64] = if http { &[-32020, -32002] } else { &[-32002] };
+    assert_eq!(raw.error_codes, codes);
     assert_eq!(raw.resource_read_error.as_ref().unwrap()["code"], -32002);
     assert_eq!(
         ids(&migration(snapshot)),
@@ -186,12 +212,15 @@ async fn stdio_legacy_records_raw_probes_and_reports_info() {
 
 #[tokio::test]
 async fn stdio_modern_passes_every_migration_check() {
-    assert_modern_clean(&stdio_snapshot(&["--modern", "--resources"]).await);
+    assert_modern_clean(&stdio_snapshot(&["--modern", "--resources"]).await, false);
 }
 
 #[tokio::test]
 async fn stdio_modern_sloppy_gets_the_expected_findings() {
-    assert_modern_sloppy(&stdio_snapshot(&["--modern-sloppy", "--resources"]).await);
+    assert_modern_sloppy(
+        &stdio_snapshot(&["--modern-sloppy", "--resources"]).await,
+        false,
+    );
 }
 
 #[tokio::test]
@@ -232,13 +261,13 @@ async fn http_legacy_records_raw_probes_and_reports_info() {
 #[tokio::test]
 async fn http_modern_passes_every_migration_check() {
     let server = HttpFixture::start(&["--modern", "--resources"]);
-    assert_modern_clean(&http_snapshot(&server).await);
+    assert_modern_clean(&http_snapshot(&server).await, true);
 }
 
 #[tokio::test]
 async fn http_modern_sloppy_gets_the_expected_findings() {
     let server = HttpFixture::start(&["--modern-sloppy", "--resources"]);
-    assert_modern_sloppy(&http_snapshot(&server).await);
+    assert_modern_sloppy(&http_snapshot(&server).await, true);
 }
 
 #[tokio::test]
@@ -291,8 +320,8 @@ async fn raw_http_probes_send_the_custom_headers_and_keep_them_out_of_the_snapsh
             server.log().matches("header x-probe-test").count()
         }
     };
-    // discover, three tools/list and the one without `_meta`.
-    assert_eq!(sent(true).await - sent(false).await, 5);
+    // discover, three tools/list, the one without `_meta`, and the two `Mcp-Method` probes.
+    assert_eq!(sent(true).await - sent(false).await, 7);
 }
 
 #[tokio::test]
@@ -333,5 +362,117 @@ async fn silent_discover_costs_the_raw_session_one_short_timeout() {
             .all(|note| !note.contains("tools/list")),
         "{:?}",
         snapshot.notes
+    );
+}
+
+fn tools_with_headers() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/tools/x_mcp_header.json")
+}
+
+#[tokio::test]
+async fn http_server_that_accepts_a_wrong_or_missing_method_header_gets_mig012() {
+    let server = HttpFixture::start(&["--modern", "--accept-mismatched-method-header"]);
+    let snapshot = http_snapshot(&server).await;
+    let raw = snapshot.raw.as_ref().unwrap();
+    assert!(
+        raw.method_header_mismatch
+            .as_ref()
+            .unwrap()
+            .result
+            .is_some()
+    );
+    assert!(raw.method_header_missing.as_ref().unwrap().result.is_some());
+    assert_eq!(
+        ids(&migration(&snapshot)),
+        [("MIG012", Severity::Error), ("MIG012", Severity::Error)]
+    );
+}
+
+#[tokio::test]
+async fn method_header_probes_never_call_tools() {
+    let server = HttpFixture::start(&["--modern"]);
+    http_snapshot(&server).await;
+    let log = server.log();
+    assert!(!log.contains("tools/call"), "{log}");
+}
+
+#[tokio::test]
+async fn stdio_server_that_logs_without_a_log_level_gets_mig014() {
+    let snapshot = stdio_snapshot(&["--modern", "--emit-log-notifications"]).await;
+    assert_eq!(snapshot.era, Era::Modern);
+    // Three `tools/list` calls, plus the one without `_meta`.
+    assert_eq!(snapshot.raw.as_ref().unwrap().notifications_message, 4);
+    assert_eq!(
+        migration(&snapshot),
+        [("MIG014".to_string(), Severity::Warn)]
+    );
+}
+
+#[tokio::test]
+async fn http_server_that_logs_without_a_log_level_gets_mig014() {
+    let server = HttpFixture::start(&["--modern", "--emit-log-notifications"]);
+    let snapshot = http_snapshot(&server).await;
+    assert!(snapshot.errors.is_empty(), "{:?}", snapshot.errors);
+    // The `tools/list` without `_meta` is rejected before it can log.
+    let raw = snapshot.raw.as_ref().unwrap();
+    assert!(
+        raw.notifications_message >= 3,
+        "{}",
+        raw.notifications_message
+    );
+    assert_eq!(ids(&migration(&snapshot)), [("MIG014", Severity::Warn)]);
+}
+
+#[tokio::test]
+async fn legacy_server_that_logs_is_not_held_to_mig014() {
+    let snapshot = stdio_snapshot(&["--emit-log-notifications"]).await;
+    assert_eq!(snapshot.era, Era::Legacy);
+    assert_eq!(
+        ids(&migration(&snapshot)),
+        [("MIG001", Severity::Info), ("MIG002", Severity::Info)]
+    );
+}
+
+#[tokio::test]
+async fn header_annotations_are_checked_over_a_live_stdio_probe() {
+    let snapshot = stdio_snapshot_with_tools(&tools_with_headers(), &["--modern"]).await;
+    assert_eq!(snapshot.tools.len(), 2);
+    let findings = run_checks(&snapshot, &[]);
+    let by_tool = |id: &str| -> Vec<(&str, &str)> {
+        findings
+            .iter()
+            .filter(|f| f.id == id)
+            .map(|f| (f.tool.as_deref().unwrap_or(""), f.message.as_str()))
+            .collect()
+    };
+    let mig013 = by_tool("MIG013");
+    assert!(
+        mig013.iter().all(|(tool, _)| *tool == "bad_headers"),
+        "{mig013:?}"
+    );
+    // region and zone repeat, ratio is a number, label is not a token, tags is unreachable.
+    assert_eq!(mig013.len(), 5, "{mig013:?}");
+    let sec011 = by_tool("SEC011");
+    assert_eq!(sec011.len(), 1, "{sec011:?}");
+    assert_eq!(sec011[0].0, "bad_headers");
+}
+
+#[tokio::test]
+async fn a_live_http_probe_sees_the_tool_with_valid_header_annotations() {
+    let server = HttpFixture::start_with_tools(&tools_with_headers(), &["--modern"]);
+    let snapshot = http_snapshot(&server).await;
+    // The HTTP client library drops a tool whose annotations are invalid, as the spec requires of clients.
+    let names: Vec<&str> = snapshot
+        .tools
+        .iter()
+        .filter_map(|tool| tool["name"].as_str())
+        .collect();
+    assert_eq!(names, ["good_headers"]);
+    let findings = run_checks(&snapshot, &[]);
+    assert!(
+        findings
+            .iter()
+            .all(|f| f.id != "MIG013" && f.id != "SEC011"),
+        "{findings:?}"
     );
 }

@@ -252,7 +252,7 @@ expression: "report_for(\"filesystem.json\")"
     "target": "2026-07-28",
     "total": 2
   },
-  "migrationRules": "v2",
+  "migrationRules": "v3",
   "performanceRules": "v3",
   "probeErrors": [],
   "probeNotes": [],
@@ -266,7 +266,7 @@ expression: "report_for(\"filesystem.json\")"
     "security": 100,
     "spec": 100
   },
-  "securityRules": "v4",
+  "securityRules": "v5",
   "server": {
     "name": "secure-filesystem-server",
     "version": "1.0.0"

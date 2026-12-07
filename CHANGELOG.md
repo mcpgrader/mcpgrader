@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Header and logging rules
+- MIG012 (error for a 2026-07-28 server, HTTP only): the raw probe sends a `tools/list` with an `Mcp-Method` header that names another method, and one without the header. The rule fires for each one the server accepts, since the Streamable HTTP page requires HTTP 400 with `-32020` (HeaderMismatch) for a missing or mismatched header. Skipped for stdio and for older servers.
+- MIG013 (warn): `x-mcp-header` annotations that break the tools page: empty or non-token value, control characters, a name that repeats case-insensitively, a type other than integer, string or boolean, or a location that is not reached through `properties` keys alone. Value, type and uniqueness are checked on direct properties of `inputSchema` only.
+- MIG014 (warn): the server sent `notifications/message` while handling raw requests that had no `io.modelcontextprotocol/logLevel` in `_meta`. The snapshot gains `raw.notificationsMessage`, `raw.methodHeaderMismatch` and `raw.methodHeaderMissing`. Modern servers only.
+- SEC011 (info): a parameter with `x-mcp-header` whose name or description has a whole word such as password, token, key, auth or bearer.
+- `MIGRATION_RULES_VERSION` is now v3 and `SECURITY_RULES_VERSION` v5.
+- The test fixture server gains `--accept-mismatched-method-header` and `--emit-log-notifications`, and a modern HTTP fixture now rejects a missing or mismatched `Mcp-Method`.
+- Version 0.2.0-alpha.4.
+
 ### Call fixtures
 - Opt-in tool calls to measure latency and check results. Fixtures are `[[probe.fixture]]` entries (`tool`, `args`, optional `calls`, default 20, max 50) in a config file. Only an explicit `--config` may carry them, and they run only against that config's `[server]`: a target on the command line together with fixtures is a usage error, and so is an implicit `./mcpgrader.toml` whose fixtures would run. `check` ignores fixtures. No flag adds a fixture.
 - A fixture is called only when the tool is listed once, has an `inputSchema` that compiles and accepts the args, and passes two gates. Destructive gate: read-only, or `destructiveHint: false`, or `--allow-destructive` (a tool annotated both read-only and destructive also needs it). Side-effect gate: read-only, or idempotent with `destructiveHint: false`, or `--allow-side-effects`. Skipped fixtures print a reason naming every missing flag. Annotations are claims by the server: they protect against honest, unannotated tools, and listing a fixture is your authorization.

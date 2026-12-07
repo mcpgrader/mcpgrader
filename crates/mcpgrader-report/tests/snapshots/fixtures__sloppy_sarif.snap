@@ -1462,7 +1462,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG001",
-          "ruleIndex": 34
+          "ruleIndex": 35
         },
         {
           "level": "note",
@@ -1493,7 +1493,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG002",
-          "ruleIndex": 35
+          "ruleIndex": 36
         }
       ],
       "tool": {
@@ -1773,6 +1773,15 @@ expression: value
             },
             {
               "defaultConfiguration": {
+                "level": "note"
+              },
+              "id": "SEC011",
+              "shortDescription": {
+                "text": "`x-mcp-header` mirrors a parameter that looks like a secret into an HTTP header"
+              }
+            },
+            {
+              "defaultConfiguration": {
                 "level": "warning"
               },
               "id": "PERF001",
@@ -1913,6 +1922,36 @@ expression: value
               "id": "MIG011",
               "shortDescription": {
                 "text": "Tasks must be advertised under `capabilities.extensions`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http",
+              "id": "MIG012",
+              "shortDescription": {
+                "text": "HTTP: a request with a missing or mismatched `Mcp-Method` header must be rejected with 400 and -32020"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "MIG013",
+              "shortDescription": {
+                "text": "`x-mcp-header` annotations must follow the tools page rules"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/logging",
+              "id": "MIG014",
+              "shortDescription": {
+                "text": "`notifications/message` must not be sent for a request without `io.modelcontextprotocol/logLevel`"
               }
             }
           ],
