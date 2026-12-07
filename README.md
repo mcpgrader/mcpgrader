@@ -83,6 +83,14 @@ mcpgrader --fail-under B -- node build/index.js
 | PERF | Response time, tool call latency (opt-in) and the token cost of `tools/list` | PERF001, PERF002, PERF003, PERF004, PERF005, PERF006 |
 | MIG | Readiness for MCP 2026-07-28 | MIG001 to MIG005, MIG007, MIG008, MIG009, MIG011 to MIG014 |
 
+Notes on a few rules:
+
+- QUAL007 only looks at string, integer and number params whose description states a closed set ("one of: a, b", "options: x | y", "allowed values: ...", "either X or Y"). Examples ("e.g.", "such as") never count.
+- QUAL010 does not flag names that differ only in a verb (`jira_get` / `jira_put`) or in singular/plural (`get_issue` / `get_issues`).
+- QUAL013 only checks read-style tools (`readOnlyHint: true`, or a name starting with get, list, search, find, fetch, read, query, describe, show, lookup, count or check) and reports them in one finding per server.
+- PERF001 starts `npx`, `uvx`, `pipx run`, `bunx`, `pnpm dlx`, `yarn dlx` and `docker run` commands once before measuring, so download time is left out. Other commands are never started twice for this. `--no-warmup` turns it off, and the finding then says "includes package-manager time".
+- PERF002 uses the median of 5 `tools/list` runs and subtracts the network round trip for HTTP targets, so the grade does not depend on where you run mcpgrader.
+
 Security heuristics say "suspicious", never "malicious". `--disable <ID>` skips a
 rule, and `mcpgrader.toml` can change a rule's severity.
 
@@ -139,7 +147,7 @@ then gets:
   Findings by rule (run with -v for every finding)
   ERROR  QUAL001 × 20 tools      Tool has a missing or empty description
   WARN   QUAL005 × 98 tools      Parameter has no description
-  INFO   QUAL013 × 78 tools      Description does not say what the tool returns
+  INFO   QUAL011 × 98 tools      Tool is missing a `title` or `annotations`
 
   Tool quality (worst first)
    49  █████░░░░░  tool-00
@@ -150,7 +158,7 @@ then gets:
 The five top findings are the ones with the most impact: errors first, then the
 largest deductions. With `-v` every finding is listed, grouped by rule: each rule
 shows its fix once, then the tools it applies to
-(`INFO   QUAL013 × 78 tools: tool-00, tool-01, ...`), and the tool table is
+(`INFO   QUAL011 × 98 tools: tool-00, tool-01, ...`), and the tool table is
 complete. A server with 15 findings or fewer gets all of them, grouped, by
 default. JSON, markdown, SARIF and JUnit output are not affected by `-v`.
 

@@ -1,6 +1,7 @@
 //! Rules about a tool's `description` text: QUAL001 to QUAL004 and QUAL013.
 
 use mcpgrader_core::{Category, Finding, Severity, Snapshot};
+use serde_json::Value;
 
 use crate::rubric;
 use crate::text::{name_words, words};
@@ -169,17 +170,54 @@ fn mentions_return(tool: &ToolView) -> bool {
     })
 }
 
+/// Read-style tools: `readOnlyHint: true`, or a name that starts with a read verb.
+fn is_read_style(tool: &ToolView) -> bool {
+    let read_only = tool
+        .value
+        .pointer("/annotations/readOnlyHint")
+        .and_then(Value::as_bool)
+        == Some(true);
+    read_only
+        || tool
+            .name()
+            .and_then(|name| name_words(name).into_iter().next())
+            .is_some_and(|verb| rubric::READ_VERBS.contains(&verb.as_str()))
+}
+
+/// One finding per server. Each flagged tool still loses `NO_RETURN_INFO` points from
+/// its own quality score, as when there was one finding per tool.
 fn no_return_info(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
-    tools(snapshot)
+    let flagged: Vec<(usize, String)> = tools(snapshot)
         // Tools with no description at all are already covered by QUAL001.
         .filter(|tool| tool.description().is_some() && !mentions_return(tool))
-        .map(|tool| {
-            tool.finding(rule, "Description does not say what the tool returns")
-                .with_fix("Mention the result, e.g. \"Returns a list of matching issues\"")
-                .with_pointer(tool.pointer("/description"))
-                .with_deduction(rubric::NO_RETURN_INFO)
-        })
-        .collect()
+        .filter(is_read_style)
+        .map(|tool| (tool.index, tool.display_name()))
+        .collect();
+    if flagged.is_empty() {
+        return Vec::new();
+    }
+    let listed = flagged
+        .iter()
+        .take(rubric::NO_RETURN_LISTED_TOOLS)
+        .map(|(_, name)| name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ");
+    let more = flagged.len().saturating_sub(rubric::NO_RETURN_LISTED_TOOLS);
+    let suffix = if more > 0 {
+        format!(", +{more} more")
+    } else {
+        String::new()
+    };
+    vec![
+        rule.finding(format!(
+            "{} tools do not say what they return: {listed}{suffix}",
+            flagged.len()
+        ))
+        .with_fix("Say what the tool returns, e.g. the fields or the shape of the result")
+        .with_pointer("/tools")
+        .with_deduction(rubric::NO_RETURN_INFO)
+        .with_affected_tools(flagged.iter().map(|(index, _)| *index).collect()),
+    ]
 }
 
 #[cfg(test)]
@@ -294,20 +332,59 @@ mod tests {
     }
 
     #[test]
-    fn qual013_flags_descriptions_without_a_result() {
-        let findings = run(
-            &QUAL013,
-            json!({ "name": "a", "description": "Echoes the message" }),
-        );
+    fn qual013_flags_read_style_tools_in_one_finding() {
+        let snapshot = snapshot_with_tools(vec![
+            json!({ "name": "get_thing", "description": "Echoes the message" }),
+            json!({ "name": "x", "description": "Echoes the message",
+                "annotations": { "readOnlyHint": true } }),
+            json!({ "name": "delete_page", "description": "Echoes the message" }),
+            json!({ "name": "add_watcher", "description": "Echoes the message" }),
+        ]);
+        let findings = QUAL013.run(&snapshot);
         assert_eq!(only(&findings, "QUAL013").len(), 1);
         assert_eq!(findings[0].severity, Severity::Info);
+        assert!(
+            findings[0]
+                .message
+                .contains("2 tools do not say what they return: get_thing, x")
+        );
+        assert_eq!(findings[0].deduction, Some(3));
+        assert_eq!(findings[0].affected_tools, vec![0, 1]);
+        assert_eq!(findings[0].json_pointer.as_deref(), Some("/tools"));
+        assert!(
+            !findings[0]
+                .fix
+                .as_deref()
+                .unwrap()
+                .contains("matching issues")
+        );
     }
 
     #[test]
-    fn qual013_accepts_return_phrases() {
-        let ok = json!({ "name": "a", "description": "Fetches an issue and returns its fields" });
+    fn qual013_lists_ten_names_then_more() {
+        let tools = (0..13)
+            .map(|i| json!({ "name": format!("get_{i}"), "description": "Echoes the message" }))
+            .collect();
+        let findings = QUAL013.run(&snapshot_with_tools(tools));
+        assert_eq!(findings.len(), 1);
+        assert!(
+            findings[0]
+                .message
+                .contains("13 tools do not say what they return: get_0")
+        );
+        assert!(findings[0].message.ends_with("get_9, +3 more"));
+    }
+
+    #[test]
+    fn qual013_skips_actions_and_accepts_return_phrases() {
+        for name in ["add_watcher", "delete_page", "move_issue"] {
+            let tool = json!({ "name": name, "description": "Echoes the message" });
+            assert!(run(&QUAL013, tool).is_empty(), "{name}");
+        }
+        let ok =
+            json!({ "name": "get_a", "description": "Fetches an issue and returns its fields" });
         assert!(run(&QUAL013, ok).is_empty());
-        let list = json!({ "name": "a", "description": "Gets a list of open issues" });
+        let list = json!({ "name": "get_b", "description": "Gets a list of open issues" });
         assert!(run(&QUAL013, list).is_empty());
     }
 }

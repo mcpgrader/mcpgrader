@@ -382,7 +382,7 @@ mod tests {
     fn json_has_the_documented_keys() {
         let value = serde_json::to_value(report_for(GOOD)).unwrap();
         assert_eq!(value["tool"], "mcpgrader");
-        assert_eq!(value["rubric"], "v1");
+        assert_eq!(value["rubric"], "v1.1");
         assert_eq!(value["target"]["type"], "stdio");
         assert_eq!(value["era"], "legacy");
         assert_eq!(value["protocolVersion"], "2025-11-25");

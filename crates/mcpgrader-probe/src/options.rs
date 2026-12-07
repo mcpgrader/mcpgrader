@@ -39,6 +39,9 @@ pub struct ProbeOptions {
     pub raw_request_timeout: Duration,
     /// Send the raw JSON-RPC probes after the normal collection.
     pub raw: bool,
+    /// Start a package-manager command (npx, uvx, ...) once before measuring, so startup
+    /// time leaves out download time. Other commands are never started twice for this.
+    pub warmup: bool,
     /// Tools to call, from the config file only. Empty means the probe never sends `tools/call`.
     pub fixtures: Vec<CallFixture>,
     /// Call tools that may be destructive (`destructiveHint` is not `false`) or that contradict themselves.
@@ -62,6 +65,7 @@ impl Default for ProbeOptions {
             total_timeout: Duration::from_secs(120),
             raw_request_timeout: Self::RAW_REQUEST_TIMEOUT,
             raw: true,
+            warmup: true,
             fixtures: Vec::new(),
             allow_destructive: false,
             allow_side_effects: false,
@@ -84,6 +88,7 @@ impl std::fmt::Debug for ProbeOptions {
             .field("total_timeout", &self.total_timeout)
             .field("raw_request_timeout", &self.raw_request_timeout)
             .field("raw", &self.raw)
+            .field("warmup", &self.warmup)
             .field("fixtures", &self.fixtures)
             .field("allow_destructive", &self.allow_destructive)
             .field("allow_side_effects", &self.allow_side_effects)

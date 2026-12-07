@@ -8,7 +8,7 @@ use crate::Rule;
 use crate::metrics::{byte_split, tools_list_metrics};
 
 /// Printed in every report. Bump it when a PERF threshold or the token bonus changes.
-pub const PERF_RULES_VERSION: &str = "v3";
+pub const PERF_RULES_VERSION: &str = "v4";
 
 /// PERF004: a tool list over this many `o200k_base` tokens warns, over the error limit fails.
 const TOKENS_WARN: usize = 5_000;
@@ -21,7 +21,7 @@ const PAYLOAD_NOTE_BYTES: usize = 20 * 1024;
 /// PERF001: startup slower than this warns, slower than the error limit fails.
 const STARTUP_WARN_MS: u64 = 2_000;
 const STARTUP_ERROR_MS: u64 = 10_000;
-/// PERF002: a `tools/list` slower than this warns.
+/// PERF002: a `tools/list` slower than this warns, after the network round trip is subtracted.
 const LIST_WARN_MS: u64 = 500;
 /// PERF003: a tool whose p95 call duration is over this warns.
 const CALL_P95_WARN_MS: u64 = 1_000;
@@ -42,7 +42,7 @@ pub const PERF002: Rule = Rule {
     help_uri: None,
     category: Category::Performance,
     severity: Severity::Warn,
-    description: "tools/list takes over 500 ms",
+    description: "tools/list takes over 500 ms beyond the network round trip",
     run: list_latency,
 };
 
@@ -87,8 +87,15 @@ fn startup(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     if ms <= STARTUP_WARN_MS {
         return Vec::new();
     }
+    let note = if snapshot.timings.startup_includes_package_manager {
+        " (includes package-manager time)"
+    } else {
+        ""
+    };
     let mut finding = rule
-        .finding(format!("Server took {ms} ms to start answering requests"))
+        .finding(format!(
+            "Server took {ms} ms to start answering requests{note}"
+        ))
         .with_fix("Do slow setup lazily, after the first response, so clients can connect quickly.")
         .with_pointer("/timings/startupMs");
     if ms > STARTUP_ERROR_MS {
@@ -98,14 +105,27 @@ fn startup(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
 }
 
 fn list_latency(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
-    match snapshot.timings.list_ms.get("tools/list") {
-        Some(&ms) if ms > LIST_WARN_MS => vec![
-            rule.finding(format!("tools/list took {ms} ms"))
-                .with_fix("Build the tool list once at startup instead of on every request.")
-                .with_pointer("/timings/listMs/tools~1list"),
-        ],
-        _ => Vec::new(),
+    let timings = &snapshot.timings;
+    let Some(&measured) = timings.list_ms.get("tools/list") else {
+        return Vec::new();
+    };
+    let baseline = timings.list_baseline_ms;
+    let ms = measured.saturating_sub(baseline.unwrap_or(0));
+    if ms <= LIST_WARN_MS {
+        return Vec::new();
     }
+    let message = if baseline.is_some() {
+        format!(
+            "tools/list took {ms} ms beyond network round-trip; if the list is built per request, consider caching it"
+        )
+    } else {
+        format!("tools/list took {ms} ms; if the list is built per request, consider caching it")
+    };
+    vec![
+        rule.finding(message)
+            .with_fix("If the tool list is built on every request, build it once and reuse it.")
+            .with_pointer("/timings/listMs/tools~1list"),
+    ]
 }
 
 /// Nearest-rank percentile of an ascending, non-empty slice.
@@ -253,6 +273,42 @@ mod tests {
         assert_eq!(
             found[0].json_pointer.as_deref(),
             Some("/timings/listMs/tools~1list")
+        );
+    }
+
+    #[test]
+    fn list_latency_subtracts_the_network_baseline() {
+        let mut snapshot = timed(0, 900);
+        snapshot.timings.list_baseline_ms = Some(450);
+        assert!(list_latency(&PERF002, &snapshot).is_empty());
+        snapshot.timings.list_baseline_ms = Some(300);
+        let found = list_latency(&PERF002, &snapshot);
+        assert_eq!(found.len(), 1);
+        assert!(
+            found[0]
+                .message
+                .starts_with("tools/list took 600 ms beyond network round-trip"),
+            "{}",
+            found[0].message
+        );
+        // A baseline above the sample floors at zero.
+        snapshot.timings.list_baseline_ms = Some(2_000);
+        assert!(list_latency(&PERF002, &snapshot).is_empty());
+    }
+
+    #[test]
+    fn startup_says_when_package_manager_time_is_included() {
+        let mut snapshot = timed(3_000, 0);
+        assert!(
+            !startup(&PERF001, &snapshot)[0]
+                .message
+                .contains("package-manager")
+        );
+        snapshot.timings.startup_includes_package_manager = true;
+        assert!(
+            startup(&PERF001, &snapshot)[0]
+                .message
+                .contains("includes package-manager time")
         );
     }
 

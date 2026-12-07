@@ -3,14 +3,14 @@ source: crates/mcpgrader-report/tests/fixtures.rs
 expression: "redact_version(report_struct(\"sloppy.json\").to_markdown())"
 ---
 <!-- mcpgrader-report -->
-## mcpgrader: grade B (82/100)
+## mcpgrader: grade B (83/100)
 
 sloppy-server 0.3.1 · protocol 2025-11-25
 
 | Category | Score | Findings |
 |---|---|---|
 | Spec | 90 | 2 warn |
-| Quality | 50 | 1 error, 16 warn, 23 info |
+| Quality | 52 | 1 error, 16 warn, 16 info |
 | Security | 100 | none |
 | Performance | 100 | none |
 
@@ -34,7 +34,7 @@ tools/list = 535 tokens (o200k), 518 (cl100k), about 570 (Claude, approximate), 
 | warn | QUAL003 | run | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
 
 <details>
-<summary>All 44 findings</summary>
+<summary>All 37 findings</summary>
 
 | Severity | Id | Tool | Message | Fix |
 |---|---|---|---|---|
@@ -60,7 +60,7 @@ tools/list = 535 tokens (o200k), 518 (cl100k), about 570 (Claude, approximate), 
 | info | QUAL007 | run | Param \`mode\` lists its options in text | Declare the allowed values with "enum" in the property schema |
 | info | QUAL009 | run | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
 | info | QUAL009 | ping | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
-| info | QUAL010 |  | Naming: mixed conventions (snake\_case, camelCase); generic names (run, run); near-duplicate names (getData / get data; search\_items / search\_item) | Pick one naming convention, namespace generic names (e.g. \`github\_query\`), and make similar names clearly different |
+| info | QUAL010 |  | Naming: mixed conventions (snake\_case, camelCase); generic names (run, run); near-duplicate names (getData / get data) | Pick one naming convention, namespace generic names (e.g. \`github\_query\`), and make similar names clearly different |
 | info | QUAL011 | do\_stuff | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
 | info | QUAL011 | getData | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
 | info | QUAL011 | get data | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
@@ -70,14 +70,7 @@ tools/list = 535 tokens (o200k), 518 (cl100k), about 570 (Claude, approximate), 
 | info | QUAL011 | search\_item | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
 | info | QUAL011 | lookup\_records | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
 | info | QUAL011 | ping | Tool is missing annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL013 | do\_stuff | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
-| info | QUAL013 | get data | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
-| info | QUAL013 | run | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
-| info | QUAL013 | run | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
-| info | QUAL013 | search\_items | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
-| info | QUAL013 | search\_item | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
-| info | QUAL013 | lookup\_records | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
-| info | QUAL013 | ping | Description does not say what the tool returns | Mention the result, e.g. "Returns a list of matching issues" |
+| info | QUAL013 |  | 4 tools do not say what they return: get data, search\_items, search\_item, lookup\_records | Say what the tool returns, e.g. the fields or the shape of the result |
 | info | QUAL014 | summarize | Prompt \`summarize\` has 3 argument(s) without description (text, style, length) | Add a "description" to each prompt argument |
 | info | QUAL014 | translate | Prompt \`translate\` has 5 argument(s) without description (text, language, tone, audience, glossary) | Add a "description" to each prompt argument |
 | info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement \`server/discover\`, which 2026-07-28 requires of every server |
@@ -85,4 +78,4 @@ tools/list = 535 tokens (o200k), 518 (cl100k), about 570 (Claude, approximate), 
 
 </details>
 
-<sub>mcpgrader [version] · rubric v1 · security rules v6 · migration rules v4 · performance rules v3</sub>
+<sub>mcpgrader [version] · rubric v1.1 · security rules v6 · migration rules v4 · performance rules v4</sub>

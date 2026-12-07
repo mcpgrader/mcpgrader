@@ -91,6 +91,8 @@ struct BatchServer {
 struct ProbeArgs {
     #[serde(default)]
     no_raw: bool,
+    #[serde(default)]
+    no_warmup: bool,
 }
 
 impl BatchServer {
@@ -114,6 +116,7 @@ impl BatchServer {
                 headers: spec.header_lines(),
                 timeout: spec.timeout.unwrap_or(DEFAULT_TIMEOUT),
                 raw: !self.args.no_raw,
+                warmup: !self.args.no_warmup,
                 calls: CallPolicy::default(),
             },
             target: self.index_target(),

@@ -81,16 +81,16 @@ Score each tool from 0–100, then average across tools, weighting each tool equ
 | QUAL004 | warn | Overlong: > 1,024 chars, or > 300 tokens (cl100k proxy) | −10, and another −10 if > 2,048 |
 | QUAL005 | warn | Param lacks `description` | −5 per param, capped at −25 |
 | QUAL006 | warn | Param lacks `type`, or is an untyped `object` with no `properties` | −5 each, cap −15 |
-| QUAL007 | info | Enum-like param ("one of a, b, c" in text) not expressed as `enum` | −3 |
+| QUAL007 | info | String, integer or number param (never object, array or untyped) whose description states a closed set ("one of: a, b", "options: x \| y", "possible/allowed/valid values: ...", "either X or Y", "must be 'X' or 'Y'", two quoted values joined by "or" or "\|") with no `enum`, `const`, `oneOf` or `anyOf`. Examples ("e.g.", "for example", "such as", "like", "example:") and a single quoted value never count | −3 |
 | QUAL008 | warn | `required` lists unknown properties, or the schema has no `required` but the description says "required" | −10 |
 | QUAL009 | info | No-param tool doesn't use `{type: object, additionalProperties: false}` | −2 |
-| QUAL010 | info | Naming: mixed conventions within one server (snake/camel/kebab), generic names (`run`, `execute`, `query`) with no namespace, or names near-duplicated (Levenshtein ≤ 2) | −5 |
+| QUAL010 | info | Naming: mixed conventions within one server (snake/camel/kebab), generic names (`run`, `execute`, `query`) with no namespace, or names near-duplicated (Levenshtein ≤ 2). Pairs that differ only in one verb from get, list, post, put, patch, delete, create, update, set, add, remove, read, write, search, fetch, start, stop, enable, disable (`jira_get` / `jira_put`), and singular/plural pairs (`get_issue` / `get_issues`), are not near-duplicates | −5 |
 | QUAL011 | info | Missing `title` or `annotations` (`readOnlyHint` etc.) **[annotation field names unverified against 2026-07-28]** | −3 |
 | QUAL012 | warn | Two tools with very similar descriptions (Jaccard of word sets > 0.8): agents can't tell them apart | −10 both |
-| QUAL013 | info | Description doesn't mention what the tool returns | −3 |
+| QUAL013 | info | Read-style tool (`readOnlyHint: true`, or a name that starts with get, list, search, find, fetch, read, query, describe, show, lookup, count or check) whose description doesn't mention what it returns. One finding per server lists the tools (first 10, then "+N more") | −3 per listed tool, applied as a server-level deduction |
 | QUAL014 | info | Prompt argument without `description` (server-level, deducted from the category score) | −2 each, cap −10 |
 
-The per-tool score floors at 0. The rubric lives in one versioned Rust module (`rubric v1`). Every report prints the rubric version, so grades are comparable over time. Changing a weight means bumping the version.
+The per-tool score floors at 0. The rubric lives in one versioned Rust module (`rubric v1.1`). Every report prints the rubric version, so grades are comparable over time. Changing a weight means bumping the version.
 
 **Later: optional LLM-judge (`--judge anthropic|openai|ollama`).** It is opt-in, it sends descriptions to the provider (the CLI says so), and its score is reported **alongside** the deterministic grade, never mixed into it. Ollama keeps it local.
 
@@ -116,8 +116,8 @@ All heuristics produce **"suspicious"**, not "malicious". Wording matters for th
 
 | Id | Sev | Measures |
 |---|---|---|
-| PERF001 | warn > 2 s, error > 10 s | **Startup / first response:** spawn → first valid `server/discover` (or `initialize`) response. HTTP: first-byte latency of the first request. |
-| PERF002 | warn > 500 ms | **List latency:** p50/p95 of `tools/list` over N = 20 calls. |
+| PERF001 | warn > 2 s, error > 10 s | **Startup / first response:** spawn → first valid `server/discover` (or `initialize`) response. HTTP: first-byte latency of the first request. For `npx`, `uvx`, `pipx run`, `bunx`, `pnpm dlx`, `yarn dlx` and `docker run` the server is started once first and stopped after its first reply (or a timeout), and the second start is timed (`timings.startupWarm`), so download time is left out. If the warm-up fails, or with `--no-warmup`, the first start is timed and the message says "includes package-manager time". Other commands are never started twice for this, because a server can have startup side effects. |
+| PERF002 | warn > 500 ms | **List latency:** median of 5 `tools/list` runs over one HTTP session (`listSamples`; stdio takes one), minus the network baseline, floored at 0. The baseline (`listBaselineMs`) is the median of 5 HTTP `OPTIONS` requests to the endpoint with the same client (new connection per request, so connect, TLS and one round trip), which the server answers without any MCP work. `listMs` is the median. A server a long way from the grader is not penalised. |
 | PERF003 | warn p95 > 1 s | **Tool call latency**, only for tools with a `[[probe.fixture]]` that passes the call rules (see Opt-in call fixtures). One unmeasured warm-up call comes first; `calls` measured calls follow (20 by default, at most 50). Only calls that got a result are samples, and with fewer than 10 there is no finding. Reports p50/p95/max per tool. PERF006 (info, no deduction) notes, with counts only, when every call failed (`isError` or a JSON-RPC error). |
 | PERF004 | warn > 5k, error > 15k | **Token cost of the tool list**, i.e. the serialized `tools/list` as a client would inject it. Reported per tokenizer: `o200k_base` and `cl100k_base` (exact, via `tiktoken-rs`), plus a **Claude estimate** (labelled *approximate*; Anthropic's tokenizer isn't public offline). Also lists the top 5 most expensive tools. |
 | PERF005 | info | Payload size of `tools/list` in bytes, and the share taken by descriptions vs schemas. |

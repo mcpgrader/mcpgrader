@@ -27,6 +27,7 @@ pub fn snapshot_with_tools(tools: Vec<Value>) -> Snapshot {
         timings: Timings {
             startup_ms: 0,
             list_ms: BTreeMap::new(),
+            ..Timings::default()
         },
         stderr_tail: String::new(),
         errors: vec![],

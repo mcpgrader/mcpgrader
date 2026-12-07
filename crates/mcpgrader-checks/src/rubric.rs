@@ -3,7 +3,7 @@
 //! Changing any value here changes grades, so bump [`RUBRIC_VERSION`] when you do.
 
 /// Printed in every report so grades stay comparable over time.
-pub const RUBRIC_VERSION: &str = "v1";
+pub const RUBRIC_VERSION: &str = "v1.1";
 
 /// A tool starts at this score and loses points per finding.
 pub const MAX_TOOL_SCORE: u32 = 100;
@@ -102,6 +102,12 @@ pub const GENERIC_NAMES: &[&str] = &["run", "execute", "query", "call", "do", "p
 pub const NEAR_DUPLICATE_DISTANCE: usize = 2;
 /// Shorter names are skipped: `get_a` and `get_b` are one edit apart on purpose.
 pub const NEAR_DUPLICATE_MIN_CHARS: usize = 6;
+/// Names that differ only in one of these verbs (`jira_get` / `jira_put`) are a
+/// deliberate family, not near-duplicates.
+pub const NAME_VERBS: &[&str] = &[
+    "get", "list", "post", "put", "patch", "delete", "create", "update", "set", "add", "remove",
+    "read", "write", "search", "fetch", "start", "stop", "enable", "disable",
+];
 /// Names longer than this are not compared for near-duplicates (spec names are at most 128).
 pub const NEAR_DUPLICATE_MAX_CHARS: usize = 128;
 /// The pairwise checks (QUAL010 near-duplicate names, QUAL012) compare every pair
@@ -119,7 +125,16 @@ pub const SIMILARITY_MIN_WORDS: usize = 4;
 
 // QUAL013: description does not say what is returned. Matched as substrings of
 // the lowercased description, so "return" also covers "returns" and "returned".
+// Only read-style tools are checked: `readOnlyHint: true`, or a name whose first
+// word is one of `READ_VERBS`. One finding per server lists the tools; each flagged
+// tool still loses `NO_RETURN_INFO` from its own score.
 pub const NO_RETURN_INFO: u32 = 3;
+/// How many tool names the QUAL013 message lists before saying "+N more".
+pub const NO_RETURN_LISTED_TOOLS: usize = 10;
+pub const READ_VERBS: &[&str] = &[
+    "get", "list", "search", "find", "fetch", "read", "query", "describe", "show", "lookup",
+    "count", "check",
+];
 pub const RETURN_PHRASES: &[&str] = &[
     "return", "output", "gives", "yields", "responds", "result", "list of", "provides",
 ];

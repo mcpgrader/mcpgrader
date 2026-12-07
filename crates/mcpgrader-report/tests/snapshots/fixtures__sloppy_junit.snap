@@ -3,7 +3,7 @@ source: crates/mcpgrader-report/tests/fixtures.rs
 expression: "redact_version(report_struct(\"sloppy.json\").to_junit())"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="mcpgrader" tests="73" failures="19">
+<testsuites name="mcpgrader" tests="66" failures="19">
   <testsuite name="spec" tests="5" failures="2">
     <testcase classname="mcpgrader.spec" name="SPEC002"/>
     <testcase classname="mcpgrader.spec" name="SPEC003"/>
@@ -17,7 +17,7 @@ fix: Remove spaces, commas and other special characters from the name</failure>
 fix: Give every tool a unique name</failure>
     </testcase>
   </testsuite>
-  <testsuite name="quality" tests="40" failures="17">
+  <testsuite name="quality" tests="33" failures="17">
     <testcase classname="mcpgrader.quality" name="QUAL001 getData">
       <failure message="Tool has no description" type="error">Tool has no description
 fix: Add a `description` saying what the tool does and when to use it</failure>
@@ -91,7 +91,7 @@ fix: Use {&quot;type&quot;: &quot;object&quot;, &quot;additionalProperties&quot;
 fix: Use {&quot;type&quot;: &quot;object&quot;, &quot;additionalProperties&quot;: false} as inputSchema</system-out>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL010">
-      <system-out>Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data; search_items / search_item)
+      <system-out>Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data)
 fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different</system-out>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL011 do_stuff">
@@ -138,37 +138,9 @@ fix: Say what makes this tool different, or merge the two tools</failure>
       <failure message="Description is nearly identical to `search_items`, so agents cannot tell them apart" type="warning">Description is nearly identical to `search_items`, so agents cannot tell them apart
 fix: Say what makes this tool different, or merge the two tools</failure>
     </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 do_stuff">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
-    </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 get data">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
-    </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 run">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
-    </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 run #2">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
-    </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 search_items">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
-    </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 search_item">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
-    </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 lookup_records">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
-    </testcase>
-    <testcase classname="mcpgrader.quality" name="QUAL013 ping">
-      <system-out>Description does not say what the tool returns
-fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    <testcase classname="mcpgrader.quality" name="QUAL013">
+      <system-out>4 tools do not say what they return: get data, search_items, search_item, lookup_records
+fix: Say what the tool returns, e.g. the fields or the shape of the result</system-out>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL014 summarize">
       <system-out>Prompt `summarize` has 3 argument(s) without description (text, style, length)

@@ -1,0 +1,135 @@
+//! The warm-up start for package-manager commands, with a fake `npx` on `PATH`.
+//! Unix only: the fake is a shell script.
+#![cfg(unix)]
+
+use std::os::unix::fs::PermissionsExt;
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::OnceLock;
+
+use mcpgrader_probe::{ProbeOptions, probe_stdio};
+
+fn fixture_server() -> PathBuf {
+    // Tests run in parallel; build once so they do not race each other.
+    static BUILT: OnceLock<PathBuf> = OnceLock::new();
+    BUILT.get_or_init(build_fixture_server).clone()
+}
+
+fn build_fixture_server() -> PathBuf {
+    // Always run the build: it is a no-op when up to date, and it avoids testing a stale binary.
+    let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".into());
+    let output = Command::new(cargo)
+        .args([
+            "build",
+            "-q",
+            "-p",
+            "mcpgrader-fixture-server",
+            "--message-format=json",
+        ])
+        .output()
+        .expect("failed to run cargo build");
+    assert!(output.status.success(), "building fixture-server failed");
+    String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter_map(|line| serde_json::from_str::<serde_json::Value>(line).ok())
+        .find_map(|msg| {
+            let is_fixture = msg["target"]["name"] == "fixture-server";
+            let exe = msg["executable"].as_str()?;
+            is_fixture.then(|| PathBuf::from(exe))
+        })
+        .expect("cargo did not report the fixture-server executable")
+}
+
+fn good_tools() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/snapshots/good.json")
+}
+
+/// A directory holding an executable `name` that sleeps 2 s on its first run only (a marker
+/// file remembers it), then runs the fixture server like a package manager would.
+fn fake_runner(name: &str) -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("mcpgrader-warmup-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join(name);
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nmarker=\"{dir}/started\"\nif [ ! -e \"$marker\" ]; then touch \"$marker\"; sleep 2; fi\nexec \"{server}\" --tools \"{tools}\"\n",
+            dir = dir.display(),
+            server = fixture_server().display(),
+            tools = good_tools().display(),
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    dir
+}
+
+fn opts_with_path(dir: &Path) -> ProbeOptions {
+    let path = format!(
+        "{}:{}",
+        dir.display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
+    ProbeOptions {
+        env: vec![("PATH".into(), path)],
+        raw: false,
+        ..ProbeOptions::default()
+    }
+}
+
+#[tokio::test]
+async fn npx_startup_is_measured_after_a_warm_up_start() {
+    let dir = fake_runner("npx");
+    let snapshot = probe_stdio(
+        vec!["npx".into(), "-y".into(), "some-package".into()],
+        opts_with_path(&dir),
+    )
+    .await
+    .expect("probe should succeed");
+
+    let timings = &snapshot.timings;
+    assert!(timings.startup_warm);
+    assert!(!timings.startup_includes_package_manager);
+    assert!(timings.startup_ms < 1_500, "{} ms", timings.startup_ms);
+    assert_eq!(timings.list_samples, Some(1));
+    assert!(dir.join("started").exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn without_the_warm_up_the_download_time_is_counted_and_labelled() {
+    let dir = fake_runner("npx");
+    let opts = ProbeOptions {
+        warmup: false,
+        ..opts_with_path(&dir)
+    };
+    let snapshot = probe_stdio(vec!["npx".into(), "some-package".into()], opts)
+        .await
+        .expect("probe should succeed");
+
+    let timings = &snapshot.timings;
+    assert!(!timings.startup_warm);
+    assert!(timings.startup_includes_package_manager);
+    assert!(timings.startup_ms >= 1_900, "{} ms", timings.startup_ms);
+    let findings = mcpgrader_checks::run_checks(&snapshot, &[]);
+    let perf001: Vec<_> = findings.iter().filter(|f| f.id == "PERF001").collect();
+    assert_eq!(perf001.len(), 1, "{findings:#?}");
+    assert!(perf001[0].message.contains("includes package-manager time"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn other_commands_are_started_once() {
+    // A wrapper under another name sleeps on its first start, so a warm-up would hide it.
+    let dir = fake_runner("my-server");
+    let snapshot = probe_stdio(vec!["my-server".into()], opts_with_path(&dir))
+        .await
+        .expect("probe should succeed");
+
+    let timings = &snapshot.timings;
+    assert!(!timings.startup_warm);
+    assert!(!timings.startup_includes_package_manager);
+    assert!(timings.startup_ms >= 1_900, "{} ms", timings.startup_ms);
+    let _ = std::fs::remove_dir_all(&dir);
+}

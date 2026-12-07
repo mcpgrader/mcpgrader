@@ -62,70 +62,20 @@ expression: "report_for(\"everything.json\")"
       "tool": "toggle-subscriber-updates"
     },
     {
+      "affectedTools": [
+        0,
+        1,
+        11
+      ],
       "category": "quality",
       "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
-      "jsonPointer": "/tools/0/description",
-      "message": "Description does not say what the tool returns",
+      "jsonPointer": "/tools",
+      "message": "3 tools do not say what they return: echo, get-annotated-message, trigger-long-running-operation",
       "severity": "info",
       "specUrl": null,
-      "tool": "echo"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/1/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "get-annotated-message"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/9/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "toggle-simulated-logging"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/10/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "toggle-subscriber-updates"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/11/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "trigger-long-running-operation"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/12/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "simulate-research-query"
+      "tool": null
     },
     {
       "category": "quality",
@@ -196,11 +146,11 @@ expression: "report_for(\"everything.json\")"
     "total": 4
   },
   "migrationRules": "v4",
-  "performanceRules": "v3",
+  "performanceRules": "v4",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1",
+  "rubric": "v1.1",
   "schemaVersion": "1",
   "score": 99,
   "scores": {
@@ -281,13 +231,13 @@ expression: "report_for(\"everything.json\")"
     {
       "hash": "sha256:d60abc7b0cadc87c38b7d66fc2274e759c8fa43a52bfb932b04b4a764600d956",
       "name": "toggle-simulated-logging",
-      "quality": 95,
+      "quality": 98,
       "tokens": 87
     },
     {
       "hash": "sha256:2e7c914aece0f518f61a1010b62a40ea669386418ceda587bceb5ff248e61799",
       "name": "toggle-subscriber-updates",
-      "quality": 95,
+      "quality": 98,
       "tokens": 82
     },
     {
@@ -299,7 +249,7 @@ expression: "report_for(\"everything.json\")"
     {
       "hash": "sha256:12c955fde216461754694dd574f8dd26c02dc3b74ec5082bcc88ef037279e17b",
       "name": "simulate-research-query",
-      "quality": 97,
+      "quality": 100,
       "tokens": 168
     }
   ],

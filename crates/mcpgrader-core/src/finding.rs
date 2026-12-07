@@ -41,6 +41,10 @@ pub struct Finding {
     /// Points taken off the quality score by this finding. Only quality findings set it.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deduction: Option<u32>,
+    /// Positions in `tools` of the tools one grouped finding is about. When set, `deduction`
+    /// comes off each of these tools, not off the server.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub affected_tools: Vec<usize>,
     /// The severity the rule has by default. Only set when a config override changed `severity`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_severity: Option<Severity>,
@@ -64,6 +68,7 @@ impl Finding {
             spec_url: None,
             json_pointer: None,
             deduction: None,
+            affected_tools: Vec::new(),
             default_severity: None,
         }
     }
@@ -94,6 +99,18 @@ impl Finding {
         self.deduction = Some(points);
         self
     }
+
+    /// Points this finding takes off in all: `deduction` for each affected tool of a grouped finding.
+    pub fn points_lost(&self) -> Option<u32> {
+        let each = u32::try_from(self.affected_tools.len().max(1)).unwrap_or(u32::MAX);
+        self.deduction.map(|points| points.saturating_mul(each))
+    }
+
+    /// Make this one finding stand for several tools: `deduction` then applies to each of them.
+    pub fn with_affected_tools(mut self, tools: Vec<usize>) -> Self {
+        self.affected_tools = tools;
+        self
+    }
 }
 
 #[cfg(test)]
@@ -112,6 +129,7 @@ mod tests {
             spec_url: Some("https://modelcontextprotocol.io".into()),
             json_pointer: Some("/tools/0".into()),
             deduction: Some(40),
+            affected_tools: Vec::new(),
             default_severity: Some(Severity::Error),
         };
         let value = serde_json::to_value(&finding).unwrap();

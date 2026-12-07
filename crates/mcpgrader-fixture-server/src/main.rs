@@ -36,6 +36,7 @@
 //! reply, whether or not the request asked for logs (an SSE stream over HTTP).
 //! `--startup-log` writes one `notifications/message` to stdout as soon as a stdio server starts.
 //! `--startup-delay-ms <n>` makes a stdio server sleep that long before the startup log and before reading stdin.
+//! `--response-delay-ms <n>` makes an HTTP server wait that long before answering every request.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -113,6 +114,10 @@ struct Args {
     /// Over stdio, sleep this many milliseconds before the startup log and before reading stdin.
     #[arg(long, conflicts_with = "http")]
     startup_delay_ms: Option<u64>,
+
+    /// With `--http`: wait this many milliseconds before answering every request, like a distant server.
+    #[arg(long, value_name = "MS", requires = "http")]
+    response_delay_ms: Option<u64>,
 
     /// With `--http`: accept requests but never answer them.
     #[arg(long, requires = "http")]
@@ -339,6 +344,7 @@ fn serve_http(
     mut fixture: Fixture,
     hang: bool,
     accept_mismatched_method_header: bool,
+    response_delay: Option<std::time::Duration>,
 ) -> ExitCode {
     use tiny_http::{Header, Method, Response, Server};
 
@@ -368,6 +374,9 @@ fn serve_http(
         if hang {
             held.push(request);
             continue;
+        }
+        if let Some(delay) = response_delay {
+            std::thread::sleep(delay);
         }
         let _ = match request.method() {
             Method::Post => {
@@ -457,6 +466,7 @@ fn main() -> ExitCode {
             Fixture::new(tools, &args),
             args.hang,
             args.accept_mismatched_method_header,
+            args.response_delay_ms.map(std::time::Duration::from_millis),
         );
     }
 

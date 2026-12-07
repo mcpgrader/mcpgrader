@@ -230,7 +230,7 @@ expression: "report_for(\"sloppy.json\")"
       "fix": "Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different",
       "id": "QUAL010",
       "jsonPointer": "/tools",
-      "message": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data; search_items / search_item)",
+      "message": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data)",
       "severity": "info",
       "specUrl": null,
       "tool": null
@@ -357,92 +357,21 @@ expression: "report_for(\"sloppy.json\")"
       "tool": "search_item"
     },
     {
+      "affectedTools": [
+        2,
+        5,
+        6,
+        7
+      ],
       "category": "quality",
       "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
-      "jsonPointer": "/tools/0/description",
-      "message": "Description does not say what the tool returns",
+      "jsonPointer": "/tools",
+      "message": "4 tools do not say what they return: get data, search_items, search_item, lookup_records",
       "severity": "info",
       "specUrl": null,
-      "tool": "do_stuff"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/2/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "get data"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/3/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "run"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/4/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "run"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/5/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "search_items"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/6/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "search_item"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/7/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "lookup_records"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/8/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "ping"
+      "tool": null
     },
     {
       "category": "quality",
@@ -504,16 +433,16 @@ expression: "report_for(\"sloppy.json\")"
     "total": 2
   },
   "migrationRules": "v4",
-  "performanceRules": "v3",
+  "performanceRules": "v4",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1",
+  "rubric": "v1.1",
   "schemaVersion": "1",
-  "score": 82,
+  "score": 83,
   "scores": {
     "performance": 100,
-    "quality": 50,
+    "quality": 52,
     "security": 100,
     "spec": 90
   },
@@ -534,7 +463,7 @@ expression: "report_for(\"sloppy.json\")"
     {
       "hash": "sha256:011d5845a31f3296e7e5eeb86c3964d3f9d73bc70aa1856ce2f236e7859181f7",
       "name": "do_stuff",
-      "quality": 34,
+      "quality": 37,
       "tokens": 40
     },
     {
@@ -552,13 +481,13 @@ expression: "report_for(\"sloppy.json\")"
     {
       "hash": "sha256:9a0792e12f4340e8a531d81acfd1d39b34f525e03418e62c66d87b4d0e4206cb",
       "name": "run",
-      "quality": 71,
+      "quality": 74,
       "tokens": 56
     },
     {
       "hash": "sha256:30ddba41f856483669ab5eb53dccc0f68dff39f6f32bc4eb74ff818669f280b3",
       "name": "run",
-      "quality": 57,
+      "quality": 60,
       "tokens": 19
     },
     {
@@ -582,7 +511,7 @@ expression: "report_for(\"sloppy.json\")"
     {
       "hash": "sha256:2d3abb66e1ef7dc020af10f6761cfd3d910ce210fa3f1fc5116191633ce68a0c",
       "name": "ping",
-      "quality": 72,
+      "quality": 75,
       "tokens": 22
     }
   ],

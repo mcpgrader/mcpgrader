@@ -706,7 +706,7 @@ expression: value
             }
           ],
           "message": {
-            "text": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data; search_items / search_item) Fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different"
+            "text": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data) Fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different"
           },
           "partialFingerprints": {
             "mcpgraderFinding/v1": "3776dd43f9465698d87a820d6e5145fc0eb7eb0f564178f6d21dac441f3433ab",
@@ -1099,7 +1099,7 @@ expression: value
             {
               "logicalLocations": [
                 {
-                  "fullyQualifiedName": "tool/do_stuff",
+                  "fullyQualifiedName": "server",
                   "kind": "member"
                 }
               ],
@@ -1114,253 +1114,15 @@ expression: value
             }
           ],
           "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+            "text": "4 tools do not say what they return: get data, search_items, search_item, lookup_records Fix: Say what the tool returns, e.g. the fields or the shape of the result"
           },
           "partialFingerprints": {
-            "mcpgraderFinding/v1": "e2ebd9d537b3d6ee739b6574bd7bfec386a633011f2bbc6426d3ab1821307238",
-            "primaryLocationLineHash": "e2ebd9d537b3d6ee:1"
+            "mcpgraderFinding/v1": "7670ea63541a3bb5058dfc86abcd13a2010f06cda1d223970ec08a694ba6e1a8",
+            "primaryLocationLineHash": "7670ea63541a3bb5:1"
           },
           "properties": {
             "deduction": 3,
-            "jsonPointer": "/tools/0/description"
-          },
-          "ruleId": "QUAL013",
-          "ruleIndex": 16
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "tool/get data",
-                  "kind": "member"
-                }
-              ],
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "mcpgrader.toml"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
-          },
-          "partialFingerprints": {
-            "mcpgraderFinding/v1": "ee8d972f9f3e964df88747e665d706c3566d68b39c11e9eb8e8b99b52f1bd4b1",
-            "primaryLocationLineHash": "ee8d972f9f3e964d:1"
-          },
-          "properties": {
-            "deduction": 3,
-            "jsonPointer": "/tools/2/description"
-          },
-          "ruleId": "QUAL013",
-          "ruleIndex": 16
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "tool/run",
-                  "kind": "member"
-                }
-              ],
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "mcpgrader.toml"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
-          },
-          "partialFingerprints": {
-            "mcpgraderFinding/v1": "8bee14ec73f9d5cc7556fb69cb9e4f74e8592330f6ebec49949c6d31438d846c",
-            "primaryLocationLineHash": "8bee14ec73f9d5cc:1"
-          },
-          "properties": {
-            "deduction": 3,
-            "jsonPointer": "/tools/3/description"
-          },
-          "ruleId": "QUAL013",
-          "ruleIndex": 16
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "tool/run",
-                  "kind": "member"
-                }
-              ],
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "mcpgrader.toml"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
-          },
-          "partialFingerprints": {
-            "mcpgraderFinding/v1": "3a516bdb5123a8422cb189089bbc732fbf3961c20af50764fb40aeadc2e2e227",
-            "primaryLocationLineHash": "3a516bdb5123a842:1"
-          },
-          "properties": {
-            "deduction": 3,
-            "jsonPointer": "/tools/4/description"
-          },
-          "ruleId": "QUAL013",
-          "ruleIndex": 16
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "tool/search_items",
-                  "kind": "member"
-                }
-              ],
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "mcpgrader.toml"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
-          },
-          "partialFingerprints": {
-            "mcpgraderFinding/v1": "9df3d49655318fe771b5c3f08e2fdaf26d36e8f02b0f16885e93e5e99eae9e28",
-            "primaryLocationLineHash": "9df3d49655318fe7:1"
-          },
-          "properties": {
-            "deduction": 3,
-            "jsonPointer": "/tools/5/description"
-          },
-          "ruleId": "QUAL013",
-          "ruleIndex": 16
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "tool/search_item",
-                  "kind": "member"
-                }
-              ],
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "mcpgrader.toml"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
-          },
-          "partialFingerprints": {
-            "mcpgraderFinding/v1": "b86e6b472193a705637de7aca7a008146a2124fbaf2bcdc989a47dbe79089ec5",
-            "primaryLocationLineHash": "b86e6b472193a705:1"
-          },
-          "properties": {
-            "deduction": 3,
-            "jsonPointer": "/tools/6/description"
-          },
-          "ruleId": "QUAL013",
-          "ruleIndex": 16
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "tool/lookup_records",
-                  "kind": "member"
-                }
-              ],
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "mcpgrader.toml"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
-          },
-          "partialFingerprints": {
-            "mcpgraderFinding/v1": "84af169f348bbd10163219c0465d49174af135a85e1605c3f44e5999007dc5db",
-            "primaryLocationLineHash": "84af169f348bbd10:1"
-          },
-          "properties": {
-            "deduction": 3,
-            "jsonPointer": "/tools/7/description"
-          },
-          "ruleId": "QUAL013",
-          "ruleIndex": 16
-        },
-        {
-          "level": "note",
-          "locations": [
-            {
-              "logicalLocations": [
-                {
-                  "fullyQualifiedName": "tool/ping",
-                  "kind": "member"
-                }
-              ],
-              "physicalLocation": {
-                "artifactLocation": {
-                  "uri": "mcpgrader.toml"
-                },
-                "region": {
-                  "startLine": 1
-                }
-              }
-            }
-          ],
-          "message": {
-            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
-          },
-          "partialFingerprints": {
-            "mcpgraderFinding/v1": "cc2866839f73b5182950ed169342e54fd7e8fd1ee8f7e4fa94bdc1f1982859a0",
-            "primaryLocationLineHash": "cc2866839f73b518:1"
-          },
-          "properties": {
-            "deduction": 3,
-            "jsonPointer": "/tools/8/description"
+            "jsonPointer": "/tools"
           },
           "ruleId": "QUAL013",
           "ruleIndex": 16
@@ -1795,7 +1557,7 @@ expression: value
               },
               "id": "PERF002",
               "shortDescription": {
-                "text": "tools/list takes over 500 ms"
+                "text": "tools/list takes over 500 ms beyond the network round trip"
               }
             },
             {

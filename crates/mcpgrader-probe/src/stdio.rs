@@ -10,6 +10,41 @@ use crate::stderr::StderrCapture;
 /// How long a server gets to exit by itself after we close its stdin.
 const EXIT_GRACE: Duration = Duration::from_secs(2);
 
+/// Whether `cmd` runs a package through a package manager that may download it first:
+/// `npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx`, `yarn dlx` or `docker run`. A leading
+/// `env` with its `KEY=VALUE` words and flags, and a path before the program, are skipped.
+pub fn is_package_runner(cmd: &[String]) -> bool {
+    let program_name = |word: &str| {
+        let name = word.rsplit(['/', '\\']).next().unwrap_or(word);
+        let name = name.to_ascii_lowercase();
+        for suffix in [".exe", ".cmd", ".bat"] {
+            if let Some(stem) = name.strip_suffix(suffix) {
+                return stem.to_string();
+            }
+        }
+        name
+    };
+    let mut words = cmd.iter().map(String::as_str).peekable();
+    if words.peek().is_some_and(|word| program_name(word) == "env") {
+        words.next();
+        while words
+            .peek()
+            .is_some_and(|word| word.starts_with('-') || word.contains('='))
+        {
+            words.next();
+        }
+    }
+    let Some(program) = words.next() else {
+        return false;
+    };
+    matches!(
+        (program_name(program).as_str(), words.next()),
+        ("npx" | "uvx" | "bunx", _)
+            | ("pipx" | "docker", Some("run"))
+            | ("pnpm" | "yarn", Some("dlx"))
+    )
+}
+
 /// A spawned MCP server process.
 pub struct StdioServer {
     // `dyn ChildWrapper` is a trait object: the concrete type depends on which
@@ -100,5 +135,32 @@ impl StdioServer {
             debug!("error while killing server process group: {error}");
         }
         status
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn runner(words: &[&str]) -> bool {
+        is_package_runner(&words.iter().map(|w| w.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn recognises_package_runners_only() {
+        assert!(runner(&["npx", "-y", "pkg"]));
+        assert!(runner(&["/usr/local/bin/npx", "pkg"]));
+        assert!(runner(&["npx.cmd", "pkg"]));
+        assert!(runner(&["env", "A=1", "uvx", "pkg"]));
+        assert!(runner(&["bunx", "pkg"]));
+        assert!(runner(&["pipx", "run", "pkg"]));
+        assert!(runner(&["pnpm", "dlx", "pkg"]));
+        assert!(runner(&["yarn", "dlx", "pkg"]));
+        assert!(runner(&["docker", "run", "-i", "image"]));
+        assert!(!runner(&["node", "server.js"]));
+        assert!(!runner(&["pnpm", "start"]));
+        assert!(!runner(&["docker", "ps"]));
+        assert!(!runner(&["pipx", "install", "pkg"]));
+        assert!(!runner(&[]));
     }
 }

@@ -221,6 +221,7 @@ impl Server {
                 headers: spec.header_lines(),
                 timeout: DEFAULT_TIMEOUT,
                 raw: true,
+                warmup: true,
                 calls: CallPolicy::default(),
             },
             target: self.index_target(),
