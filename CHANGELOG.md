@@ -18,6 +18,9 @@
 - `fixtures/agent-demo/`: a deliberately sloppy working MCP server (graded D) for trying the skill.
 - `install.sh` and the Action's `latest` ignore `skill-v*` releases.
 
+### Leaderboard workflow
+- New manual workflow `leaderboard.yml` builds the leaderboard site from `demo` (the hand-written fixture snapshots, offline, via `scripts/leaderboard-demo.sh`) or `live` (the calibration servers) and uploads it as an artifact. With `publish` on it also deploys to GitHub Pages. See `docs/leaderboard.md`.
+
 ### Interactive view
 - In a terminal, a single-server report (`mcpgrader -- cmd`, a URL, `check --snapshot`) opens as a collapsible view built with `ratatui` and `crossterm`: a header with the server, grade, score bars, caps, "Why not A" and migration readiness, and a tree of categories, rules (`id × N tools (-points)`) and findings with their fix. Everything starts collapsed. Keys: arrows or `hjkl`, Enter, `e`/`c` to expand or collapse all, `f` to filter to errors and warnings, `/` to search, `?` for help, `q` or Esc to quit.
 - `scan --grade` and `batch` show a live list that fills in as servers finish, with a `3/12 graded` counter. Enter opens a graded server's tree or a failed server's error detail (cleaned, about 1,000 characters), and `f` filters to failures. `q` and Ctrl-C stop the grading like Ctrl-C does elsewhere: process groups are killed and the exit code is 130. `mcpgrader-probe` gains `request_shutdown()` for this, since raw mode turns Ctrl-C into a key press.
