@@ -247,9 +247,9 @@ pub struct Screen<'a> {
 /// Draw the header, the tree, the key line and, when asked for, the help.
 pub fn render(frame: &mut Frame, screen: &Screen, tree: &mut Tree) {
     let area = frame.area();
-    let header_height = u16::try_from(screen.header.len())
-        .unwrap_or(u16::MAX)
-        .min(area.height * HEADER_PERCENT / 100);
+    let header_height = u16::try_from(screen.header.len()).unwrap_or(u16::MAX).min(
+        u16::try_from(u32::from(area.height) * u32::from(HEADER_PERCENT) / 100).unwrap_or(u16::MAX),
+    );
     let [header, body, keys] = Layout::vertical([
         Constraint::Length(header_height),
         Constraint::Min(2),

@@ -5,7 +5,7 @@
 //! servers at depth 0 and the same tree one level down. Every string that comes
 //! from a server is cleaned and cut here, when the node is built.
 
-use mcpgrader_core::{Era, Finding, Severity, clean, excerpt};
+use mcpgrader_core::{Era, Finding, Severity, clean, excerpt, redact_text};
 use mcpgrader_probe::DETAIL_CHARS;
 use mcpgrader_report::{Bucket, Report};
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
@@ -207,13 +207,17 @@ impl Tree {
     }
 
     pub fn has_children(&self, index: usize) -> bool {
-        self.nodes
-            .get(index + 1)
-            .is_some_and(|next| next.depth > self.nodes[index].depth)
+        match (
+            self.nodes.get(index),
+            self.nodes.get(index.saturating_add(1)),
+        ) {
+            (Some(node), Some(next)) => next.depth > node.depth,
+            _ => false,
+        }
     }
 
     fn parent(&self, index: usize) -> Option<usize> {
-        let depth = self.nodes[index].depth;
+        let depth = self.nodes.get(index)?.depth;
         (0..index)
             .rev()
             .find(|&candidate| self.nodes[candidate].depth < depth)
@@ -324,26 +328,29 @@ impl Tree {
             return;
         };
         let to = if forward {
-            (at + by).min(rows.len() - 1)
+            at.saturating_add(by).min(rows.len().saturating_sub(1))
         } else {
             at.saturating_sub(by)
         };
-        self.cursor = rows[to];
+        if let Some(&row) = rows.get(to) {
+            self.cursor = row;
+        }
     }
 
     fn expand_or_enter(&mut self) {
         if !self.has_children(self.cursor) {
             return;
         }
-        if !self.expanded[self.cursor] {
-            self.expanded[self.cursor] = true;
-        } else {
-            self.step(true, 1);
+        match self.expanded.get_mut(self.cursor) {
+            Some(open) if !*open => *open = true,
+            Some(_) => self.step(true, 1),
+            None => {}
         }
     }
 
     fn collapse_or_leave(&mut self) {
-        if self.has_children(self.cursor) && self.expanded[self.cursor] {
+        let open = self.expanded.get(self.cursor).copied().unwrap_or(false);
+        if open && self.has_children(self.cursor) {
             self.expanded[self.cursor] = false;
         } else if let Some(parent) = self.parent(self.cursor) {
             self.cursor = parent;
@@ -542,6 +549,22 @@ fn finding_node(finding: &Finding, depth: usize) -> Node {
     node
 }
 
+/// Drop what a failure detail must never show: header and token values, and
+/// the query of any URL.
+fn scrub_detail(detail: &str) -> String {
+    redact_text(detail)
+        .split(' ')
+        .map(|word| match word.find("://") {
+            Some(at) => match word[at..].find('?') {
+                Some(query) => format!("{}?<redacted>", &word[..at + query]),
+                None => word.to_string(),
+            },
+            None => word.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 /// One server of a scan: its row, and below it the error text or its categories.
 pub fn server_nodes(
     label: &str,
@@ -588,7 +611,7 @@ pub fn server_nodes(
     }
     if let Some(detail) = detail {
         lines.push(Seg::new(
-            format!("detail: {}", excerpt(detail, DETAIL_CHARS)),
+            format!("detail: {}", excerpt(&scrub_detail(detail), DETAIL_CHARS)),
             Tone::Dim,
         ));
     }

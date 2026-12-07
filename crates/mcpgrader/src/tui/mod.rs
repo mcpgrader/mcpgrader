@@ -83,11 +83,16 @@ impl Env {
 }
 
 /// Whether to open the interactive view. `plain_output` says the report goes to
-/// the terminal, in the terminal format, and not to a file. Automatic mode also
-/// stays off with `-v`, whose debug log would be drawn over the screen.
+/// the terminal, in the terminal format, and not to a file. `-v` turns automatic
+/// mode off and is a usage error with `--interactive`: its debug log would be
+/// drawn over the screen.
 pub fn decide(mode: Mode, env: &Env, plain_output: bool, verbose: bool) -> Result<bool, String> {
     match mode {
         Mode::Off => Ok(false),
+        Mode::On if verbose => Err(
+            "--interactive cannot be combined with -v: the debug log would draw over the screen"
+                .to_string(),
+        ),
         Mode::On if !plain_output => {
             Err("--interactive needs the terminal report format and no --out".to_string())
         }

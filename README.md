@@ -243,7 +243,7 @@ In a terminal, the report opens as a collapsible view instead of a long printout
 | `?` | help |
 | `q`, `Esc` or Ctrl-C | quit |
 
-It opens by itself only when all of these hold: stdout and stdin are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and for a single server the format is `terminal` with no `--out`. `--interactive` forces it on (and exits with 3 if there is no terminal, or the output goes to a file or another format). `--no-interactive` turns it off. Server text in the view is cleaned and cut the same way as in the printed report. Text renderings are in [docs/tui.md](docs/tui.md).
+It opens by itself only when all of these hold: stdout and stdin are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and for a single server the format is `terminal` with no `--out`. `--interactive` forces it on (and exits with 3 if there is no terminal, the output goes to a file or another format, or `-v` is given, because the debug log would draw over the screen). `--no-interactive` turns it off. Server text in the view is cleaned and cut the same way as in the printed report. Text renderings are in [docs/tui.md](docs/tui.md).
 
 ### Output formats
 

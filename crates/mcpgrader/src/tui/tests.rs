@@ -10,7 +10,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use serde_json::json;
 
 use super::draw::{self, Screen};
-use super::model::Tree;
+use super::model::{FilterKind, Kind, Tree, server_nodes};
 use super::*;
 
 const ATLASSIAN: &str =
@@ -280,9 +280,15 @@ fn the_flags_force_it_on_or_off() {
     let none = env(false, false, false, false);
     assert_eq!(decide(Mode::Off, &tty, true, false), Ok(false));
     assert_eq!(
-        decide(Mode::On, &ci, true, true),
+        decide(Mode::On, &ci, true, false),
         Ok(true),
-        "forced on ignores CI, TERM and -v"
+        "forced on ignores CI and TERM"
+    );
+    assert!(
+        decide(Mode::On, &tty, true, true)
+            .unwrap_err()
+            .contains("-v"),
+        "-v would draw over the screen"
     );
     assert!(
         decide(Mode::On, &none, true, false)
@@ -338,4 +344,84 @@ fn docs_are_current() {
         docs(),
         "docs/tui.md is out of date; run with UPDATE_TUI_DOCS=1"
     );
+}
+
+const ALL_KEYS: [KeyCode; 15] = [
+    KeyCode::Left,
+    KeyCode::Char('h'),
+    KeyCode::Right,
+    KeyCode::Char('l'),
+    KeyCode::Enter,
+    KeyCode::Char('c'),
+    KeyCode::Char('e'),
+    KeyCode::Char('f'),
+    KeyCode::Char('/'),
+    KeyCode::Up,
+    KeyCode::Down,
+    KeyCode::PageUp,
+    KeyCode::PageDown,
+    KeyCode::Home,
+    KeyCode::End,
+];
+
+fn send_every_key(tree: &mut Tree) {
+    for code in ALL_KEYS {
+        tree.handle_key(KeyEvent::new(code, KeyModifiers::NONE));
+        // `/` starts a search: leave it so the next keys are commands again.
+        tree.handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+        tree.selected();
+        tree.visible();
+    }
+}
+
+#[test]
+fn no_key_panics_on_an_empty_tree() {
+    for kind in [FilterKind::ErrorsAndWarnings, FilterKind::Failures] {
+        let mut tree = Tree::new(kind, Glyphs::UNICODE);
+        send_every_key(&mut tree);
+        assert_eq!(tree.selected(), None);
+    }
+}
+
+#[test]
+fn no_key_panics_when_the_filter_hides_every_row() {
+    let mut tree = Tree::for_report(&report(GOOD), Glyphs::UNICODE);
+    keys(&mut tree, "jjj");
+    keys(&mut tree, "f");
+    assert!(tree.visible().is_empty(), "the filter hides every row");
+    send_every_key(&mut tree);
+    keys(&mut tree, "/zzzzzz\n");
+    send_every_key(&mut tree);
+}
+
+#[test]
+fn end_from_a_middle_row_lands_on_the_last_row() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    keys(&mut tree, "ejj");
+    let rows = tree.visible();
+    assert!(rows.len() > 4);
+    tree.handle_key(KeyEvent::new(KeyCode::End, KeyModifiers::NONE));
+    assert_eq!(tree.selected(), Some(rows.len() - 1));
+    tree.handle_key(KeyEvent::new(KeyCode::Home, KeyModifiers::NONE));
+    assert_eq!(tree.selected(), Some(0));
+}
+
+#[test]
+fn a_failure_detail_never_shows_a_url_query_or_a_header_value() {
+    let entry = json!({"name": "x", "error": "boom", "grade": null});
+    let detail = "GET https://h.test/mcp?token=secret failed. Authorization: Bearer hunter2 \
+                  api_key=sk-secret";
+    let nodes = server_nodes("x", &entry, None, Some(detail), true);
+    let text: String = nodes
+        .iter()
+        .flat_map(|node| node.segs.iter().chain(&node.body))
+        .map(|seg| seg.text.as_str())
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(text.contains("detail: "), "{text}");
+    assert!(text.contains("https://h.test/mcp?<redacted>"), "{text}");
+    for secret in ["secret", "hunter2", "sk-secret"] {
+        assert!(!text.contains(secret), "{secret} leaked: {text}");
+    }
+    assert_eq!(nodes[1].kind, Kind::Detail);
 }
