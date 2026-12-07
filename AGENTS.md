@@ -15,11 +15,11 @@ cargo test --workspace -- --ignored                    # extra tests that need n
 Try the CLI:
 
 ```bash
-cargo run -q -p mcpgrader-cli -- check --snapshot fixtures/snapshots/sloppy.json
-cargo run -q -p mcpgrader-cli -- -- npx -y @modelcontextprotocol/server-everything
-cargo run -q -p mcpgrader-cli -- batch examples/servers.toml --out /tmp/mcpgrader-batch
-cargo run -q -p mcpgrader-cli -- lock --lockfile /tmp/mcpgrader.lock -- npx -y @modelcontextprotocol/server-memory
-cargo run -q -p mcpgrader-cli -- --locked --lockfile /tmp/mcpgrader.lock -- npx -y @modelcontextprotocol/server-memory
+cargo run -q -p mcpgrader -- check --snapshot fixtures/snapshots/sloppy.json
+cargo run -q -p mcpgrader -- -- npx -y @modelcontextprotocol/server-everything
+cargo run -q -p mcpgrader -- batch examples/servers.toml --out /tmp/mcpgrader-batch
+cargo run -q -p mcpgrader -- lock --lockfile /tmp/mcpgrader.lock -- npx -y @modelcontextprotocol/server-memory
+cargo run -q -p mcpgrader -- --locked --lockfile /tmp/mcpgrader.lock -- npx -y @modelcontextprotocol/server-memory
 ```
 
 Snapshot tests use `insta`. Review the diff of every changed `.snap` file before accepting it, with `cargo insta review` or `INSTA_UPDATE=always`.
@@ -28,7 +28,7 @@ Snapshot tests use `insta`. Review the diff of every changed `.snap` file before
 
 | Crate | Role |
 |---|---|
-| `mcpgrader-cli` | The `mcpgrader` binary: argument parsing, terminal rendering, exit codes |
+| `mcpgrader` | The `mcpgrader` binary: argument parsing, terminal rendering, exit codes |
 | `mcpgrader-core` | Shared types: `Snapshot`, `Finding`, `Severity`, `Category`, and the `clean` sanitizer |
 | `mcpgrader-probe` | Probes a server over stdio or Streamable HTTP (via `rmcp`) and records a `Snapshot` |
 | `mcpgrader-checks` | All checks (SPEC, QUAL, SEC, PERF), the quality rubric, scoring and grading |

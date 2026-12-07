@@ -32,7 +32,14 @@ or pass `--dir`). `--version vX.Y.Z` picks a release.
 ### cargo
 
 ```bash
-cargo install --git https://github.com/pureartisan/mcpgrader mcpgrader-cli --locked
+cargo install mcpgrader --version 0.2.0-alpha.4 --locked
+```
+
+Pre-releases are skipped by `cargo install` unless you pass an explicit
+`--version`. The `--git` form still works:
+
+```bash
+cargo install --git https://github.com/pureartisan/mcpgrader mcpgrader --locked
 ```
 
 ### Release download
@@ -49,7 +56,7 @@ A formula is attached to each release; a tap is coming.
 
 ```bash
 git clone https://github.com/pureartisan/mcpgrader && cd mcpgrader
-cargo install --path crates/mcpgrader-cli --locked
+cargo install --path crates/mcpgrader --locked
 ```
 
 ## Quick start

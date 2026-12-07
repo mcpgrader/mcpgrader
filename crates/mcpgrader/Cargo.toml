@@ -1,11 +1,16 @@
 [package]
-name = "mcpgrader-cli"
-description = "Command line interface for mcpgrader"
+name = "mcpgrader"
+description = "Test, lint and grade MCP (Model Context Protocol) servers A to F, offline"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+readme = "../../README.md"
+keywords = ["mcp", "model-context-protocol", "lint", "grading", "cli"]
+categories = ["command-line-utilities", "development-tools::testing"]
+exclude = ["tests"]
 
 [[bin]]
 name = "mcpgrader"

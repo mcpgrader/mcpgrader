@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Packaging
+- The binary package is now named `mcpgrader` (was `mcpgrader-cli`) and all crates carry crates.io metadata, so `cargo install mcpgrader` works once published. The directory `crates/mcpgrader-cli` is now `crates/mcpgrader`.
+
 ### Fixes
 - Fix: the curl install path picked the oldest release instead of the newest.
 

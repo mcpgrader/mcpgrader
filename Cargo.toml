@@ -8,6 +8,7 @@ edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/pureartisan/mcpgrader"
+homepage = "https://github.com/pureartisan/mcpgrader"
 
 # Shared dependency versions. Member crates opt in with `foo = { workspace = true }`.
 [workspace.dependencies]
@@ -38,11 +39,11 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 url = "2"
 
-mcpgrader-checks = { path = "crates/mcpgrader-checks" }
-mcpgrader-core = { path = "crates/mcpgrader-core" }
-mcpgrader-probe = { path = "crates/mcpgrader-probe" }
-mcpgrader-tokens = { path = "crates/mcpgrader-tokens" }
-mcpgrader-report = { path = "crates/mcpgrader-report" }
+mcpgrader-checks = { path = "crates/mcpgrader-checks", version = "=0.2.0-alpha.4" }
+mcpgrader-core = { path = "crates/mcpgrader-core", version = "=0.2.0-alpha.4" }
+mcpgrader-probe = { path = "crates/mcpgrader-probe", version = "=0.2.0-alpha.4" }
+mcpgrader-tokens = { path = "crates/mcpgrader-tokens", version = "=0.2.0-alpha.4" }
+mcpgrader-report = { path = "crates/mcpgrader-report", version = "=0.2.0-alpha.4" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

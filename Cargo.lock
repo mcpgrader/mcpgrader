@@ -1114,21 +1114,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
-name = "mcpgrader-checks"
-version = "0.2.0-alpha.4"
-dependencies = [
- "jsonschema",
- "mcpgrader-core",
- "mcpgrader-tokens",
- "regex",
- "serde",
- "serde_json",
- "serde_json_canonicalizer",
- "sha2",
-]
-
-[[package]]
-name = "mcpgrader-cli"
+name = "mcpgrader"
 version = "0.2.0-alpha.4"
 dependencies = [
  "anstream",
@@ -1147,6 +1133,20 @@ dependencies = [
  "tracing",
  "tracing-subscriber",
  "url",
+]
+
+[[package]]
+name = "mcpgrader-checks"
+version = "0.2.0-alpha.4"
+dependencies = [
+ "jsonschema",
+ "mcpgrader-core",
+ "mcpgrader-tokens",
+ "regex",
+ "serde",
+ "serde_json",
+ "serde_json_canonicalizer",
+ "sha2",
 ]
 
 [[package]]

@@ -12,7 +12,7 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$root"
 
-cargo build --release -q -p mcpgrader-cli
+cargo build --release -q -p mcpgrader
 bin="$root/target/release/mcpgrader"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
