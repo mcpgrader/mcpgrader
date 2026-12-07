@@ -7,6 +7,9 @@
 # <dist-dir> holds the release archives: mcpgrader-<target>.tar.gz and mcpgrader-<target>.zip,
 # for example from `gh release download vX.Y.Z --pattern 'mcpgrader-*' -D <dist-dir>`.
 # A .sha256 file next to an archive is checked when present.
+# Every platform is required except those in OPTIONAL_PLATFORMS (the Windows build is best-effort):
+# a missing optional archive skips that package, removes it from the optionalDependencies of
+# mcpgrader, and prints a warning (also written to $GITHUB_STEP_SUMMARY when set).
 #
 # Writes one directory per package into npm-dist/ (replaced on every run):
 #   npm-dist/<platform>/   @mcpgrader/<platform>: bin/mcpgrader[.exe], README, licences
@@ -40,8 +43,12 @@ platforms=(
   "win32-x64:x86_64-pc-windows-msvc:zip"
 )
 
+# Platforms whose archive may be missing. Space separated npm platform dirs.
+OPTIONAL_PLATFORMS="win32-x64"
+
 rm -rf "$out"
 mkdir -p "$out"
+skipped=""
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
 
@@ -58,7 +65,19 @@ verify_sha() {
 for entry in "${platforms[@]}"; do
   IFS=: read -r dir target ext <<<"$entry"
   archive="$dist/mcpgrader-$target.$ext"
-  [ -f "$archive" ] || { echo "missing release archive: $archive" >&2; exit 1; }
+  if [ ! -f "$archive" ]; then
+    case " $OPTIONAL_PLATFORMS " in
+      *" $dir "*)
+        msg="@mcpgrader/$dir is not published: the release has no $(basename "$archive"). The mcpgrader package no longer lists it, so $dir users get the 'platform package is not installed' message."
+        echo "::warning::$msg"
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then echo "Warning: $msg" >>"$GITHUB_STEP_SUMMARY"; fi
+        skipped="$skipped $dir"
+        continue
+        ;;
+    esac
+    echo "missing release archive: $archive" >&2
+    exit 1
+  fi
   verify_sha "$archive"
 
   exe="mcpgrader"
@@ -89,16 +108,20 @@ chmod 755 "$main/bin/mcpgrader.js"
 cp "$root/README.md" "$root/LICENSE-MIT" "$root/LICENSE-APACHE" "$main/"
 
 # Stamp the version everywhere. The main package pins every platform package to the same version.
-node - "$out" "$version" <<'NODE'
+node - "$out" "$version" "$skipped" <<'NODE'
 const fs = require('node:fs');
 const path = require('node:path');
-const [out, version] = process.argv.slice(2);
+const [out, version, skippedList] = process.argv.slice(2);
+const skipped = skippedList.split(' ').filter(Boolean).map((dir) => `@mcpgrader/${dir}`);
 for (const dir of fs.readdirSync(out)) {
   const file = path.join(out, dir, 'package.json');
   const pkg = JSON.parse(fs.readFileSync(file, 'utf8'));
   pkg.version = version;
   if (pkg.optionalDependencies) {
-    for (const name of Object.keys(pkg.optionalDependencies)) pkg.optionalDependencies[name] = version;
+    for (const name of Object.keys(pkg.optionalDependencies)) {
+      if (skipped.includes(name)) delete pkg.optionalDependencies[name];
+      else pkg.optionalDependencies[name] = version;
+    }
   }
   fs.writeFileSync(file, JSON.stringify(pkg, null, 2) + '\n');
 }
@@ -126,6 +149,7 @@ check_pack() {
 common="LICENSE-APACHE LICENSE-MIT README.md package.json"
 for entry in "${platforms[@]}"; do
   IFS=: read -r dir _ ext <<<"$entry"
+  [ -d "$out/$dir" ] || continue
   exe="mcpgrader"
   [ "$ext" = "zip" ] && exe="mcpgrader.exe"
   check_pack "$dir" "$common bin/$exe"

@@ -4,7 +4,7 @@
 // Finds the prebuilt binary in the installed @mcpgrader/<platform> package and runs it.
 // Node built-ins only. No postinstall script and no download.
 
-const { spawnSync } = require('node:child_process');
+const { spawn } = require('node:child_process');
 const os = require('node:os');
 
 const PLATFORMS = {
@@ -48,25 +48,35 @@ function findBinary() {
 
 const binary = findBinary();
 
-// A Ctrl-C reaches this process and the binary together. Without a handler this process
-// would die at once and leave the binary to finish its clean-up after the shell prompt is back.
-process.on('SIGINT', () => {});
+// A Ctrl-C reaches this process and the binary together. The launcher stays alive until the
+// binary has finished its clean-up, and forwards SIGTERM and SIGHUP so a supervisor that
+// signals only this process does not leave the binary running.
+const child = spawn(binary, process.argv.slice(2), { stdio: 'inherit' });
 
-const result = spawnSync(binary, process.argv.slice(2), { stdio: 'inherit' });
-
-if (result.error) {
-  fail(`could not run ${binary}: ${result.error.message}`);
+for (const sig of ['SIGTERM', 'SIGHUP', 'SIGINT']) {
+  process.on(sig, () => {
+    try {
+      child.kill(sig);
+    } catch {
+      // The child is already gone.
+    }
+  });
 }
 
-if (result.signal) {
-  const number = os.constants.signals[result.signal];
-  try {
-    process.removeAllListeners(result.signal);
-    process.kill(process.pid, result.signal);
-  } catch {
-    // Fall through to the exit code below.
+child.on('error', (err) => {
+  fail(`could not run ${binary}: ${err.message}`);
+});
+
+child.on('exit', (code, signal) => {
+  if (signal) {
+    const number = os.constants.signals[signal];
+    try {
+      for (const sig of ['SIGTERM', 'SIGHUP', 'SIGINT']) process.removeAllListeners(sig);
+      process.kill(process.pid, signal);
+    } catch {
+      // Fall through to the exit code below.
+    }
+    process.exit(128 + (number || 0));
   }
-  process.exit(128 + (number || 0));
-}
-
-process.exit(result.status === null ? 1 : result.status);
+  process.exit(code === null ? 1 : code);
+});

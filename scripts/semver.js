@@ -15,7 +15,7 @@ const RE = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-((?:0|[1-9]\d*|\d*[A-Za
 function parse(text) {
   const m = RE.exec(String(text).trim());
   if (!m) return null;
-  return { major: Number(m[1]), minor: Number(m[2]), patch: Number(m[3]), pre: m[4] ? m[4].split('.') : [] };
+  return { major: BigInt(m[1]), minor: BigInt(m[2]), patch: BigInt(m[3]), pre: m[4] ? m[4].split('.') : [] };
 }
 
 const isNumeric = (id) => /^\d+$/.test(id);
@@ -23,7 +23,7 @@ const isNumeric = (id) => /^\d+$/.test(id);
 function compareIds(a, b) {
   const an = isNumeric(a);
   const bn = isNumeric(b);
-  if (an && bn) return Math.sign(Number(a) - Number(b));
+  if (an && bn) return BigInt(a) < BigInt(b) ? -1 : BigInt(a) > BigInt(b) ? 1 : 0;
   if (an) return -1; // numeric identifiers sort before alphanumeric ones
   if (bn) return 1;
   return a < b ? -1 : a > b ? 1 : 0;
@@ -63,29 +63,29 @@ function bump(version, kind) {
   let pre = [];
   switch (kind) {
     case 'patch':
-      if (!wasPre) patch += 1;
+      if (!wasPre) patch += 1n;
       break;
     case 'minor':
-      if (!(wasPre && patch === 0)) {
-        minor += 1;
-        patch = 0;
+      if (!(wasPre && patch === 0n)) {
+        minor += 1n;
+        patch = 0n;
       }
       break;
     case 'major':
-      if (!(wasPre && minor === 0 && patch === 0)) {
-        major += 1;
-        minor = 0;
-        patch = 0;
+      if (!(wasPre && minor === 0n && patch === 0n)) {
+        major += 1n;
+        minor = 0n;
+        patch = 0n;
       }
       break;
     case 'pre':
       if (wasPre) {
         pre = v.pre.slice();
         const last = pre.length - 1;
-        if (isNumeric(pre[last])) pre[last] = String(Number(pre[last]) + 1);
+        if (isNumeric(pre[last])) pre[last] = String(BigInt(pre[last]) + 1n);
         else pre.push('1');
       } else {
-        patch += 1;
+        patch += 1n;
         pre = ['alpha', '1'];
       }
       break;

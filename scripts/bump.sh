@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Bump a release version on a new branch and open the release PR.
 #
-#   scripts/bump.sh [--dry-run] cli   patch|minor|major|pre|<version>
-#   scripts/bump.sh [--dry-run] skill patch|minor|major|pre|<version>
+#   scripts/bump.sh [--dry-run] [--yes] cli   patch|minor|major|pre|<version>
+#   scripts/bump.sh [--dry-run] [--yes] skill patch|minor|major|pre|<version>
 #
 # cli    [workspace.package] version and the `=` pins of the internal crates in Cargo.toml,
 #        Cargo.lock, and a CHANGELOG.md section for the new version (Unreleased moves under it).
@@ -15,18 +15,22 @@
 # the next release (0.2.0-alpha.7 patch -> 0.2.0). pre counts the pre-release up (alpha.7 -> alpha.8).
 # An explicit version must be higher than the current one.
 #
-# Starts from origin/main, needs a clean working tree, and does not merge anything.
+# Fetches origin main and its tags first (forced, because the v0 tag moves; also with --dry-run), so the version and the existing tags
+# are never stale, starts from origin/main, needs a clean working tree, and does not merge anything.
 # Merging the PR is what releases: tag-release.yml tags it once CI passes on main.
-# --dry-run prints what would happen and changes nothing.
+# It asks y/N before pushing the branch and opening the PR; --yes skips the question.
+# --dry-run prints what would happen and changes nothing in your working tree.
 set -euo pipefail
 
-usage() { echo "usage: $0 [--dry-run] cli|skill patch|minor|major|pre|<version>" >&2; exit 2; }
+usage() { echo "usage: $0 [--dry-run] [--yes] cli|skill patch|minor|major|pre|<version>" >&2; exit 2; }
 
 dry=0
+yes=0
 args=()
 for a in "$@"; do
   case "$a" in
     --dry-run) dry=1 ;;
+    --yes) yes=1 ;;
     -h|--help) usage ;;
     *) args+=("$a") ;;
   esac
@@ -70,8 +74,11 @@ read_version() { # read the version out of the version file on stdin
   fi
 }
 
-# The version on origin/main is the one being bumped. Without that ref (a fresh clone with no
-# fetch yet), fall back to the working tree.
+# A stale origin/main or tag list would bump the wrong version or miss a tag, so fetch first.
+git fetch --force origin main --tags
+
+# The version on origin/main is the one being bumped. Fall back to the working tree only when the
+# version file is not on origin/main (a stream that does not exist there yet).
 if git rev-parse -q --verify origin/main >/dev/null && git cat-file -e "origin/main:$version_file" 2>/dev/null; then
   current="$(git show "origin/main:$version_file" | read_version)"
 else
@@ -96,6 +103,10 @@ if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
   echo "tag $tag already exists" >&2
   exit 1
 fi
+if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
+  echo "tag $tag already exists on origin" >&2
+  exit 1
+fi
 
 body="Bumps the $stream version from $current to $new.
 
@@ -109,17 +120,33 @@ fi
 
 if [ "$dry" -eq 1 ]; then
   echo "[dry run] $stream: $current -> $new (tag $tag)"
-  echo "[dry run] would run: git fetch origin main"
   echo "[dry run] would run: git switch -c $branch origin/main --no-track"
   echo "[dry run] would update: $files_note"
   if [ "$stream" = cli ]; then
     echo "[dry run] would run: cargo update --workspace"
   fi
   echo "[dry run] would commit: $title"
+  echo "[dry run] would ask: push $branch and open the PR? [y/N]"
   echo "[dry run] would run: git push -u origin $branch"
   echo "[dry run] would run: gh pr create --base main --head $branch --title \"$title\""
   exit 0
 fi
+
+created=0
+pushed=0
+start=""
+recovery_hint() {
+  local code=$?
+  if [ "$code" -ne 0 ] && [ "$created" -eq 1 ]; then
+    echo >&2
+    echo "The release did not finish. To start over:" >&2
+    echo "  git switch $start && git branch -D $branch" >&2
+    if [ "$pushed" -eq 1 ]; then
+      echo "  git push origin --delete $branch    # it was pushed; close the PR first if one was opened" >&2
+    fi
+  fi
+}
+trap recovery_hint EXIT
 
 # Everything that switches branches is in a function, so bash has read it all before the working tree changes under this file.
 apply() {
@@ -127,7 +154,10 @@ apply() {
   [ -z "$(git status --porcelain)" ] || { echo "the working tree is not clean; commit or stash first" >&2; exit 1; }
 
   git fetch origin main
+  start="$(git rev-parse --abbrev-ref HEAD)"
+  [ "$start" != HEAD ] || start="$(git rev-parse HEAD)"
   git switch -c "$branch" origin/main --no-track
+  created=1
 
   # Insert "## <new>" under "## Unreleased", so the Unreleased notes become this version's notes.
   add_changelog_section() {
@@ -174,7 +204,19 @@ apply() {
   fi
 
   git commit -m "$title"
+
+  if [ "$yes" -eq 0 ]; then
+    [ -t 0 ] || { echo "needs a terminal to ask for confirmation (or pass --yes)" >&2; exit 1; }
+    printf 'Push %s and open the PR "%s"? [y/N] ' "$branch" "$title"
+    read -r answer
+    case "$answer" in
+      y|Y|yes) ;;
+      *) echo "Not pushed." >&2; exit 1 ;;
+    esac
+  fi
+
   git push -u origin "$branch"
+  pushed=1
   gh pr create --base main --head "$branch" --title "$title" --body "$body"
 }
 

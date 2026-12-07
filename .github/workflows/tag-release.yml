@@ -28,13 +28,18 @@ concurrency:
 
 jobs:
   tag:
-    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.event.workflow_run.head_sha }}
           fetch-depth: 0   # needs the existing tags
+          persist-credentials: false
 
       - name: Tag new versions and start their releases
         env:
@@ -56,8 +61,21 @@ jobs:
             local latest="${last:+$prefix$last}"
             echo "$name: latest tag ${latest:-none}, version file $new" | tee -a "$GITHUB_STEP_SUMMARY"
 
+            local manual="gh workflow run $workflow --ref $prefix$new -f tag=$prefix$new"
             if git rev-parse -q --verify "refs/tags/$prefix$new" >/dev/null; then
-              echo "::notice::$name: tag $prefix$new already exists, nothing to release."
+              # The tag may exist because an earlier run pushed it and then failed before starting the
+              # release. Start the release only when no run exists for it, so a rerun cannot double up.
+              local runs
+              runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --limit 200 --json headBranch,event \
+                --jq "[.[] | select(.headBranch == \"$prefix$new\")] | length")" || return 1
+              if [ "$runs" = 0 ]; then
+                echo "::notice::$name: tag $prefix$new exists but $workflow never ran for it, starting it."
+                gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$prefix$new" -f "tag=$prefix$new" || return 1
+                echo "$name: tag $prefix$new existed with no release run, started $workflow" | tee -a "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::notice::$name: tag $prefix$new already exists and $workflow has run for it, nothing to release."
+                echo "$name: $prefix$new already released. To rebuild it by hand: \`$manual\`" | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
               return 0
             fi
             # Only a version that goes up releases, by semver order (pre-releases included).
@@ -68,9 +86,12 @@ jobs:
 
             # set -e does not apply inside a function that is called with ||, so check each step.
             git tag -a "$prefix$new" -m "$name $new" "$HEAD_SHA" || return 1
-            git push origin "refs/tags/$prefix$new" || return 1
+            # The checkout keeps no credentials, so the token is given to this one push.
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "refs/tags/$prefix$new" || return 1
             gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$prefix$new" -f "tag=$prefix$new" || return 1
-            echo "$name: tagged $prefix$new and started $workflow" | tee -a "$GITHUB_STEP_SUMMARY"
+            echo "$name: tagged $prefix$new and started $workflow. To start it again by hand: \`$manual\`" | tee -a "$GITHUB_STEP_SUMMARY"
           }
 
           status=0

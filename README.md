@@ -20,9 +20,11 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 ### npm
 
 ```bash
-npx mcpgrader --help
-npm i -g mcpgrader
+npx mcpgrader@next --help
+npm i -g mcpgrader@next
 ```
+
+Until the first stable release, `mcpgrader` without `@next` installs an empty placeholder. Drop `@next` once a stable version is out.
 
 The package downloads nothing and runs no install script. It depends on a prebuilt binary package for your platform (macOS arm64 and x64, Linux arm64 and x64 with glibc, Windows x64), so `--omit=optional` breaks it. On Alpine or other musl systems, use `cargo install`.
 

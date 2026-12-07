@@ -51,3 +51,10 @@ test('bump follows npm semantics', () => {
   assert.equal(bump('0.2.0-rc', 'pre'), '0.2.0-rc.1');
   assert.equal(bump('0.2.0', 'pre'), '0.2.1-alpha.1');
 });
+
+test('compares numeric identifiers beyond 2^53 exactly', () => {
+  assert.equal(compare('1.0.0-9007199254740993', '1.0.0-9007199254740992'), 1);
+  assert.equal(compare('9007199254740993.0.0', '9007199254740992.0.0'), 1);
+  assert.equal(bump('1.0.0-alpha.9007199254740993', 'pre'), '1.0.0-alpha.9007199254740994');
+  assert.equal(bump('9007199254740993.0.0', 'patch'), '9007199254740993.0.1');
+});

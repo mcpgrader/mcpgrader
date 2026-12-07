@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
-const { spawnSync } = require('node:child_process');
+const { spawn, spawnSync } = require('node:child_process');
 
 const launcher = path.join(__dirname, '..', 'bin', 'mcpgrader.js');
 const platformKey = `${process.platform}-${process.arch}`;
@@ -71,6 +71,46 @@ test('re-raises the signal that ended the binary', { skip: !supported || process
     fs.rmSync(root, { recursive: true, force: true });
   }
 });
+
+test(
+  'forwards SIGTERM to the binary instead of orphaning it',
+  { skip: !supported || process.platform === 'win32' },
+  async () => {
+    const { root, nodePath } = makeNodePath();
+    const pidFile = path.join(root, 'child.pid');
+    try {
+      const script = `require('fs').writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setTimeout(() => {}, 60000)`;
+      const env = { ...process.env, NODE_PATH: nodePath };
+      const launcherProcess = spawn(process.execPath, [launcher, '-e', script], { env, stdio: 'ignore' });
+      const closed = new Promise((resolve) => launcherProcess.on('close', (code, signal) => resolve({ code, signal })));
+
+      const deadline = Date.now() + 10000;
+      while (!fs.existsSync(pidFile) || fs.readFileSync(pidFile, 'utf8') === '') {
+        assert.ok(Date.now() < deadline, 'the binary did not start');
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      const childPid = Number(fs.readFileSync(pidFile, 'utf8'));
+
+      launcherProcess.kill('SIGTERM');
+      const { signal } = await closed;
+      assert.equal(signal, 'SIGTERM');
+
+      let alive = true;
+      for (let i = 0; i < 50 && alive; i++) {
+        try {
+          process.kill(childPid, 0);
+          await new Promise((r) => setTimeout(r, 50));
+        } catch {
+          alive = false;
+        }
+      }
+      if (alive) process.kill(childPid, 'SIGKILL');
+      assert.equal(alive, false, 'the binary is still running after the launcher was terminated');
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true });
+    }
+  }
+);
 
 test('prints the install help and exits 1 when the platform package is missing', () => {
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'mcpgrader-launcher-empty-'));
