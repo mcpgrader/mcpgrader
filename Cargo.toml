@@ -7,8 +7,8 @@ version = "0.2.0-alpha.5"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
-repository = "https://github.com/pureartisan/mcpgrader"
-homepage = "https://github.com/pureartisan/mcpgrader"
+repository = "https://github.com/mcpgrader/mcpgrader"
+homepage = "https://github.com/mcpgrader/mcpgrader"
 
 # Shared dependency versions. Member crates opt in with `foo = { workspace = true }`.
 [workspace.dependencies]

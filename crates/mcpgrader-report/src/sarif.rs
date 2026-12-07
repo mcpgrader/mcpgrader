@@ -15,7 +15,7 @@ use sha2::{Digest, Sha256};
 use crate::Report;
 
 const SCHEMA: &str = "https://json.schemastore.org/sarif-2.1.0.json";
-const INFORMATION_URI: &str = "https://github.com/pureartisan/mcpgrader";
+const INFORMATION_URI: &str = "https://github.com/mcpgrader/mcpgrader";
 
 fn level(severity: Severity) -> &'static str {
     match severity {

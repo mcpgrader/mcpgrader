@@ -3,7 +3,7 @@
 #
 #   sh install.sh                      # newest release (pre-releases included)
 #   sh install.sh --version v0.1.0     # a specific release
-#   curl -fsSL https://raw.githubusercontent.com/pureartisan/mcpgrader/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/install.sh | sh
 #
 # Downloads go through the GitHub CLI (`gh`) when it is logged in to github.com,
 # otherwise through curl.
@@ -11,7 +11,7 @@
 # Env: MCPGRADER_INSTALL_DIR (default: ~/.local/bin)
 set -eu
 
-REPO="pureartisan/mcpgrader"
+REPO="mcpgrader/mcpgrader"
 VERSION="latest"
 INSTALL_DIR="${MCPGRADER_INSTALL_DIR:-$HOME/.local/bin}"
 

@@ -12,7 +12,7 @@ Spec details refer to the MCP 2026-07-28 specification. Items marked **[unverifi
 
 **US-3 Migration.** *`mcpgrader --target 2026-07-28 -- ./server` lists exactly what blocks my server from moving to the stateless spec, ordered by effort.*
 
-**US-4 CI.** *In GitHub Actions, `uses: pureartisan/mcpgrader@v0` runs on each PR. It posts or updates a single PR comment with the grade and its delta vs `main`, uploads SARIF so findings show in the Security tab and inline on the diff, writes JUnit for test dashboards, and fails the job under a configurable threshold (`fail-under: B`).*
+**US-4 CI.** *In GitHub Actions, `uses: mcpgrader/mcpgrader@v0` runs on each PR. It posts or updates a single PR comment with the grade and its delta vs `main`, uploads SARIF so findings show in the Security tab and inline on the diff, writes JUnit for test dashboards, and fails the job under a configurable threshold (`fail-under: B`).*
 
 **US-5 Rug-pull guard.** *`mcpgrader lock` writes `mcpgrader.lock` (hash per tool). In CI, `mcpgrader --locked` fails if a tool's description or schema changed without the lockfile being updated. Users who depend on a third-party server get the same check.*
 
