@@ -1,0 +1,32 @@
+{
+  "name": "@mcpgrader/darwin-arm64",
+  "version": "0.0.0-dev",
+  "description": "mcpgrader binary for darwin arm64. Install the mcpgrader package instead.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mcpgrader/mcpgrader.git",
+    "directory": "npm/darwin-arm64"
+  },
+  "homepage": "https://github.com/mcpgrader/mcpgrader#readme",
+  "bugs": {
+    "url": "https://github.com/mcpgrader/mcpgrader/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcpgrader"
+  ],
+  "os": [
+    "darwin"
+  ],
+  "cpu": [
+    "arm64"
+  ],
+  "files": [
+    "bin",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "preferUnplugged": true
+}

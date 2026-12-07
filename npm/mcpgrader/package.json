@@ -1,0 +1,42 @@
+{
+  "name": "mcpgrader",
+  "version": "0.0.0-dev",
+  "description": "A report card for MCP servers. Grades any Model Context Protocol server A to F on spec conformance, tool quality, security and token cost, offline.",
+  "license": "MIT OR Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mcpgrader/mcpgrader.git",
+    "directory": "npm/mcpgrader"
+  },
+  "homepage": "https://github.com/mcpgrader/mcpgrader#readme",
+  "bugs": {
+    "url": "https://github.com/mcpgrader/mcpgrader/issues"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "mcp-server",
+    "grader",
+    "lint",
+    "security",
+    "cli"
+  ],
+  "bin": {
+    "mcpgrader": "bin/mcpgrader.js"
+  },
+  "files": [
+    "bin",
+    "LICENSE-MIT",
+    "LICENSE-APACHE"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "@mcpgrader/darwin-arm64": "0.0.0-dev",
+    "@mcpgrader/darwin-x64": "0.0.0-dev",
+    "@mcpgrader/linux-arm64": "0.0.0-dev",
+    "@mcpgrader/linux-x64": "0.0.0-dev",
+    "@mcpgrader/win32-x64": "0.0.0-dev"
+  }
+}
