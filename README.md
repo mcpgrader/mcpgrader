@@ -1,0 +1,526 @@
+# mcpgrader
+
+A report card for MCP servers. One offline binary that grades your
+[Model Context Protocol](https://modelcontextprotocol.io) server A to F on spec
+conformance, tool quality, security and token cost, in your terminal and in CI.
+
+[![CI](https://github.com/pureartisan/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/pureartisan/mcpgrader/actions/workflows/ci.yml)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+
+![mcpgrader grading an MCP server in the terminal](docs/demo.svg)
+
+## Why
+
+- **Offline, single binary.** No account, no service, no network during grading. Checks are pure functions of what the server advertises, and mcpgrader never calls a tool.
+- **An A to F report card.** Spec conformance, tool quality, security and token cost roll up into one letter, with the findings and fixes behind it.
+- **CI native.** Exit codes, `--fail-under`, markdown, SARIF and JUnit output, a lockfile for changed tools, and a GitHub Action that comments on pull requests.
+
+## Install
+
+### Install script
+
+macOS and Linux (x86_64 and arm64):
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/pureartisan/mcpgrader/main/install.sh | sh
+```
+
+It downloads the archive for your platform, verifies its SHA-256 checksum and
+installs `mcpgrader` to `~/.local/bin` (override with `MCPGRADER_INSTALL_DIR`,
+or pass `--dir`). `--version vX.Y.Z` picks a release.
+
+### cargo
+
+```bash
+cargo install --git https://github.com/pureartisan/mcpgrader mcpgrader-cli --locked
+```
+
+### Release download
+
+Download the archive for your platform from the
+[Releases](https://github.com/pureartisan/mcpgrader/releases) page, check it
+against the `.sha256` file next to it, and put `mcpgrader` on your `PATH`.
+
+### Homebrew
+
+A formula is attached to each release; a tap is coming.
+
+### Build from source
+
+```bash
+git clone https://github.com/pureartisan/mcpgrader && cd mcpgrader
+cargo install --path crates/mcpgrader-cli --locked
+```
+
+## Quick start
+
+```bash
+# A local stdio server
+mcpgrader -- npx -y @modelcontextprotocol/server-everything
+
+# A remote Streamable HTTP server
+mcpgrader --header "Authorization: Bearer ${MCP_TOKEN}" https://example.com/mcp
+
+# In CI: exit with code 1 when the grade is below B
+mcpgrader --fail-under B -- node build/index.js
+```
+
+## What it checks
+
+| Group | What it looks at | Rules |
+|---|---|---|
+| SPEC | Tool names, input and output schemas | SPEC002, SPEC003, SPEC005 |
+| QUAL | Descriptions, parameters, naming, annotations | QUAL001 to QUAL014 |
+| SEC | Hidden instructions, suspicious Unicode, control characters, tool shadowing, exfiltration hints, command-like parameters, destructive tools without hints, plain HTTP, changed tools | SEC001 to SEC010 |
+| PERF | Response time and the token cost of `tools/list` | PERF001, PERF002, PERF004, PERF005 |
+| MIG | Readiness for MCP 2026-07-28 | MIG001 to MIG005, MIG007, MIG008, MIG009, MIG011 |
+
+Security heuristics say "suspicious", never "malicious". `--disable <ID>` skips a
+rule, and `mcpgrader.toml` can change a rule's severity.
+
+## How grading works
+
+- Overall score = 30% Spec + 30% Quality + 25% Security + 15% Performance. Each category starts at 100 and loses points per finding (Quality is scored per tool by a rubric). MIG findings only count for a server that claims 2026-07-28.
+- Letters: A from 90, B from 80, C from 70, D from 60, otherwise F.
+- Caps: any security error caps the grade at C, and a failed `tools/list` caps it at F. Caps are listed under the score bars.
+
+## Usage
+
+```bash
+# `${VAR}` in a header is read from the environment. Header values are never printed
+mcpgrader --header "Authorization: Bearer ${MCP_TOKEN}" https://example.com/mcp
+
+# Save a raw snapshot, then grade it offline later
+mcpgrader snapshot --out snap.json -- node build/index.js
+mcpgrader check --snapshot snap.json
+
+# Other output formats: terminal (default), json, markdown, sarif, junit
+mcpgrader --format json --out report.json -- ./my-server
+mcpgrader check --snapshot snap.json --format markdown --out comment.md
+
+# Fail a CI job when the grade is below B (the report is still printed)
+mcpgrader --fail-under B -- ./my-server
+```
+
+HTTP targets also work with `snapshot` and `lock`. Only same-origin 307/308
+redirects (at most 3) are followed. Plain `http://` to anything but localhost
+is allowed, but SEC010 warns about it. `--env` applies to commands only and
+`--header` to URLs only.
+
+`--fail-under <A|B|C|D|F>` makes mcpgrader exit with code 1 when the grade is
+below the given letter (the letter comes from the rounded overall score). It
+also works with `mcpgrader check --snapshot`.
+
+`--color auto|always|never` (global, default `auto`) controls colour in the
+terminal report. `auto` colours only when stdout is a TTY and `NO_COLOR` is
+unset. `always` forces colour even when piped, and wins over `NO_COLOR`. Files
+written with `--out` or `--report` never contain colour codes.
+
+### Output formats
+
+`--format terminal|json|markdown|sarif|junit` works with `--out` for every format.
+
+`--report <format>=<path>` (repeatable) writes more reports from the same run,
+in addition to the normal output, e.g. `--report markdown=report.md --report
+sarif=results.sarif --report json=report.json`. The files are written even when
+the grade is below `--fail-under`. An unknown format or a value that is not
+`FORMAT=PATH` is a usage error (exit 3).
+
+- `markdown` is meant for pull request comments. It starts with the hidden marker
+  `<!-- mcpgrader-report -->` so a CI job can find and update its own comment, then the
+  grade, a category table, the top 10 findings and the full list in `<details>`.
+  Text from the server is escaped, and `@` mentions are broken with a zero width
+  joiner so a tool name cannot notify anyone. Text that GitHub would turn into a
+  link (`#12`, `GH-12`, `www.`, `http`, commit hashes, `:emoji:`) is broken the same
+  way. The comment is cut to about 60,000 characters: the summary is always complete,
+  and rows of the full list are dropped (with a count) when they do not fit.
+- `sarif` (2.1.0) is for GitHub code scanning. A server has no source file, so each
+  result has a logical location (`tool/<name>` or `server`) and a physical location
+  at line 1 of a repo-relative file: `--sarif-file <path>`, else the first of
+  `mcpgrader.toml`, `mcpgrader.lock` and `README.md` in the current directory, else
+  `mcpgrader.toml`. Results carry `partialFingerprints` so alerts stay stable between runs.
+- `junit` has one `<testsuite>` per category and one `<testcase>` per finding. Errors
+  and warnings are `<failure>` elements, infos are `<system-out>`, and each check that ran without findings is a
+  passing test case.
+
+### Token cost
+
+mcpgrader serializes the `tools/list` tools array compactly, roughly what a client
+injects into the model's context, and counts its tokens with `o200k_base` and
+`cl100k_base` (exact, using the vocabularies embedded in the binary, so no network
+is needed). A Claude figure is also reported, but it is only an estimate: the
+`cl100k_base` count times 1.1. The JSON report has them under
+`metrics.toolsListTokens` (`o200k_base`, `cl100k_base`, `claude_est`, and
+`approximate: true` when the tokenizer failed on part of the text) next to
+`metrics.toolsListBytes`, and every entry in `tools[]` has its own `tokens` (`o200k_base`).
+The terminal Performance line shows `tools/list = N tokens (o200k)`.
+
+- PERF004 warns above 5,000 `o200k_base` tokens and fails above 15,000, and names the
+  five most expensive tools.
+- PERF005 (info) shows the split between descriptions and schemas when the list is
+  over 20 KB.
+- A tool list under 2,000 tokens adds 5 points to the Performance score (capped at 100). The bonus applies only when there is at least one tool and no PERF finding at warn or error level.
+
+Many clients now defer tools behind search, so this matters less there, but it still
+counts for clients that inject every tool.
+
+### Migration readiness
+
+After the normal probe, mcpgrader opens a second short session and sends a few
+read-only raw JSON-RPC requests (`server/discover`, three `tools/list` calls, a
+`tools/list` without `_meta`, and a `resources/read` of a URI that does not
+exist). The MIG rules use them to report readiness for MCP 2026-07-28, shown as
+`Migration readiness for 2026-07-28: n/m` under the score bars. For a server
+that claims 2026-07-28, MIG errors and warnings count towards the Spec score.
+For an older server they are `info` and never change the grade. A raw probe
+that fails only adds a note. Raw requests wait 3 seconds each after the first. For a command (stdio)
+target, the first one also allows for server start-up. The raw session stops at
+the first one that times out.
+
+For a command (stdio) target the raw probes start the server a second time, so
+any startup side effects happen twice. `--no-raw` avoids this and skips the raw
+probes for `snapshot` too. `lock` does not send them unless you pass `--raw`.
+
+### Lockfile
+
+Pin the tool definitions you reviewed, then fail CI when a server changes them
+(a "rug pull"). The lockfile holds a hash per tool and no timestamps, so it is
+safe to commit.
+
+```bash
+mcpgrader lock -- <cmd>
+git add mcpgrader.lock
+mcpgrader --locked -- <cmd>   # in CI
+```
+
+With `--locked`, every added, removed or changed tool is a SEC008 error, which
+caps the grade at C. `--lockfile <path>` picks a different file, and `--locked`
+works with `mcpgrader check --snapshot` too. A missing lockfile is a usage error
+(exit 3). `mcpgrader lock --snapshot snap.json` writes the lockfile from a saved
+snapshot, offline. Separately, SEC009 warns when a server returns different
+tool definitions on two `tools/list` calls in one run.
+
+### Config file
+
+`mcpgrader.toml` in the current directory (or `--config <file>`) holds the
+settings of a project, so CI needs no long command line. `--no-config` skips it.
+See [`examples/mcpgrader.toml`](examples/mcpgrader.toml).
+
+```toml
+[server]
+command = ["node", "build/index.js"]   # or: url = "https://host/mcp" (not both)
+env = { API_BASE = "http://localhost:9999" }
+headers = { Authorization = "Bearer ${MCP_TOKEN}" }   # url servers only; ${VAR} as in --header
+timeout = 60                            # seconds
+
+[grading]
+fail_under = "B"
+disable = ["QUAL011"]
+severity = { PERF004 = "info" }         # per-rule override: error, warn or info
+
+[lock]
+locked = true
+lockfile = "mcpgrader.lock"
+
+[output]
+sarif_file = "mcpgrader.toml"
+```
+
+- Command line flags override the config. List values such as `disable` are
+  merged (the union). `--env` and `--header` replace a config entry with the same
+  name.
+- A bare `mcpgrader` with no target grades `[server]`. A target on the command
+  line replaces `[server]` completely. `mcpgrader check --snapshot` ignores
+  `[server]` and uses `[grading]`, `[lock]` and `[output]`.
+- Header values from the config are secrets, like `--header`: they are never
+  printed or written to a report.
+- A `./mcpgrader.toml` found on its own is an implicit config and is less
+  trusted than one named with `--config`, because a pull request can change it.
+  An implicit config prints `mcpgrader: grading the server from ./mcpgrader.toml: ...`
+  to stderr before probing when it supplies the server. It may not use `${VAR}` in
+  `[server]` `headers` or `env`, and it may not lower the severity of a `SEC` rule
+  (raising one is fine). Both are usage errors (exit 3) that say to pass
+  `--config mcpgrader.toml`, which allows everything. The GitHub Action always
+  relies on the implicit config, so a pull request cannot weaken the SEC rules or
+  read environment variables through it.
+- Every config boolean has a flag that turns it off: `--no-locked` overrides
+  `lock.locked = true`.
+- Two `severity` keys, or two `disable` entries, that differ only in case (`sec001`
+  and `SEC001`) are a usage error.
+- An unknown key, a bad `fail_under` or severity, or an unknown rule id is a
+  usage error (exit 3) that names the key.
+
+Severity overrides are applied to the findings before scoring, so the score and
+the grade caps follow them. For example, `SEC001 = "warn"` no longer caps the
+grade at C. Quality (QUAL) findings lose points by the rubric, not by severity,
+so `info` removes their deduction and `warn` or `error` leave it as it is. The
+overrides that were applied are listed in the JSON report as `severityOverrides`
+(left out when there are none), so a grade can be explained. They are also shown
+where a reader cannot miss them: an overridden finding is labelled `INFO (was
+ERROR)` in the terminal and markdown output, a line "Severity overrides from
+<config>: SEC001 error→info" sits under the scores, and a threshold that came from
+the config shows as "fail-under B (from <config>)". The Action's PR comment and
+step summary are the markdown output, so they show it too. The JSON report gets
+`configFile`, `failUnder` and `failUnderSource` (`cli` or `config`) when a config was
+read, and each overridden finding has `defaultSeverity`. SARIF has
+`run.properties.severityOverrides` and `properties.defaultLevel` on each overridden
+result.
+
+### Batch grading
+
+Grade many servers in one run and write the results to a directory, for example
+to feed a leaderboard. See [`examples/servers.toml`](examples/servers.toml).
+
+```toml
+[[server]]
+name = "everything"        # unique id for the file names: a-z, 0-9 and -
+command = ["npx", "-y", "@modelcontextprotocol/server-everything"]
+# or url = "https://host/mcp"; optional: env, headers, timeout, args = { no_raw = true }
+```
+
+```bash
+mcpgrader batch servers.toml --out results/            # one server at a time
+mcpgrader batch servers.toml --out results/ --jobs 4   # four at a time
+mcpgrader batch --regrade results/                     # grade the saved snapshots again, offline
+```
+
+For each server `results/<name>/` gets `snapshot.json`, `report.json` and
+`report.md`. When a probe fails it also gets `error.txt` (sanitized), and a
+server that could not be probed at all has only that file. Files from an earlier
+run in the same directory are deleted before the server is graded, so a failed
+re-run never leaves an old grade behind. `results/index.json`
+is an array of `{name, target, grade, score, scores, era, migration, toolsCount,
+tokens, error?}` sorted by score (best first), then name. The target has URL
+queries redacted, and a server without a grade has `null` there. A summary table
+is printed too.
+
+Batch ignores `mcpgrader.toml` and `--fail-under`. The exit code is 0 when every
+probe succeeded and 2 when any failed. Ctrl-C kills the running servers, starts
+no more, writes `index.json` for the servers that finished and exits 130.
+`--regrade` rewrites `report.json`, `report.md` and `index.json` from each
+`snapshot.json` with the current rules, without starting any server.
+
+### Leaderboard site
+
+`mcpgrader site` turns the output of `batch` into a static leaderboard: a
+ranked table, one page per server with every finding and its fix, and a short
+methodology section.
+
+```bash
+mcpgrader batch examples/servers.toml --out results
+mcpgrader site results --out site
+```
+
+The site is plain files: `index.html`, `servers/<name>.html`, `assets/style.css`
+and a copy of the index in `data/index.json`. It needs no JavaScript (a small
+inline script only sorts the table when you click a header), and it loads
+nothing from other hosts. Text from servers is sanitized and HTML-escaped.
+
+| Flag | Meaning |
+|---|---|
+| `--title <text>` | Site title |
+| `--base-url <path>` | Serve from a sub-path, for example `/mcpgrader/`. Links are relative without it |
+| `--issues-url <url>` | Adds a "Disagree with a finding?" link. Point it at `https://github.com/<owner>/<repo>/issues/new`, with no query. Left out without it |
+| `--date <YYYY-MM-DD>` | Date shown as generated. Defaults to today (UTC); the same inputs and date give identical files |
+
+The issues link opens the `false-positive.yml` issue form, so the repository
+needs `.github/ISSUE_TEMPLATE/false-positive.yml`. The form applies the
+`false-positive` label itself.
+
+A server page lists at most 200 findings per severity; the rest are in that
+server's `report.json`. When you rebuild into a directory that already holds a
+site, pages of servers that are no longer in the batch are removed.
+
+Host the `site` directory on any static host (GitHub Pages, Netlify, S3, or
+`python3 -m http.server -d site`). Rebuild it after each `batch` run.
+
+### Grade the servers you have installed
+
+`mcpgrader scan` finds the MCP servers set up in your AI clients and lists them.
+With `--grade` it grades them all.
+
+```bash
+mcpgrader scan                          # table: source, level, name, transport, target, keys
+mcpgrader scan --format json            # the same list for scripts
+mcpgrader scan --grade                  # grade every user-level server, one at a time
+mcpgrader scan --grade --jobs 4 --out scan-results/   # four at a time, with the batch files
+mcpgrader scan --grade --project        # also start the servers from the current directory
+mcpgrader scan --source ./my-config.json              # only this file
+```
+
+It reads these files (a missing file just means the client is not installed):
+
+| Level | Client | File |
+|---|---|---|
+| user | Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows), `~/.config/Claude/claude_desktop_config.json` (Linux) |
+| user | Claude Code | `~/.claude.json`, including each `projects.<path>.mcpServers` |
+| user | Cursor | `~/.cursor/mcp.json` |
+| user | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
+| user | VS Code | `~/Library/Application Support/Code/User/mcp.json` (macOS), `%APPDATA%\Code\User\mcp.json` (Windows), `~/.config/Code/User/mcp.json` (Linux), key `servers`. `settings.json` is not read |
+| project | Claude Code | `./.mcp.json` |
+| project | Cursor | `./.cursor/mcp.json` |
+| project | VS Code | `./.vscode/mcp.json` (key `servers`) |
+
+Trust rules:
+
+- **User-level files are yours**, so `--grade` starts their servers. That runs the
+  commands in those files, exactly as your client would. Files named with
+  `--source` are treated the same way. **Do not pass `--source` a file from a
+  repository you have not read**, because it is treated as your own config.
+- **Project-level files may come from a repository you do not trust.** They are
+  listed, but `--grade` only starts their servers with `--project`. Without it a
+  note says how many were left out.
+- **Env and header values are secrets.** Listings show only how many there are.
+  Each server gets its own `env` on top of a clean environment, and its `headers`,
+  as the client would send them. Stdio targets are cut to about 60 characters and
+  HTTP targets have their query removed. Command arguments are redacted too: the
+  value after a flag such as `--api-key`, the value of `NAME=VALUE` when the name
+  looks secret (`--token=...`), URLs (userinfo and query dropped) and values with a
+  well-known token prefix (`ghp_`, `sk-`, `AKIA`, and so on). The same redaction
+  applies to the snapshot, report and index.
+- **Placeholders are never filled in.** A server with `${input:...}`, `${env:...}`
+  or any other `${...}` in its command, arguments, env, headers or URL is skipped
+  with the note "needs input the client provides interactively". The environment
+  is not read for it.
+- **Legacy SSE is not supported.** A server with `"type": "sse"` is skipped with
+  "legacy HTTP+SSE transport is not supported (deprecated); MIG009". When its URL
+  does not end in `/sse` it might also serve Streamable HTTP, so it is tried once
+  and a failure is recorded as the note.
+- Entries with `"disabled": true` or `"enabled": false` are ignored. For Claude Code,
+  the names in `projects.<path>.disabledMcpServers` are ignored for that project's
+  `mcpServers`.
+- **`envFile` is not followed.** An entry with `envFile` is skipped with the note
+  "uses envFile; values come from a file the client loads".
+- An entry whose `type` is not `stdio`, `http` (or `streamable-http`) or `sse` gets
+  a warning ("unknown transport type") and is skipped. An entry with a URL and no
+  `type` is treated as HTTP, or as legacy SSE when the URL ends in `/sse`.
+- Config files must be regular files of at most 16 MiB. Project-level symlinks
+  are refused with a warning; user-level symlinks are followed.
+- A file that is not valid JSON gives a warning and the scan goes on.
+
+Each server is announced on stderr (`grading <source>/<name>: <target>`) before it
+starts. The summary table and the `--out` files are the ones `batch` writes, in
+directories named `<source>-<name>` (lowercase `a-z`, `0-9` and `-`), so the same
+server name in two clients keeps both. The exit code is 0 when everything that ran
+was graded and 2 when any probe failed. Skipped servers are not failures. Ctrl-C
+works as it does for `batch`.
+
+### Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | Grade is below `--fail-under` (live runs exit 2 instead if the probe also failed) |
+| 2 | Probe failed (could not start or connect, or a list call failed) |
+| 3 | Usage error |
+| 4 | Internal error |
+| 130 | Interrupted (Ctrl-C) |
+
+When both apply, a failed probe wins: if a live run hits a probe error and the
+grade is also below `--fail-under`, the exit code is 2, not 1. The report is
+still printed first.
+
+## GitHub Action
+
+```yaml
+name: MCP grade
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write      # the PR comment
+  security-events: write    # only with sarif: true
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm ci && npm run build
+      - uses: pureartisan/mcpgrader@v0
+        with:
+          command: node build/index.js   # or url: https://..., or snapshot: path.json
+          fail-under: B
+          sarif: true
+```
+
+On pull requests the action posts one comment with the markdown report and
+updates it on later pushes. It only edits comments that start with the mcpgrader
+marker and were written by `github-actions[bot]` or by the user the token belongs
+to, so other people's comments are never touched. Pull requests from forks have
+a read-only token: the comment is skipped with a warning. The report is also
+written to the job summary. The job fails with mcpgrader's exit code (1 when the
+grade is below `fail-under`, 2 when the probe failed), after the comment and the
+SARIF upload.
+
+With `sarif: true` the SARIF report is uploaded to code scanning with
+`github/codeql-action/upload-sarif` (category `mcpgrader`). That needs the
+`security-events: write` permission.
+
+For a remote server, pass headers one per line. Their values are masked in logs:
+
+```yaml
+- uses: pureartisan/mcpgrader@v0
+  with:
+    url: https://example.com/mcp
+    headers: |
+      Authorization: Bearer ${{ secrets.MCP_TOKEN }}
+```
+
+### Inputs
+
+Set exactly one of `command`, `url` or `snapshot`.
+
+| Input | Default | Meaning |
+|---|---|---|
+| `command` | | Shell command for a stdio server, run as `mcpgrader -- bash -c "$command"` |
+| `url` | | Streamable HTTP server URL |
+| `snapshot` | | Saved snapshot JSON to grade offline |
+| `headers` | | Newline-separated `Name: Value` lines, each passed as `--header` (URL targets only) |
+| `fail-under` | | Fail when the grade is below this letter |
+| `locked` | `false` | Compare the tools with a lockfile (SEC008) |
+| `lockfile` | | Lockfile path (default `mcpgrader.lock`) |
+| `args` | | Extra CLI arguments, one per line, with no shell word splitting |
+| `version` | `latest` | Release tag to install. `latest` is the newest published release, pre-releases included |
+| `binary` | | Path to a prebuilt mcpgrader. Skips the download |
+| `comment` | `true` | Post or update the PR comment. Only acts on `pull_request` events |
+| `sarif` | `false` | Write SARIF and upload it to code scanning |
+| `sarif-file` | | Repo-relative file SARIF results point at (`--sarif-file`) |
+| `working-directory` | | Directory to run in |
+| `github-token` | `github.token` | Token for the release download and the comment |
+
+### Outputs
+
+| Output | Meaning |
+|---|---|
+| `grade` | Letter grade, A to F |
+| `score` | Numeric score, 0 to 100 |
+| `report-json` | Path to the JSON report |
+
+## How it compares
+
+Other tools cover nearby ground and complement mcpgrader. MCP Inspector lets you
+connect to a server and try its tools by hand. The official MCP conformance
+suite tests a server's protocol behaviour against the specification, and there
+are other scanners focused on MCP security. mcpgrader's niche is a single
+offline report card that combines spec conformance, tool quality, security
+heuristics and token cost, and fits into CI. It does not call tools, so it does
+not test what a tool does when it runs.
+
+## Contributing
+
+Issues and pull requests are welcome. See [AGENTS.md](AGENTS.md) for the build
+and test commands, the layout of the workspace and the rules the code follows.
+
+## License
+
+Licensed under either of
+
+- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](LICENSE-MIT))
+
+at your option.
+
+Unless you explicitly state otherwise, any contribution intentionally submitted
+for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
+dual licensed as above, without any additional terms or conditions.

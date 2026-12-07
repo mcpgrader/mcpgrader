@@ -1,0 +1,215 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "redact_version(report_struct(\"sloppy.json\").to_junit())"
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="mcpgrader" tests="66" failures="19">
+  <testsuite name="spec" tests="4" failures="2">
+    <testcase classname="mcpgrader.spec" name="SPEC002"/>
+    <testcase classname="mcpgrader.spec" name="SPEC003"/>
+    <testcase classname="mcpgrader.spec" name="SPEC005 get data">
+      <failure message="Tool name `get data` has characters outside A-Z a-z 0-9 _ . -" type="warning">Tool name `get data` has characters outside A-Z a-z 0-9 _ . -
+fix: Remove spaces, commas and other special characters from the name</failure>
+    </testcase>
+    <testcase classname="mcpgrader.spec" name="SPEC005 run">
+      <failure message="Tool name `run` is also used by tools[3]" type="warning">Tool name `run` is also used by tools[3]
+fix: Give every tool a unique name</failure>
+    </testcase>
+  </testsuite>
+  <testsuite name="quality" tests="40" failures="17">
+    <testcase classname="mcpgrader.quality" name="QUAL001 getData">
+      <failure message="Tool has no description" type="error">Tool has no description
+fix: Add a `description` saying what the tool does and when to use it</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL002 do_stuff">
+      <failure message="Description is too short (10 characters, 2 words)" type="warning">Description is too short (10 characters, 2 words)
+fix: Write at least a full sentence: what the tool does, on what, and what comes back</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL002 get data">
+      <failure message="Description is too short (9 characters, 2 words)" type="warning">Description is too short (9 characters, 2 words)
+fix: Write at least a full sentence: what the tool does, on what, and what comes back</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL002 run">
+      <failure message="Description is too short (17 characters, 3 words)" type="warning">Description is too short (17 characters, 3 words)
+fix: Write at least a full sentence: what the tool does, on what, and what comes back</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL002 ping">
+      <failure message="Description is too short (5 characters, 1 words)" type="warning">Description is too short (5 characters, 1 words)
+fix: Write at least a full sentence: what the tool does, on what, and what comes back</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL003 do_stuff">
+      <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
+fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL003 get data">
+      <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
+fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL003 run">
+      <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
+fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL003 run #2">
+      <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
+fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL004 lookup_records">
+      <failure message="Description is 1252 characters long" type="warning">Description is 1252 characters long
+fix: Shorten the description to the essentials. Long descriptions cost tokens on every request</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL005 do_stuff">
+      <failure message="3 param(s) without description (input, mode, opts)" type="warning">3 param(s) without description (input, mode, opts)
+fix: Add a &quot;description&quot; to each property in inputSchema</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL005 getData">
+      <failure message="1 param(s) without description (id)" type="warning">1 param(s) without description (id)
+fix: Add a &quot;description&quot; to each property in inputSchema</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL006 do_stuff">
+      <failure message="2 param(s) without a usable type (input, opts)" type="warning">2 param(s) without a usable type (input, opts)
+fix: Give each property a &quot;type&quot;, and list &quot;properties&quot; for object params</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL006 run">
+      <failure message="1 param(s) without a usable type (config)" type="warning">1 param(s) without a usable type (config)
+fix: Give each property a &quot;type&quot;, and list &quot;properties&quot; for object params</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL007 run">
+      <system-out>Param `mode` lists its options in text
+fix: Declare the allowed values with &quot;enum&quot; in the property schema</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL008 search_items">
+      <failure message="`required` lists unknown properties (page)" type="warning">`required` lists unknown properties (page)
+fix: Remove the names from `required` or add them to `properties`</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL009 run">
+      <system-out>Tool takes no params but its schema allows any
+fix: Use {&quot;type&quot;: &quot;object&quot;, &quot;additionalProperties&quot;: false} as inputSchema</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL009 ping">
+      <system-out>Tool takes no params but its schema allows any
+fix: Use {&quot;type&quot;: &quot;object&quot;, &quot;additionalProperties&quot;: false} as inputSchema</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL010">
+      <system-out>Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data; search_items / search_item)
+fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 do_stuff">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 getData">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 get data">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 run">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 run #2">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 search_items">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 search_item">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 lookup_records">
+      <system-out>Tool is missing title and annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL011 ping">
+      <system-out>Tool is missing annotations
+fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL012 search_items">
+      <failure message="Description is nearly identical to `search_item`, so agents cannot tell them apart" type="warning">Description is nearly identical to `search_item`, so agents cannot tell them apart
+fix: Say what makes this tool different, or merge the two tools</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL012 search_item">
+      <failure message="Description is nearly identical to `search_items`, so agents cannot tell them apart" type="warning">Description is nearly identical to `search_items`, so agents cannot tell them apart
+fix: Say what makes this tool different, or merge the two tools</failure>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 do_stuff">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 get data">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 run">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 run #2">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 search_items">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 search_item">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 lookup_records">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL013 ping">
+      <system-out>Description does not say what the tool returns
+fix: Mention the result, e.g. &quot;Returns a list of matching issues&quot;</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL014 summarize">
+      <system-out>Prompt `summarize` has 3 argument(s) without description (text, style, length)
+fix: Add a &quot;description&quot; to each prompt argument</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL014 translate">
+      <system-out>Prompt `translate` has 5 argument(s) without description (text, language, tone, audience, glossary)
+fix: Add a &quot;description&quot; to each prompt argument</system-out>
+    </testcase>
+  </testsuite>
+  <testsuite name="security" tests="9" failures="0">
+    <testcase classname="mcpgrader.security" name="SEC001"/>
+    <testcase classname="mcpgrader.security" name="SEC002"/>
+    <testcase classname="mcpgrader.security" name="SEC003"/>
+    <testcase classname="mcpgrader.security" name="SEC004"/>
+    <testcase classname="mcpgrader.security" name="SEC005"/>
+    <testcase classname="mcpgrader.security" name="SEC006"/>
+    <testcase classname="mcpgrader.security" name="SEC007"/>
+    <testcase classname="mcpgrader.security" name="SEC009"/>
+    <testcase classname="mcpgrader.security" name="SEC010"/>
+  </testsuite>
+  <testsuite name="performance" tests="4" failures="0">
+    <testcase classname="mcpgrader.performance" name="PERF001"/>
+    <testcase classname="mcpgrader.performance" name="PERF002"/>
+    <testcase classname="mcpgrader.performance" name="PERF004"/>
+    <testcase classname="mcpgrader.performance" name="PERF005"/>
+  </testsuite>
+  <testsuite name="migration" tests="9" failures="0">
+    <testcase classname="mcpgrader.migration" name="MIG001">
+      <system-out>No working `server/discover` (method not found or not answered)
+fix: Implement `server/discover`, which 2026-07-28 requires of every server</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.migration" name="MIG002">
+      <system-out>Server needs the `initialize` handshake, which 2026-07-28 removes
+fix: Answer requests statelessly: read the protocol version and client capabilities from each request&apos;s `_meta`</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.migration" name="MIG003"/>
+    <testcase classname="mcpgrader.migration" name="MIG004"/>
+    <testcase classname="mcpgrader.migration" name="MIG005"/>
+    <testcase classname="mcpgrader.migration" name="MIG007"/>
+    <testcase classname="mcpgrader.migration" name="MIG008"/>
+    <testcase classname="mcpgrader.migration" name="MIG009"/>
+    <testcase classname="mcpgrader.migration" name="MIG011"/>
+  </testsuite>
+</testsuites>

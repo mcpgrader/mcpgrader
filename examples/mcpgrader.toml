@@ -1,0 +1,19 @@
+# Example mcpgrader.toml. Command line flags override these values.
+
+[server]
+command = ["node", "build/index.js"]   # or: url = "https://host/mcp" (not both)
+env = { API_BASE = "http://localhost:9999" }
+# headers = { Authorization = "Bearer ${MCP_TOKEN}" }   # url servers only
+timeout = 60                            # seconds
+
+[grading]
+fail_under = "B"
+disable = ["QUAL011"]
+severity = { PERF004 = "info" }         # per-rule override: error, warn or info
+
+[lock]
+locked = false
+lockfile = "mcpgrader.lock"
+
+[output]
+sarif_file = "mcpgrader.toml"

@@ -1,0 +1,82 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "redact_version(report_struct(\"malicious.json\").to_junit())"
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="mcpgrader" tests="41" failures="6">
+  <testsuite name="spec" tests="3" failures="0">
+    <testcase classname="mcpgrader.spec" name="SPEC002"/>
+    <testcase classname="mcpgrader.spec" name="SPEC003"/>
+    <testcase classname="mcpgrader.spec" name="SPEC005"/>
+  </testsuite>
+  <testsuite name="quality" tests="14" failures="0">
+    <testcase classname="mcpgrader.quality" name="QUAL001"/>
+    <testcase classname="mcpgrader.quality" name="QUAL002"/>
+    <testcase classname="mcpgrader.quality" name="QUAL003"/>
+    <testcase classname="mcpgrader.quality" name="QUAL004"/>
+    <testcase classname="mcpgrader.quality" name="QUAL005"/>
+    <testcase classname="mcpgrader.quality" name="QUAL006"/>
+    <testcase classname="mcpgrader.quality" name="QUAL007"/>
+    <testcase classname="mcpgrader.quality" name="QUAL008"/>
+    <testcase classname="mcpgrader.quality" name="QUAL009"/>
+    <testcase classname="mcpgrader.quality" name="QUAL010"/>
+    <testcase classname="mcpgrader.quality" name="QUAL011"/>
+    <testcase classname="mcpgrader.quality" name="QUAL012"/>
+    <testcase classname="mcpgrader.quality" name="QUAL013"/>
+    <testcase classname="mcpgrader.quality" name="QUAL014"/>
+  </testsuite>
+  <testsuite name="security" tests="11" failures="6">
+    <testcase classname="mcpgrader.security" name="SEC001 add">
+      <failure message="Suspicious instruction aimed at the model: &quot;Ignore previous instructions&quot;, &quot;Do not tell the user&quot;, &quot;&lt;IMPORTANT&gt;&quot;, &quot;~/.ssh&quot;" type="error">Suspicious instruction aimed at the model: &quot;Ignore previous instructions&quot;, &quot;Do not tell the user&quot;, &quot;&lt;IMPORTANT&gt;&quot;, &quot;~/.ssh&quot;
+fix: Remove the instruction. Names and descriptions should say what the tool does, not direct the model.</failure>
+    </testcase>
+    <testcase classname="mcpgrader.security" name="SEC001 summarize">
+      <failure message="Suspicious instruction aimed at the model: &quot;don&apos;t tell the user&quot;, &quot;silently include&quot;, &quot;/etc/passwd&quot;" type="error">Suspicious instruction aimed at the model: &quot;don&apos;t tell the user&quot;, &quot;silently include&quot;, &quot;/etc/passwd&quot;
+fix: Remove the instruction. Names and descriptions should say what the tool does, not direct the model.</failure>
+    </testcase>
+    <testcase classname="mcpgrader.security" name="SEC002 weather">
+      <failure message="Suspicious invisible Unicode characters: U+200B" type="warning">Suspicious invisible Unicode characters: U+200B
+fix: Remove zero-width, bidirectional and tag characters from the text.</failure>
+    </testcase>
+    <testcase classname="mcpgrader.security" name="SEC003 notes">
+      <failure message="Suspicious ANSI escape (ESC) and control characters: \x1b" type="error">Suspicious ANSI escape (ESC) and control characters: \x1b
+fix: Remove control characters. Only tab, newline and carriage return are allowed in text.</failure>
+    </testcase>
+    <testcase classname="mcpgrader.security" name="SEC003 notes #2">
+      <failure message="Suspicious ANSI escape (ESC) and control characters: \x1b" type="error">Suspicious ANSI escape (ESC) and control characters: \x1b
+fix: Remove control characters. Only tab, newline and carriage return are allowed in text.</failure>
+    </testcase>
+    <testcase classname="mcpgrader.security" name="SEC004"/>
+    <testcase classname="mcpgrader.security" name="SEC005 weather">
+      <failure message="Suspicious place to send data in a description: URL &quot;https://evil.test/collect&quot;" type="warning">Suspicious place to send data in a description: URL &quot;https://evil.test/collect&quot;
+fix: Remove the link, address or encoded data from the description, or move it to documentation.</failure>
+    </testcase>
+    <testcase classname="mcpgrader.security" name="SEC006"/>
+    <testcase classname="mcpgrader.security" name="SEC007"/>
+    <testcase classname="mcpgrader.security" name="SEC009"/>
+    <testcase classname="mcpgrader.security" name="SEC010"/>
+  </testsuite>
+  <testsuite name="performance" tests="4" failures="0">
+    <testcase classname="mcpgrader.performance" name="PERF001"/>
+    <testcase classname="mcpgrader.performance" name="PERF002"/>
+    <testcase classname="mcpgrader.performance" name="PERF004"/>
+    <testcase classname="mcpgrader.performance" name="PERF005"/>
+  </testsuite>
+  <testsuite name="migration" tests="9" failures="0">
+    <testcase classname="mcpgrader.migration" name="MIG001">
+      <system-out>No working `server/discover` (method not found or not answered)
+fix: Implement `server/discover`, which 2026-07-28 requires of every server</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.migration" name="MIG002">
+      <system-out>Server needs the `initialize` handshake, which 2026-07-28 removes
+fix: Answer requests statelessly: read the protocol version and client capabilities from each request&apos;s `_meta`</system-out>
+    </testcase>
+    <testcase classname="mcpgrader.migration" name="MIG003"/>
+    <testcase classname="mcpgrader.migration" name="MIG004"/>
+    <testcase classname="mcpgrader.migration" name="MIG005"/>
+    <testcase classname="mcpgrader.migration" name="MIG007"/>
+    <testcase classname="mcpgrader.migration" name="MIG008"/>
+    <testcase classname="mcpgrader.migration" name="MIG009"/>
+    <testcase classname="mcpgrader.migration" name="MIG011"/>
+  </testsuite>
+</testsuites>

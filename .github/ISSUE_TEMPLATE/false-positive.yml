@@ -1,0 +1,30 @@
+name: False positive
+description: A finding or grade that looks wrong for a server
+labels: ["false-positive"]
+body:
+  - type: input
+    id: rule
+    attributes:
+      label: Rule id
+      description: For example QUAL005, SEC006 or MIG004.
+    validations:
+      required: true
+  - type: input
+    id: server
+    attributes:
+      label: Server
+      description: Package name, repository or URL of the MCP server.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: mcpgrader version
+      description: Output of `mcpgrader --version`.
+  - type: textarea
+    id: why
+    attributes:
+      label: Why the finding is wrong
+      description: Paste the finding and explain what the server actually does. Do not include tokens or other secrets.
+    validations:
+      required: true

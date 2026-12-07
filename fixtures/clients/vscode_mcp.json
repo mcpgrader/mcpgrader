@@ -1,0 +1,8 @@
+{
+  "inputs": [{ "id": "token", "type": "promptString", "password": true }],
+  "servers": {
+    "vs-local": { "type": "stdio", "command": "FIXTURE_SERVER", "args": ["--tools", "FIXTURE_TOOLS"], "env": { "API_KEY": "SENTINEL_ENV_VALUE_3" } },
+    "vs-remote": { "type": "http", "url": "https://127.0.0.1:9/mcp", "headers": { "Authorization": "Bearer ${input:token}" } },
+    "vs-env": { "type": "stdio", "command": "never-run", "args": ["--key", "${env:SOME_KEY}"] }
+  }
+}

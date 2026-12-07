@@ -1,0 +1,1 @@
+{ "mcpServers": { "wind": { "serverUrl": "https://127.0.0.1:9/mcp", "headers": { "X-Key": "SENTINEL_HEADER_VALUE_2" } } } }

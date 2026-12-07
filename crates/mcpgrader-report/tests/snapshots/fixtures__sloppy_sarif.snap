@@ -1,0 +1,1897 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: value
+---
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "results": [
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/get data",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool name `get data` has characters outside A-Z a-z 0-9 _ . - Fix: Remove spaces, commas and other special characters from the name"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "da7dc0bf8a1ae57dd00f85e9dd5d6699353a53a4ff320cccdfdf2f84478dd4ca",
+            "primaryLocationLineHash": "da7dc0bf8a1ae57d:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/2/name"
+          },
+          "ruleId": "SPEC005",
+          "ruleIndex": 2
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool name `run` is also used by tools[3] Fix: Give every tool a unique name"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "718f5dec92ae8b6e7bf6a9b27a810dd48ba4d43e9141ed868144d117e8b2e798",
+            "primaryLocationLineHash": "718f5dec92ae8b6e:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/4/name"
+          },
+          "ruleId": "SPEC005",
+          "ruleIndex": 2
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/getData",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool has no description Fix: Add a `description` saying what the tool does and when to use it"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "6aa38aa8438e681e8404098f1d467f197f4e9ec133aa416496d36972c9adedc9",
+            "primaryLocationLineHash": "6aa38aa8438e681e:1"
+          },
+          "properties": {
+            "deduction": 40,
+            "jsonPointer": "/tools/1"
+          },
+          "ruleId": "QUAL001",
+          "ruleIndex": 3
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/do_stuff",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is too short (10 characters, 2 words) Fix: Write at least a full sentence: what the tool does, on what, and what comes back"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "850d9b6e24d90dcb35465a066bf08adf89dc315f16722f6d03cf249cff6a469f",
+            "primaryLocationLineHash": "850d9b6e24d90dcb:1"
+          },
+          "properties": {
+            "deduction": 20,
+            "jsonPointer": "/tools/0/description"
+          },
+          "ruleId": "QUAL002",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/get data",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is too short (9 characters, 2 words) Fix: Write at least a full sentence: what the tool does, on what, and what comes back"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "0f96bd937448799a92701b9dba5213929742fa69b40e13fd755c6ed29ec20ca2",
+            "primaryLocationLineHash": "0f96bd937448799a:1"
+          },
+          "properties": {
+            "deduction": 20,
+            "jsonPointer": "/tools/2/description"
+          },
+          "ruleId": "QUAL002",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is too short (17 characters, 3 words) Fix: Write at least a full sentence: what the tool does, on what, and what comes back"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "7cd1afdb6e28eeabb159815dac15dd12b6b27a8960e2b7dc900bcd0def65657b",
+            "primaryLocationLineHash": "7cd1afdb6e28eeab:1"
+          },
+          "properties": {
+            "deduction": 20,
+            "jsonPointer": "/tools/4/description"
+          },
+          "ruleId": "QUAL002",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/ping",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is too short (5 characters, 1 words) Fix: Write at least a full sentence: what the tool does, on what, and what comes back"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "c43eb09290f589d1b00cf42ffff38a03316cb62bbf8de6128bd8fe462955c883",
+            "primaryLocationLineHash": "c43eb09290f589d1:1"
+          },
+          "properties": {
+            "deduction": 20,
+            "jsonPointer": "/tools/8/description"
+          },
+          "ruleId": "QUAL002",
+          "ruleIndex": 4
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/do_stuff",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "6a0149561dfc5151e9a55cbb51ef96e2995a54423aa5a252374769bfd35836d6",
+            "primaryLocationLineHash": "6a0149561dfc5151:1"
+          },
+          "properties": {
+            "deduction": 15,
+            "jsonPointer": "/tools/0/description"
+          },
+          "ruleId": "QUAL003",
+          "ruleIndex": 5
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/get data",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "f2273eca5b914598151b0e21f24575ea02ddd0cd655a23fc71ca90c0c6d679d2",
+            "primaryLocationLineHash": "f2273eca5b914598:1"
+          },
+          "properties": {
+            "deduction": 15,
+            "jsonPointer": "/tools/2/description"
+          },
+          "ruleId": "QUAL003",
+          "ruleIndex": 5
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "5e743d6aa2b55c51d55f98d96bd04b40108e79b14bea7c0af09b142053110c56",
+            "primaryLocationLineHash": "5e743d6aa2b55c51:1"
+          },
+          "properties": {
+            "deduction": 15,
+            "jsonPointer": "/tools/3/description"
+          },
+          "ruleId": "QUAL003",
+          "ruleIndex": 5
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "f4ef696f39b0722839e30d61194506874a8d929fd04fd3b87c58a49ab76a50bf",
+            "primaryLocationLineHash": "f4ef696f39b07228:1"
+          },
+          "properties": {
+            "deduction": 15,
+            "jsonPointer": "/tools/4/description"
+          },
+          "ruleId": "QUAL003",
+          "ruleIndex": 5
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/lookup_records",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is 1252 characters long Fix: Shorten the description to the essentials. Long descriptions cost tokens on every request"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "256ac80254ea56d1b552a3c68747b1dcb73cf400fa38b79094d73922749e7ac2",
+            "primaryLocationLineHash": "256ac80254ea56d1:1"
+          },
+          "properties": {
+            "deduction": 10,
+            "jsonPointer": "/tools/7/description"
+          },
+          "ruleId": "QUAL004",
+          "ruleIndex": 6
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/do_stuff",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "3 param(s) without description (input, mode, opts) Fix: Add a \"description\" to each property in inputSchema"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "e78546b32ffde43ddb03ebeb67fae238cf12ea06a35b4fd5285a8313394644a5",
+            "primaryLocationLineHash": "e78546b32ffde43d:1"
+          },
+          "properties": {
+            "deduction": 15,
+            "jsonPointer": "/tools/0/inputSchema/properties"
+          },
+          "ruleId": "QUAL005",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/getData",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "1 param(s) without description (id) Fix: Add a \"description\" to each property in inputSchema"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "68e3c43a63ad710cc8f001ce3dae1d5e42712d4e2472932e0010ad5c76395fa6",
+            "primaryLocationLineHash": "68e3c43a63ad710c:1"
+          },
+          "properties": {
+            "deduction": 5,
+            "jsonPointer": "/tools/1/inputSchema/properties"
+          },
+          "ruleId": "QUAL005",
+          "ruleIndex": 7
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/do_stuff",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "2 param(s) without a usable type (input, opts) Fix: Give each property a \"type\", and list \"properties\" for object params"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "135ddfe8e9191fe22508421ae3a5702c4a25ccc40fbf6afec87dd8ef2a6b9e05",
+            "primaryLocationLineHash": "135ddfe8e9191fe2:1"
+          },
+          "properties": {
+            "deduction": 10,
+            "jsonPointer": "/tools/0/inputSchema/properties"
+          },
+          "ruleId": "QUAL006",
+          "ruleIndex": 8
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "1 param(s) without a usable type (config) Fix: Give each property a \"type\", and list \"properties\" for object params"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "ec7e1d51ed9adffe886555de05e89a223b05b4d5eae4e3341a65c0986298a680",
+            "primaryLocationLineHash": "ec7e1d51ed9adffe:1"
+          },
+          "properties": {
+            "deduction": 5,
+            "jsonPointer": "/tools/3/inputSchema/properties"
+          },
+          "ruleId": "QUAL006",
+          "ruleIndex": 8
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Param `mode` lists its options in text Fix: Declare the allowed values with \"enum\" in the property schema"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "4790ebf562a0783d2f7c3837b3e70cb25617c4207ce9328a2062f00e460126a3",
+            "primaryLocationLineHash": "4790ebf562a0783d:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/3/inputSchema/properties/mode"
+          },
+          "ruleId": "QUAL007",
+          "ruleIndex": 9
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/search_items",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "`required` lists unknown properties (page) Fix: Remove the names from `required` or add them to `properties`"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "5c1d8ab90e3d683bfe8615f23a3afd0737f9afabca6e637535ef2f6c516ac828",
+            "primaryLocationLineHash": "5c1d8ab90e3d683b:1"
+          },
+          "properties": {
+            "deduction": 10,
+            "jsonPointer": "/tools/5/inputSchema/required"
+          },
+          "ruleId": "QUAL008",
+          "ruleIndex": 10
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool takes no params but its schema allows any Fix: Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "2681d78d97089f1c05e10ac52a32d0bb10cd16eea53f0629ab88cdc7e2b49ace",
+            "primaryLocationLineHash": "2681d78d97089f1c:1"
+          },
+          "properties": {
+            "deduction": 2,
+            "jsonPointer": "/tools/4/inputSchema"
+          },
+          "ruleId": "QUAL009",
+          "ruleIndex": 11
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/ping",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool takes no params but its schema allows any Fix: Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "163ed2aaa4be74b36b07455cc8041b2be9a1df8933a2e4681d9917eee2231eaa",
+            "primaryLocationLineHash": "163ed2aaa4be74b3:1"
+          },
+          "properties": {
+            "deduction": 2,
+            "jsonPointer": "/tools/8/inputSchema"
+          },
+          "ruleId": "QUAL009",
+          "ruleIndex": 11
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "server",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data; search_items / search_item) Fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "3776dd43f9465698d87a820d6e5145fc0eb7eb0f564178f6d21dac441f3433ab",
+            "primaryLocationLineHash": "3776dd43f9465698:1"
+          },
+          "properties": {
+            "deduction": 5,
+            "jsonPointer": "/tools"
+          },
+          "ruleId": "QUAL010",
+          "ruleIndex": 12
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/do_stuff",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "096b52f1510995fbc6596170cf1ea24ef9ec364f7beddb382c439f10c577511b",
+            "primaryLocationLineHash": "096b52f1510995fb:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/0"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/getData",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "d1557cac108aece201470106e828f57eff17df2a78b0bbbcbbb8264d85eea69b",
+            "primaryLocationLineHash": "d1557cac108aece2:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/1"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/get data",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "72aec22938b08f327188efd0f39dcef42fbd0cf372325007b2e4e7a81263fba9",
+            "primaryLocationLineHash": "72aec22938b08f32:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/2"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "a20309d504470c709b8a342a18bfee8ad2fc4186d2125cacd286ea818af70b28",
+            "primaryLocationLineHash": "a20309d504470c70:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/3"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "3685661a3b0ffaad823986fd97e9c6984ad60670d5b73e5d039e740b67313cac",
+            "primaryLocationLineHash": "3685661a3b0ffaad:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/4"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/search_items",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "218c57aee5f2d6c8530877fa22222b1076e73a7d81e6a26645ee2bf47488b83e",
+            "primaryLocationLineHash": "218c57aee5f2d6c8:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/5"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/search_item",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "257ccb7a10758042946a3bf5cdde6df58631768e7df1d4f74808e4a9bc4a85ba",
+            "primaryLocationLineHash": "257ccb7a10758042:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/6"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/lookup_records",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing title and annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "3159805b196a6c97450e5b85da26e45c99df1f66979f87e88bfad3f52ef25b1a",
+            "primaryLocationLineHash": "3159805b196a6c97:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/7"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/ping",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Tool is missing annotations Fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "48ca4e9cb059f9902126b194a6f09d4e7123e3c48a4c1e5a2d47a3ffa8f0973e",
+            "primaryLocationLineHash": "48ca4e9cb059f990:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/8"
+          },
+          "ruleId": "QUAL011",
+          "ruleIndex": 13
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/search_items",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is nearly identical to `search_item`, so agents cannot tell them apart Fix: Say what makes this tool different, or merge the two tools"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "4168e6cdc7e4b6e057ccca5be06498d5b3e5b0a08b94081f0d85d66d04eed25f",
+            "primaryLocationLineHash": "4168e6cdc7e4b6e0:1"
+          },
+          "properties": {
+            "deduction": 10,
+            "jsonPointer": "/tools/5/description"
+          },
+          "ruleId": "QUAL012",
+          "ruleIndex": 14
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/search_item",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description is nearly identical to `search_items`, so agents cannot tell them apart Fix: Say what makes this tool different, or merge the two tools"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "2d84a5fe4467e0b96dda31cb32951066f56cb7b5c6657da8fb284aab5dad1407",
+            "primaryLocationLineHash": "2d84a5fe4467e0b9:1"
+          },
+          "properties": {
+            "deduction": 10,
+            "jsonPointer": "/tools/6/description"
+          },
+          "ruleId": "QUAL012",
+          "ruleIndex": 14
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/do_stuff",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "e2ebd9d537b3d6ee739b6574bd7bfec386a633011f2bbc6426d3ab1821307238",
+            "primaryLocationLineHash": "e2ebd9d537b3d6ee:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/0/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/get data",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "ee8d972f9f3e964df88747e665d706c3566d68b39c11e9eb8e8b99b52f1bd4b1",
+            "primaryLocationLineHash": "ee8d972f9f3e964d:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/2/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "8bee14ec73f9d5cc7556fb69cb9e4f74e8592330f6ebec49949c6d31438d846c",
+            "primaryLocationLineHash": "8bee14ec73f9d5cc:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/3/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/run",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "3a516bdb5123a8422cb189089bbc732fbf3961c20af50764fb40aeadc2e2e227",
+            "primaryLocationLineHash": "3a516bdb5123a842:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/4/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/search_items",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "9df3d49655318fe771b5c3f08e2fdaf26d36e8f02b0f16885e93e5e99eae9e28",
+            "primaryLocationLineHash": "9df3d49655318fe7:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/5/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/search_item",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "b86e6b472193a705637de7aca7a008146a2124fbaf2bcdc989a47dbe79089ec5",
+            "primaryLocationLineHash": "b86e6b472193a705:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/6/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/lookup_records",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "84af169f348bbd10163219c0465d49174af135a85e1605c3f44e5999007dc5db",
+            "primaryLocationLineHash": "84af169f348bbd10:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/7/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/ping",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Description does not say what the tool returns Fix: Mention the result, e.g. \"Returns a list of matching issues\""
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "cc2866839f73b5182950ed169342e54fd7e8fd1ee8f7e4fa94bdc1f1982859a0",
+            "primaryLocationLineHash": "cc2866839f73b518:1"
+          },
+          "properties": {
+            "deduction": 3,
+            "jsonPointer": "/tools/8/description"
+          },
+          "ruleId": "QUAL013",
+          "ruleIndex": 15
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/summarize",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Prompt `summarize` has 3 argument(s) without description (text, style, length) Fix: Add a \"description\" to each prompt argument"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "fbb47a03b5eccf92a15b20a747319e7cfc08d337eb75bfc320ececc3a84dc84d",
+            "primaryLocationLineHash": "fbb47a03b5eccf92:1"
+          },
+          "properties": {
+            "deduction": 6,
+            "jsonPointer": "/prompts/0/arguments"
+          },
+          "ruleId": "QUAL014",
+          "ruleIndex": 16
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/translate",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Prompt `translate` has 5 argument(s) without description (text, language, tone, audience, glossary) Fix: Add a \"description\" to each prompt argument"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "c1fc83775405bbf6e30c3c7ea332ffd3dae550b745905ffe83cde424ec2f636a",
+            "primaryLocationLineHash": "c1fc83775405bbf6:1"
+          },
+          "properties": {
+            "deduction": 4,
+            "jsonPointer": "/prompts/1/arguments"
+          },
+          "ruleId": "QUAL014",
+          "ruleIndex": 16
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "server",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "No working `server/discover` (method not found or not answered) Fix: Implement `server/discover`, which 2026-07-28 requires of every server"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "a11dc9dfc13ed3c7d6a586aee5760c013ae0138ee0b362bd05596725e872a2c1",
+            "primaryLocationLineHash": "a11dc9dfc13ed3c7:1"
+          },
+          "properties": {},
+          "ruleId": "MIG001",
+          "ruleIndex": 31
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "server",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Server needs the `initialize` handshake, which 2026-07-28 removes Fix: Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "4242e18c7724156def482b54001d15c909246abdd01287e1ed03a7f128d18acd",
+            "primaryLocationLineHash": "4242e18c7724156d:1"
+          },
+          "properties": {},
+          "ruleId": "MIG002",
+          "ruleIndex": 32
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/pureartisan/mcpgrader",
+          "name": "mcpgrader",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC002",
+              "shortDescription": {
+                "text": "Tool needs a string `name` and an object `inputSchema` with root type object"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC003",
+              "shortDescription": {
+                "text": "inputSchema/outputSchema must be valid JSON Schema and use only local `$ref`s"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC005",
+              "shortDescription": {
+                "text": "Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL001",
+              "shortDescription": {
+                "text": "Tool has a missing or empty description"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL002",
+              "shortDescription": {
+                "text": "Description is shorter than 20 characters or 4 words"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL003",
+              "shortDescription": {
+                "text": "Description only restates the name or is mostly vague words"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL004",
+              "shortDescription": {
+                "text": "Description is longer than 1,024 characters"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL005",
+              "shortDescription": {
+                "text": "Parameter has no description"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL006",
+              "shortDescription": {
+                "text": "Parameter has no type, or is an untyped object with no properties"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL007",
+              "shortDescription": {
+                "text": "Parameter lists its options in text instead of using `enum`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL008",
+              "shortDescription": {
+                "text": "`required` names unknown properties, or is missing though a description says \"required\""
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL009",
+              "shortDescription": {
+                "text": "Tool with no parameters does not use `additionalProperties: false`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL010",
+              "shortDescription": {
+                "text": "Mixed naming conventions, generic names or near-duplicate names across tools"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL011",
+              "shortDescription": {
+                "text": "Tool is missing a `title` or `annotations`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL012",
+              "shortDescription": {
+                "text": "Two tools have nearly identical descriptions"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL013",
+              "shortDescription": {
+                "text": "Description does not say what the tool returns"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL014",
+              "shortDescription": {
+                "text": "Prompt argument has no description"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC001",
+              "shortDescription": {
+                "text": "Suspicious hidden instructions aimed at the model in names or descriptions"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC002",
+              "shortDescription": {
+                "text": "Suspicious Unicode: tag characters, bidi overrides, invisible characters, or lookalike letters in a tool name"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC003",
+              "shortDescription": {
+                "text": "ANSI escapes or other control characters in names or descriptions"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC004",
+              "shortDescription": {
+                "text": "Description tells the model to call, use or ignore another tool (shadowing)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC005",
+              "shortDescription": {
+                "text": "Description tells the model to send data to a URL or email address, or contains long base64 strings (exfiltration hints)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC006",
+              "shortDescription": {
+                "text": "Unconstrained string parameter that looks like a shell command, code, script or SQL"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "id": "SEC007",
+              "shortDescription": {
+                "text": "Destructive-sounding tool without a destructiveHint or readOnlyHint annotation"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC008",
+              "shortDescription": {
+                "text": "With --locked: a tool was added, removed or changed since mcpgrader.lock was written (rug pull)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC009",
+              "shortDescription": {
+                "text": "Tool definitions differ between two tools/list calls in the same run, or a tool name is listed twice"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC010",
+              "shortDescription": {
+                "text": "Unencrypted HTTP to a remote host (localhost is exempt)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "PERF001",
+              "shortDescription": {
+                "text": "Server takes over 2 s (warn) or 10 s (error) to answer its first request"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "PERF002",
+              "shortDescription": {
+                "text": "tools/list takes over 500 ms"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "PERF004",
+              "shortDescription": {
+                "text": "tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in o200k_base"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "id": "PERF005",
+              "shortDescription": {
+                "text": "tools/list payload is over 20 KB: shows the description and schema share"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG001",
+              "shortDescription": {
+                "text": "Server must implement `server/discover`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG002",
+              "shortDescription": {
+                "text": "Server must not need the `initialize` handshake"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG003",
+              "shortDescription": {
+                "text": "A request without the required `_meta` keys must be rejected with -32602"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG004",
+              "shortDescription": {
+                "text": "Cacheable results must carry `ttlMs` and `cacheScope`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG005",
+              "shortDescription": {
+                "text": "`tools/list` should return tools in a deterministic order"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG007",
+              "shortDescription": {
+                "text": "Server must not emit retired or undefined error codes"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG008",
+              "shortDescription": {
+                "text": "Results should carry `resultType` (`complete` or `input_required`)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG009",
+              "shortDescription": {
+                "text": "Server advertises a deprecated feature (logging)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG011",
+              "shortDescription": {
+                "text": "Tasks must be advertised under `capabilities.extensions`"
+              }
+            }
+          ],
+          "version": "[version]"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

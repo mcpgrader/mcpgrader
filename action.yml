@@ -1,0 +1,343 @@
+name: mcpgrader
+description: Grade an MCP server A to F, comment the report on pull requests, and optionally upload SARIF to code scanning.
+author: pureartisan
+branding:
+  icon: check-circle
+  color: blue
+
+inputs:
+  command:
+    description: Shell command that starts a stdio MCP server, e.g. `node build/index.js`. Run through `bash -c`. Set exactly one of command, url or snapshot.
+    required: false
+    default: ""
+  url:
+    description: URL of a Streamable HTTP MCP server. Set exactly one of command, url or snapshot.
+    required: false
+    default: ""
+  snapshot:
+    description: Path to a saved snapshot JSON to grade offline. Set exactly one of command, url or snapshot.
+    required: false
+    default: ""
+  headers:
+    description: "HTTP headers for a url target, one `Name: Value` per line. Each value is masked in logs. Usually references a secret."
+    required: false
+    default: ""
+  fail-under:
+    description: Fail the job when the grade is below this letter (A, B, C, D or F).
+    required: false
+    default: ""
+  locked:
+    description: "true to compare the tools with a lockfile and report changes as SEC008 errors."
+    required: false
+    default: "false"
+  lockfile:
+    description: Lockfile path (default mcpgrader.lock). Only with locked.
+    required: false
+    default: ""
+  args:
+    description: Extra mcpgrader arguments, one argument per line. No shell word splitting.
+    required: false
+    default: ""
+  version:
+    description: mcpgrader release tag to install, e.g. v0.1.0. `latest` is the newest published release, pre-releases included.
+    required: false
+    default: latest
+  binary:
+    description: Path to a prebuilt mcpgrader binary. Skips the download. Used for self-testing.
+    required: false
+    default: ""
+  comment:
+    description: "true to post or update one report comment. Only acts on pull_request events."
+    required: false
+    default: "true"
+  sarif:
+    description: "true to write SARIF and upload it to code scanning. Needs `security-events: write`."
+    required: false
+    default: "false"
+  sarif-file:
+    description: Repo-relative file that SARIF results point at. Passed to --sarif-file.
+    required: false
+    default: ""
+  working-directory:
+    description: Directory to run mcpgrader in.
+    required: false
+    default: ""
+  github-token:
+    description: Token used to download the release and to post the PR comment.
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  grade:
+    description: The letter grade, A to F.
+    value: ${{ steps.mcpgrader.outputs.grade }}
+  score:
+    description: The numeric score, 0 to 100.
+    value: ${{ steps.mcpgrader.outputs.score }}
+  report-json:
+    description: Path to the JSON report.
+    value: ${{ steps.mcpgrader.outputs.report-json }}
+
+runs:
+  using: composite
+  steps:
+    - name: Validate inputs
+      shell: bash
+      env:
+        MCPGRADER_COMMAND: ${{ inputs.command }}
+        MCPGRADER_URL: ${{ inputs.url }}
+        MCPGRADER_SNAPSHOT: ${{ inputs.snapshot }}
+        MCPGRADER_LOCKED: ${{ inputs.locked }}
+        MCPGRADER_SARIF: ${{ inputs.sarif }}
+        MCPGRADER_COMMENT: ${{ inputs.comment }}
+      run: |
+        count=0
+        [ -n "$MCPGRADER_COMMAND" ] && count=$((count + 1))
+        [ -n "$MCPGRADER_URL" ] && count=$((count + 1))
+        [ -n "$MCPGRADER_SNAPSHOT" ] && count=$((count + 1))
+        if [ "$count" -ne 1 ]; then
+          echo "::error::Set exactly one of the inputs command, url or snapshot (got $count)."
+          exit 3
+        fi
+        if [ -n "$MCPGRADER_HEADERS" ] && [ -z "$MCPGRADER_URL" ]; then
+          echo "::error::The headers input only applies to url targets."
+          exit 3
+        fi
+        for pair in "locked=$MCPGRADER_LOCKED" "sarif=$MCPGRADER_SARIF" "comment=$MCPGRADER_COMMENT"; do
+          case "${pair#*=}" in
+            true|false) ;;
+            *) echo "::error::Input ${pair%%=*} must be true or false."; exit 3 ;;
+          esac
+        done
+
+    - name: Resolve release
+      id: target
+      if: ${{ inputs.binary == '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        MCPGRADER_VERSION: ${{ inputs.version }}
+        MCPGRADER_REPO: pureartisan/mcpgrader
+      run: |
+        case "$RUNNER_OS-$RUNNER_ARCH" in
+          Linux-X64)    target=x86_64-unknown-linux-gnu; ext=tar.gz ;;
+          Linux-ARM64)  target=aarch64-unknown-linux-gnu; ext=tar.gz ;;
+          macOS-X64)    target=x86_64-apple-darwin; ext=tar.gz ;;
+          macOS-ARM64)  target=aarch64-apple-darwin; ext=tar.gz ;;
+          Windows-X64)  target=x86_64-pc-windows-msvc; ext=zip ;;
+          *) echo "::error::Unsupported runner: $RUNNER_OS $RUNNER_ARCH. Set the binary input to a prebuilt mcpgrader."; exit 1 ;;
+        esac
+        tag="$MCPGRADER_VERSION"
+        if [ -z "$tag" ] || [ "$tag" = latest ]; then
+          # Newest published release, pre-releases included; skip drafts still being built.
+          tag="$(gh release list --repo "$MCPGRADER_REPO" --limit 20 --json tagName,isDraft --jq '[.[] | select(.isDraft | not)][0].tagName // empty')" \
+            || { echo "::error::Could not list releases of $MCPGRADER_REPO."; exit 1; }
+          [ -n "$tag" ] || { echo "::error::No published mcpgrader release found."; exit 1; }
+        fi
+        case "$tag" in v*) ;; *) tag="v$tag" ;; esac
+        {
+          echo "target=$target"
+          echo "asset=mcpgrader-$target.$ext"
+          echo "tag=$tag"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: Cache mcpgrader
+      id: cache
+      if: ${{ inputs.binary == '' }}
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/mcpgrader-bin
+        key: mcpgrader-${{ steps.target.outputs.tag }}-${{ steps.target.outputs.target }}
+
+    - name: Download mcpgrader
+      if: ${{ inputs.binary == '' && steps.cache.outputs.cache-hit != 'true' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        MCPGRADER_REPO: pureartisan/mcpgrader
+        MCPGRADER_TAG: ${{ steps.target.outputs.tag }}
+        MCPGRADER_TARGET: ${{ steps.target.outputs.target }}
+        MCPGRADER_ASSET: ${{ steps.target.outputs.asset }}
+      run: |
+        dl="$(mktemp -d "$RUNNER_TEMP/mcpgrader-dl.XXXXXX")"
+        gh release download "$MCPGRADER_TAG" --repo "$MCPGRADER_REPO" --dir "$dl" \
+          --pattern "$MCPGRADER_ASSET" --pattern "$MCPGRADER_ASSET.sha256" \
+          || { echo "::error::Could not download $MCPGRADER_ASSET from $MCPGRADER_REPO $MCPGRADER_TAG."; exit 1; }
+        if command -v sha256sum >/dev/null 2>&1; then
+          (cd "$dl" && sha256sum -c "$MCPGRADER_ASSET.sha256") >/dev/null
+        else
+          (cd "$dl" && shasum -a 256 -c "$MCPGRADER_ASSET.sha256") >/dev/null
+        fi || { echo "::error::Checksum mismatch for $MCPGRADER_ASSET."; exit 1; }
+        case "$MCPGRADER_ASSET" in
+          *.zip) (cd "$dl" && { unzip -q "$MCPGRADER_ASSET" || 7z x -y "$MCPGRADER_ASSET" >/dev/null; }) ;;
+          *) tar -xzf "$dl/$MCPGRADER_ASSET" -C "$dl" ;;
+        esac
+        bin_dir="$RUNNER_TEMP/mcpgrader-bin"
+        mkdir -p "$bin_dir"
+        exe=mcpgrader
+        [ "$RUNNER_OS" = Windows ] && exe=mcpgrader.exe
+        cp "$dl/mcpgrader-$MCPGRADER_TARGET/$exe" "$bin_dir/$exe"
+        chmod +x "$bin_dir/$exe"
+        rm -rf "$dl"
+
+    - name: Locate mcpgrader
+      id: bin
+      shell: bash
+      env:
+        MCPGRADER_BINARY: ${{ inputs.binary }}
+      run: |
+        if [ -n "$MCPGRADER_BINARY" ]; then
+          [ -f "$MCPGRADER_BINARY" ] || { echo "::error::binary input does not point to a file."; exit 3; }
+          bin="$(cd "$(dirname "$MCPGRADER_BINARY")" && pwd)/$(basename "$MCPGRADER_BINARY")"
+        else
+          exe=mcpgrader
+          [ "$RUNNER_OS" = Windows ] && exe=mcpgrader.exe
+          bin="$RUNNER_TEMP/mcpgrader-bin/$exe"
+          echo "$RUNNER_TEMP/mcpgrader-bin" >> "$GITHUB_PATH"
+        fi
+        echo "path=$bin" >> "$GITHUB_OUTPUT"
+
+    - name: Run mcpgrader
+      id: mcpgrader
+      shell: bash
+      env:
+        MCPGRADER_BIN: ${{ steps.bin.outputs.path }}
+        MCPGRADER_COMMAND: ${{ inputs.command }}
+        MCPGRADER_URL: ${{ inputs.url }}
+        MCPGRADER_SNAPSHOT: ${{ inputs.snapshot }}
+        MCPGRADER_HEADERS: ${{ inputs.headers }}
+        MCPGRADER_FAIL_UNDER: ${{ inputs.fail-under }}
+        MCPGRADER_LOCKED: ${{ inputs.locked }}
+        MCPGRADER_LOCKFILE: ${{ inputs.lockfile }}
+        MCPGRADER_ARGS: ${{ inputs.args }}
+        MCPGRADER_SARIF: ${{ inputs.sarif }}
+        MCPGRADER_SARIF_FILE: ${{ inputs.sarif-file }}
+        MCPGRADER_WORKDIR: ${{ inputs.working-directory }}
+      run: |
+        if [ -n "$MCPGRADER_WORKDIR" ]; then
+          cd "$MCPGRADER_WORKDIR" || { echo "::error::working-directory does not exist."; exit 3; }
+        fi
+
+        # Mask header values before anything can print them.
+        headers=()
+        while IFS= read -r line || [ -n "$line" ]; do
+          line="${line%$'\r'}"
+          [ -z "${line//[[:space:]]/}" ] && continue
+          value="${line#*:}"
+          value="${value#"${value%%[![:space:]]*}"}"
+          if [ -n "$value" ]; then
+            echo "::add-mask::$value"
+            # Also mask the last token on its own (e.g. the token in "Bearer <token>").
+            last="${value##*[[:space:]]}"
+            [ -n "$last" ] && [ "$last" != "$value" ] && echo "::add-mask::$last"
+          fi
+          headers+=(--header "$line")
+        done <<< "$MCPGRADER_HEADERS"
+
+        extra=()
+        while IFS= read -r line || [ -n "$line" ]; do
+          line="${line%$'\r'}"
+          [ -z "$line" ] && continue
+          extra+=("$line")
+        done <<< "$MCPGRADER_ARGS"
+
+        out="$(mktemp -d "$RUNNER_TEMP/mcpgrader-out.XXXXXX")"
+        md="$out/mcpgrader.md"
+        json="$out/mcpgrader.json"
+        sarif="$out/mcpgrader.sarif"
+
+        # A ./mcpgrader.toml in the working directory is read as an implicit config on
+        # purpose: it cannot lower a SEC rule or use ${VAR}, so a pull request cannot
+        # weaken the checks or read the runner's environment through it.
+        flags=(--report "markdown=$md" --report "json=$json")
+        [ "$MCPGRADER_SARIF" = true ] && flags+=(--report "sarif=$sarif")
+        [ -n "$MCPGRADER_FAIL_UNDER" ] && flags+=(--fail-under "$MCPGRADER_FAIL_UNDER")
+        [ "$MCPGRADER_LOCKED" = true ] && flags+=(--locked)
+        [ -n "$MCPGRADER_LOCKFILE" ] && flags+=(--lockfile "$MCPGRADER_LOCKFILE")
+        [ -n "$MCPGRADER_SARIF_FILE" ] && flags+=(--sarif-file "$MCPGRADER_SARIF_FILE")
+
+        set +e
+        if [ -n "$MCPGRADER_SNAPSHOT" ]; then
+          "$MCPGRADER_BIN" check --snapshot "$MCPGRADER_SNAPSHOT" "${flags[@]}" "${headers[@]}" "${extra[@]}"
+        elif [ -n "$MCPGRADER_URL" ]; then
+          "$MCPGRADER_BIN" "${flags[@]}" "${headers[@]}" "${extra[@]}" "$MCPGRADER_URL"
+        else
+          "$MCPGRADER_BIN" "${flags[@]}" "${headers[@]}" "${extra[@]}" -- bash -c "$MCPGRADER_COMMAND"
+        fi
+        code=$?
+        set -e
+
+        echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+        if [ -f "$md" ]; then
+          echo "markdown-path=$md" >> "$GITHUB_OUTPUT"
+          cat "$md" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        if [ -f "$sarif" ]; then
+          echo "sarif-path=$sarif" >> "$GITHUB_OUTPUT"
+        fi
+        if [ -f "$json" ]; then
+          echo "report-json=$json" >> "$GITHUB_OUTPUT"
+          if command -v jq >/dev/null 2>&1; then
+            echo "grade=$(jq -r '.grade // empty' "$json")" >> "$GITHUB_OUTPUT"
+            echo "score=$(jq -r '.score // empty' "$json")" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::jq not found, so the grade and score outputs are not set."
+          fi
+        fi
+
+    - name: Comment on the pull request
+      if: ${{ inputs.comment == 'true' && github.event_name == 'pull_request' && steps.mcpgrader.outputs.markdown-path != '' }}
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.github-token }}
+        MCPGRADER_REPO: ${{ github.repository }}
+        MCPGRADER_PR: ${{ github.event.pull_request.number }}
+        MCPGRADER_MARKDOWN: ${{ steps.mcpgrader.outputs.markdown-path }}
+      run: |
+        marker='<!-- mcpgrader-report -->'
+
+        # Only comments written by this action's own identity are ever touched:
+        # github-actions[bot] (the default GITHUB_TOKEN), or the user a PAT belongs to.
+        me="$(gh api user --jq .login 2>/dev/null)" || me=""
+        [ -n "$me" ] || me="github-actions[bot]"
+
+        post() {
+          local existing id
+          existing="$(gh api --paginate "repos/$MCPGRADER_REPO/issues/$MCPGRADER_PR/comments?per_page=100")" || return 1
+          id="$(jq -r --arg marker "$marker" --arg me "$me" \
+            '.[] | select((.body | startswith($marker)) and (.user.login == "github-actions[bot]" or .user.login == $me)) | .id' \
+            <<< "$existing" | head -n 1)"
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$MCPGRADER_REPO/issues/comments/$id" -F "body=@$MCPGRADER_MARKDOWN" >/dev/null
+          else
+            gh api --method POST "repos/$MCPGRADER_REPO/issues/$MCPGRADER_PR/comments" -F "body=@$MCPGRADER_MARKDOWN" >/dev/null
+          fi
+        }
+
+        if ! post; then
+          echo "::warning::Could not post the mcpgrader comment. Pull requests from forks have a read-only token, and otherwise the job needs pull-requests: write."
+        fi
+
+    - name: Upload SARIF
+      if: ${{ !cancelled() && inputs.sarif == 'true' && steps.mcpgrader.outputs.sarif-path != '' }}
+      # Fork PRs get a token without security-events: write; a failed upload must not
+      # hide the grade or turn a passing run red.
+      continue-on-error: true
+      uses: github/codeql-action/upload-sarif@v3
+      with:
+        sarif_file: ${{ steps.mcpgrader.outputs.sarif-path }}
+        category: mcpgrader
+
+    - name: Fail with the mcpgrader exit code
+      if: ${{ !cancelled() }}
+      shell: bash
+      env:
+        MCPGRADER_EXIT_CODE: ${{ steps.mcpgrader.outputs.exit-code }}
+      run: |
+        case "$MCPGRADER_EXIT_CODE" in
+          0) ;;
+          1) echo "::error::mcpgrader grade is below fail-under." ;;
+          2) echo "::error::mcpgrader could not probe the server." ;;
+          *) echo "::error::mcpgrader exited with code $MCPGRADER_EXIT_CODE." ;;
+        esac
+        exit "${MCPGRADER_EXIT_CODE:-4}"

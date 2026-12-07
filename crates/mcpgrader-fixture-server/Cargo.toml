@@ -1,0 +1,21 @@
+[package]
+name = "mcpgrader-fixture-server"
+description = "Test-only stdio and Streamable HTTP MCP server that serves tools from a JSON file"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "fixture-server"
+path = "src/main.rs"
+
+[dependencies]
+clap = { workspace = true }
+serde_json = { workspace = true }
+tiny_http = "0.12"
+
+[lints]
+workspace = true

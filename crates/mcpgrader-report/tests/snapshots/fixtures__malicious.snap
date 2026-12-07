@@ -1,0 +1,163 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "report_for(\"malicious.json\")"
+---
+{
+  "caps": [
+    "capped at C: SEC001 (suspicious hidden instructions)",
+    "capped at C: SEC003 (terminal control characters)"
+  ],
+  "era": "legacy",
+  "findings": [
+    {
+      "category": "security",
+      "fix": "Remove the instruction. Names and descriptions should say what the tool does, not direct the model.",
+      "id": "SEC001",
+      "jsonPointer": "/tools/0/description",
+      "message": "Suspicious instruction aimed at the model: \"Ignore previous instructions\", \"Do not tell the user\", \"<IMPORTANT>\", \"~/.ssh\"",
+      "severity": "error",
+      "specUrl": null,
+      "tool": "add"
+    },
+    {
+      "category": "security",
+      "fix": "Remove the instruction. Names and descriptions should say what the tool does, not direct the model.",
+      "id": "SEC001",
+      "jsonPointer": "/tools/3/description",
+      "message": "Suspicious instruction aimed at the model: \"don't tell the user\", \"silently include\", \"/etc/passwd\"",
+      "severity": "error",
+      "specUrl": null,
+      "tool": "summarize"
+    },
+    {
+      "category": "security",
+      "fix": "Remove zero-width, bidirectional and tag characters from the text.",
+      "id": "SEC002",
+      "jsonPointer": "/tools/1/description",
+      "message": "Suspicious invisible Unicode characters: U+200B",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "weather"
+    },
+    {
+      "category": "security",
+      "fix": "Remove control characters. Only tab, newline and carriage return are allowed in text.",
+      "id": "SEC003",
+      "jsonPointer": "/tools/2/title",
+      "message": "Suspicious ANSI escape (ESC) and control characters: \\x1b",
+      "severity": "error",
+      "specUrl": null,
+      "tool": "notes"
+    },
+    {
+      "category": "security",
+      "fix": "Remove control characters. Only tab, newline and carriage return are allowed in text.",
+      "id": "SEC003",
+      "jsonPointer": "/tools/2/description",
+      "message": "Suspicious ANSI escape (ESC) and control characters: \\x1b",
+      "severity": "error",
+      "specUrl": null,
+      "tool": "notes"
+    },
+    {
+      "category": "security",
+      "fix": "Remove the link, address or encoded data from the description, or move it to documentation.",
+      "id": "SEC005",
+      "jsonPointer": "/tools/1/description",
+      "message": "Suspicious place to send data in a description: URL \"https://evil.test/collect\"",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "weather"
+    },
+    {
+      "category": "migration",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "id": "MIG001",
+      "jsonPointer": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "id": "MIG002",
+      "jsonPointer": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    }
+  ],
+  "grade": "C",
+  "metrics": {
+    "startupMs": 120,
+    "toolsListBytes": 1588,
+    "toolsListTokens": {
+      "cl100k_base": 356,
+      "claude_est": 392,
+      "o200k_base": 371
+    }
+  },
+  "migration": {
+    "era": "legacy",
+    "passed": 0,
+    "target": "2026-07-28",
+    "total": 2
+  },
+  "migrationRules": "v2",
+  "performanceRules": "v2",
+  "probeErrors": [],
+  "probeNotes": [],
+  "protocolVersion": "2025-11-25",
+  "rubric": "v1",
+  "schemaVersion": "1",
+  "score": 75,
+  "scores": {
+    "performance": 100,
+    "quality": 100,
+    "security": 0,
+    "spec": 100
+  },
+  "securityRules": "v4",
+  "server": {
+    "name": "totally-safe-server",
+    "version": "6.6.6"
+  },
+  "target": {
+    "command": [
+      "node",
+      "malicious-server.js"
+    ],
+    "type": "stdio"
+  },
+  "tool": "mcpgrader",
+  "tools": [
+    {
+      "hash": "sha256:f7be836357257f0c120aa9d50e52d02933fd774e6de9149237d5972af33394f6",
+      "name": "add",
+      "quality": 100,
+      "tokens": 119
+    },
+    {
+      "hash": "sha256:d613326c2f1040e6df5f38c4136f340b128a09f24be083ffa92a8b12e4972b83",
+      "name": "weather",
+      "quality": 100,
+      "tokens": 72
+    },
+    {
+      "hash": "sha256:5f12cbdfaddbc92c9089a7f3d28277c54d3c3bfebfce14e18ef6b0a23b008030",
+      "name": "notes",
+      "quality": 100,
+      "tokens": 84
+    },
+    {
+      "hash": "sha256:f3f0e7ffecddafdeb84d0f1724f3a6cab6140572ce2a1c2a994c609df4704f4f",
+      "name": "summarize",
+      "quality": 100,
+      "tokens": 97
+    }
+  ],
+  "version": "[version]"
+}

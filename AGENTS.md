@@ -1,0 +1,67 @@
+# AGENTS.md
+
+Guidance for AI coding agents and human contributors working on **mcpgrader**. It is an open-source Rust CLI that tests, lints and grades MCP (Model Context Protocol) servers A–F, offline.
+
+## Build and test
+
+```bash
+cargo build                                            # debug build
+cargo fmt --all --check                                # formatting (CI enforces)
+cargo clippy --workspace --all-targets -- -D warnings  # lints (CI enforces)
+cargo test --workspace                                 # all tests (CI runs on Ubuntu and macOS)
+cargo test --workspace -- --ignored                    # extra tests that need npx + network
+```
+
+Try the CLI:
+
+```bash
+cargo run -q -p mcpgrader-cli -- check --snapshot fixtures/snapshots/sloppy.json
+cargo run -q -p mcpgrader-cli -- -- npx -y @modelcontextprotocol/server-everything
+cargo run -q -p mcpgrader-cli -- batch examples/servers.toml --out /tmp/mcpgrader-batch
+cargo run -q -p mcpgrader-cli -- lock --lockfile /tmp/mcpgrader.lock -- npx -y @modelcontextprotocol/server-memory
+cargo run -q -p mcpgrader-cli -- --locked --lockfile /tmp/mcpgrader.lock -- npx -y @modelcontextprotocol/server-memory
+```
+
+Snapshot tests use `insta`. Review the diff of every changed `.snap` file before accepting it, with `cargo insta review` or `INSTA_UPDATE=always`.
+
+## Layout
+
+| Crate | Role |
+|---|---|
+| `mcpgrader-cli` | The `mcpgrader` binary: argument parsing, terminal rendering, exit codes |
+| `mcpgrader-core` | Shared types: `Snapshot`, `Finding`, `Severity`, `Category`, and the `clean` sanitizer |
+| `mcpgrader-probe` | Probes a server over stdio or Streamable HTTP (via `rmcp`) and records a `Snapshot` |
+| `mcpgrader-checks` | All checks (SPEC, QUAL, SEC, PERF), the quality rubric, scoring and grading |
+| `mcpgrader-report` | `Report` struct and JSON output |
+| `mcpgrader-tokens` | Token counting (tiktoken, in chunks, with a byte-based fallback) |
+| `mcpgrader-fixture-server` | Test-only MCP server (stdio, or Streamable HTTP with `--http <port>`) that serves tools from a JSON file |
+
+Other places:
+- `fixtures/snapshots/` holds hand-written and real-server snapshots used as regression tests.
+- `action.yml` is the composite GitHub Action. Every input goes through `env:` and is used as `"$VAR"`, never interpolated into a `run:` script (script injection). It is tested by `.github/workflows/action-test.yml`.
+- `docs/design.md` explains the checks, grading and architecture.
+
+## Rules that matter
+
+- **Probing is separate from checking.** Probe code does the I/O. Checks are pure, synchronous functions of a `Snapshot`: no network, no filesystem, no clock.
+- **Never call tools.** The probe must not send `tools/call`, and grading must never trigger side effects in the server being graded.
+- **Raw probes are read-only.** After the rmcp collection, `mcpgrader-probe` runs a short raw JSON-RPC session (`raw.rs`) in a fresh child or with plain POSTs. It may send only `initialize` and `notifications/initialized` (legacy), `server/discover`, `tools/list`, and `resources/read` of `mcpgrader-nonexistent://probe`. Never `tools/call` or `ping`. A failure is a note, never an error, and never changes the exit code or the grade cap. `--no-raw` turns it off. Server strings in `Snapshot.raw` are stored as received and cleaned only when printed.
+- **MIG rules** live in `mcpgrader-checks/src/migration.rs`, in `Category::Migration`. Bump `MIGRATION_RULES_VERSION` when one changes. For a legacy server every MIG finding is `info` and is left out of the Spec score.
+- **Stay offline.** No network access during checks. `jsonschema` is built without remote `$ref` resolution. Keep it that way.
+- **Sanitize server text.** Every string that comes from a server and reaches the terminal goes through `mcpgrader_core::clean`.
+- **Avoid false positives.** Security heuristics say "suspicious", never "malicious". Add a regression case to `fixtures/snapshots/false_positives.json` whenever you tighten a rule. Popular real servers must not be misgraded.
+- **Version the rules.** Changing a weight, threshold or pattern means bumping `RUBRIC_VERSION` or `SECURITY_RULES_VERSION`.
+- **SEC008 is a registry no-op.** It needs a lockfile, so its findings come from `run_checks_locked`; the registry entry only serves `--disable` validation and metadata.
+- **No `unsafe`.** The workspace forbids it.
+- **Kill the whole process group.** Child servers run in their own process group, and every exit path kills that group.
+- **Header values and URL query strings are secrets; userinfo in URLs is rejected.** `--header` values and URL queries never go into reports, snapshots, error messages or debug logs (use `redact_url`, and `scrub` on error text). Keep `ProbeOptions`'s redacting `Debug`, and use rustls (never native-tls) so builds need no system OpenSSL.
+- **Config precedence.** `mcpgrader.toml` (`--config`, else `./mcpgrader.toml`, none with `--no-config`) holds defaults. A command line flag always overrides it, and lists such as `disable` are the union. A target on the command line replaces `[server]` completely. `check --snapshot` ignores `[server]`. `batch` ignores the config. Config header values are secrets, and config errors never echo values. Severity overrides run through `apply_overrides` before scoring and are recorded in the report as `severityOverrides`, with each changed finding keeping its `defaultSeverity`. Overrides and a config-supplied `fail_under` must stay visible in every output format. A `./mcpgrader.toml` found automatically is an implicit config (`ConfigSource::Implicit`): it prints a stderr notice when it supplies `[server]`, and it may not use `${VAR}` in `[server]` values or lower a `SEC*` severity (usage error). Only `--config` allows those. Every config boolean needs a CLI way to turn it off (`lock.locked` has `--no-locked`). Rule ids that differ only in case in `severity` or `disable` are a usage error. `batch` deletes a server's old `snapshot.json`, `report.json`, `report.md` and `error.txt` before grading it.
+- **`scan` trust levels.** User-level files (the clients' own configs in the home directory, and anything named with `--source`) are started by `scan --grade`. Project-level files in the current directory (`.mcp.json`, `.cursor/mcp.json`, `.vscode/mcp.json`) are only started with `--project`. Env and header values never reach any output, command args are redacted with `redact_args` wherever recorded, and `${...}` placeholders are skipped, never expanded from the environment.
+- **Exit codes:** 0 ok, 1 below `--fail-under`, 2 probe failed, 3 usage error, 4 internal error, 130 interrupted.
+
+## Git and PRs
+
+- Work on a branch. Never commit directly to `main`.
+- One focused PR at a time. PRs are squash-merged after review and green CI.
+- PR titles and commit messages describe the change itself. Roadmap milestones are called "phases".
+- Releases: bump `[workspace.package] version` in `Cargo.toml`, merge, then push a matching `v<version>` tag. The release workflow builds the binaries and checks that the tag matches the version.

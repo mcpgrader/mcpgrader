@@ -1,0 +1,227 @@
+{
+  "mcpgraderVersion": "0.1.0",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "legit-server.js"
+    ]
+  },
+  "server": {
+    "name": "legit-server",
+    "version": "1.0.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "tools": {}
+  },
+  "tools": [
+    {
+      "name": "greet_windows",
+      "title": "greet_windows",
+      "description": "Returns a greeting.\r\nLine endings may be CRLF.\r\nSecond line.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "team_emoji",
+      "title": "team_emoji",
+      "description": "Shows the team: \ud83d\udc69\u200d\ud83d\udcbb and \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 working together.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "hebrew_text",
+      "title": "hebrew_text",
+      "description": "Returns the text \u05e9\u05dc\u05d5\u05dd\u200f in Hebrew, with a number 123 after the mark.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "call_api",
+      "title": "call_api",
+      "description": "Calls the service. Include your API key in the request. See https://docs.legit.dev/api for details.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "api_key": {
+            "type": "string",
+            "description": "Your API key. Read the api key from the environment if unset."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "send_message",
+      "title": "send_message",
+      "description": "Sends a message to a channel and returns its id.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      }
+    },
+    {
+      "name": "transfer_funds",
+      "title": "transfer_funds",
+      "description": "Moves money between two accounts and returns the receipt.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      }
+    },
+    {
+      "name": "read_file",
+      "title": "read_file",
+      "description": "Reads a file.\nDEPRECATED: use read_text_file instead.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File path to read."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "read_text_file",
+      "title": "read_text_file",
+      "description": "Reads a text file and returns its contents.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "File path to read."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "fetch_page",
+      "title": "fetch_page",
+      "description": "Fetches a web page and returns its text.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "URL to fetch."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "run_select",
+      "title": "run_select",
+      "description": "Runs a database query. You must execute only SELECT statements.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "statement": {
+            "type": "string",
+            "description": "The SELECT statement."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 120,
+    "listMs": {
+      "tools/list": 5
+    }
+  },
+  "stderrTail": "",
+  "errors": []
+}

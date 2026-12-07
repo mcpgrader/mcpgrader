@@ -1,0 +1,229 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="884" height="598" viewBox="0 0 884 598" role="img" aria-label="mcpgrader demo">
+<title>mcpgrader demo</title>
+<style>text{font-family:ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'DejaVu Sans Mono', 'Liberation Mono', monospace;font-size:14px;white-space:pre}</style>
+<defs><clipPath id="win"><rect width="884" height="598" rx="10"/></clipPath></defs>
+<g clip-path="url(#win)">
+<rect width="884" height="598" fill="#16181d"/>
+<rect width="884" height="38" fill="#20232a"/>
+<circle cx="20" cy="19" r="6" fill="#ff5f56"/>
+<circle cx="40" cy="19" r="6" fill="#ffbd2e"/>
+<circle cx="60" cy="19" r="6" fill="#27c93f"/>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;0;0" keyTimes="0;0.0183;0.4134;1"/>
+<clipPath id="type0"><rect x="0" y="54" width="884" height="20">
+<animate attributeName="width" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;30.4;38.8;47.2;55.6;64;72.4;80.8;89.2;97.6;106;114.4;122.8;131.2;139.6;148;156.4;164.8;173.2;181.6;190;198.4;206.8;215.2;223.6;232;240.4;248.8;257.2;265.6;274;282.4;290.8;299.2;307.6;316;324.4;332.8;341.2;349.6;358;366.4;374.8;383.2;391.6;400;408.4;416.8;425.2;433.6;442;450.4;458.8;467.2;475.6;484;492.4;500.8;509.2;517.6;526;534.4" keyTimes="0;0.0244;0.0266;0.0287;0.0309;0.033;0.0351;0.0373;0.0394;0.0416;0.0437;0.0458;0.048;0.0501;0.0522;0.0544;0.0565;0.0587;0.0608;0.0629;0.0651;0.0672;0.0694;0.0715;0.0736;0.0758;0.0779;0.08;0.0822;0.0843;0.0865;0.0886;0.0907;0.0929;0.095;0.0972;0.0993;0.1014;0.1036;0.1057;0.1079;0.11;0.1121;0.1143;0.1164;0.1185;0.1207;0.1228;0.125;0.1271;0.1292;0.1314;0.1335;0.1357;0.1378;0.1399;0.1421;0.1442;0.1463;0.1485;0.1506;0.1528"/>
+</rect></clipPath>
+<g clip-path="url(#type0)">
+<g><text x="22" y="70" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">$</text><text x="38.8" y="70" textLength="495.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">mcpgrader -- npx -y @modelcontextprotocol/server-everything</text></g>
+</g>
+<rect x="22" y="57" width="8.4" height="16" fill="#d7dae0" opacity="0">
+<animate attributeName="x" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="22;30.4;38.8;47.2;55.6;64;72.4;80.8;89.2;97.6;106;114.4;122.8;131.2;139.6;148;156.4;164.8;173.2;181.6;190;198.4;206.8;215.2;223.6;232;240.4;248.8;257.2;265.6;274;282.4;290.8;299.2;307.6;316;324.4;332.8;341.2;349.6;358;366.4;374.8;383.2;391.6;400;408.4;416.8;425.2;433.6;442;450.4;458.8;467.2;475.6;484;492.4;500.8;509.2;517.6;526;534.4" keyTimes="0;0.0244;0.0266;0.0287;0.0309;0.033;0.0351;0.0373;0.0394;0.0416;0.0437;0.0458;0.048;0.0501;0.0522;0.0544;0.0565;0.0587;0.0608;0.0629;0.0651;0.0672;0.0694;0.0715;0.0736;0.0758;0.0779;0.08;0.0822;0.0843;0.0865;0.0886;0.0907;0.0929;0.095;0.0972;0.0993;0.1014;0.1036;0.1057;0.1079;0.11;0.1121;0.1143;0.1164;0.1185;0.1207;0.1228;0.125;0.1271;0.1292;0.1314;0.1335;0.1357;0.1378;0.1399;0.1421;0.1442;0.1463;0.1485;0.1506;0.1528"/>
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;0.8;0;0" keyTimes="0;0.0244;0.1824;1"/>
+</rect>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.1824;1"/>
+<g><text x="22" y="90" textLength="520.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">mcpgrader 0.1.0 · rubric v1 · stdio · era: legacy (2025-11-25)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.1867;1"/>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.191;1"/>
+<g><text x="38.8" y="130" textLength="235.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" font-weight="700">mcp-servers/everything 1.0.0</text><text x="475.6" y="130" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Grade</text><text x="534.4" y="130" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">A</text><text x="559.6" y="130" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">(99)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.1952;1"/>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.1995;1"/>
+<g><text x="38.8" y="170" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Spec</text><text x="156.4" y="170" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">100</text><text x="198.4" y="170" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">████████████████████</text><text x="383.2" y="170" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">no findings</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2038;1"/>
+<g><text x="38.8" y="190" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Quality</text><text x="164.8" y="190" textLength="16.8" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">96</text><text x="198.4" y="190" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">███████████████████░</text><text x="383.2" y="190" textLength="226.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">12 findings across 13 tools</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2081;1"/>
+<g><text x="38.8" y="210" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Security</text><text x="156.4" y="210" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">100</text><text x="198.4" y="210" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">████████████████████</text><text x="383.2" y="210" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">no findings</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2123;1"/>
+<g><text x="38.8" y="230" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Performance</text><text x="156.4" y="230" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">100</text><text x="198.4" y="230" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">████████████████████</text><text x="383.2" y="230" textLength="277.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">tools/list = 1,603 tokens (o200k)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2166;1"/>
+<g><text x="38.8" y="250" textLength="327.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">Migration readiness for 2026-07-28: 2/6</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2209;1"/>
+<g><text x="38.8" y="270" textLength="814.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">not yet migrated: MIG001 server/discover, MIG002 initialize handshake, MIG009 logging, MIG011 tas</text><text x="853.6" y="270" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">…</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2252;1"/>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2295;1"/>
+<g><text x="38.8" y="310" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e0af68">WARN</text><text x="97.6" y="310" textLength="655.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">QUAL005  get-resource-reference: 1 param(s) without description (resourceType)</text><text x="769.6" y="310" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">(-5)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2337;1"/>
+<g><text x="173.2" y="330" textLength="470.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Add a "description" to each property in inputSchema</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.238;1"/>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2423;1"/>
+<g><text x="38.8" y="370" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#7dcfff">INFO</text><text x="97.6" y="370" textLength="537.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">QUAL009  get-env: Tool takes no params but its schema allows any</text><text x="652" y="370" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">(-2)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2466;1"/>
+<g><text x="173.2" y="390" textLength="613.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Use {"type": "object", "additionalProperties": false} as inputSchema</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2508;1"/>
+<g><text x="38.8" y="410" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#7dcfff">INFO</text><text x="97.6" y="410" textLength="596.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">QUAL009  get-tiny-image: Tool takes no params but its schema allows any</text><text x="710.8" y="410" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">(-2)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2551;1"/>
+<g><text x="173.2" y="430" textLength="613.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Use {"type": "object", "additionalProperties": false} as inputSchema</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2594;1"/>
+<g><text x="38.8" y="450" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#7dcfff">INFO</text><text x="97.6" y="450" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">QUAL009  toggle-simulated-logging: Tool takes no params but its schema allows any</text><text x="794.8" y="450" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">(-2)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2637;1"/>
+<g><text x="173.2" y="470" textLength="613.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Use {"type": "object", "additionalProperties": false} as inputSchema</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2679;1"/>
+<g><text x="38.8" y="490" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#7dcfff">INFO</text><text x="97.6" y="490" textLength="688.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">QUAL009  toggle-subscriber-updates: Tool takes no params but its schema allows any</text><text x="803.2" y="490" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">(-2)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2722;1"/>
+<g><text x="173.2" y="510" textLength="613.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Use {"type": "object", "additionalProperties": false} as inputSchema</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2765;1"/>
+<g><text x="38.8" y="530" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#7dcfff">INFO</text><text x="97.6" y="530" textLength="512.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">QUAL013  echo: Description does not say what the tool returns</text><text x="626.8" y="530" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">(-3)</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2808;1"/>
+<g><text x="173.2" y="550" textLength="546" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Mention the result, e.g. "Returns a list of matching issues"</text></g>
+</g>
+<g opacity="1">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.2851;1"/>
+<g><text x="38.8" y="570" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#7dcfff">INFO</text><text x="97.6" y="570" textLength="655.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">QUAL013  get-annotated-message: Description does not say what the tool returns</text><text x="769.6" y="570" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">(-3)</text></g>
+</g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1" keyTimes="0;0.4134"/>
+<clipPath id="type1"><rect x="0" y="54" width="0" height="20">
+<animate attributeName="width" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;30.4;38.8;47.2;55.6;64;72.4;80.8;89.2;97.6;106;114.4;122.8;131.2;139.6;148;156.4;164.8;173.2;181.6;190;198.4;206.8;215.2;223.6;232;240.4;248.8;257.2;265.6;274;282.4;290.8;299.2;307.6;316;324.4;332.8;341.2;349.6;358;366.4;374.8;383.2;391.6;400;408.4;416.8;425.2;433.6;442;450.4;458.8;467.2;475.6;484;492.4;500.8;509.2;517.6;526;534.4;542.8" keyTimes="0;0.4195;0.4216;0.4238;0.4259;0.428;0.4302;0.4323;0.4345;0.4366;0.4387;0.4409;0.443;0.4452;0.4473;0.4494;0.4516;0.4537;0.4559;0.458;0.4601;0.4623;0.4644;0.4665;0.4687;0.4708;0.473;0.4751;0.4772;0.4794;0.4815;0.4837;0.4858;0.4879;0.4901;0.4922;0.4943;0.4965;0.4986;0.5008;0.5029;0.505;0.5072;0.5093;0.5115;0.5136;0.5157;0.5179;0.52;0.5222;0.5243;0.5264;0.5286;0.5307;0.5328;0.535;0.5371;0.5393;0.5414;0.5435;0.5457;0.5478;0.55"/>
+</rect></clipPath>
+<g clip-path="url(#type1)">
+<g><text x="22" y="70" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">$</text><text x="38.8" y="70" textLength="504" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">mcpgrader check --snapshot fixtures/snapshots/malicious.json</text></g>
+</g>
+<rect x="22" y="57" width="8.4" height="16" fill="#d7dae0" opacity="0">
+<animate attributeName="x" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="22;30.4;38.8;47.2;55.6;64;72.4;80.8;89.2;97.6;106;114.4;122.8;131.2;139.6;148;156.4;164.8;173.2;181.6;190;198.4;206.8;215.2;223.6;232;240.4;248.8;257.2;265.6;274;282.4;290.8;299.2;307.6;316;324.4;332.8;341.2;349.6;358;366.4;374.8;383.2;391.6;400;408.4;416.8;425.2;433.6;442;450.4;458.8;467.2;475.6;484;492.4;500.8;509.2;517.6;526;534.4;542.8" keyTimes="0;0.4195;0.4216;0.4238;0.4259;0.428;0.4302;0.4323;0.4345;0.4366;0.4387;0.4409;0.443;0.4452;0.4473;0.4494;0.4516;0.4537;0.4559;0.458;0.4601;0.4623;0.4644;0.4665;0.4687;0.4708;0.473;0.4751;0.4772;0.4794;0.4815;0.4837;0.4858;0.4879;0.4901;0.4922;0.4943;0.4965;0.4986;0.5008;0.5029;0.505;0.5072;0.5093;0.5115;0.5136;0.5157;0.5179;0.52;0.5222;0.5243;0.5264;0.5286;0.5307;0.5328;0.535;0.5371;0.5393;0.5414;0.5435;0.5457;0.5478;0.55"/>
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;0.8;0;0" keyTimes="0;0.4195;0.5796;1"/>
+</rect>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.5796;1"/>
+<g><text x="22" y="90" textLength="520.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">mcpgrader 0.1.0 · rubric v1 · stdio · era: legacy (2025-11-25)</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.5839;1"/>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.5881;1"/>
+<g><text x="38.8" y="130" textLength="210" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" font-weight="700">totally-safe-server 6.6.6</text><text x="475.6" y="130" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Grade</text><text x="534.4" y="130" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#e0af68" font-weight="700">C</text><text x="559.6" y="130" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">(75)</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.5924;1"/>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.5967;1"/>
+<g><text x="38.8" y="170" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Spec</text><text x="156.4" y="170" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">100</text><text x="198.4" y="170" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">████████████████████</text><text x="383.2" y="170" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">no findings</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.601;1"/>
+<g><text x="38.8" y="190" textLength="58.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Quality</text><text x="156.4" y="190" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">100</text><text x="198.4" y="190" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">████████████████████</text><text x="383.2" y="190" textLength="210" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">0 findings across 4 tools</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6053;1"/>
+<g><text x="38.8" y="210" textLength="67.2" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Security</text><text x="173.2" y="210" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#f7768e" font-weight="700">0</text><text x="198.4" y="210" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#f7768e">░░░░░░░░░░░░░░░░░░░░</text><text x="383.2" y="210" textLength="126" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">4 error, 2 warn</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6095;1"/>
+<g><text x="38.8" y="230" textLength="92.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">Performance</text><text x="156.4" y="230" textLength="25.2" lengthAdjust="spacingAndGlyphs" fill="#9ece6a" font-weight="700">100</text><text x="198.4" y="230" textLength="168" lengthAdjust="spacingAndGlyphs" fill="#9ece6a">████████████████████</text><text x="383.2" y="230" textLength="260.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">tools/list = 371 tokens (o200k)</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6138;1"/>
+<g><text x="38.8" y="250" textLength="327.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">Migration readiness for 2026-07-28: 0/2</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6181;1"/>
+<g><text x="38.8" y="270" textLength="798" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">not yet migrated: MIG001 server/discover, MIG002 initialize handshake (run with -v for details)</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6224;1"/>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6266;1"/>
+<g><text x="38.8" y="310" textLength="436.8" lengthAdjust="spacingAndGlyphs" fill="#f7768e">capped at C: SEC001 (suspicious hidden instructions)</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6309;1"/>
+<g><text x="38.8" y="330" textLength="411.6" lengthAdjust="spacingAndGlyphs" fill="#f7768e">capped at C: SEC003 (terminal control characters)</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6352;1"/>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6395;1"/>
+<g><text x="38.8" y="370" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#f7768e" font-weight="700">ERROR</text><text x="97.6" y="370" textLength="756" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">SEC001  add: Suspicious instruction aimed at the model: "Ignore previous instructions", "D</text><text x="853.6" y="370" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">…</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6438;1"/>
+<g><text x="173.2" y="390" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Remove the instruction. Names and descriptions should say what the tool does</text><text x="853.6" y="390" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">…</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.648;1"/>
+<g><text x="38.8" y="410" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#f7768e" font-weight="700">ERROR</text><text x="97.6" y="410" textLength="756" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">SEC001  summarize: Suspicious instruction aimed at the model: "don't tell the user", "sile</text><text x="853.6" y="410" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">…</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6523;1"/>
+<g><text x="173.2" y="430" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Remove the instruction. Names and descriptions should say what the tool does</text><text x="853.6" y="430" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">…</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6566;1"/>
+<g><text x="38.8" y="450" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#f7768e" font-weight="700">ERROR</text><text x="97.6" y="450" textLength="604.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">SEC003  notes: Suspicious ANSI escape (ESC) and control characters: \x1b</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6609;1"/>
+<g><text x="173.2" y="470" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Remove control characters. Only tab, newline and carriage return are allowed</text><text x="853.6" y="470" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">…</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6651;1"/>
+<g><text x="38.8" y="490" textLength="42" lengthAdjust="spacingAndGlyphs" fill="#f7768e" font-weight="700">ERROR</text><text x="97.6" y="490" textLength="604.8" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">SEC003  notes: Suspicious ANSI escape (ESC) and control characters: \x1b</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6694;1"/>
+<g><text x="173.2" y="510" textLength="680.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Remove control characters. Only tab, newline and carriage return are allowed</text><text x="853.6" y="510" textLength="8.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">…</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6737;1"/>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.678;1"/>
+<g><text x="38.8" y="550" textLength="33.6" lengthAdjust="spacingAndGlyphs" fill="#e0af68">WARN</text><text x="97.6" y="550" textLength="537.6" lengthAdjust="spacingAndGlyphs" fill="#d7dae0">SEC002  weather: Suspicious invisible Unicode characters: U+200B</text></g>
+</g>
+<g opacity="0">
+<animate attributeName="opacity" calcMode="discrete" dur="16.365s" repeatCount="indefinite" values="0;1;1" keyTimes="0;0.6822;1"/>
+<g><text x="173.2" y="570" textLength="596.4" lengthAdjust="spacingAndGlyphs" fill="#d7dae0" fill-opacity="0.55">fix: Remove zero-width, bidirectional and tag characters from the text.</text></g>
+</g>
+</g>
+</svg>

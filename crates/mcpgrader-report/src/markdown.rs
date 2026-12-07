@@ -1,0 +1,582 @@
+//! Markdown output for pull request comments.
+//!
+//! Every string that comes from a server goes through [`escape`] first, so a
+//! hostile tool name cannot add formatting, HTML, links or `@` notifications to
+//! the comment.
+
+use std::fmt::Write as _;
+
+use mcpgrader_core::{Category, Era, Finding, Severity, clean};
+
+use crate::{Report, severity_word};
+
+/// First line of the comment. The GitHub Action looks for it to find and update its own comment.
+///
+/// Anyone who can comment on a pull request can paste the marker into their own
+/// comment, so the Action must also filter comments by author (the bot account
+/// that posts the report), not just by marker, before it edits one.
+pub const MARKER: &str = "<!-- mcpgrader-report -->";
+
+/// How many findings the summary table shows before the collapsed full list.
+const TOP_FINDINGS: usize = 10;
+
+/// U+200D ZERO WIDTH JOINER, placed after every `@`.
+///
+/// GitHub notifies a user for `@name`. With the joiner between the `@` and the
+/// name the text no longer matches a mention, and it still reads the same.
+/// The alternative, a code span, cannot be used inside table cells that may
+/// already contain backticks, and an HTML entity may be decoded before GitHub
+/// looks for mentions. [`clean`] runs first and turns any joiner sent by the
+/// server into visible `\u{200d}` text, so the only joiners in the output are ours.
+const ZERO_WIDTH_JOINER: char = '\u{200d}';
+
+/// Make `text` from a server safe to put in a Markdown table cell or line.
+///
+/// - Control and invisible characters become visible escapes, via [`clean`]
+///   (so a newline cannot end a table row).
+/// - `|`, `` ` ``, `\`, `*`, `_`, `~`, `[`, `]` get a backslash.
+/// - `<`, `>` and `&` become HTML entities, so no tag or entity gets through.
+/// - A leading `#`, `>`, `-`, `+` or `1.` style marker gets a backslash.
+/// - `@` is followed by a zero width joiner so it cannot mention anyone.
+/// - `://` is broken up so bare URLs are not turned into links.
+pub fn escape(text: &str) -> String {
+    let mut out = escape_inline(text);
+    // `&gt;` is already safe at the start of a line; the other block markers need a backslash.
+    if out.starts_with(['#', '-', '+']) {
+        out.insert(0, '\\');
+    } else {
+        let digits = out.bytes().take_while(u8::is_ascii_digit).count();
+        if digits > 0 && out[digits..].starts_with(['.', ')']) {
+            out.insert(digits, '\\');
+        }
+    }
+    out
+}
+
+/// [`escape`] without the line-start rules, for text that follows other text on its line.
+///
+/// GitHub also turns some plain text into links or notifications. The joiner is
+/// placed so each of these stops matching:
+/// - `#12` and `owner/repo#12` (issue references): after the `#`.
+/// - `GH-12`: after `GH`.
+/// - `www.` links: after `www`.
+/// - `http` and `https` links: after `htt`.
+/// - commit hashes, a whole word of 7 to 40 hex characters with at least one digit: after the sixth.
+/// - `:emoji:` codes: after the first `:`.
+fn escape_inline(text: &str) -> String {
+    let cleaned = clean(text);
+    let chars: Vec<char> = cleaned.trim_start().chars().collect();
+    let at = |i: usize, expected: &str| {
+        expected
+            .chars()
+            .enumerate()
+            .all(|(k, e)| chars.get(i + k).is_some_and(|c| c.eq_ignore_ascii_case(&e)))
+    };
+    let mut out = String::with_capacity(cleaned.len());
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '\\' | '|' | '`' | '*' | '_' | '~' | '[' | ']' => {
+                out.push('\\');
+                out.push(c);
+            }
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '&' => out.push_str("&amp;"),
+            '@' => {
+                out.push('@');
+                out.push(ZERO_WIDTH_JOINER);
+            }
+            '#' if chars.get(i + 1).is_some_and(char::is_ascii_digit) => {
+                out.push('#');
+                out.push(ZERO_WIDTH_JOINER);
+            }
+            ':' if chars.get(i + 1) == Some(&'/') => out.push_str(":\\"),
+            ':' if is_emoji_code(&chars[i..]) => {
+                out.push(':');
+                out.push(ZERO_WIDTH_JOINER);
+            }
+            'G' | 'g' if at(i, "gh-") => {
+                out.push(c);
+                out.push(chars[i + 1]);
+                out.push(ZERO_WIDTH_JOINER);
+                i += 2;
+                continue;
+            }
+            'w' | 'W' if at(i, "www") => {
+                out.extend(&chars[i..i + 3]);
+                out.push(ZERO_WIDTH_JOINER);
+                i += 3;
+                continue;
+            }
+            'h' | 'H' if at(i, "http") => {
+                out.extend(&chars[i..i + 3]);
+                out.push(ZERO_WIDTH_JOINER);
+                i += 3;
+                continue;
+            }
+            _ if c.is_ascii_hexdigit() && (i == 0 || !chars[i - 1].is_ascii_alphanumeric()) => {
+                let run = chars[i..]
+                    .iter()
+                    .take_while(|c| c.is_ascii_hexdigit())
+                    .count();
+                let ends_word = chars
+                    .get(i + run)
+                    .is_none_or(|c| !c.is_ascii_alphanumeric());
+                let looks_like_hash = ends_word
+                    && (7..=40).contains(&run)
+                    && chars[i..i + run].iter().any(char::is_ascii_digit);
+                if looks_like_hash {
+                    out.extend(&chars[i..i + 6]);
+                    out.push(ZERO_WIDTH_JOINER);
+                    out.extend(&chars[i + 6..i + run]);
+                } else {
+                    out.extend(&chars[i..i + run]);
+                }
+                i += run;
+                continue;
+            }
+            _ => out.push(c),
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Whether `chars` starts with `:word:`, the shape of an emoji code.
+fn is_emoji_code(chars: &[char]) -> bool {
+    let name = chars[1..]
+        .iter()
+        .take_while(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '+' | '-'))
+        .count();
+    name > 0 && chars.get(name + 1) == Some(&':')
+}
+
+/// Longest a message, fix or name may be in the report, in characters.
+const MAX_CELL_CHARS: usize = 300;
+
+/// `text` cut to [`MAX_CELL_CHARS`] characters, with an ellipsis if anything was cut.
+/// Cutting comes before escaping so an escape sequence is never split in half.
+fn cut(text: &str) -> String {
+    match text.char_indices().nth(MAX_CELL_CHARS) {
+        Some((end, _)) => format!("{}…", &text[..end]),
+        None => text.to_string(),
+    }
+}
+
+/// [`escape`] of `text` cut to [`MAX_CELL_CHARS`] characters.
+fn short(text: &str) -> String {
+    escape(&cut(text))
+}
+
+/// [`escape_inline`] of `text` cut to [`MAX_CELL_CHARS`] characters.
+fn short_inline(text: &str) -> String {
+    escape_inline(&cut(text))
+}
+
+/// The severity of a finding, with the default in brackets when an override changed it: `info (was error)`.
+fn severity_cell(finding: &Finding) -> String {
+    match finding.default_severity {
+        Some(default) => format!(
+            "{} (was {})",
+            severity_word(finding.severity),
+            severity_word(default)
+        ),
+        None => severity_word(finding.severity).to_string(),
+    }
+}
+
+fn category_name(category: Category) -> &'static str {
+    match category {
+        Category::Spec => "Spec",
+        Category::Quality => "Quality",
+        Category::Security => "Security",
+        Category::Performance => "Performance",
+        Category::Migration => "Migration",
+    }
+}
+
+/// `1 error, 2 warn` for the findings of `category`, or `none`.
+fn counts(findings: &[Finding], category: Category) -> String {
+    let parts: Vec<String> = [Severity::Error, Severity::Warn, Severity::Info]
+        .into_iter()
+        .filter_map(|severity| {
+            let n = findings
+                .iter()
+                .filter(|f| f.category == category && f.severity == severity)
+                .count();
+            (n > 0).then(|| format!("{n} {}", severity_word(severity)))
+        })
+        .collect();
+    if parts.is_empty() {
+        "none".to_string()
+    } else {
+        parts.join(", ")
+    }
+}
+
+fn finding_row(finding: &Finding) -> String {
+    format!(
+        "| {} | {} | {} | {} | {} |\n",
+        severity_cell(finding),
+        escape(&finding.id),
+        finding.tool.as_deref().map(short).unwrap_or_default(),
+        short(&finding.message),
+        finding.fix.as_deref().map(short).unwrap_or_default(),
+    )
+}
+
+const TABLE_HEADER: &str = "| Severity | Id | Tool | Message | Fix |\n|---|---|---|---|---|\n";
+
+fn findings_table(out: &mut String, findings: &[&Finding]) {
+    out.push_str(TABLE_HEADER);
+    for finding in findings {
+        out.push_str(&finding_row(finding));
+    }
+}
+
+/// Render the report in at most `max_chars` characters where it can.
+///
+/// The summary (header, scores, caps, readiness, tokens, top findings) is
+/// always written in full. Rows of the full findings table are then added while
+/// they fit with room left for the closing tags and the footer, and the rest are
+/// counted in a closing line.
+pub fn render(report: &Report, max_chars: usize) -> String {
+    let mut out = String::new();
+    let _ = writeln!(out, "{MARKER}");
+    let _ = writeln!(
+        out,
+        "## mcpgrader: grade {} ({}/100)",
+        report.grade, report.score
+    );
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "{} {} · protocol {}",
+        short(&report.server.name),
+        short_inline(&report.server.version),
+        short_inline(&report.protocol_version),
+    );
+    let _ = writeln!(out);
+
+    let _ = writeln!(out, "| Category | Score | Findings |");
+    let _ = writeln!(out, "|---|---|---|");
+    let rows = [
+        (Category::Spec, Some(report.scores.spec)),
+        (Category::Quality, report.scores.quality),
+        (Category::Security, Some(report.scores.security)),
+        (Category::Performance, Some(report.scores.performance)),
+    ];
+    for (category, score) in rows {
+        let score = score.map_or_else(|| "n/a".to_string(), |s| s.to_string());
+        let _ = writeln!(
+            out,
+            "| {} | {score} | {} |",
+            category_name(category),
+            counts(&report.findings, category)
+        );
+    }
+    let _ = writeln!(out);
+
+    if let Some(summary) = report.override_summary() {
+        let file = report.config_file.as_deref().unwrap_or("the config");
+        let _ = writeln!(
+            out,
+            "**Severity overrides from {}:** {}",
+            short_inline(file),
+            short_inline(&summary)
+        );
+        let _ = writeln!(out);
+    }
+    if let Some(summary) = report.fail_under_summary() {
+        let _ = writeln!(out, "**{}**", short_inline(&summary));
+        let _ = writeln!(out);
+    }
+
+    for cap in &report.caps {
+        let _ = writeln!(out, "- {}", short(cap));
+    }
+    if !report.caps.is_empty() {
+        let _ = writeln!(out);
+    }
+    let _ = writeln!(
+        out,
+        "Migration readiness for {}: {}/{}",
+        report.migration.target, report.migration.passed, report.migration.total
+    );
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "tools/list = {} tokens (o200k){}, {} (cl100k), about {} (Claude, approximate), {} bytes",
+        report.metrics.tools_list_tokens.o200k_base,
+        if report.metrics.tools_list_tokens.approximate {
+            " (approximate)"
+        } else {
+            ""
+        },
+        report.metrics.tools_list_tokens.cl100k_base,
+        report.metrics.tools_list_tokens.claude_est,
+        report.metrics.tools_list_bytes,
+    );
+    let _ = writeln!(out);
+
+    for error in &report.probe_errors {
+        let _ = writeln!(out, "> Probe error: {}", short(error));
+    }
+    if !report.probe_errors.is_empty() {
+        let _ = writeln!(out);
+    }
+
+    // Worst first. For a legacy server the MIG findings are readiness notes, so they stay out of the top list.
+    let mut ranked: Vec<&Finding> = report.findings.iter().collect();
+    ranked.sort_by_key(|f| match f.severity {
+        Severity::Error => 0,
+        Severity::Warn => 1,
+        Severity::Info => 2,
+    });
+    let top: Vec<&Finding> = ranked
+        .iter()
+        .copied()
+        .filter(|f| !(report.era == Era::Legacy && f.category == Category::Migration))
+        .take(TOP_FINDINGS)
+        .collect();
+    if top.is_empty() {
+        let _ = writeln!(out, "No findings.");
+        let _ = writeln!(out);
+    } else {
+        let _ = writeln!(out, "### Top findings");
+        let _ = writeln!(out);
+        findings_table(&mut out, &top);
+        let _ = writeln!(out);
+    }
+
+    let footer = format!(
+        "<sub>mcpgrader {} · rubric {} · security rules {} · migration rules {} · performance rules {}</sub>\n",
+        report.version,
+        report.rubric,
+        report.security_rules,
+        report.migration_rules,
+        report.performance_rules,
+    );
+
+    if !ranked.is_empty() {
+        let _ = writeln!(out, "<details>");
+        let _ = writeln!(
+            out,
+            "<summary>All {} findings</summary>",
+            report.findings.len()
+        );
+        let _ = writeln!(out);
+        out.push_str(TABLE_HEADER);
+
+        // Room kept for what follows the rows: the omitted-count line, the closing tag and the footer.
+        let omitted =
+            |n: usize| format!("\n… {n} more findings omitted; see the JSON or SARIF output\n");
+        let closing = "\n</details>\n\n";
+        let reserved = omitted(ranked.len()).chars().count()
+            + closing.chars().count()
+            + footer.chars().count();
+        let mut used = out.chars().count();
+        let mut written = 0;
+        for finding in &ranked {
+            let row = finding_row(finding);
+            let row_chars = row.chars().count();
+            if used + row_chars + reserved > max_chars {
+                break;
+            }
+            out.push_str(&row);
+            used += row_chars;
+            written += 1;
+        }
+        if written < ranked.len() {
+            out.push_str(&omitted(ranked.len() - written));
+        }
+        out.push_str(closing);
+    }
+
+    out.push_str(&footer);
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn overrides_and_a_config_threshold_are_impossible_to_miss() {
+        let text = crate::tests::overridden_report().to_markdown();
+        assert!(
+            text.contains("**Severity overrides from .")
+                && text.contains("SEC001 error\u{2192}info"),
+            "{text}"
+        );
+        assert!(text.contains("fail-under B (from "), "{text}");
+        assert!(text.contains("| info (was error) | SEC001 |"), "{text}");
+        let plain = crate::tests::report_for(crate::tests::GOOD).to_markdown();
+        assert!(
+            !plain.contains("overrides") && !plain.contains("was "),
+            "{plain}"
+        );
+    }
+
+    #[test]
+    fn escape_neutralises_markdown_html_and_mentions() {
+        let hostile = "x|y `z` <script>alert(1)</script> @everyone @octocat https://evil.example";
+        let text = escape(hostile);
+        assert!(!text.contains('<') && !text.contains('>'), "{text}");
+        assert!(text.contains("&lt;script&gt;"), "{text}");
+        assert!(text.contains("x\\|y"), "{text}");
+        assert!(text.contains("\\`z\\`"), "{text}");
+        assert!(
+            !text.contains("@everyone") && !text.contains("@octocat"),
+            "{text}"
+        );
+        assert!(text.contains("@\u{200d}everyone"), "{text}");
+        assert!(!text.contains("https://"), "{text}");
+    }
+
+    #[test]
+    fn escape_handles_leading_markers_and_control_characters() {
+        assert_eq!(escape("# Heading"), "\\# Heading");
+        assert_eq!(escape("> quote"), "&gt; quote");
+        assert_eq!(escape("- item"), "\\- item");
+        assert_eq!(escape("1. item"), "1\\. item");
+        assert_eq!(escape("a\nb\u{1b}[31m"), "a\\\\x0ab\\\\x1b\\[31m");
+        // A joiner sent by the server is made visible, not passed through.
+        assert_eq!(escape("@\u{200d}x"), "@\u{200d}\\\\u{200d}x");
+    }
+
+    #[test]
+    fn hostile_tool_name_cannot_break_the_report() {
+        let name = "evil|`<script>` @everyone\n# pwn";
+        let finding = Finding::new("QUAL001", Severity::Warn, Category::Quality, "bad @here")
+            .with_tool(name)
+            .with_fix("fix | it");
+        let mut out = String::new();
+        findings_table(&mut out, &[&finding]);
+        let row = out.lines().nth(2).unwrap();
+        assert!(!row.contains("<script>") && !row.contains("@everyone") && !row.contains("@here"));
+        // The only unescaped pipes are the six cell separators.
+        let separators = row
+            .match_indices('|')
+            .filter(|(i, _)| !row[..*i].ends_with('\\'))
+            .count();
+        assert_eq!(separators, 6, "{row}");
+        assert_eq!(out.lines().count(), 3, "{out}");
+    }
+
+    #[test]
+    fn escape_breaks_autolinks_and_references() {
+        let zwj = '\u{200d}';
+        let text = escape_inline(
+            "see #123 and owner/repo#7, GH-45 gh-9, www.example.com, http://a https://b, \
+             commit deadbeef1 and 1a2b3c4d5e6f1a2b3c4d, :+1: :tada:",
+        );
+        for linking in [
+            "#1",
+            "#7",
+            "GH-",
+            "gh-",
+            "www.",
+            "http",
+            "deadbeef",
+            "0123456789",
+            ":+1:",
+            ":tada:",
+        ] {
+            assert!(!text.contains(linking), "{linking} survives in {text}");
+        }
+        for joined in [
+            format!("#{zwj}123"),
+            format!("repo#{zwj}7"),
+            format!("GH{zwj}-45"),
+            format!("gh{zwj}-9"),
+            format!("www{zwj}."),
+            format!("htt{zwj}p"),
+            format!("deadbe{zwj}ef1"),
+            format!("1a2b3c{zwj}4d5e6f"),
+            format!(":{zwj}+1:"),
+            format!(":{zwj}tada:"),
+        ] {
+            assert!(text.contains(&joined), "{joined} missing from {text}");
+        }
+    }
+
+    #[test]
+    fn escape_leaves_ordinary_words_and_short_numbers_alone() {
+        for plain in [
+            "defaced",
+            "decade",
+            "facade bad cafe",
+            "abcdef",
+            "12345",
+            "a 1: b",
+            "item #x and #",
+            "ghost 10:30",
+        ] {
+            let text = escape_inline(plain);
+            assert!(!text.contains('\u{200d}'), "{plain}: {text}");
+        }
+        assert_eq!(escape_inline("defaced decade"), "defaced decade");
+        // 41 hex characters are not a commit hash.
+        let long = format!("1{}", "a".repeat(40));
+        assert_eq!(escape_inline(&long), long);
+    }
+
+    fn big_report(count: usize) -> Report {
+        let mut report = crate::tests::report_for(crate::tests::GOOD);
+        report.findings = (0..count)
+            .map(|i| {
+                Finding::new(
+                    "QUAL001",
+                    if i % 3 == 0 {
+                        Severity::Warn
+                    } else {
+                        Severity::Info
+                    },
+                    Category::Quality,
+                    format!("finding {i} {}", "word ".repeat(100)),
+                )
+                .with_tool(format!("tool_{}", i % 1000))
+                .with_fix("x".repeat(500))
+            })
+            .collect();
+        report
+    }
+
+    #[test]
+    fn thousands_of_findings_stay_under_the_comment_limit() {
+        let text = big_report(5_000).to_markdown();
+        assert!(text.chars().count() < 65_536, "{}", text.chars().count());
+        assert_eq!(
+            text.matches("<details>").count(),
+            text.matches("</details>").count()
+        );
+        assert_eq!(text.matches("<details>").count(), 1);
+        assert!(
+            text.contains("more findings omitted; see the JSON or SARIF output"),
+            "{}",
+            &text[text.len() - 600..]
+        );
+        assert!(text.starts_with(MARKER));
+        assert!(text.trim_end().ends_with("</sub>"));
+        assert!(text.contains("### Top findings"));
+        // Messages and fixes are cut to 300 characters plus the ellipsis.
+        assert!(text.contains(&format!("{}…", "x".repeat(300))));
+        assert!(!text.contains(&"x".repeat(301)));
+    }
+
+    #[test]
+    fn a_small_limit_keeps_the_summary_and_the_closing_tags() {
+        let report = big_report(50);
+        let text = report.to_markdown_with_limit(100);
+        assert!(text.contains("### Top findings"));
+        assert!(text.contains("</details>"));
+        assert!(text.contains("50 more findings omitted"));
+        assert!(text.trim_end().ends_with("</sub>"));
+        // With room for everything nothing is omitted.
+        let full = big_report(5).to_markdown();
+        assert!(!full.contains("omitted"));
+    }
+}

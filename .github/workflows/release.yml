@@ -1,0 +1,150 @@
+name: Release
+
+# Push a tag like v0.1.0 (or v0.1.0-alpha.1) to build binaries and publish a GitHub release.
+# Only full versions match, so the moving major tag (v0) does not start a run.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. v0.1.0-alpha.1"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  create-release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - name: Check the tag matches the workspace version
+        run: |
+          version=$(awk '/^\[workspace.package\]/ {in_pkg=1; next} /^\[/ {in_pkg=0} in_pkg && /^version *=/ {gsub(/"/, "", $3); print $3; exit}' Cargo.toml)
+          if [[ "${TAG#v}" != "$version" ]]; then
+            echo "::error::tag $TAG does not match Cargo.toml workspace version $version"
+            exit 1
+          fi
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          prerelease=""
+          if [[ "$TAG" == *-* ]]; then prerelease="--prerelease"; fi
+          gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 || \
+            gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag --title "mcpgrader $TAG" --generate-notes $prerelease
+
+  build:
+    needs: create-release
+    name: build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    # Windows is best-effort until it is tested; a failure there must not block the release.
+    continue-on-error: ${{ matrix.experimental || false }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { target: aarch64-apple-darwin,      os: macos-latest }
+          - { target: x86_64-apple-darwin,       os: macos-latest }
+          - { target: x86_64-unknown-linux-gnu,  os: ubuntu-22.04 }
+          # Cross-compiled: keeps the release on standard x86_64 runners.
+          - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04, linker: aarch64-linux-gnu-gcc }
+          - { target: x86_64-pc-windows-msvc,    os: windows-latest, experimental: true }
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+      - name: Install cross linker
+        if: matrix.linker
+        run: sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu
+      - name: Build
+        shell: bash
+        env:
+          AWS_LC_SYS_PREBUILT_NASM: "1"
+        run: |
+          if [ -n "${{ matrix.linker }}" ]; then
+            export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="${{ matrix.linker }}"
+          fi
+          cargo build --release --locked -p mcpgrader-cli --target ${{ matrix.target }}
+      - name: Package (unix)
+        if: runner.os != 'Windows'
+        shell: bash
+        run: |
+          name="mcpgrader-${{ matrix.target }}"
+          mkdir -p "dist/$name"
+          cp "target/${{ matrix.target }}/release/mcpgrader" README.md LICENSE-MIT LICENSE-APACHE "dist/$name/"
+          tar -C dist -czf "dist/$name.tar.gz" "$name"
+          (cd dist && shasum -a 256 "$name.tar.gz" > "$name.tar.gz.sha256")
+      - name: Package (windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $name = "mcpgrader-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force "dist/$name" | Out-Null
+          Copy-Item "target/${{ matrix.target }}/release/mcpgrader.exe","README.md","LICENSE-MIT","LICENSE-APACHE" "dist/$name/"
+          Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
+          $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Encoding ascii "dist/$name.zip.sha256" "$hash  $name.zip`n"
+      - name: Upload
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$TAG" dist/mcpgrader-${{ matrix.target }}.* --clobber
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          fetch-depth: 0
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" install.sh --clobber
+          gh release edit "$TAG" --draft=false
+      # Every release so far is a pre-release and the Action docs say `@v0`, so the
+      # major tag moves on every release while the major version is 0. Manual rebuilds
+      # (workflow_dispatch) of an older tag must not move it backwards.
+      - name: Move the major tag
+        if: github.event_name == 'push'
+        run: |
+          major="${TAG%%.*}"
+          sha=$(git rev-parse "$TAG^{commit}")
+          if [ -n "$(git ls-remote --tags origin "refs/tags/$major")" ]; then
+            git fetch --force origin "refs/tags/$major:refs/tags/$major"
+            old=$(git rev-parse "refs/tags/$major^{commit}")
+            if ! git merge-base --is-ancestor "$old" "$sha"; then
+              echo "::notice::Not moving $major: $TAG is not a descendant of the commit it points to"
+              exit 0
+            fi
+          fi
+          git tag -f "$major" "$sha"
+          git push -f origin "refs/tags/$major"
+      # Runs after the release is published, because `gh release download` cannot
+      # see a draft by its tag. The formula is only attached, not pushed to a tap.
+      - name: Generate the Homebrew formula
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          shas="$(mktemp -d)"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern '*.sha256' --dir "$shas"
+          scripts/homebrew-formula.sh "$TAG" "$shas" mcpgrader.rb
+          ruby -c mcpgrader.rb
+          gh release upload "$TAG" mcpgrader.rb --clobber

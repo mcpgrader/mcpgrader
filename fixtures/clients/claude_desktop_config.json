@@ -1,0 +1,15 @@
+{
+  "mcpServers": {
+    "alpha": {
+      "command": "FIXTURE_SERVER",
+      "args": ["--tools", "FIXTURE_TOOLS"],
+      "env": { "API_KEY": "SENTINEL_ENV_VALUE_1" }
+    },
+    "off": { "command": "never-run", "disabled": true },
+    "needs-token": {
+      "command": "never-run",
+      "env": { "TOKEN": "${input:token}" }
+    }
+  },
+  "unknownField": { "kept": true }
+}

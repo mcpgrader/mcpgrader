@@ -1,0 +1,438 @@
+//! Test-only MCP server that speaks raw JSON-RPC, over stdio by default.
+//!
+//! It does not use rmcp on purpose: later tests can make it send broken data.
+//! Tools come from a JSON file: either an array of tools, or an object with a
+//! `tools` array (so a saved snapshot works as input).
+//!
+//! By default it behaves like a legacy server: `server/discover` gets a
+//! method-not-found error and the client falls back to `initialize`. With
+//! `--modern` it answers `server/discover` like a 2026-07-28 server: results
+//! carry `resultType`, `ttlMs` and `cacheScope`, tools come back in a fixed
+//! order, and a request without the `_meta` keys is rejected with `-32602`.
+//! `--modern-sloppy` is a modern server that gets those details wrong (see
+//! [`Args::modern_sloppy`]). `--resources` adds an empty resource list and a
+//! `resources/read` that always answers not-found.
+//! `--ignore-discover` makes it stay silent on `server/discover`.
+//! Every method it receives is logged to stderr.
+//!
+//! With `--http <port>` it serves the same JSON-RPC over Streamable HTTP on
+//! 127.0.0.1 instead: each POST gets a plain JSON response (no SSE), the legacy
+//! `initialize` reply carries an `Mcp-Session-Id`, and GET gets 405 (no server
+//! push). Port 0 picks a free port. The first line on stdout is
+//! `listening 127.0.0.1:<port>`. Received header names (never values) are
+//! logged to stderr as `header <name>`.
+
+use std::io::{BufRead, Write};
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::Parser;
+use serde_json::{Value, json};
+
+const METHOD_NOT_FOUND: i64 = -32601;
+const INVALID_PARAMS: i64 = -32602;
+/// The pre-2026-07-28 resource-not-found code, which a modern server must not emit.
+const OLD_RESOURCE_NOT_FOUND: i64 = -32002;
+const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
+const META_CAPABILITIES: &str = "io.modelcontextprotocol/clientCapabilities";
+const SERVER_NAME: &str = "fixture-server";
+const SERVER_VERSION: &str = "0.0.0";
+
+#[derive(Debug, Parser)]
+struct Args {
+    /// JSON file with the tools to serve.
+    #[arg(long, value_name = "FILE")]
+    tools: PathBuf,
+
+    /// Answer `server/discover` instead of rejecting it, and follow the 2026-07-28 rules.
+    #[arg(long)]
+    modern: bool,
+
+    /// Like `--modern`, with faults: requests without `_meta` are accepted,
+    /// `ttlMs` is left out of `tools/list`, tools come back reversed on every second
+    /// `tools/list`, and a missing resource gets `-32002`.
+    #[arg(long)]
+    modern_sloppy: bool,
+
+    /// Advertise `resources`: an empty list, no templates, and a `resources/read` that is always not-found.
+    #[arg(long)]
+    resources: bool,
+
+    /// Never answer `server/discover` (a legacy server that ignores unknown methods).
+    #[arg(long)]
+    ignore_discover: bool,
+
+    /// Serve Streamable HTTP on 127.0.0.1:<port> (0 picks a free port) instead of stdio.
+    #[arg(long, value_name = "PORT")]
+    http: Option<u16>,
+
+    /// With `--http`: accept requests but never answer them.
+    #[arg(long, requires = "http")]
+    hang: bool,
+}
+
+fn load_tools(path: &PathBuf) -> Result<Vec<Value>, String> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
+    let root: Value = serde_json::from_str(&text).map_err(|e| format!("invalid JSON: {e}"))?;
+    let list = if root.is_array() {
+        Some(&root)
+    } else {
+        root.get("tools")
+    };
+    list.and_then(Value::as_array)
+        .cloned()
+        .ok_or_else(|| "expected a JSON array or an object with a `tools` array".to_string())
+}
+
+fn error(id: &Value, code: i64, message: &str) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "error": { "code": code, "message": message } })
+}
+
+fn result(id: &Value, result: Value) -> Value {
+    json!({ "jsonrpc": "2.0", "id": id, "result": result })
+}
+
+/// How the server behaves, plus the little state it keeps.
+struct Fixture {
+    tools: Vec<Value>,
+    modern: bool,
+    sloppy: bool,
+    resources: bool,
+    ignore_discover: bool,
+    /// `tools/list` calls answered so far, for the sloppy order flip.
+    tools_lists: usize,
+}
+
+impl Fixture {
+    fn new(tools: Vec<Value>, args: &Args) -> Self {
+        Self {
+            tools,
+            modern: args.modern || args.modern_sloppy,
+            sloppy: args.modern_sloppy,
+            resources: args.resources,
+            ignore_discover: args.ignore_discover,
+            tools_lists: 0,
+        }
+    }
+
+    fn capabilities(&self) -> Value {
+        if self.resources {
+            json!({ "tools": {}, "resources": {} })
+        } else {
+            json!({ "tools": {} })
+        }
+    }
+
+    /// A modern result: `resultType`, and the cache fields unless sloppy. The
+    /// discover result always has them: rmcp refuses to connect without.
+    fn modern_result(&self, mut body: Value, always_cache: bool) -> Value {
+        body["resultType"] = json!("complete");
+        if always_cache || !self.sloppy {
+            body["ttlMs"] = json!(0);
+            body["cacheScope"] = json!("public");
+        }
+        body
+    }
+
+    fn has_meta(message: &Value) -> bool {
+        let meta = message.pointer("/params/_meta");
+        meta.and_then(|meta| meta.get(META_PROTOCOL_VERSION))
+            .is_some()
+            && meta.and_then(|meta| meta.get(META_CAPABILITIES)).is_some()
+    }
+
+    /// The reply to one incoming message, or `None` for notifications and noise.
+    fn handle(&mut self, message: &Value) -> Option<Value> {
+        // Notifications such as `notifications/initialized` have no id and get no reply.
+        let id = message.get("id")?;
+        let method = message.get("method")?.as_str()?;
+        if self.ignore_discover && method == "server/discover" {
+            return None;
+        }
+        let needs_meta = matches!(
+            method,
+            "tools/list" | "resources/list" | "resources/templates/list" | "resources/read"
+        );
+        if self.modern && !self.sloppy && needs_meta && !Self::has_meta(message) {
+            return Some(error(
+                id,
+                INVALID_PARAMS,
+                "Missing required _meta keys: protocolVersion and clientCapabilities",
+            ));
+        }
+        let reply = match method {
+            "server/discover" if self.modern => result(
+                id,
+                self.modern_result(
+                    json!({
+                        "supportedVersions": ["2026-07-28"],
+                        "capabilities": self.capabilities(),
+                        "_meta": { "io.modelcontextprotocol/serverInfo": {
+                            "name": SERVER_NAME, "version": SERVER_VERSION } }
+                    }),
+                    true,
+                ),
+            ),
+            "initialize" => {
+                let version = message
+                    .pointer("/params/protocolVersion")
+                    .and_then(Value::as_str)
+                    .unwrap_or("2025-11-25");
+                result(
+                    id,
+                    json!({
+                        "protocolVersion": version,
+                        "capabilities": self.capabilities(),
+                        "serverInfo": { "name": SERVER_NAME, "version": SERVER_VERSION }
+                    }),
+                )
+            }
+            "tools/list" if self.modern => {
+                self.tools_lists += 1;
+                let mut tools = self.tools.clone();
+                if self.sloppy && self.tools_lists & 1 == 0 {
+                    tools.reverse();
+                }
+                result(id, self.modern_result(json!({ "tools": tools }), false))
+            }
+            "tools/list" => result(id, json!({ "tools": self.tools })),
+            "resources/list" if self.resources => {
+                result(id, self.with_cache(json!({ "resources": [] })))
+            }
+            "resources/templates/list" if self.resources => {
+                result(id, self.with_cache(json!({ "resourceTemplates": [] })))
+            }
+            "resources/read" if self.resources => {
+                let code = if !self.modern || self.sloppy {
+                    OLD_RESOURCE_NOT_FOUND
+                } else {
+                    INVALID_PARAMS
+                };
+                error(id, code, "Resource not found")
+            }
+            "ping" => result(id, json!({})),
+            _ => error(id, METHOD_NOT_FOUND, "Method not found"),
+        };
+        Some(reply)
+    }
+
+    fn with_cache(&self, body: Value) -> Value {
+        if self.modern {
+            self.modern_result(body, false)
+        } else {
+            body
+        }
+    }
+}
+
+/// Serve `Fixture::handle` over Streamable HTTP until the process is killed.
+fn serve_http(port: u16, mut fixture: Fixture, hang: bool) -> ExitCode {
+    use tiny_http::{Header, Method, Response, Server};
+
+    let server = match Server::http(("127.0.0.1", port)) {
+        Ok(server) => server,
+        Err(error) => {
+            eprintln!("fixture-server: cannot listen on port {port}: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let Some(addr) = server.server_addr().to_ip() else {
+        return ExitCode::FAILURE;
+    };
+    println!("listening {addr}");
+    let _ = std::io::stdout().flush();
+
+    let json = || Header::from_bytes("Content-Type", "application/json").expect("valid header");
+    // Requests kept open (never answered) in `--hang` mode.
+    let mut held = Vec::new();
+    for mut request in server.incoming_requests() {
+        for header in request.headers() {
+            eprintln!(
+                "fixture-server: header {}",
+                header.field.as_str().as_str().to_ascii_lowercase()
+            );
+        }
+        if hang {
+            held.push(request);
+            continue;
+        }
+        let _ = match request.method() {
+            Method::Post => {
+                let mut body = String::new();
+                let _ = request.as_reader().read_to_string(&mut body);
+                let message = serde_json::from_str::<Value>(&body).unwrap_or(Value::Null);
+                if let Some(method) = message.get("method").and_then(Value::as_str) {
+                    eprintln!("fixture-server: received {method}");
+                }
+                match fixture.handle(&message) {
+                    Some(reply) => {
+                        // A modern server answers an invalid request with HTTP 400.
+                        let status = if fixture.modern
+                            && reply.pointer("/error/code") == Some(&json!(INVALID_PARAMS))
+                        {
+                            400
+                        } else {
+                            200
+                        };
+                        let mut response = Response::from_string(reply.to_string())
+                            .with_header(json())
+                            .with_status_code(status);
+                        if message.get("method").and_then(Value::as_str) == Some("initialize") {
+                            response.add_header(
+                                Header::from_bytes("Mcp-Session-Id", "fixture-session")
+                                    .expect("valid header"),
+                            );
+                        }
+                        request.respond(response)
+                    }
+                    // Notifications are acknowledged without a body.
+                    None => request.respond(Response::empty(202)),
+                }
+            }
+            Method::Delete => request.respond(Response::empty(200)),
+            _ => request.respond(Response::empty(405)),
+        };
+    }
+    ExitCode::SUCCESS
+}
+
+fn main() -> ExitCode {
+    let args = Args::parse();
+    let tools = match load_tools(&args.tools) {
+        Ok(tools) => tools,
+        Err(message) => {
+            eprintln!("fixture-server: {message}");
+            return ExitCode::FAILURE;
+        }
+    };
+
+    if let Some(port) = args.http {
+        return serve_http(port, Fixture::new(tools, &args), args.hang);
+    }
+
+    let mut fixture = Fixture::new(tools, &args);
+    let mut stdout = std::io::stdout().lock();
+    for line in std::io::stdin().lock().lines() {
+        let Ok(line) = line else { break };
+        let Ok(message) = serde_json::from_str::<Value>(&line) else {
+            continue;
+        };
+        // Lets tests check which methods the client sent (the probe must never send `tools/call`).
+        if let Some(method) = message.get("method").and_then(Value::as_str) {
+            eprintln!("fixture-server: received {method}");
+        }
+        if let Some(reply) = fixture.handle(&message) {
+            // One JSON document per line, flushed so the client sees it immediately.
+            if writeln!(stdout, "{reply}")
+                .and_then(|()| stdout.flush())
+                .is_err()
+            {
+                break;
+            }
+        }
+    }
+    ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn tools() -> Vec<Value> {
+        vec![
+            json!({ "name": "a", "inputSchema": { "type": "object" } }),
+            json!({ "name": "b", "inputSchema": { "type": "object" } }),
+        ]
+    }
+
+    fn fixture(flags: &[&str]) -> Fixture {
+        let mut argv = vec!["fixture-server", "--tools", "unused.json"];
+        argv.extend_from_slice(flags);
+        Fixture::new(tools(), &Args::parse_from(argv))
+    }
+
+    fn request(id: u64, method: &str, with_meta: bool) -> Value {
+        let mut message = json!({ "jsonrpc": "2.0", "id": id, "method": method });
+        if with_meta {
+            message["params"] = json!({ "_meta": {
+                META_PROTOCOL_VERSION: "2026-07-28", META_CAPABILITIES: {} } });
+        }
+        message
+    }
+
+    fn names(reply: &Value) -> Vec<&str> {
+        reply["result"]["tools"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|tool| tool["name"].as_str().unwrap())
+            .collect()
+    }
+
+    #[test]
+    fn legacy_mode_rejects_discover() {
+        let reply = fixture(&[])
+            .handle(&request(1, "server/discover", false))
+            .unwrap();
+        assert_eq!(reply["error"]["code"], METHOD_NOT_FOUND);
+    }
+
+    #[test]
+    fn modern_mode_answers_discover_with_cache_fields() {
+        let reply = fixture(&["--modern"])
+            .handle(&request(1, "server/discover", true))
+            .unwrap();
+        assert_eq!(reply["result"]["supportedVersions"][0], "2026-07-28");
+        assert_eq!(reply["result"]["resultType"], "complete");
+        assert_eq!(reply["result"]["ttlMs"], 0);
+        assert_eq!(reply["result"]["cacheScope"], "public");
+    }
+
+    #[test]
+    fn modern_mode_rejects_requests_without_meta_and_keeps_order() {
+        let mut modern = fixture(&["--modern"]);
+        let reply = modern.handle(&request(1, "tools/list", false)).unwrap();
+        assert_eq!(reply["error"]["code"], INVALID_PARAMS);
+        for id in 2..5 {
+            let reply = modern.handle(&request(id, "tools/list", true)).unwrap();
+            assert_eq!(names(&reply), ["a", "b"]);
+        }
+    }
+
+    #[test]
+    fn sloppy_mode_accepts_missing_meta_drops_ttl_and_flips_order() {
+        let mut sloppy = fixture(&["--modern-sloppy", "--resources"]);
+        let first = sloppy.handle(&request(1, "tools/list", false)).unwrap();
+        assert_eq!(names(&first), ["a", "b"]);
+        assert!(first["result"].get("ttlMs").is_none());
+        let second = sloppy.handle(&request(2, "tools/list", true)).unwrap();
+        assert_eq!(names(&second), ["b", "a"]);
+        let read = sloppy.handle(&request(3, "resources/read", true)).unwrap();
+        assert_eq!(read["error"]["code"], OLD_RESOURCE_NOT_FOUND);
+    }
+
+    #[test]
+    fn modern_resource_not_found_is_invalid_params() {
+        let mut modern = fixture(&["--modern", "--resources"]);
+        let read = modern.handle(&request(1, "resources/read", true)).unwrap();
+        assert_eq!(read["error"]["code"], INVALID_PARAMS);
+    }
+
+    #[test]
+    fn initialize_echoes_the_requested_version() {
+        let message = json!({ "jsonrpc": "2.0", "id": 2, "method": "initialize",
+            "params": { "protocolVersion": "2025-06-18" } });
+        let reply = fixture(&[]).handle(&message).unwrap();
+        assert_eq!(reply["result"]["protocolVersion"], "2025-06-18");
+    }
+
+    #[test]
+    fn lists_tools_and_ignores_notifications() {
+        let mut legacy = fixture(&[]);
+        let list = legacy.handle(&request(3, "tools/list", false)).unwrap();
+        assert_eq!(list["result"]["tools"][0]["name"], "a");
+        let notification = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
+        assert!(legacy.handle(&notification).is_none());
+    }
+}

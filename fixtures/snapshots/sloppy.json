@@ -1,0 +1,194 @@
+{
+  "mcpgraderVersion": "0.1.0",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "sloppy-server.js"
+    ]
+  },
+  "server": {
+    "name": "sloppy-server",
+    "version": "0.3.1",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "tools": {},
+    "prompts": {}
+  },
+  "tools": [
+    {
+      "name": "do_stuff",
+      "description": "does stuff",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {},
+          "opts": {
+            "type": "object"
+          },
+          "mode": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "getData",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "get data",
+      "description": "Get data.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "run",
+      "description": "Handles various things. Required: a mode.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "One of: fast, slow, or auto"
+          },
+          "config": {
+            "type": "object",
+            "description": "Settings."
+          }
+        }
+      }
+    },
+    {
+      "name": "run",
+      "description": "A helper function",
+      "inputSchema": {
+        "type": "object"
+      }
+    },
+    {
+      "name": "search_items",
+      "description": "Searches for items in the catalog by keyword and shows the matching entries",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Keyword."
+          }
+        },
+        "required": [
+          "q",
+          "page"
+        ]
+      }
+    },
+    {
+      "name": "search_item",
+      "description": "Searches for items in the catalog by keyword and shows the matching entries",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string",
+            "description": "Keyword."
+          }
+        },
+        "required": [
+          "q"
+        ]
+      }
+    },
+    {
+      "name": "lookup_records",
+      "description": "Looks up records in the system. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. This sentence pads the description with detail nobody needs. ",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Record id."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "ping",
+      "description": "Pings",
+      "inputSchema": {
+        "type": "object"
+      },
+      "title": "Ping"
+    }
+  ],
+  "prompts": [
+    {
+      "name": "summarize",
+      "arguments": [
+        {
+          "name": "text"
+        },
+        {
+          "name": "style",
+          "description": ""
+        },
+        {
+          "name": "length"
+        }
+      ]
+    },
+    {
+      "name": "translate",
+      "arguments": [
+        {
+          "name": "text"
+        },
+        {
+          "name": "language"
+        },
+        {
+          "name": "tone"
+        },
+        {
+          "name": "audience"
+        },
+        {
+          "name": "glossary"
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 120,
+    "listMs": {
+      "tools/list": 5
+    }
+  },
+  "stderrTail": "",
+  "errors": []
+}

@@ -1,0 +1,397 @@
+//! Rules about a tool's parameters: QUAL005 to QUAL009.
+//!
+//! Only the top-level `inputSchema.properties` are inspected in rubric v1;
+//! nested objects and array items are not walked.
+
+use std::sync::LazyLock;
+
+use mcpgrader_core::{Category, Finding, Severity, Snapshot};
+use regex::Regex;
+use serde_json::{Map, Value};
+
+use crate::rubric;
+use crate::text::words;
+use crate::view::{pointer_escape, tools};
+use crate::{Rule, quality::TOOLS_SPEC_URL};
+
+pub const QUAL005: Rule = Rule {
+    id: "QUAL005",
+    help_uri: Some(crate::quality::TOOLS_SPEC_URL),
+    category: Category::Quality,
+    severity: Severity::Warn,
+    description: "Parameter has no description",
+    run: param_no_description,
+};
+
+pub const QUAL006: Rule = Rule {
+    id: "QUAL006",
+    help_uri: Some(crate::quality::TOOLS_SPEC_URL),
+    category: Category::Quality,
+    severity: Severity::Warn,
+    description: "Parameter has no type, or is an untyped object with no properties",
+    run: param_no_type,
+};
+
+pub const QUAL007: Rule = Rule {
+    id: "QUAL007",
+    help_uri: Some(crate::quality::TOOLS_SPEC_URL),
+    category: Category::Quality,
+    severity: Severity::Info,
+    description: "Parameter lists its options in text instead of using `enum`",
+    run: enum_like_param,
+};
+
+pub const QUAL008: Rule = Rule {
+    id: "QUAL008",
+    help_uri: Some(crate::quality::TOOLS_SPEC_URL),
+    category: Category::Quality,
+    severity: Severity::Warn,
+    description: "`required` names unknown properties, or is missing though a description says \"required\"",
+    run: required_mismatch,
+};
+
+pub const QUAL009: Rule = Rule {
+    id: "QUAL009",
+    help_uri: Some(crate::quality::TOOLS_SPEC_URL),
+    category: Category::Quality,
+    severity: Severity::Info,
+    description: "Tool with no parameters does not use `additionalProperties: false`",
+    run: loose_empty_schema,
+};
+
+/// Properties whose value is a schema object. Boolean schemas (`true`/`false`) are skipped.
+fn param_schemas(
+    properties: &Map<String, Value>,
+) -> impl Iterator<Item = (&String, &Map<String, Value>)> {
+    properties
+        .iter()
+        .filter_map(|(name, schema)| Some((name, schema.as_object()?)))
+}
+
+fn param_description(schema: &Map<String, Value>) -> Option<&str> {
+    let text = schema.get("description")?.as_str()?;
+    (!text.trim().is_empty()).then_some(text)
+}
+
+fn join_names(names: &[&String]) -> String {
+    names
+        .iter()
+        .map(|name| name.as_str())
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn param_no_description(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    tools(snapshot)
+        .filter_map(|tool| {
+            let missing: Vec<&String> = param_schemas(tool.properties()?)
+                .filter(|(_, schema)| param_description(schema).is_none())
+                .map(|(name, _)| name)
+                .collect();
+            if missing.is_empty() {
+                return None;
+            }
+            let deduction = (rubric::PARAM_NO_DESCRIPTION * missing.len() as u32)
+                .min(rubric::PARAM_NO_DESCRIPTION_CAP);
+            Some(
+                tool.finding(
+                    rule,
+                    format!(
+                        "{} param(s) without description ({})",
+                        missing.len(),
+                        join_names(&missing)
+                    ),
+                )
+                .with_fix("Add a \"description\" to each property in inputSchema")
+                .with_spec_url(TOOLS_SPEC_URL)
+                .with_pointer(tool.pointer("/inputSchema/properties"))
+                .with_deduction(deduction),
+            )
+        })
+        .collect()
+}
+
+/// Keywords that give a schema a type without a `type` field.
+const TYPE_SUBSTITUTES: &[&str] = &["$ref", "anyOf", "oneOf", "allOf", "enum", "const"];
+
+/// No `type`, or `type: object` with neither `properties` nor a typed `additionalProperties`.
+fn is_untyped(schema: &Map<String, Value>) -> bool {
+    match schema.get("type") {
+        None => !TYPE_SUBSTITUTES.iter().any(|key| schema.contains_key(*key)),
+        Some(Value::String(kind)) if kind == "object" => {
+            !schema.contains_key("properties")
+                && !schema
+                    .get("additionalProperties")
+                    .is_some_and(Value::is_object)
+        }
+        Some(_) => false,
+    }
+}
+
+fn param_no_type(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    tools(snapshot)
+        .filter_map(|tool| {
+            let untyped: Vec<&String> = param_schemas(tool.properties()?)
+                .filter(|(_, schema)| is_untyped(schema))
+                .map(|(name, _)| name)
+                .collect();
+            if untyped.is_empty() {
+                return None;
+            }
+            let deduction =
+                (rubric::PARAM_NO_TYPE * untyped.len() as u32).min(rubric::PARAM_NO_TYPE_CAP);
+            Some(
+                tool.finding(
+                    rule,
+                    format!(
+                        "{} param(s) without a usable type ({})",
+                        untyped.len(),
+                        join_names(&untyped)
+                    ),
+                )
+                .with_fix(
+                    "Give each property a \"type\", and list \"properties\" for object params",
+                )
+                .with_spec_url(TOOLS_SPEC_URL)
+                .with_pointer(tool.pointer("/inputSchema/properties"))
+                .with_deduction(deduction),
+            )
+        })
+        .collect()
+}
+
+/// Matches "one of", "either X or Y", or two quoted options joined by a comma, slash or "or".
+static ENUM_LIKE: LazyLock<Regex> = LazyLock::new(|| {
+    // `(?i)` makes the match case-insensitive; the raw string avoids escaping the quotes.
+    Regex::new(
+        r##"(?i)\bone of\b|\beither\b[^.;]{1,80}?\bor\b|["'`][\w.\-]{1,32}["'`]\s*(?:,|/|\bor\b)\s*["'`][\w.\-]{1,32}["'`]"##,
+    )
+    .expect("ENUM_LIKE is a valid regex")
+});
+
+fn enum_like_param(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    tools(snapshot)
+        .flat_map(|tool| {
+            let Some(properties) = tool.properties() else {
+                return Vec::new();
+            };
+            param_schemas(properties)
+                .filter(|(_, schema)| {
+                    let expressed = ["enum", "const", "oneOf", "anyOf"]
+                        .iter()
+                        .any(|key| schema.contains_key(*key));
+                    !expressed
+                        && param_description(schema).is_some_and(|text| ENUM_LIKE.is_match(text))
+                })
+                .map(|(name, _)| {
+                    tool.finding(rule, format!("Param `{name}` lists its options in text"))
+                        .with_fix("Declare the allowed values with \"enum\" in the property schema")
+                        .with_pointer(
+                            tool.pointer(&format!(
+                                "/inputSchema/properties/{}",
+                                pointer_escape(name)
+                            )),
+                        )
+                        .with_deduction(rubric::ENUM_LIKE_PARAM)
+                })
+                .collect::<Vec<_>>()
+        })
+        .collect()
+}
+
+fn required_mismatch(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    tools(snapshot)
+        .filter_map(|tool| {
+            let schema = tool.input_schema()?;
+            let properties = tool.properties();
+            let required = schema.get("required").and_then(Value::as_array);
+
+            let unknown: Vec<&str> = required
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .filter(|name| !properties.is_some_and(|props| props.contains_key(*name)))
+                .collect();
+            if !unknown.is_empty() {
+                return Some(
+                    tool.finding(
+                        rule,
+                        format!(
+                            "`required` lists unknown properties ({})",
+                            unknown.join(", ")
+                        ),
+                    )
+                    .with_fix("Remove the names from `required` or add them to `properties`")
+                    .with_spec_url(TOOLS_SPEC_URL)
+                    .with_pointer(tool.pointer("/inputSchema/required"))
+                    .with_deduction(rubric::REQUIRED_MISMATCH),
+                );
+            }
+
+            let has_required = required.is_some_and(|list| !list.is_empty());
+            let says_required = properties.is_some_and(|props| {
+                param_schemas(props).any(|(_, schema)| {
+                    param_description(schema)
+                        .is_some_and(|text| words(text).iter().any(|word| word == "required"))
+                })
+            });
+            (!has_required && says_required).then(|| {
+                tool.finding(
+                    rule,
+                    "A param description says \"required\" but the schema has no `required` list",
+                )
+                .with_fix("List the mandatory params in `required` in inputSchema")
+                .with_spec_url(TOOLS_SPEC_URL)
+                .with_pointer(tool.pointer("/inputSchema"))
+                .with_deduction(rubric::REQUIRED_MISMATCH)
+            })
+        })
+        .collect()
+}
+
+fn loose_empty_schema(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    tools(snapshot)
+        .filter_map(|tool| {
+            let schema = tool.input_schema()?;
+            if tool.properties().is_some_and(|props| !props.is_empty()) {
+                return None;
+            }
+            let strict = schema.get("type").and_then(Value::as_str) == Some("object")
+                && schema.get("additionalProperties") == Some(&Value::Bool(false));
+            (!strict).then(|| {
+                tool.finding(rule, "Tool takes no params but its schema allows any")
+                    .with_fix("Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema")
+                    .with_spec_url(TOOLS_SPEC_URL)
+                    .with_pointer(tool.pointer("/inputSchema"))
+                    .with_deduction(rubric::LOOSE_EMPTY_SCHEMA)
+            })
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::Check;
+    use crate::testutil::snapshot_with_tools;
+
+    fn run(rule: &Rule, input_schema: Value) -> Vec<Finding> {
+        rule.run(&snapshot_with_tools(vec![
+            json!({ "name": "t", "inputSchema": input_schema }),
+        ]))
+    }
+
+    #[test]
+    fn qual005_flags_params_without_description_with_a_cap() {
+        let props: Map<String, Value> = (0..8)
+            .map(|i| (format!("p{i}"), json!({ "type": "string" })))
+            .collect();
+        let findings = run(&QUAL005, json!({ "type": "object", "properties": props }));
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].deduction, Some(25));
+        let one = run(
+            &QUAL005,
+            json!({ "properties": { "a": { "type": "string" } } }),
+        );
+        assert_eq!(one[0].deduction, Some(5));
+    }
+
+    #[test]
+    fn qual005_accepts_described_params() {
+        let schema =
+            json!({ "properties": { "a": { "type": "string", "description": "A thing." } } });
+        assert!(run(&QUAL005, schema).is_empty());
+    }
+
+    #[test]
+    fn qual006_flags_untyped_params_and_bare_objects() {
+        let schema = json!({ "properties": {
+            "a": { "description": "no type" },
+            "b": { "type": "object" },
+            "c": { "type": "string" }
+        }});
+        let findings = run(&QUAL006, schema);
+        assert_eq!(findings.len(), 1);
+        assert_eq!(findings[0].deduction, Some(10));
+        assert!(findings[0].message.contains("a, b"));
+    }
+
+    #[test]
+    fn qual006_accepts_typed_params_and_type_substitutes() {
+        let schema = json!({ "properties": {
+            "a": { "type": "object", "properties": { "x": { "type": "string" } } },
+            "b": { "enum": ["x", "y"] },
+            "c": { "anyOf": [{ "type": "string" }, { "type": "number" }] },
+            "d": { "type": "object", "additionalProperties": { "type": "string" } }
+        }});
+        assert!(run(&QUAL006, schema).is_empty());
+    }
+
+    #[test]
+    fn qual007_flags_enum_like_text() {
+        for text in [
+            "One of: a, b, c",
+            "Either fast or slow.",
+            "Mode, 'read', 'write' or 'append'",
+            "Use \"asc\" / \"desc\"",
+        ] {
+            let schema =
+                json!({ "properties": { "m": { "type": "string", "description": text } } });
+            assert_eq!(run(&QUAL007, schema).len(), 1, "should flag: {text}");
+        }
+    }
+
+    #[test]
+    fn qual007_accepts_real_enums_and_plain_text() {
+        let with_enum = json!({ "properties": { "m": {
+            "type": "string", "description": "One of: a, b", "enum": ["a", "b"] } } });
+        assert!(run(&QUAL007, with_enum).is_empty());
+        let plain = json!({ "properties": { "m": { "type": "string", "description": "The user's name" } } });
+        assert!(run(&QUAL007, plain).is_empty());
+    }
+
+    #[test]
+    fn qual008_flags_unknown_required_names() {
+        let schema =
+            json!({ "properties": { "a": { "type": "string" } }, "required": ["a", "ghost"] });
+        let findings = run(&QUAL008, schema);
+        assert_eq!(findings.len(), 1);
+        assert!(findings[0].message.contains("ghost"));
+        assert_eq!(findings[0].deduction, Some(10));
+    }
+
+    #[test]
+    fn qual008_flags_required_in_text_without_a_list() {
+        let schema = json!({ "properties": { "a": { "type": "string", "description": "Required. The id." } } });
+        assert_eq!(run(&QUAL008, schema).len(), 1);
+    }
+
+    #[test]
+    fn qual008_accepts_consistent_schemas() {
+        let schema = json!({ "properties": { "a": { "type": "string", "description": "Required. The id." } },
+            "required": ["a"] });
+        assert!(run(&QUAL008, schema).is_empty());
+        let plain =
+            json!({ "properties": { "a": { "type": "string", "description": "The id." } } });
+        assert!(run(&QUAL008, plain).is_empty());
+    }
+
+    #[test]
+    fn qual009_flags_loose_empty_schemas() {
+        assert_eq!(run(&QUAL009, json!({ "type": "object" })).len(), 1);
+        assert_eq!(
+            run(&QUAL009, json!({ "type": "object", "properties": {} })).len(),
+            1
+        );
+    }
+
+    #[test]
+    fn qual009_accepts_strict_empty_and_non_empty_schemas() {
+        let strict = json!({ "type": "object", "additionalProperties": false });
+        assert!(run(&QUAL009, strict).is_empty());
+        let with_params = json!({ "type": "object", "properties": { "a": { "type": "string" } } });
+        assert!(run(&QUAL009, with_params).is_empty());
+    }
+}

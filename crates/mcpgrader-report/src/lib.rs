@@ -1,0 +1,459 @@
+//! Report serializers for mcpgrader.
+//!
+//! A [`Report`] is the graded result for one snapshot: category scores, the
+//! overall score, the letter grade, the caps that lowered it, and the findings.
+
+use mcpgrader_checks::{
+    Grade, MIGRATION_RULES_VERSION, PERF_RULES_VERSION, QualityScores, Readiness,
+    SeverityOverrides, grade, readiness, rubric::RUBRIC_VERSION,
+    security_rules::SECURITY_RULES_VERSION, tool_hash, tools_list_metrics,
+};
+use mcpgrader_core::{Era, Finding, Severity, Snapshot, Target};
+use serde::Serialize;
+
+mod junit;
+mod markdown;
+mod sarif;
+mod site;
+
+pub use site::{SiteFile, SiteOptions, build_site, valid_site_name};
+
+/// GitHub rejects comments over 65,536 characters; stay well under.
+pub const MARKDOWN_MAX_CHARS: usize = 60_000;
+
+/// Version of the JSON report layout.
+const SCHEMA_VERSION: &str = "1";
+
+/// The graded result for one server, in the shape of the JSON report.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Report {
+    /// Version of the JSON layout, so readers can detect changes.
+    pub schema_version: String,
+    /// Always `mcpgrader`.
+    pub tool: String,
+    /// Version of mcpgrader that produced the report.
+    pub version: String,
+    /// Quality rubric version, e.g. `v1`.
+    pub rubric: String,
+    /// Security rules version, e.g. `v1`.
+    pub security_rules: String,
+    /// Migration rules version, e.g. `v1`.
+    pub migration_rules: String,
+    /// Performance rules version, e.g. `v1`.
+    pub performance_rules: String,
+    pub target: Target,
+    pub server: ReportServer,
+    pub era: Era,
+    pub protocol_version: String,
+    /// Overall letter grade, `A` to `F`, after caps.
+    pub grade: Grade,
+    /// Weighted overall score from 0 to 100, before caps.
+    pub score: u32,
+    /// Why the grade was lowered, e.g. `capped at C: SEC002 (suspicious unicode)`.
+    pub caps: Vec<String>,
+    pub scores: Scores,
+    /// Readiness for 2026-07-28. Informational for a legacy server: it does not change the grade.
+    pub migration: Readiness,
+    pub metrics: Metrics,
+    pub findings: Vec<Finding>,
+    pub tools: Vec<ToolReport>,
+    /// Problems hit while probing, e.g. `tools/list failed: timed out`. A
+    /// non-empty list means the findings and scores may be incomplete.
+    pub probe_errors: Vec<String>,
+    /// Harmless remarks about the probe, e.g. a skipped second `tools/list`
+    /// pass. They do not affect the grade.
+    pub probe_notes: Vec<String>,
+    /// Per-rule severity overrides from `mcpgrader.toml` that were applied before
+    /// scoring, so the grade can be explained. Left out of the JSON when there are none.
+    #[serde(skip_serializing_if = "SeverityOverrides::is_empty")]
+    pub severity_overrides: SeverityOverrides,
+    /// The config file the run read, as the user wrote the path. Left out when none was read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub config_file: Option<String>,
+    /// The `--fail-under` threshold of the run. Only recorded when a config file was read.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fail_under: Option<Grade>,
+    /// Where `fail_under` came from: `cli` or `config`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fail_under_source: Option<FailUnderSource>,
+    /// Rule ids switched off for this run. Kept for the JUnit output; not part of the JSON.
+    #[serde(skip)]
+    pub disabled_rules: Vec<String>,
+}
+
+/// Where the `--fail-under` threshold came from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FailUnderSource {
+    Cli,
+    Config,
+}
+
+/// Measurements taken while probing and grading.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Metrics {
+    pub startup_ms: u64,
+    /// Tokens in the compact `tools/list` tools array, per tokenizer.
+    pub tools_list_tokens: TokenCounts,
+    /// Bytes of the compact `tools/list` tools array.
+    pub tools_list_bytes: usize,
+}
+
+/// Token counts for one text. `claude_est` is approximate (cl100k times 1.1).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct TokenCounts {
+    pub o200k_base: usize,
+    pub cl100k_base: usize,
+    pub claude_est: usize,
+    /// Only present, and true, when the tokenizer failed on part of the text and that part was estimated.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub approximate: bool,
+}
+
+/// Name and version the server reported.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ReportServer {
+    pub name: String,
+    pub version: String,
+}
+
+/// Category scores from 0 to 100.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Scores {
+    pub spec: u32,
+    /// `None` (left out of the JSON) for a server with no tools.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub quality: Option<u32>,
+    pub security: u32,
+    pub performance: u32,
+}
+
+/// Per-tool results.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ToolReport {
+    pub name: String,
+    pub quality: u32,
+    /// `o200k_base` tokens of the tool definition, serialized compactly.
+    pub tokens: usize,
+    /// `sha256:<hex>` over the canonical JSON of the tool definition, as pinned by `mcpgrader.lock`.
+    pub hash: String,
+}
+
+impl Report {
+    /// Build a report from a snapshot, the findings for it and its quality scores.
+    /// `disabled` are the rule ids switched off, which migration readiness leaves out.
+    pub fn new(
+        snapshot: &Snapshot,
+        findings: Vec<Finding>,
+        quality: QualityScores,
+        disabled: &[String],
+    ) -> Self {
+        let grading = grade(snapshot, &findings, &quality);
+        let migration = readiness(snapshot, &findings, disabled);
+        let list = tools_list_metrics(snapshot);
+        Self {
+            schema_version: SCHEMA_VERSION.to_string(),
+            tool: "mcpgrader".to_string(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            rubric: RUBRIC_VERSION.to_string(),
+            security_rules: SECURITY_RULES_VERSION.to_string(),
+            migration_rules: MIGRATION_RULES_VERSION.to_string(),
+            performance_rules: PERF_RULES_VERSION.to_string(),
+            target: snapshot.target.clone(),
+            server: ReportServer {
+                name: snapshot.server.name.clone(),
+                version: snapshot.server.version.clone(),
+            },
+            era: snapshot.era,
+            protocol_version: snapshot.protocol_version.clone(),
+            grade: grading.grade,
+            score: grading.score,
+            caps: grading.caps,
+            scores: Scores {
+                spec: grading.scores.spec,
+                quality: grading.scores.quality,
+                security: grading.scores.security,
+                performance: grading.scores.performance,
+            },
+            migration,
+            metrics: Metrics {
+                startup_ms: snapshot.timings.startup_ms,
+                tools_list_tokens: TokenCounts {
+                    o200k_base: list.tokens.o200k_base,
+                    cl100k_base: list.tokens.cl100k_base,
+                    claude_est: list.tokens.claude_est,
+                    approximate: list.approximate,
+                },
+                tools_list_bytes: list.bytes,
+            },
+            findings,
+            // Quality scores are in snapshot order, so pair each with its tool by
+            // position: tools sharing a name must not share a hash.
+            tools: quality
+                .tools
+                .into_iter()
+                .zip(&snapshot.tools)
+                .zip(&list.per_tool)
+                .map(|((score, tool), &tokens)| ToolReport {
+                    hash: tool_hash(tool),
+                    tokens,
+                    name: score.name,
+                    quality: score.quality,
+                })
+                .collect(),
+            probe_errors: snapshot.errors.clone(),
+            probe_notes: snapshot.notes.clone(),
+            severity_overrides: SeverityOverrides::new(),
+            config_file: None,
+            fail_under: None,
+            fail_under_source: None,
+            disabled_rules: disabled.to_vec(),
+        }
+    }
+
+    /// Record the severity overrides that were applied to the findings.
+    pub fn with_severity_overrides(mut self, overrides: SeverityOverrides) -> Self {
+        self.severity_overrides = overrides;
+        self
+    }
+
+    /// Record the config file the run read and the threshold in force, so renderers can say where they came from.
+    pub fn with_config(
+        mut self,
+        file: String,
+        fail_under: Option<(Grade, FailUnderSource)>,
+    ) -> Self {
+        self.config_file = Some(file);
+        if let Some((grade, source)) = fail_under {
+            self.fail_under = Some(grade);
+            self.fail_under_source = Some(source);
+        }
+        self
+    }
+
+    /// `SEC001 error→info, PERF004 warn→info` for the overrides that changed a
+    /// severity, or `None` when no rule's severity differs from its default.
+    pub fn override_summary(&self) -> Option<String> {
+        let changes: Vec<String> = self
+            .severity_overrides
+            .iter()
+            .filter_map(|(id, &new)| {
+                let default = mcpgrader_checks::default_severity(id)?;
+                (default != new).then(|| {
+                    format!(
+                        "{id} {}\u{2192}{}",
+                        severity_word(default),
+                        severity_word(new)
+                    )
+                })
+            })
+            .collect();
+        (!changes.is_empty()).then(|| changes.join(", "))
+    }
+
+    /// `fail-under B (from mcpgrader.toml)` when the threshold came from the config file.
+    pub fn fail_under_summary(&self) -> Option<String> {
+        match (self.fail_under, self.fail_under_source, &self.config_file) {
+            (Some(grade), Some(FailUnderSource::Config), Some(file)) => {
+                Some(format!("fail-under {grade} (from {file})"))
+            }
+            _ => None,
+        }
+    }
+
+    /// Pretty-printed JSON with a trailing newline.
+    pub fn to_json(&self) -> serde_json::Result<String> {
+        let mut text = serde_json::to_string_pretty(self)?;
+        text.push('\n');
+        Ok(text)
+    }
+
+    /// Markdown for a pull request comment, at most [`MARKDOWN_MAX_CHARS`] characters.
+    pub fn to_markdown(&self) -> String {
+        self.to_markdown_with_limit(MARKDOWN_MAX_CHARS)
+    }
+
+    /// Markdown for a pull request comment that tries to stay within `max_chars`
+    /// characters. The summary always comes out in full; rows of the full
+    /// findings table are dropped, and counted, when they do not fit.
+    pub fn to_markdown_with_limit(&self, max_chars: usize) -> String {
+        markdown::render(self, max_chars)
+    }
+
+    /// SARIF 2.1.0, pretty-printed with a trailing newline. Every result points
+    /// at `file`, a repo-relative path, because a server has no source file of its own.
+    pub fn to_sarif(&self, file: &str) -> serde_json::Result<String> {
+        let mut text = serde_json::to_string_pretty(&sarif::render(self, file))?;
+        text.push('\n');
+        Ok(text)
+    }
+
+    /// JUnit XML.
+    pub fn to_junit(&self) -> String {
+        junit::render(self)
+    }
+}
+
+/// Lower case name of a severity: `error`, `warn` or `info`.
+pub(crate) fn severity_word(severity: Severity) -> &'static str {
+    match severity {
+        Severity::Error => "error",
+        Severity::Warn => "warn",
+        Severity::Info => "info",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use mcpgrader_checks::{run_checks, score_quality};
+    use mcpgrader_core::{Severity, Snapshot};
+
+    use super::*;
+
+    pub(crate) const GOOD: &str = include_str!("../../../fixtures/snapshots/good.json");
+
+    pub(crate) fn report_for(text: &str) -> Report {
+        let snapshot: Snapshot = serde_json::from_str(text).unwrap();
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        Report::new(&snapshot, findings, quality, &[])
+    }
+
+    /// malicious.json with SEC001 lowered to info and a threshold from the config.
+    pub(crate) fn overridden_report() -> Report {
+        let snapshot: Snapshot =
+            serde_json::from_str(include_str!("../../../fixtures/snapshots/malicious.json"))
+                .unwrap();
+        let overrides = SeverityOverrides::from([("SEC001".to_string(), Severity::Info)]);
+        let findings = mcpgrader_checks::apply_overrides(run_checks(&snapshot, &[]), &overrides);
+        let quality = score_quality(&snapshot, &findings);
+        Report::new(&snapshot, findings, quality, &[])
+            .with_severity_overrides(overrides)
+            .with_config(
+                "./mcpgrader.toml".to_string(),
+                Some((Grade::B, FailUnderSource::Config)),
+            )
+    }
+
+    #[test]
+    fn overrides_and_the_config_threshold_are_in_the_json() {
+        let value = serde_json::to_value(overridden_report()).unwrap();
+        assert_eq!(value["configFile"], "./mcpgrader.toml");
+        assert_eq!(value["failUnderSource"], "config");
+        assert_eq!(value["failUnder"], "B");
+        assert_eq!(value["severityOverrides"]["SEC001"], "info");
+        let lowered = value["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|f| f["id"] == "SEC001")
+            .unwrap();
+        assert_eq!(lowered["defaultSeverity"], "error");
+        let plain = serde_json::to_value(report_for(GOOD)).unwrap();
+        assert!(plain.get("configFile").is_none() && plain.get("failUnderSource").is_none());
+    }
+
+    #[test]
+    fn json_has_the_documented_keys() {
+        let value = serde_json::to_value(report_for(GOOD)).unwrap();
+        assert_eq!(value["tool"], "mcpgrader");
+        assert_eq!(value["rubric"], "v1");
+        assert_eq!(value["target"]["type"], "stdio");
+        assert_eq!(value["era"], "legacy");
+        assert_eq!(value["protocolVersion"], "2025-11-25");
+        assert!(value["scores"]["quality"].is_u64());
+        assert!(value["tools"][0]["quality"].is_u64());
+        let hash = value["tools"][0]["hash"].as_str().unwrap();
+        assert!(hash.starts_with("sha256:") && hash.len() == 71);
+        assert_eq!(value["schemaVersion"], "1");
+        assert_eq!(value["securityRules"], "v4");
+        assert_eq!(value["migrationRules"], "v2");
+        assert_eq!(
+            value["migration"],
+            serde_json::json!({ "target": "2026-07-28", "passed": 0, "total": 2, "era": "legacy" })
+        );
+        assert!(value["grade"].is_string());
+        assert!(value["score"].is_u64());
+        assert_eq!(value["caps"], serde_json::json!([]));
+        for category in ["spec", "quality", "security", "performance"] {
+            assert!(value["scores"][category].is_u64(), "{category}");
+        }
+        assert_eq!(value["probeErrors"], serde_json::json!([]));
+        assert_eq!(value["probeNotes"], serde_json::json!([]));
+        assert!(value.get("severityOverrides").is_none());
+    }
+
+    #[test]
+    fn severity_overrides_are_listed_in_the_json() {
+        let overrides = SeverityOverrides::from([("PERF004".to_string(), Severity::Info)]);
+        let value =
+            serde_json::to_value(report_for(GOOD).with_severity_overrides(overrides)).unwrap();
+        assert_eq!(
+            value["severityOverrides"],
+            serde_json::json!({ "PERF004": "info" })
+        );
+    }
+
+    #[test]
+    fn tools_with_the_same_name_get_their_own_hash() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        let mut evil = snapshot.tools[0].clone();
+        evil["description"] = serde_json::json!("Something else entirely.");
+        snapshot.tools.insert(0, evil);
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let report = Report::new(&snapshot, findings, quality, &[]);
+        assert_eq!(report.tools[0].name, report.tools[1].name);
+        assert_ne!(report.tools[0].hash, report.tools[1].hash);
+    }
+
+    #[test]
+    fn probe_notes_do_not_cap_the_grade() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        snapshot.notes = vec!["second tools/list pass skipped: boom".into()];
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let value = serde_json::to_value(Report::new(&snapshot, findings, quality, &[])).unwrap();
+        assert_eq!(
+            value["probeNotes"],
+            serde_json::json!(["second tools/list pass skipped: boom"])
+        );
+        assert_eq!(value["probeErrors"], serde_json::json!([]));
+        assert_eq!(value["caps"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn a_server_without_tools_has_no_quality_score() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        snapshot.tools.clear();
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let value = serde_json::to_value(Report::new(&snapshot, findings, quality, &[])).unwrap();
+        assert!(value["scores"].get("quality").is_none());
+        assert!(value["scores"]["spec"].is_u64());
+        assert_eq!(value["tools"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn probe_errors_are_copied_from_the_snapshot() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        snapshot.errors = vec!["tools/list failed: timed out after 10s".into()];
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let value = serde_json::to_value(Report::new(&snapshot, findings, quality, &[])).unwrap();
+        assert_eq!(
+            value["probeErrors"],
+            serde_json::json!(["tools/list failed: timed out after 10s"])
+        );
+        assert_eq!(value["grade"], "F");
+        assert_eq!(
+            value["caps"],
+            serde_json::json!(["capped at F: tools/list failed"])
+        );
+    }
+}

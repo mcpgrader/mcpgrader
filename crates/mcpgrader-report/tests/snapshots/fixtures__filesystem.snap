@@ -1,0 +1,371 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "report_for(\"filesystem.json\")"
+---
+{
+  "caps": [],
+  "era": "legacy",
+  "findings": [
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/0/inputSchema/properties",
+      "message": "1 param(s) without description (path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "read_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/1/inputSchema/properties",
+      "message": "1 param(s) without description (path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "read_text_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/2/inputSchema/properties",
+      "message": "1 param(s) without description (path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "read_media_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/4/inputSchema/properties",
+      "message": "2 param(s) without description (content, path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "write_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/5/inputSchema/properties",
+      "message": "2 param(s) without description (edits, path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "edit_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/6/inputSchema/properties",
+      "message": "1 param(s) without description (path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "create_directory"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/7/inputSchema/properties",
+      "message": "1 param(s) without description (path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "list_directory"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/8/inputSchema/properties",
+      "message": "1 param(s) without description (path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "list_directory_with_sizes"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/9/inputSchema/properties",
+      "message": "2 param(s) without description (excludePatterns, path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "directory_tree"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/10/inputSchema/properties",
+      "message": "2 param(s) without description (destination, source)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "move_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 15,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/11/inputSchema/properties",
+      "message": "3 param(s) without description (excludePatterns, path, pattern)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "search_files"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/12/inputSchema/properties",
+      "message": "1 param(s) without description (path)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "get_file_info"
+    },
+    {
+      "category": "quality",
+      "deduction": 2,
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "id": "QUAL009",
+      "jsonPointer": "/tools/13/inputSchema",
+      "message": "Tool takes no params but its schema allows any",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "list_allowed_directories"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/7/description",
+      "message": "Description is nearly identical to `list_directory_with_sizes`, so agents cannot tell them apart",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "list_directory"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/8/description",
+      "message": "Description is nearly identical to `list_directory`, so agents cannot tell them apart",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "list_directory_with_sizes"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/0/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "read_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/4/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "write_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/6/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "create_directory"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/10/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "move_file"
+    },
+    {
+      "category": "migration",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "id": "MIG001",
+      "jsonPointer": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "id": "MIG002",
+      "jsonPointer": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    }
+  ],
+  "grade": "A",
+  "metrics": {
+    "startupMs": 586,
+    "toolsListBytes": 12553,
+    "toolsListTokens": {
+      "cl100k_base": 2672,
+      "claude_est": 2939,
+      "o200k_base": 2771
+    }
+  },
+  "migration": {
+    "era": "legacy",
+    "passed": 0,
+    "target": "2026-07-28",
+    "total": 2
+  },
+  "migrationRules": "v2",
+  "performanceRules": "v2",
+  "probeErrors": [],
+  "probeNotes": [],
+  "protocolVersion": "2025-11-25",
+  "rubric": "v1",
+  "schemaVersion": "1",
+  "score": 97,
+  "scores": {
+    "performance": 100,
+    "quality": 91,
+    "security": 100,
+    "spec": 100
+  },
+  "securityRules": "v4",
+  "server": {
+    "name": "secure-filesystem-server",
+    "version": "1.0.0"
+  },
+  "target": {
+    "command": [
+      "npx",
+      "-y",
+      "@modelcontextprotocol/server-filesystem",
+      "/tmp/example"
+    ],
+    "type": "stdio"
+  },
+  "tool": "mcpgrader",
+  "tools": [
+    {
+      "hash": "sha256:2072073670c61779ff6a07185dd876d9f12c75a66069ccd279fa3a3afc4f60da",
+      "name": "read_file",
+      "quality": 92,
+      "tokens": 176
+    },
+    {
+      "hash": "sha256:a853d369e3b7accc3d0a50d2dbeca7529b95b5f9490ba678d8e3232f52b0261a",
+      "name": "read_text_file",
+      "quality": 95,
+      "tokens": 253
+    },
+    {
+      "hash": "sha256:be345da6f6ce5382e8fb516517158b8675614dbea5a3818a469c9b00fecc3970",
+      "name": "read_media_file",
+      "quality": 95,
+      "tokens": 289
+    },
+    {
+      "hash": "sha256:583249302614cdcab72dc149e03ec1094581b928906705289fb3a3f37ebe903c",
+      "name": "read_multiple_files",
+      "quality": 100,
+      "tokens": 206
+    },
+    {
+      "hash": "sha256:af64d19ac275a8ad0b1970fea63aa8ff3184204aded496dff25ece095b7f074a",
+      "name": "write_file",
+      "quality": 87,
+      "tokens": 171
+    },
+    {
+      "hash": "sha256:64394ff801f9963768ef4ade2f4ca587c6f5380ec45f63bf79c35b3aaf044264",
+      "name": "edit_file",
+      "quality": 90,
+      "tokens": 243
+    },
+    {
+      "hash": "sha256:c736eae545b29a0748ef3a9309e7bcba05f9b152cd3213c71bce5f80ff9c9f01",
+      "name": "create_directory",
+      "quality": 92,
+      "tokens": 174
+    },
+    {
+      "hash": "sha256:d8f41bcca1894047069f45820e645b54fe4486812dc5f2afa3b382aaebba93f1",
+      "name": "list_directory",
+      "quality": 85,
+      "tokens": 163
+    },
+    {
+      "hash": "sha256:2f5447f341547bdc493722e43ccec927ae9f64e7642744401fe071f74bf0d525",
+      "name": "list_directory_with_sizes",
+      "quality": 85,
+      "tokens": 198
+    },
+    {
+      "hash": "sha256:17f792a5284a0a56b9892f634e0b83d299e85aaf95d42b76c100a4a411a9d913",
+      "name": "directory_tree",
+      "quality": 90,
+      "tokens": 200
+    },
+    {
+      "hash": "sha256:df5d8cc5da5acaed5d26bfc65aac40cd1d8cc1848e8cf4a66f2d3ce25ee4e325",
+      "name": "move_file",
+      "quality": 87,
+      "tokens": 189
+    },
+    {
+      "hash": "sha256:0fca7199c50bdedb4ad78d3e5eee24b3078d871696b0648547ef7124b048f390",
+      "name": "search_files",
+      "quality": 85,
+      "tokens": 216
+    },
+    {
+      "hash": "sha256:1d8585f3d5966be05239875a3b3e4a4247ca9af088b8cd1890dc91a53a71b2c7",
+      "name": "get_file_info",
+      "quality": 95,
+      "tokens": 159
+    },
+    {
+      "hash": "sha256:3ca0e52085e6acaace756f9ebaa038ee3c528e9b8668518053890732e3ea8c1b",
+      "name": "list_allowed_directories",
+      "quality": 98,
+      "tokens": 145
+    }
+  ],
+  "version": "[version]"
+}

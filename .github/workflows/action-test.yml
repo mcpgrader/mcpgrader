@@ -1,0 +1,58 @@
+name: Action test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  pull-requests: write
+  contents: read
+
+concurrency:
+  group: action-test-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build -p mcpgrader-cli
+
+      - name: Grade a good snapshot
+        id: good
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          fail-under: A
+          binary: target/debug/mcpgrader
+
+      - name: Grade a sloppy snapshot
+        id: sloppy
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/sloppy.json
+          fail-under: A
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: Check the outputs
+        env:
+          GOOD_GRADE: ${{ steps.good.outputs.grade }}
+          SLOPPY_OUTCOME: ${{ steps.sloppy.outcome }}
+          SLOPPY_GRADE: ${{ steps.sloppy.outputs.grade }}
+          SLOPPY_SCORE: ${{ steps.sloppy.outputs.score }}
+          SLOPPY_REPORT: ${{ steps.sloppy.outputs.report-json }}
+        run: |
+          [ "$GOOD_GRADE" = A ] || { echo "good grade was '$GOOD_GRADE', expected A"; exit 1; }
+          [ "$SLOPPY_OUTCOME" = failure ] || { echo "sloppy outcome was '$SLOPPY_OUTCOME', expected failure"; exit 1; }
+          [ "$SLOPPY_GRADE" = B ] || { echo "sloppy grade was '$SLOPPY_GRADE', expected B"; exit 1; }
+          [ -n "$SLOPPY_SCORE" ] || { echo "sloppy score output is empty"; exit 1; }
+          [ -f "$SLOPPY_REPORT" ] || { echo "sloppy report-json is not a file"; exit 1; }

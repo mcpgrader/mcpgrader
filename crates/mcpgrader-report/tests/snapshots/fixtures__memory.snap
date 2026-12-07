@@ -1,0 +1,274 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "report_for(\"memory.json\")"
+---
+{
+  "caps": [],
+  "era": "legacy",
+  "findings": [
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/0/inputSchema/properties",
+      "message": "1 param(s) without description (entities)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "create_entities"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/1/inputSchema/properties",
+      "message": "1 param(s) without description (relations)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "create_relations"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/2/inputSchema/properties",
+      "message": "1 param(s) without description (observations)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "add_observations"
+    },
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/4/inputSchema/properties",
+      "message": "1 param(s) without description (deletions)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "delete_observations"
+    },
+    {
+      "category": "quality",
+      "deduction": 2,
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "id": "QUAL009",
+      "jsonPointer": "/tools/6/inputSchema",
+      "message": "Tool takes no params but its schema allows any",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "read_graph"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/1/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "create_relations"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/2/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "add_observations"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/3/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "delete_entities"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/4/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "delete_observations"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/5/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "delete_relations"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/6/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "read_graph"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/7/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "search_nodes"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/8/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "open_nodes"
+    },
+    {
+      "category": "migration",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "id": "MIG001",
+      "jsonPointer": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "id": "MIG002",
+      "jsonPointer": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    }
+  ],
+  "grade": "A",
+  "metrics": {
+    "startupMs": 439,
+    "toolsListBytes": 10705,
+    "toolsListTokens": {
+      "cl100k_base": 2257,
+      "claude_est": 2483,
+      "o200k_base": 2392
+    }
+  },
+  "migration": {
+    "era": "legacy",
+    "passed": 0,
+    "target": "2026-07-28",
+    "total": 2
+  },
+  "migrationRules": "v2",
+  "performanceRules": "v2",
+  "probeErrors": [],
+  "probeNotes": [],
+  "protocolVersion": "2025-11-25",
+  "rubric": "v1",
+  "schemaVersion": "1",
+  "score": 99,
+  "scores": {
+    "performance": 100,
+    "quality": 95,
+    "security": 100,
+    "spec": 100
+  },
+  "securityRules": "v4",
+  "server": {
+    "name": "memory-server",
+    "version": "1.0.0"
+  },
+  "target": {
+    "command": [
+      "npx",
+      "-y",
+      "@modelcontextprotocol/server-memory"
+    ],
+    "type": "stdio"
+  },
+  "tool": "mcpgrader",
+  "tools": [
+    {
+      "hash": "sha256:c57da122107fff432fef5cb928677ecd7d68e5d8114d1b7aa8663cb06692d7ea",
+      "name": "create_entities",
+      "quality": 95,
+      "tokens": 354
+    },
+    {
+      "hash": "sha256:15f9c618be8251e3142afe6c4e5c33ffe9cadb84420e1bebab530eded0fa7b72",
+      "name": "create_relations",
+      "quality": 92,
+      "tokens": 289
+    },
+    {
+      "hash": "sha256:a4fc811fa5f7b42519682bfb3afa670e50e0ee45ea9ecdf2249c278759d5a8a6",
+      "name": "add_observations",
+      "quality": 92,
+      "tokens": 245
+    },
+    {
+      "hash": "sha256:3770af47ff5b5376b71440e770e42dd503a57b861b010ff5d7c0f052598e120f",
+      "name": "delete_entities",
+      "quality": 97,
+      "tokens": 159
+    },
+    {
+      "hash": "sha256:aa57c47f3df2bdaffbbb23314d63bb88e649c8092fa053586dc3b663da1b7f91",
+      "name": "delete_observations",
+      "quality": 92,
+      "tokens": 206
+    },
+    {
+      "hash": "sha256:dfa68df4c53607c005dbfdf6ea72141425576bccf98ee989232ed6fec2419905",
+      "name": "delete_relations",
+      "quality": 97,
+      "tokens": 219
+    },
+    {
+      "hash": "sha256:e580e453937d94add3638e826755084aab716667d4dab13069cef8bab3ebc858",
+      "name": "read_graph",
+      "quality": 95,
+      "tokens": 285
+    },
+    {
+      "hash": "sha256:78ea6b3e91e8e438d6b3d702eee28b845da6d59b02ac378e741351e22838d2e3",
+      "name": "search_nodes",
+      "quality": 97,
+      "tokens": 324
+    },
+    {
+      "hash": "sha256:69e1e6b4fed52caa10d483bac03d059147a46550a6d4546f24fa34b58bc5c571",
+      "name": "open_nodes",
+      "quality": 97,
+      "tokens": 317
+    }
+  ],
+  "version": "[version]"
+}

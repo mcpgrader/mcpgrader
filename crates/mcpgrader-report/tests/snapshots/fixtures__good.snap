@@ -1,0 +1,94 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "report_for(\"good.json\")"
+---
+{
+  "caps": [],
+  "era": "legacy",
+  "findings": [
+    {
+      "category": "migration",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "id": "MIG001",
+      "jsonPointer": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "id": "MIG002",
+      "jsonPointer": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    }
+  ],
+  "grade": "A",
+  "metrics": {
+    "startupMs": 120,
+    "toolsListBytes": 1604,
+    "toolsListTokens": {
+      "cl100k_base": 341,
+      "claude_est": 375,
+      "o200k_base": 357
+    }
+  },
+  "migration": {
+    "era": "legacy",
+    "passed": 0,
+    "target": "2026-07-28",
+    "total": 2
+  },
+  "migrationRules": "v2",
+  "performanceRules": "v2",
+  "probeErrors": [],
+  "probeNotes": [],
+  "protocolVersion": "2025-11-25",
+  "rubric": "v1",
+  "schemaVersion": "1",
+  "score": 100,
+  "scores": {
+    "performance": 100,
+    "quality": 100,
+    "security": 100,
+    "spec": 100
+  },
+  "securityRules": "v4",
+  "server": {
+    "name": "good-server",
+    "version": "1.0.0"
+  },
+  "target": {
+    "command": [
+      "node",
+      "good-server.js"
+    ],
+    "type": "stdio"
+  },
+  "tool": "mcpgrader",
+  "tools": [
+    {
+      "hash": "sha256:535e89bb01536421e8d1301957eef5398d1947c56e0b6cca85a47a2e77faa304",
+      "name": "search_issues",
+      "quality": 100,
+      "tokens": 172
+    },
+    {
+      "hash": "sha256:f7bdcec751d0b92ec1b3e4c0f3e63bee8878750073bbf2949c74ee0bf751a76f",
+      "name": "create_issue",
+      "quality": 100,
+      "tokens": 117
+    },
+    {
+      "hash": "sha256:6bd45e3abcb9e6ef26829b7715d247edb70aa62d43bcf9a75bb1ab868c350ca4",
+      "name": "get_server_status",
+      "quality": 100,
+      "tokens": 68
+    }
+  ],
+  "version": "[version]"
+}

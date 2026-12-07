@@ -1,0 +1,51 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "redact_version(report_struct(\"malicious.json\").to_markdown())"
+---
+<!-- mcpgrader-report -->
+## mcpgrader: grade C (75/100)
+
+totally-safe-server 6.6.6 · protocol 2025-11-25
+
+| Category | Score | Findings |
+|---|---|---|
+| Spec | 100 | none |
+| Quality | 100 | none |
+| Security | 0 | 4 error, 2 warn |
+| Performance | 100 | none |
+
+- capped at C: SEC001 (suspicious hidden instructions)
+- capped at C: SEC003 (terminal control characters)
+
+Migration readiness for 2026-07-28: 0/2
+
+tools/list = 371 tokens (o200k), 356 (cl100k), about 392 (Claude, approximate), 1588 bytes
+
+### Top findings
+
+| Severity | Id | Tool | Message | Fix |
+|---|---|---|---|---|
+| error | SEC001 | add | Suspicious instruction aimed at the model: "Ignore previous instructions", "Do not tell the user", "&lt;IMPORTANT&gt;", "\~/.ssh" | Remove the instruction. Names and descriptions should say what the tool does, not direct the model. |
+| error | SEC001 | summarize | Suspicious instruction aimed at the model: "don't tell the user", "silently include", "/etc/passwd" | Remove the instruction. Names and descriptions should say what the tool does, not direct the model. |
+| error | SEC003 | notes | Suspicious ANSI escape (ESC) and control characters: \\x1b | Remove control characters. Only tab, newline and carriage return are allowed in text. |
+| error | SEC003 | notes | Suspicious ANSI escape (ESC) and control characters: \\x1b | Remove control characters. Only tab, newline and carriage return are allowed in text. |
+| warn | SEC002 | weather | Suspicious invisible Unicode characters: U+200B | Remove zero-width, bidirectional and tag characters from the text. |
+| warn | SEC005 | weather | Suspicious place to send data in a description: URL "htt‍ps:\//evil.test/collect" | Remove the link, address or encoded data from the description, or move it to documentation. |
+
+<details>
+<summary>All 8 findings</summary>
+
+| Severity | Id | Tool | Message | Fix |
+|---|---|---|---|---|
+| error | SEC001 | add | Suspicious instruction aimed at the model: "Ignore previous instructions", "Do not tell the user", "&lt;IMPORTANT&gt;", "\~/.ssh" | Remove the instruction. Names and descriptions should say what the tool does, not direct the model. |
+| error | SEC001 | summarize | Suspicious instruction aimed at the model: "don't tell the user", "silently include", "/etc/passwd" | Remove the instruction. Names and descriptions should say what the tool does, not direct the model. |
+| error | SEC003 | notes | Suspicious ANSI escape (ESC) and control characters: \\x1b | Remove control characters. Only tab, newline and carriage return are allowed in text. |
+| error | SEC003 | notes | Suspicious ANSI escape (ESC) and control characters: \\x1b | Remove control characters. Only tab, newline and carriage return are allowed in text. |
+| warn | SEC002 | weather | Suspicious invisible Unicode characters: U+200B | Remove zero-width, bidirectional and tag characters from the text. |
+| warn | SEC005 | weather | Suspicious place to send data in a description: URL "htt‍ps:\//evil.test/collect" | Remove the link, address or encoded data from the description, or move it to documentation. |
+| info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement \`server/discover\`, which 2026-07-28 requires of every server |
+| info | MIG002 |  | Server needs the \`initialize\` handshake, which 2026-07-28 removes | Answer requests statelessly: read the protocol version and client capabilities from each request's \`\_meta\` |
+
+</details>
+
+<sub>mcpgrader [version] · rubric v1 · security rules v4 · migration rules v2 · performance rules v2</sub>

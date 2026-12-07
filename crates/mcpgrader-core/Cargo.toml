@@ -1,0 +1,16 @@
+[package]
+name = "mcpgrader-core"
+description = "Shared types for mcpgrader: Snapshot, Finding, Severity, Category"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+url = { workspace = true }
+
+[lints]
+workspace = true

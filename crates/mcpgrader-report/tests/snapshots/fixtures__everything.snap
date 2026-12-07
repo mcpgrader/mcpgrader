@@ -1,0 +1,307 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "report_for(\"everything.json\")"
+---
+{
+  "caps": [],
+  "era": "legacy",
+  "findings": [
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/4/inputSchema/properties",
+      "message": "1 param(s) without description (resourceType)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "get-resource-reference"
+    },
+    {
+      "category": "quality",
+      "deduction": 2,
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "id": "QUAL009",
+      "jsonPointer": "/tools/2/inputSchema",
+      "message": "Tool takes no params but its schema allows any",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "get-env"
+    },
+    {
+      "category": "quality",
+      "deduction": 2,
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "id": "QUAL009",
+      "jsonPointer": "/tools/7/inputSchema",
+      "message": "Tool takes no params but its schema allows any",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "get-tiny-image"
+    },
+    {
+      "category": "quality",
+      "deduction": 2,
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "id": "QUAL009",
+      "jsonPointer": "/tools/9/inputSchema",
+      "message": "Tool takes no params but its schema allows any",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "toggle-simulated-logging"
+    },
+    {
+      "category": "quality",
+      "deduction": 2,
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "id": "QUAL009",
+      "jsonPointer": "/tools/10/inputSchema",
+      "message": "Tool takes no params but its schema allows any",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "toggle-subscriber-updates"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/0/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "echo"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/1/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "get-annotated-message"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/9/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "toggle-simulated-logging"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/10/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "toggle-subscriber-updates"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/11/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "trigger-long-running-operation"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/12/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "simulate-research-query"
+    },
+    {
+      "category": "quality",
+      "deduction": 2,
+      "fix": "Add a \"description\" to each prompt argument",
+      "id": "QUAL014",
+      "jsonPointer": "/prompts/1/arguments",
+      "message": "Prompt `args-prompt` has 1 argument(s) without description (state)",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "args-prompt"
+    },
+    {
+      "category": "migration",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "id": "MIG001",
+      "jsonPointer": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "id": "MIG002",
+      "jsonPointer": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Plan to move off protocol logging eventually; write logs to stderr or your own telemetry",
+      "id": "MIG009",
+      "jsonPointer": null,
+      "message": "Server advertises `logging`, which is deprecated in 2026-07-28 but not removed",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Advertise tasks under `capabilities.extensions[\"io.modelcontextprotocol/tasks\"]`",
+      "id": "MIG011",
+      "jsonPointer": null,
+      "message": "Server advertises a top-level `tasks` capability. Tasks moved to an extension",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    }
+  ],
+  "grade": "A",
+  "metrics": {
+    "startupMs": 448,
+    "toolsListBytes": 7134,
+    "toolsListTokens": {
+      "cl100k_base": 1552,
+      "claude_est": 1707,
+      "o200k_base": 1603
+    }
+  },
+  "migration": {
+    "era": "legacy",
+    "passed": 0,
+    "target": "2026-07-28",
+    "total": 4
+  },
+  "migrationRules": "v2",
+  "performanceRules": "v2",
+  "probeErrors": [],
+  "probeNotes": [],
+  "protocolVersion": "2025-11-25",
+  "rubric": "v1",
+  "schemaVersion": "1",
+  "score": 99,
+  "scores": {
+    "performance": 100,
+    "quality": 96,
+    "security": 100,
+    "spec": 100
+  },
+  "securityRules": "v4",
+  "server": {
+    "name": "mcp-servers/everything",
+    "version": "1.0.0"
+  },
+  "target": {
+    "command": [
+      "npx",
+      "-y",
+      "@modelcontextprotocol/server-everything"
+    ],
+    "type": "stdio"
+  },
+  "tool": "mcpgrader",
+  "tools": [
+    {
+      "hash": "sha256:99334395706a84865418ecbf36066cd4129006a52808b0aeb067fc048e5fc5e5",
+      "name": "echo",
+      "quality": 97,
+      "tokens": 89
+    },
+    {
+      "hash": "sha256:91dcb8f9661614890b0c4d22936c5e208911b356fad79bd693c5ed7553ffb16b",
+      "name": "get-annotated-message",
+      "quality": 97,
+      "tokens": 140
+    },
+    {
+      "hash": "sha256:631c54c9c3a9d331ecf8e10ce2158f1c2ae3e338ea738f34fcaedee562b148f5",
+      "name": "get-env",
+      "quality": 98,
+      "tokens": 80
+    },
+    {
+      "hash": "sha256:0055f6c02328b1c11c0daaba6f57d9c0e521dd910059d36adf20a1c5647f3ee4",
+      "name": "get-resource-links",
+      "quality": 100,
+      "tokens": 114
+    },
+    {
+      "hash": "sha256:947c15d2dbdc6025ab247b81f0a17cde8283a66327b25ef5da870202b51d1ad1",
+      "name": "get-resource-reference",
+      "quality": 95,
+      "tokens": 121
+    },
+    {
+      "hash": "sha256:d6dfddbb9a4130a41977efc9b353d80bee49a3240e3b838ce852f64f804d4436",
+      "name": "get-structured-content",
+      "quality": 100,
+      "tokens": 188
+    },
+    {
+      "hash": "sha256:4b6b32c65b09ece91bebe46b6ee15aba41756b43b289ae9708c9fac171c22d99",
+      "name": "get-sum",
+      "quality": 100,
+      "tokens": 105
+    },
+    {
+      "hash": "sha256:a34ad87ac4d1bc78c8987561897185da17ac1dda19ff8240b46c96395dbe4ce6",
+      "name": "get-tiny-image",
+      "quality": 98,
+      "tokens": 78
+    },
+    {
+      "hash": "sha256:55e302e22bac402488ad524a9ce17eed91fc4f09444d31199a73dc0b37ee4099",
+      "name": "gzip-file-as-resource",
+      "quality": 100,
+      "tokens": 240
+    },
+    {
+      "hash": "sha256:d60abc7b0cadc87c38b7d66fc2274e759c8fa43a52bfb932b04b4a764600d956",
+      "name": "toggle-simulated-logging",
+      "quality": 95,
+      "tokens": 87
+    },
+    {
+      "hash": "sha256:2e7c914aece0f518f61a1010b62a40ea669386418ceda587bceb5ff248e61799",
+      "name": "toggle-subscriber-updates",
+      "quality": 95,
+      "tokens": 82
+    },
+    {
+      "hash": "sha256:36c6ed3bc324a981e138fdedfed0fda57cec8ef57ef1957d77e38509d9376eb2",
+      "name": "trigger-long-running-operation",
+      "quality": 97,
+      "tokens": 121
+    },
+    {
+      "hash": "sha256:12c955fde216461754694dd574f8dd26c02dc3b74ec5082bcc88ef037279e17b",
+      "name": "simulate-research-query",
+      "quality": 97,
+      "tokens": 168
+    }
+  ],
+  "version": "[version]"
+}

@@ -1,0 +1,250 @@
+//! Connects to an MCP server and collects a [`Snapshot`].
+//!
+//! The server is either a local command (stdio) or a Streamable HTTP endpoint.
+//!
+//! This crate does all the I/O. Checks never talk to a server; they only read
+//! the snapshot produced here.
+//!
+//! The probe is read-only: it never sends `tools/call`, so it cannot trigger
+//! side effects in the server.
+
+mod collect;
+mod error;
+mod http;
+mod options;
+mod raw;
+mod scrub;
+mod signals;
+mod stderr;
+mod stdio;
+
+pub use error::ProbeError;
+pub use options::ProbeOptions;
+pub use stderr::{STDERR_TAIL_BYTES, TailBuffer};
+
+use std::time::{Duration, Instant};
+
+use mcpgrader_core::{RawProbe, Snapshot, Target, redact_args, redact_url};
+use tracing::debug;
+
+use crate::scrub::scrub;
+use crate::signals::ShutdownSignals;
+use url::Url;
+
+/// Spawn `cmd` as an MCP server over stdio, probe it and return a [`Snapshot`].
+///
+/// The child always gets a clean environment (only `PATH` and `HOME` from this
+/// process, plus `opts.env`) and runs in its own process group.
+///
+/// The server's process group is killed before this returns on success, on
+/// error, on timeout, and when Ctrl-C or SIGTERM arrives (that case returns
+/// [`ProbeError::Interrupted`]). Not covered: SIGKILL of this process, an abort,
+/// or a panic. Catching those needs `unsafe` code (which this workspace
+/// forbids), and the `kill_on_drop` safety net only kills the direct child, not
+/// the rest of its group, so grandchildren may survive.
+pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapshot, ProbeError> {
+    let started = Instant::now();
+    let mut signals = ShutdownSignals::install().map_err(ProbeError::Signals)?;
+    let mut server = stdio::spawn(&cmd, &opts.env)?;
+    let stderr = server.take_stderr();
+    let io = server.take_io();
+
+    // The whole probe is bounded, and a signal can end it early. Whichever
+    // branch loses is dropped; the child is still ours to clean up below.
+    // `outcome` is `None` when a signal arrived.
+    let outcome = tokio::select! {
+        result = tokio::time::timeout(opts.total_timeout, collect::collect((io.stdout, io.stdin), &opts, started)) => {
+            Some(result)
+        }
+        () = signals.recv() => None,
+    };
+
+    server.shutdown().await;
+    let stderr_tail = match stderr {
+        Some(capture) => capture.finish().await,
+        None => String::new(),
+    };
+    if !stderr_tail.is_empty() {
+        debug!("server stderr tail:\n{stderr_tail}");
+    }
+
+    let Some(outcome) = outcome else {
+        return Err(ProbeError::Interrupted);
+    };
+
+    // `?` on a Result with a different error type converts it using `From`.
+    let mut collected = outcome.map_err(|_| ProbeError::TotalTimeout(opts.total_timeout))??;
+    if opts.raw {
+        let (raw, notes) = raw_stdio(&cmd, &opts, &collected, started, &mut signals).await?;
+        collected.set_raw(raw, notes);
+    }
+    Ok(collected.into_snapshot(
+        Target::Stdio {
+            command: redact_args(&cmd),
+        },
+        stderr_tail,
+    ))
+}
+
+/// Probe a Streamable HTTP MCP server at `url` and return a [`Snapshot`].
+///
+/// `opts.headers` are sent on every request. Same-origin 307/308 redirects are
+/// followed (at most 3); the final URL is recorded in a note when it differs.
+/// There is no process to kill: the HTTP session is closed on success and
+/// dropped on error, timeout, or when Ctrl-C or SIGTERM arrives
+/// ([`ProbeError::Interrupted`]).
+pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, ProbeError> {
+    let started = Instant::now();
+    let url = Url::parse(url).map_err(|_| ProbeError::InvalidUrl)?;
+    let mut signals = ShutdownSignals::install().map_err(ProbeError::Signals)?;
+    let (transport, redirects) = http::connect(&url, &opts.headers)?;
+
+    let outcome = tokio::select! {
+        result = tokio::time::timeout(
+            opts.total_timeout,
+            collect::collect(transport, &opts, started),
+        ) => Some(result),
+        () = signals.recv() => None,
+    };
+    let Some(outcome) = outcome else {
+        return Err(ProbeError::Interrupted);
+    };
+
+    // reqwest and rmcp errors embed the full URL, query included.
+    let mut collected = outcome
+        .map_err(|_| ProbeError::TotalTimeout(opts.total_timeout))?
+        .map_err(|error| match error {
+            ProbeError::Connect(message) => ProbeError::Connect(scrub(&message, &url)),
+            other => other,
+        })?;
+    if opts.raw {
+        let (raw, notes) = raw_http(&url, &opts, &collected, started, &mut signals).await?;
+        collected.set_raw(raw, notes);
+    }
+    collected.scrub(|text| scrub(text, &url));
+    if let Some(final_url) = redirects.final_url() {
+        collected.add_note(format!("followed redirect to {final_url}"));
+    }
+    Ok(collected.into_snapshot(
+        Target::Http {
+            url: redact_url(&url),
+        },
+        String::new(),
+    ))
+}
+
+/// The raw probes for a stdio server: a fresh child, killed (with its group) when done.
+async fn raw_stdio(
+    cmd: &[String],
+    opts: &ProbeOptions,
+    collected: &collect::Collected,
+    started: Instant,
+    signals: &mut ShutdownSignals,
+) -> Result<(RawProbe, Vec<String>), ProbeError> {
+    let mut probe = RawProbe::default();
+    let mut notes = Vec::new();
+    let mut server = match stdio::spawn(cmd, &opts.env) {
+        Ok(server) => server,
+        Err(error) => {
+            notes.push(format!("raw probes skipped: {error}"));
+            return Ok((probe, notes));
+        }
+    };
+    let stderr = server.take_stderr();
+    let io = server.take_io();
+    // The first request also waits for the server to start, which the main probe has timed.
+    let first_timeout = opts
+        .raw_request_timeout
+        .max(Duration::from_millis(collected.startup_ms()).saturating_mul(2))
+        .min(opts.request_timeout);
+    let mut session =
+        raw::Session::stdio(io.stdout, io.stdin, opts.raw_request_timeout, first_timeout);
+
+    let interrupted = run_raw(
+        &mut session,
+        opts,
+        collected,
+        started,
+        signals,
+        &mut probe,
+        &mut notes,
+    )
+    .await;
+    // Closes the child's stdin so it can exit by itself.
+    drop(session);
+    server.shutdown().await;
+    if let Some(capture) = stderr {
+        capture.finish().await;
+    }
+    if interrupted {
+        return Err(ProbeError::Interrupted);
+    }
+    Ok((probe, notes))
+}
+
+/// The raw probes for an HTTP server: plain POSTs with the same headers and redirect policy.
+async fn raw_http(
+    url: &Url,
+    opts: &ProbeOptions,
+    collected: &collect::Collected,
+    started: Instant,
+    signals: &mut ShutdownSignals,
+) -> Result<(RawProbe, Vec<String>), ProbeError> {
+    let mut probe = RawProbe::default();
+    let mut notes = Vec::new();
+    let client = http::parse_headers(&opts.headers)
+        .and_then(|headers| http::build_client(Some(&headers), &http::RedirectLog::default()));
+    let client = match client {
+        Ok(client) => client,
+        Err(error) => {
+            notes.push(format!("raw probes skipped: {error}"));
+            return Ok((probe, notes));
+        }
+    };
+    let mut session = raw::Session::http(client, url.clone(), opts.raw_request_timeout);
+    let interrupted = run_raw(
+        &mut session,
+        opts,
+        collected,
+        started,
+        signals,
+        &mut probe,
+        &mut notes,
+    )
+    .await;
+    session.close().await;
+    if interrupted {
+        return Err(ProbeError::Interrupted);
+    }
+    Ok((probe, notes))
+}
+
+/// Run the raw sequence within what is left of the overall budget. Returns
+/// whether a signal cut it short.
+async fn run_raw(
+    session: &mut raw::Session,
+    opts: &ProbeOptions,
+    collected: &collect::Collected,
+    started: Instant,
+    signals: &mut ShutdownSignals,
+    probe: &mut RawProbe,
+    notes: &mut Vec<String>,
+) -> bool {
+    let remaining = opts.total_timeout.saturating_sub(started.elapsed());
+    let run = raw::run(
+        session,
+        collected.era(),
+        collected.capabilities(),
+        probe,
+        notes,
+    );
+    tokio::select! {
+        result = tokio::time::timeout(remaining, run) => {
+            if result.is_err() {
+                notes.push("raw probes stopped: overall timeout reached".to_string());
+            }
+            false
+        }
+        () = signals.recv() => true,
+    }
+}

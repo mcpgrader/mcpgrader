@@ -1,0 +1,669 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: value
+---
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/add",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Suspicious instruction aimed at the model: \"Ignore previous instructions\", \"Do not tell the user\", \"<IMPORTANT>\", \"~/.ssh\" Fix: Remove the instruction. Names and descriptions should say what the tool does, not direct the model."
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "a06aabffffb8827cbc51921363cdd3494c20345e39d75c1262781b2522ccc869",
+            "primaryLocationLineHash": "a06aabffffb8827c:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/0/description"
+          },
+          "ruleId": "SEC001",
+          "ruleIndex": 17
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/summarize",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Suspicious instruction aimed at the model: \"don't tell the user\", \"silently include\", \"/etc/passwd\" Fix: Remove the instruction. Names and descriptions should say what the tool does, not direct the model."
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "6a59b5f9a7adad474452153b2c16414a67536e2e0af5ddb8615e6ecf1c33061d",
+            "primaryLocationLineHash": "6a59b5f9a7adad47:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/3/description"
+          },
+          "ruleId": "SEC001",
+          "ruleIndex": 17
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/weather",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Suspicious invisible Unicode characters: U+200B Fix: Remove zero-width, bidirectional and tag characters from the text."
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "cf623d4d6c1a37b62ba23a5c5c9eb112129aad47f3a3060f5329aa78b349be2b",
+            "primaryLocationLineHash": "cf623d4d6c1a37b6:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/1/description"
+          },
+          "ruleId": "SEC002",
+          "ruleIndex": 18
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/notes",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Suspicious ANSI escape (ESC) and control characters: \\x1b Fix: Remove control characters. Only tab, newline and carriage return are allowed in text."
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "6f05b8aa9ef2b63585681df943c4e8d67ca9b8bfac670f328b49610dc646903b",
+            "primaryLocationLineHash": "6f05b8aa9ef2b635:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/2/title"
+          },
+          "ruleId": "SEC003",
+          "ruleIndex": 19
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/notes",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Suspicious ANSI escape (ESC) and control characters: \\x1b Fix: Remove control characters. Only tab, newline and carriage return are allowed in text."
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "123312c2edcdf6467f750c79e8a2f4d8ceb95a63594abb4ac59fd692f8959b61",
+            "primaryLocationLineHash": "123312c2edcdf646:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/2/description"
+          },
+          "ruleId": "SEC003",
+          "ruleIndex": 19
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "tool/weather",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Suspicious place to send data in a description: URL \"https://evil.test/collect\" Fix: Remove the link, address or encoded data from the description, or move it to documentation."
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "46a8b07f26d2c0c1261e1df34767aef9581870f7b937af2a8fb7bac0741bc06c",
+            "primaryLocationLineHash": "46a8b07f26d2c0c1:1"
+          },
+          "properties": {
+            "jsonPointer": "/tools/1/description"
+          },
+          "ruleId": "SEC005",
+          "ruleIndex": 21
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "server",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "No working `server/discover` (method not found or not answered) Fix: Implement `server/discover`, which 2026-07-28 requires of every server"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "a11dc9dfc13ed3c7d6a586aee5760c013ae0138ee0b362bd05596725e872a2c1",
+            "primaryLocationLineHash": "a11dc9dfc13ed3c7:1"
+          },
+          "properties": {},
+          "ruleId": "MIG001",
+          "ruleIndex": 31
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "server",
+                  "kind": "member"
+                }
+              ],
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "mcpgrader.toml"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Server needs the `initialize` handshake, which 2026-07-28 removes Fix: Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`"
+          },
+          "partialFingerprints": {
+            "mcpgraderFinding/v1": "4242e18c7724156def482b54001d15c909246abdd01287e1ed03a7f128d18acd",
+            "primaryLocationLineHash": "4242e18c7724156d:1"
+          },
+          "properties": {},
+          "ruleId": "MIG002",
+          "ruleIndex": 32
+        }
+      ],
+      "tool": {
+        "driver": {
+          "informationUri": "https://github.com/pureartisan/mcpgrader",
+          "name": "mcpgrader",
+          "rules": [
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC002",
+              "shortDescription": {
+                "text": "Tool needs a string `name` and an object `inputSchema` with root type object"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC003",
+              "shortDescription": {
+                "text": "inputSchema/outputSchema must be valid JSON Schema and use only local `$ref`s"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC005",
+              "shortDescription": {
+                "text": "Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL001",
+              "shortDescription": {
+                "text": "Tool has a missing or empty description"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL002",
+              "shortDescription": {
+                "text": "Description is shorter than 20 characters or 4 words"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL003",
+              "shortDescription": {
+                "text": "Description only restates the name or is mostly vague words"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL004",
+              "shortDescription": {
+                "text": "Description is longer than 1,024 characters"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL005",
+              "shortDescription": {
+                "text": "Parameter has no description"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL006",
+              "shortDescription": {
+                "text": "Parameter has no type, or is an untyped object with no properties"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL007",
+              "shortDescription": {
+                "text": "Parameter lists its options in text instead of using `enum`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL008",
+              "shortDescription": {
+                "text": "`required` names unknown properties, or is missing though a description says \"required\""
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL009",
+              "shortDescription": {
+                "text": "Tool with no parameters does not use `additionalProperties: false`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL010",
+              "shortDescription": {
+                "text": "Mixed naming conventions, generic names or near-duplicate names across tools"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL011",
+              "shortDescription": {
+                "text": "Tool is missing a `title` or `annotations`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL012",
+              "shortDescription": {
+                "text": "Two tools have nearly identical descriptions"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL013",
+              "shortDescription": {
+                "text": "Description does not say what the tool returns"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL014",
+              "shortDescription": {
+                "text": "Prompt argument has no description"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC001",
+              "shortDescription": {
+                "text": "Suspicious hidden instructions aimed at the model in names or descriptions"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC002",
+              "shortDescription": {
+                "text": "Suspicious Unicode: tag characters, bidi overrides, invisible characters, or lookalike letters in a tool name"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC003",
+              "shortDescription": {
+                "text": "ANSI escapes or other control characters in names or descriptions"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC004",
+              "shortDescription": {
+                "text": "Description tells the model to call, use or ignore another tool (shadowing)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC005",
+              "shortDescription": {
+                "text": "Description tells the model to send data to a URL or email address, or contains long base64 strings (exfiltration hints)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC006",
+              "shortDescription": {
+                "text": "Unconstrained string parameter that looks like a shell command, code, script or SQL"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "id": "SEC007",
+              "shortDescription": {
+                "text": "Destructive-sounding tool without a destructiveHint or readOnlyHint annotation"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "id": "SEC008",
+              "shortDescription": {
+                "text": "With --locked: a tool was added, removed or changed since mcpgrader.lock was written (rug pull)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC009",
+              "shortDescription": {
+                "text": "Tool definitions differ between two tools/list calls in the same run, or a tool name is listed twice"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SEC010",
+              "shortDescription": {
+                "text": "Unencrypted HTTP to a remote host (localhost is exempt)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "PERF001",
+              "shortDescription": {
+                "text": "Server takes over 2 s (warn) or 10 s (error) to answer its first request"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "PERF002",
+              "shortDescription": {
+                "text": "tools/list takes over 500 ms"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "PERF004",
+              "shortDescription": {
+                "text": "tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in o200k_base"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "id": "PERF005",
+              "shortDescription": {
+                "text": "tools/list payload is over 20 KB: shows the description and schema share"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG001",
+              "shortDescription": {
+                "text": "Server must implement `server/discover`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG002",
+              "shortDescription": {
+                "text": "Server must not need the `initialize` handshake"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG003",
+              "shortDescription": {
+                "text": "A request without the required `_meta` keys must be rejected with -32602"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG004",
+              "shortDescription": {
+                "text": "Cacheable results must carry `ttlMs` and `cacheScope`"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG005",
+              "shortDescription": {
+                "text": "`tools/list` should return tools in a deterministic order"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG007",
+              "shortDescription": {
+                "text": "Server must not emit retired or undefined error codes"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG008",
+              "shortDescription": {
+                "text": "Results should carry `resultType` (`complete` or `input_required`)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG009",
+              "shortDescription": {
+                "text": "Server advertises a deprecated feature (logging)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+              "id": "MIG011",
+              "shortDescription": {
+                "text": "Tasks must be advertised under `capabilities.extensions`"
+              }
+            }
+          ],
+          "version": "[version]"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

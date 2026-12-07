@@ -1,0 +1,53 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.2.0-alpha.2"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/pureartisan/mcpgrader"
+
+# Shared dependency versions. Member crates opt in with `foo = { workspace = true }`.
+[workspace.dependencies]
+anstream = "1"
+anstyle = "1"
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+insta = { version = "1", features = ["json", "redactions"] }
+# No default features: the defaults pull in HTTP and file `$ref` resolution, and grading must stay offline.
+jsonschema = { version = "0.64", default-features = false }
+process-wrap = { version = "11", features = ["tokio1"] }
+regex = "1"
+# `reqwest` selects rustls for TLS, so release builds need no system OpenSSL.
+rmcp = { version = "3.12.1", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
+# Used directly only to build the HTTP client (redirect policy). Same major as rmcp's.
+reqwest = { version = "0.13", default-features = false, features = ["rustls"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_path_to_error = "0.1"
+# RFC 8785 (JCS) canonical JSON, used to hash tool definitions.
+serde_json_canonicalizer = "0.4.1"
+sha2 = "0.11.3"
+thiserror = "2"
+toml = "1"
+tokio = { version = "1", features = ["macros", "process", "rt-multi-thread", "signal", "sync", "time", "io-util"] }
+tiktoken-rs = "0.12"
+tracing = "0.1"
+tracing-subscriber = "0.3"
+url = "2"
+
+mcpgrader-checks = { path = "crates/mcpgrader-checks" }
+mcpgrader-core = { path = "crates/mcpgrader-core" }
+mcpgrader-probe = { path = "crates/mcpgrader-probe" }
+mcpgrader-tokens = { path = "crates/mcpgrader-tokens" }
+mcpgrader-report = { path = "crates/mcpgrader-report" }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

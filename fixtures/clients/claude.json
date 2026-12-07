@@ -1,0 +1,19 @@
+{
+  "numStartups": 3,
+  "mcpServers": {
+    "remote": {
+      "type": "http",
+      "url": "https://127.0.0.1:9/mcp?key=SENTINEL_QUERY_VALUE",
+      "headers": { "Authorization": "Bearer SENTINEL_HEADER_VALUE" }
+    },
+    "legacy": { "type": "sse", "url": "https://example.test/sse" },
+    "maybe-legacy": { "type": "sse", "url": "https://127.0.0.1:9/mcp" }
+  },
+  "projects": {
+    "/work/app": {
+      "history": [],
+      "mcpServers": { "app-server": { "command": "FIXTURE_SERVER", "args": ["--tools", "FIXTURE_TOOLS"] } }
+    },
+    "/work/empty": {}
+  }
+}

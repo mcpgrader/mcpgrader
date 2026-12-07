@@ -1,0 +1,16 @@
+# Example batch file:
+#   mcpgrader batch examples/servers.toml --out results/
+# Each name is used for a directory, so it may only use a-z, 0-9 and -.
+
+[[server]]
+name = "everything"
+command = ["npx", "-y", "@modelcontextprotocol/server-everything"]
+
+[[server]]
+name = "memory"
+command = ["npx", "-y", "@modelcontextprotocol/server-memory"]
+
+[[server]]
+name = "filesystem"
+# On macOS /tmp is a link to /private/tmp and the server compares real paths, so this is /private/tmp. Use /tmp on Linux.
+command = ["npx", "-y", "@modelcontextprotocol/server-filesystem", "/private/tmp"]

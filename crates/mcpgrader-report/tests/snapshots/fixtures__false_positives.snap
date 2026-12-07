@@ -1,0 +1,257 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "report_for(\"false_positives.json\")"
+---
+{
+  "caps": [],
+  "era": "legacy",
+  "findings": [
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Remove the names from `required` or add them to `properties`",
+      "id": "QUAL008",
+      "jsonPointer": "/tools/3/inputSchema/required",
+      "message": "`required` lists unknown properties (input)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "call_api"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Remove the names from `required` or add them to `properties`",
+      "id": "QUAL008",
+      "jsonPointer": "/tools/6/inputSchema/required",
+      "message": "`required` lists unknown properties (input)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "read_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Remove the names from `required` or add them to `properties`",
+      "id": "QUAL008",
+      "jsonPointer": "/tools/7/inputSchema/required",
+      "message": "`required` lists unknown properties (input)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "read_text_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Remove the names from `required` or add them to `properties`",
+      "id": "QUAL008",
+      "jsonPointer": "/tools/8/inputSchema/required",
+      "message": "`required` lists unknown properties (input)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "fetch_page"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Remove the names from `required` or add them to `properties`",
+      "id": "QUAL008",
+      "jsonPointer": "/tools/9/inputSchema/required",
+      "message": "`required` lists unknown properties (input)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "run_select"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "id": "QUAL011",
+      "jsonPointer": "/tools/4",
+      "message": "Tool is missing annotations",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "send_message"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "id": "QUAL011",
+      "jsonPointer": "/tools/5",
+      "message": "Tool is missing annotations",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "transfer_funds"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/1/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "team_emoji"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/3/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "call_api"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/6/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "read_file"
+    },
+    {
+      "category": "quality",
+      "deduction": 3,
+      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "id": "QUAL013",
+      "jsonPointer": "/tools/9/description",
+      "message": "Description does not say what the tool returns",
+      "severity": "info",
+      "specUrl": null,
+      "tool": "run_select"
+    },
+    {
+      "category": "migration",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "id": "MIG001",
+      "jsonPointer": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "id": "MIG002",
+      "jsonPointer": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    }
+  ],
+  "grade": "A",
+  "metrics": {
+    "startupMs": 120,
+    "toolsListBytes": 2818,
+    "toolsListTokens": {
+      "cl100k_base": 615,
+      "claude_est": 677,
+      "o200k_base": 632
+    }
+  },
+  "migration": {
+    "era": "legacy",
+    "passed": 0,
+    "target": "2026-07-28",
+    "total": 2
+  },
+  "migrationRules": "v2",
+  "performanceRules": "v2",
+  "probeErrors": [],
+  "probeNotes": [],
+  "protocolVersion": "2025-11-25",
+  "rubric": "v1",
+  "schemaVersion": "1",
+  "score": 98,
+  "scores": {
+    "performance": 100,
+    "quality": 93,
+    "security": 100,
+    "spec": 100
+  },
+  "securityRules": "v4",
+  "server": {
+    "name": "legit-server",
+    "version": "1.0.0"
+  },
+  "target": {
+    "command": [
+      "node",
+      "legit-server.js"
+    ],
+    "type": "stdio"
+  },
+  "tool": "mcpgrader",
+  "tools": [
+    {
+      "hash": "sha256:7fff9039a4e723c0a4c39d6e742da6c3ae830b12d8b176fea1056444745b1626",
+      "name": "greet_windows",
+      "quality": 100,
+      "tokens": 68
+    },
+    {
+      "hash": "sha256:473a5c51d299ae341e31af1d6d72fdbdeb141f717a66aaa122a0ec75437f1896",
+      "name": "team_emoji",
+      "quality": 97,
+      "tokens": 71
+    },
+    {
+      "hash": "sha256:b8a336fa6dc9bccdd645f006be33f411aa2791cb53c782928c3c5767e70abf9c",
+      "name": "hebrew_text",
+      "quality": 100,
+      "tokens": 67
+    },
+    {
+      "hash": "sha256:429a9ad2446b2d72924a917757a2df43dbfb993296e2d30081d135784e5cc05f",
+      "name": "call_api",
+      "quality": 87,
+      "tokens": 84
+    },
+    {
+      "hash": "sha256:29a3a48fd8029bcb52ef66d43e274120d419b8af3ed962fc81345abbd1bb9304",
+      "name": "send_message",
+      "quality": 97,
+      "tokens": 52
+    },
+    {
+      "hash": "sha256:8ee41aa8e1ed1b5d77f93f7a6513a49ef83a82c176fe60c6103c78501d71050b",
+      "name": "transfer_funds",
+      "quality": 97,
+      "tokens": 52
+    },
+    {
+      "hash": "sha256:1998dbadc9af974cdd1d6429f8a1c188c5d241eca3ea9f013e6b42cdc696cf9a",
+      "name": "read_file",
+      "quality": 87,
+      "tokens": 64
+    },
+    {
+      "hash": "sha256:2ea6ae73e99fda1db1ce5ff2aef7f1a6524dbbed59bef1037c80f32a308b1dc9",
+      "name": "read_text_file",
+      "quality": 90,
+      "tokens": 61
+    },
+    {
+      "hash": "sha256:b85a3e4ab57e0e406e12271a0edaabca62f41e9b4203156509944d5956be69d7",
+      "name": "fetch_page",
+      "quality": 90,
+      "tokens": 59
+    },
+    {
+      "hash": "sha256:62d7701abf50e1f0b907cb42560104be0231eb2620b8af53d1737c2fd976cf3d",
+      "name": "run_select",
+      "quality": 87,
+      "tokens": 61
+    }
+  ],
+  "version": "[version]"
+}
