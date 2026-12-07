@@ -105,6 +105,26 @@ fn check_finds_problems_in_a_sloppy_snapshot() {
 }
 
 #[test]
+fn out_creates_missing_parent_directories() {
+    let dir = std::env::temp_dir().join(format!("mcpgrader-out-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let path = dir.join("a/b/report.json");
+    let output = mcpgrader(&[
+        "check",
+        "--snapshot",
+        fixture("good.json").to_str().unwrap(),
+        "--format",
+        "json",
+        "--out",
+        path.to_str().unwrap(),
+    ]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    let report: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert!(report["grade"].is_string());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn disable_drops_a_rule() {
     let path = fixture("sloppy.json");
     let report = json_report(&[

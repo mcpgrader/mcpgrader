@@ -5,7 +5,7 @@ A release is two independent streams. Each has its own version, its own tag and 
 | Stream | Version lives in | Tag | Release workflow | Publishes |
 |---|---|---|---|---|
 | `cli` | `[workspace.package] version` in `Cargo.toml` | `vX.Y.Z` or `vX.Y.Z-pre` | `release.yml` | GitHub release with binaries, Homebrew formula asset, 6 npm packages (5 when the Windows build failed), 6 crates |
-| `skill` | `skills/mcpgrader/package.json` | `skill-vX.Y.Z` | `release-skill.yml` (coming with the skill) | see [Skill releases](#skill-releases) |
+| `skill` | `skills/mcpgrader/package.json` | `skill-vX.Y.Z` | `release-skill.yml` | GitHub release with `mcpgrader-skill-<version>.zip`, the npm package `@mcpgrader/skill`. See [Releasing the skill](#releasing-the-skill) |
 
 How a CLI release flows:
 
@@ -184,7 +184,19 @@ On a push of a `v[0-9]+.[0-9]+.[0-9]+*` tag, or `workflow_dispatch` with an exis
 4. `npm` job (environment `release`): downloads the release assets, runs `scripts/npm-stage.sh`, packs the six packages, installs the packed `mcpgrader` tarball and the matching `linux-x64` tarball in an empty project and runs `npx mcpgrader --version`, then publishes those same tarballs (`npm publish <file>.tgz --provenance --access public --tag <tag>`): the staged platform packages first and `mcpgrader` last. A `package@version` that is already on npm is skipped (checked with an empty user config: found means skip, E404 means publish, anything else fails the job), so re-running the workflow is safe.
 5. `crates` job (environment `release`): gets a short-lived token from `rust-lang/crates-io-auth-action` and runs `cargo publish --locked -p <crate>` for each crate in dependency order, skipping any crate version already on crates.io.
 
-Both registry jobs run after the GitHub release is published, because the npm packages are built from its assets (a draft release cannot be downloaded by tag). The Windows build is best-effort (`OPTIONAL_PLATFORMS="win32-x64"` in `scripts/npm-stage.sh`). If its archive is missing, `npm-stage.sh` skips `@mcpgrader/win32-x64`, removes it from `mcpgrader`'s `optionalDependencies`, and writes a warning to the log and the job summary, and the rest is published. The trade-off: that version ships without Windows support (Windows users get the "platform package is not installed" message), and because the version is then published, it cannot be added later. To get Windows for that version, do not approve the environment, fix the build and re-run. Any other missing archive still fails the job. `first-publish-npm.sh` stays strict. The crates job does not depend on any of this.
+6. `homebrew` job (environment `release`, stable versions only): downloads the release's `mcpgrader.rb` and commits it to `Formula/mcpgrader.rb` in `mcpgrader/homebrew-tap`, so `brew install mcpgrader/tap/mcpgrader` gets the new version. Pre-releases never update the tap. It needs the `HOMEBREW_TAP_TOKEN` secret (see "Homebrew tap" below) and skips with a notice while that secret is missing.
+
+The registry jobs and the tap job run after the GitHub release is published, because the npm packages are built from its assets (a draft release cannot be downloaded by tag). The Windows build is best-effort (`OPTIONAL_PLATFORMS="win32-x64"` in `scripts/npm-stage.sh`). If its archive is missing, `npm-stage.sh` skips `@mcpgrader/win32-x64`, removes it from `mcpgrader`'s `optionalDependencies`, and writes a warning to the log and the job summary, and the rest is published. The trade-off: that version ships without Windows support (Windows users get the "platform package is not installed" message), and because the version is then published, it cannot be added later. To get Windows for that version, do not approve the environment, fix the build and re-run. Any other missing archive still fails the job. `first-publish-npm.sh` stays strict. The crates job does not depend on any of this.
+
+## Homebrew tap
+
+One-time setup:
+
+1. Create the public repository `mcpgrader/homebrew-tap` (the `homebrew-` prefix is what lets `brew install mcpgrader/tap/mcpgrader` find it). A README is enough; the release job creates `Formula/` and handles an empty repository by starting `main`.
+2. Create a fine-grained personal access token (or a GitHub App token) limited to `mcpgrader/homebrew-tap` with **Contents: read and write**. No other repositories, no other permissions.
+3. Store it as the secret `HOMEBREW_TAP_TOKEN` in the `release` environment of `mcpgrader/mcpgrader` (Settings, Environments, release, Environment secrets), so only approved release runs can use it.
+
+The tap is updated by the next stable release. To seed it earlier, copy `mcpgrader.rb` from a release into `Formula/` by hand. While the repository is new, check `brew install mcpgrader/tap/mcpgrader` and `brew test mcpgrader` once on macOS.
 
 ## Tag by hand
 
@@ -256,15 +268,62 @@ for c in mcpgrader-core mcpgrader-tokens mcpgrader-checks mcpgrader-probe mcpgra
 done
 ```
 
-## Skill releases
+## Releasing the skill
 
-Coming with the skill PR. The plan, so that this stream and the CLI stream do not collide:
+The agent skill has its own stream, so a skill release never rebuilds or republishes the CLI, and `release.yml` contains no skill steps.
 
-- The version lives in `skills/mcpgrader/package.json`, and the tag is `skill-vX.Y.Z`.
-- `tag-release.yml` already handles it: while that file does not exist the stream is skipped, and once it exists a higher version is tagged and `release-skill.yml` is started with `gh workflow run release-skill.yml --ref skill-vX.Y.Z -f tag=skill-vX.Y.Z`.
-- `release-skill.yml` is **not** part of this change. The skill PR adds it, with its own trusted publisher entries (workflow filename `release-skill.yml`, environment `release`) wherever the skill is published, and the `release` environment already allows `skill-v*` tags.
-- `scripts/bump.sh skill patch|minor|major|pre|<version>` does the same as for the CLI on the skill version file. It errors clearly until the skill exists.
-- The CLI workflow `release.yml` contains no skill steps.
+| What | Where |
+|---|---|
+| Version, and the CLI range and report schema it supports | `skills/mcpgrader/package.json` (the single source) |
+| The skill itself | `skills/mcpgrader/SKILL.md` (edit only here) |
+| Release notes | the `## <version>` section of `skills/mcpgrader/CHANGELOG.md` |
+| Claude Code plugin copy | `plugins/mcpgrader/` (generated by `scripts/sync-skill.sh`, never edited by hand) |
+| npm installer | `npm/skill/` (`@mcpgrader/skill`, staged at release time) |
+| Tag | `skill-vX.Y.Z` |
+
+Releasing:
+
+1. Add the notes under `## Unreleased` in `skills/mcpgrader/CHANGELOG.md`, then:
+
+   ```bash
+   scripts/bump.sh skill patch --dry-run   # look first
+   scripts/bump.sh skill patch             # patch | minor | major | pre | an explicit version
+   ```
+
+   It updates the version in `skills/mcpgrader/package.json`, moves the CHANGELOG notes under the new version, and runs `scripts/sync-skill.sh`, which copies `SKILL.md` into the plugin and stamps the version into `plugins/mcpgrader/.claude-plugin/plugin.json`. It opens the PR "chore: release skill X.Y.Z".
+2. Merge it. `tag-release.yml` (which already reads `skills/mcpgrader/package.json`) tags `skill-vX.Y.Z` once CI passes on `main` and starts `release-skill.yml` with `gh workflow run release-skill.yml --ref skill-vX.Y.Z -f tag=skill-vX.Y.Z`.
+3. `release-skill.yml`:
+   - checks `GITHUB_REF` is `refs/tags/<tag>` and that the tag looks like `skill-vX.Y.Z...`, that the tag equals the version in `skills/mcpgrader/package.json`, and that `scripts/sync-skill.sh --check` finds no drift;
+   - builds `mcpgrader-skill-<version>.zip` with the layout the Claude app expects: one top-level folder `mcpgrader/` holding `SKILL.md`;
+   - creates the GitHub release "mcpgrader skill v<version>" with the changelog section and the zip attached (not marked "Latest", so the CLI's "latest release" lookups in `install.sh` and `action.yml` are unaffected; both also ignore `skill-v*` tags);
+   - the `npm` job (environment `release`, so it waits for approval) runs the installer tests, stages `@mcpgrader/skill` with `npm/skill/scripts/stage.js`, packs it, installs the tarball into an empty home and checks the installed `SKILL.md`, then publishes the same tarball with `npm publish --provenance --access public --tag <tag>` (`next` for a pre-release, see `scripts/npm-lib.sh`). A version already on npm is skipped.
+
+CI (`ci.yml`, job `skill`) runs `node --test` in `npm/skill` and `scripts/sync-skill.sh --check`, so a PR that edits `skills/mcpgrader/SKILL.md` without running `scripts/sync-skill.sh` fails.
+
+Why `0.1.0`: the skill reads the CLI's JSON report (`schemaVersion` "2"), which may still change before the CLI is stable. The skill stays `0.x` until the report schema is settled, and each release declares the CLI range it supports.
+
+### Bootstrap and the npm trusted publisher for `@mcpgrader/skill`
+
+Like the CLI packages, `@mcpgrader/skill` must exist on npm before a trusted publisher can be configured. Publish the first version once from your own account, from a checkout of the skill tag:
+
+```bash
+git checkout skill-vX.Y.Z
+node npm/skill/scripts/stage.js npm-dist/skill
+. scripts/npm-lib.sh && npm_publish_tag @mcpgrader/skill X.Y.Z    # prints the dist-tag to use: latest, or next for a pre-release
+npm login
+(cd npm-dist/skill && npm publish --access public --dry-run --tag <that tag>)
+(cd npm-dist/skill && npm publish --access public --tag <that tag>)
+```
+
+Then add the trusted publisher for `@mcpgrader/skill` as in [npm trusted publishers](#3-npm-trusted-publishers), but **the workflow filename is `release-skill.yml`, not `release.yml`**:
+
+| Package | Org or user | Repository | Workflow | Environment |
+|---|---|---|---|---|
+| `@mcpgrader/skill` | `mcpgrader` | `mcpgrader` | `release-skill.yml` | `release` |
+
+A configuration that names `release.yml` fails with `ENEEDAUTH` when the skill is released. The same 2-day expiry applies to a new configuration. The `release` environment already allows `skill-v*` tags.
+
+The first merge of the skill makes `tag-release.yml` tag `skill-v0.1.0` (no `skill-v*` tag exists yet) and start `release-skill.yml`. The GitHub release and zip are created without approval. The `npm` job waits for the `release` environment and fails until the bootstrap and the trusted publisher above exist, so either bootstrap first or reject that approval and re-run the workflow after.
 
 ## Troubleshooting
 
@@ -272,6 +331,7 @@ Coming with the skill PR. The plan, so that this stream and the CLI stream do no
 |---|---|
 | Nothing was tagged after the merge | CI on `main` must pass first, `tag-release.yml` must be on `main`, and the version must be higher than the latest tag of its stream. The job summary says which. |
 | `tag-release.yml` fails to push the tag | A tag ruleset blocks the Actions bot. Allow it to create `v*` and `skill-v*` tags. |
+| `ENEEDAUTH` publishing `@mcpgrader/skill` | Its trusted publisher must name `release-skill.yml`, not `release.yml`. See [Releasing the skill](#releasing-the-skill). |
 | `npm` or `crates` job stays "Waiting" | It is waiting for the `release` environment approval. |
 | Job fails to start: "not allowed to deploy to release" | The environment's deployment rules do not include the tag (`v*` and `skill-v*`). |
 | `ENEEDAUTH`, `401` or `403` on npm publish | The trusted publisher is missing, expired (2 days without a successful publish) or does not match. Check owner, repository, workflow `release.yml`, environment `release`, and that direct `npm publish` is allowed. |
