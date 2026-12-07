@@ -440,7 +440,7 @@ expression: "report_for(\"sloppy.json\")"
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
   "rubric": "v2",
-  "schemaVersion": "1",
+  "schemaVersion": "2",
   "score": 68,
   "scores": {
     "performance": 100,

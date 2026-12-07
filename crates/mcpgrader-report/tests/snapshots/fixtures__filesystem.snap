@@ -238,7 +238,7 @@ expression: "report_for(\"filesystem.json\")"
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
   "rubric": "v2",
-  "schemaVersion": "1",
+  "schemaVersion": "2",
   "score": 84,
   "scores": {
     "performance": 94,
@@ -350,6 +350,6 @@ expression: "report_for(\"filesystem.json\")"
   "version": "[version]",
   "whyNotA": [
     "Quality 52: QUAL005 on 12 of 14 tools (-34), QUAL012 on list_directory, list_directory_with_sizes (-10)",
-    "Tokens: tools/list is 2,771 tokens"
+    "Tokens: tools/list is 2,771 tokens (-6)"
   ]
 }

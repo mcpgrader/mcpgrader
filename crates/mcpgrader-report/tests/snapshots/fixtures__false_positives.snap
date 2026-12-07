@@ -19,7 +19,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 7,
+      "deduction": 5,
       "fix": "Give each property a \"type\", and list \"properties\" for object params",
       "id": "QUAL006",
       "jsonPointer": "/tools/11/inputSchema/properties",
@@ -27,17 +27,6 @@ expression: "report_for(\"false_positives.json\")"
       "severity": "warn",
       "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
       "tool": "update_page"
-    },
-    {
-      "category": "quality",
-      "deduction": 0,
-      "fix": "Give each property a \"type\", and list \"properties\" for object params",
-      "id": "QUAL006",
-      "jsonPointer": "/tools/30/inputSchema/properties",
-      "message": "1 param(s) without a usable type (queryParams)",
-      "severity": "warn",
-      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
-      "tool": "bitbucket_get"
     },
     {
       "category": "quality",
@@ -118,7 +107,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 11,
+      "deduction": 10,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/12/description",
@@ -172,17 +161,6 @@ expression: "report_for(\"false_positives.json\")"
       "tool": "conf_put"
     },
     {
-      "category": "quality",
-      "deduction": 0,
-      "fix": "Say what makes this tool different, or merge the two tools",
-      "id": "QUAL012",
-      "jsonPointer": "/tools/30/description",
-      "message": "Description is nearly identical to `jira_get`, so agents cannot tell them apart",
-      "severity": "warn",
-      "specUrl": null,
-      "tool": "bitbucket_get"
-    },
-    {
       "affectedTools": [
         "team_emoji",
         "call_api",
@@ -200,22 +178,11 @@ expression: "report_for(\"false_positives.json\")"
       "tool": null
     },
     {
-      "category": "quality",
-      "deduction": 6,
-      "fix": "Replace it with task-shaped tools (one per job, such as `get_issue` or `create_comment`) that take typed params",
-      "id": "QUAL015",
-      "jsonPointer": "/tools/30/inputSchema/properties",
-      "message": "Generic REST-proxy tool: agents must know the API's paths and bodies",
-      "severity": "warn",
-      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
-      "tool": "bitbucket_get"
-    },
-    {
       "category": "performance",
       "fix": "Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.",
       "id": "PERF004",
       "jsonPointer": "/tools",
-      "message": "tool list costs 2357 tokens (o200k_base); top: update_page (254), run_regional_report (200), bitbucket_get (89), call_api (84), find_in_text (82)",
+      "message": "tool list costs 2269 tokens (o200k_base); top: update_page (254), run_regional_report (200), call_api (84), find_in_text (82), write_document (81)",
       "severity": "info",
       "specUrl": null,
       "tool": null
@@ -244,11 +211,11 @@ expression: "report_for(\"false_positives.json\")"
   "grade": "B",
   "metrics": {
     "startupMs": 120,
-    "toolsListBytes": 10686,
+    "toolsListBytes": 10295,
     "toolsListTokens": {
-      "cl100k_base": 2273,
-      "claude_est": 2500,
-      "o200k_base": 2357
+      "cl100k_base": 2190,
+      "claude_est": 2409,
+      "o200k_base": 2269
     }
   },
   "migration": {
@@ -263,11 +230,11 @@ expression: "report_for(\"false_positives.json\")"
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
   "rubric": "v2",
-  "schemaVersion": "1",
-  "score": 84,
+  "schemaVersion": "2",
+  "score": 87,
   "scores": {
     "performance": 94,
-    "quality": 52,
+    "quality": 61,
     "security": 100,
     "spec": 100
   },
@@ -466,12 +433,6 @@ expression: "report_for(\"false_positives.json\")"
       "tokens": 56
     },
     {
-      "hash": "sha256:ed448d9dad13c4e7a087af4b0f3c78b405090b95e0770c5d6aad62266c4404fa",
-      "name": "bitbucket_get",
-      "quality": 40,
-      "tokens": 89
-    },
-    {
       "hash": "sha256:a58b2b90dd48e857932bea3061f43b3da4fb928c774d1f9a9f827adda28dd43a",
       "name": "get_transcript",
       "quality": 100,
@@ -480,7 +441,7 @@ expression: "report_for(\"false_positives.json\")"
   ],
   "version": "[version]",
   "whyNotA": [
-    "Quality 52: QUAL012 on 6 of 32 tools (-11), QUAL006 on update_page, bitbucket_get (-7)",
-    "Tokens: tools/list is 2,357 tokens"
+    "Quality 61: QUAL012 on 5 of 31 tools (-10), QUAL008 on 5 of 31 tools (-7)",
+    "Tokens: tools/list is 2,269 tokens (-6)"
   ]
 }

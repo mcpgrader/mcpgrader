@@ -19,18 +19,19 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
   Migration readiness is tracked separately and does not affect the grade.
   not yet migrated: MIG001 server/discover, MIG002 initialize handshake (run with -v for details)
 
+  Caps
   capped at B: 1 error (QUAL001 on getData)
 
   Top findings
   ERROR  QUAL001  getData: Tool has no description  (-13)
                   fix: Add a `description` saying what the tool does and when to use it
-  WARN   QUAL002  do_stuff: Description is too short (10 characters, 2 words)  (-16)
+  WARN   QUAL002  Description is shorter than 20 characters or 4 words  (-16 across 4 tools)
                   fix: Write at least a full sentence: what the tool does, on what, and what comes back
-  WARN   QUAL003  do_stuff: Description is vague: it restates the name or says little  (-13)
+  WARN   QUAL003  Description only restates the name or is mostly vague words  (-13 across 4 tools)
                   fix: Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository"
-  WARN   QUAL005  do_stuff: 3 param(s) without description (input, mode, opts)  (-10)
+  WARN   QUAL005  Parameter has no description  (-10 across 2 tools)
                   fix: Add a "description" to each property in inputSchema
-  WARN   QUAL006  do_stuff: 2 param(s) without a usable type (input, opts)  (-7)
+  WARN   QUAL006  Parameter has no type, or is an untyped object with no properties  (-7 across 2 tools)
                   fix: Give each property a "type", and list "properties" for object params
 
   Findings by rule (run with -v for every finding)

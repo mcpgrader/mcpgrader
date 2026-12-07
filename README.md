@@ -101,10 +101,12 @@ rule, and `mcpgrader.toml` can change a rule's severity.
 - Quality is share-based: each rule costs `1.45 × weight × sqrt(share of tools it affects)`, so a problem on every tool costs far more than one on a single tool. Security takes 40 per error, 15 per warning (at most 30 per rule) and 3 per info (at most 6 per rule). Spec takes 20 per error, 6 per warning and 1 per info. Performance starts from a band on the `tools/list` token count (100 up to 1,500 tokens, 30 above 20,000) and loses points for heavy tools and slow responses. MIG findings only count for a server that claims 2026-07-28.
 - Letters: A from 90, B from 80, C from 70, D from 60, otherwise F.
 - Caps: one error caps the grade at B and two at C. Any security error caps it at D, an SEC001 error at F, a tool list over 20,000 tokens at C, and a failed `tools/list` gives F. F never rests on heuristic warnings alone: such a server gets a D. Caps are listed under the score bars.
-- Below A, the report says why: up to three reasons naming the rules, tools and token counts that cost the most (`whyNotA` in the JSON).
+- Below A, the report says why: up to three reasons naming the rules, tools and token counts that cost the most (`whyNotA` in the JSON). The cap that set the grade is always one of them.
+- Severity overrides and `--disable` run before scoring. A QUAL rule overridden to `error` counts toward the error caps. A PERF004 override or `--disable PERF004` does not change the Performance token band or the cap at C over 20,000 tokens: both come from the token count, not from the finding.
+- F never rests on heuristic findings alone (a deliberate hard cliff at 60): a server that would score below 60 only because of them gets a D.
 - Migration readiness is tracked separately and does not affect the grade.
 
-The weights, bands, caps and how they were tuned against 47 real servers are in [docs/rubric.md](docs/rubric.md); the grades are in [docs/calibration.md](docs/calibration.md).
+The weights, bands, caps and how they were tuned against real servers are in [docs/rubric.md](docs/rubric.md); the grades are in [docs/calibration.md](docs/calibration.md).
 
 ## Usage
 
@@ -217,7 +219,10 @@ the grade is below `--fail-under`. An unknown format or a value that is not
 - `json` has every finding with `id`, `severity`, `category`, `message`, `tool`, `fix` and
   `jsonPointer`. A grouped finding (QUAL013 is one per server) has `jsonPointer: "/tools"`, no
   `tool`, and `affectedTools`: the names of the tools it is about (cleaned, in tool order).
-  Each of them loses the finding's `deduction` from its quality score.
+  A quality finding has a `deduction`: the whole penalty of its rule sits on the first finding of
+  the rule and the others have 0, so the deductions add up to `100 - Quality`. Below A, `whyNotA`
+  lists up to three reasons, and the cap that set the grade is always one of them. `schemaVersion`
+  is `"2"`: `deduction` replaces `pointsLost` and carries a rule total, not a per finding share.
 - `markdown` is meant for pull request comments. It starts with the hidden marker
   `<!-- mcpgrader-report -->` so a CI job can find and update its own comment, then the
   grade, a category table, the top 10 findings and the full list in `<details>`.
@@ -231,7 +236,7 @@ the grade is below `--fail-under`. An unknown format or a value that is not
   result has a logical location (`tool/<name>` or `server`) and a physical location
   at line 1 of a repo-relative file: `--sarif-file <path>`, else the first of
   `mcpgrader.toml`, `mcpgrader.lock` and `README.md` in the current directory, else
-  `mcpgrader.toml`. Results carry `partialFingerprints` so alerts stay stable between runs. A grouped finding has `affectedTools` (names) and `pointsLost` in its `properties`.
+  `mcpgrader.toml`. Results carry `partialFingerprints` so alerts stay stable between runs. A grouped finding has `affectedTools` (names) in its `properties`, and a finding with points lost has `deduction`. The `deduction` of a quality finding is its whole rule's penalty on the first finding of the rule and 0 on the others, so the deductions add up to `100 - Quality`.
 - `junit` has one `<testsuite>` per category and one `<testcase>` per finding. Errors
   and warnings are `<failure>` elements, infos are `<system-out>`, and each check that ran without findings is a
   passing test case. A grouped finding's failure text ends with an `affected tools:` line.
@@ -325,7 +330,7 @@ timeout = 60                            # seconds
 [grading]
 fail_under = "B"
 disable = ["QUAL011"]
-severity = { PERF004 = "info" }         # per-rule override: error, warn or info
+severity = { QUAL003 = "info" }         # per-rule override: error, warn or info
 
 [lock]
 locked = true

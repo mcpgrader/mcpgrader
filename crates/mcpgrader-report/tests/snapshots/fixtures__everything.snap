@@ -161,7 +161,7 @@ expression: "report_for(\"everything.json\")"
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
   "rubric": "v2",
-  "schemaVersion": "1",
+  "schemaVersion": "2",
   "score": 93,
   "scores": {
     "performance": 94,

@@ -47,11 +47,13 @@ const MEDIUM_TOOL_PENALTY: u32 = 8;
 /// A tool list over this many tokens caps the grade at C.
 const TOKEN_CAP_TOKENS: usize = 20_000;
 
-/// Overall = 0.30 Security + 0.30 Quality + 0.25 Performance + 0.15 Spec.
-const SECURITY_WEIGHT: f64 = 0.30;
-const QUALITY_WEIGHT: f64 = 0.30;
-const PERFORMANCE_WEIGHT: f64 = 0.25;
-const SPEC_WEIGHT: f64 = 0.15;
+/// Overall = 0.30 Security + 0.30 Quality + 0.25 Performance + 0.15 Spec, in percent so the
+/// arithmetic stays in integers. They add up to [`WEIGHT_TOTAL`].
+const SECURITY_WEIGHT: u32 = 30;
+const QUALITY_WEIGHT: u32 = 30;
+const PERFORMANCE_WEIGHT: u32 = 25;
+const SPEC_WEIGHT: u32 = 15;
+const WEIGHT_TOTAL: u32 = SECURITY_WEIGHT + QUALITY_WEIGHT + PERFORMANCE_WEIGHT + SPEC_WEIGHT;
 
 /// Most tool or parameter names a reason lists before it says "+N more".
 const LISTED_NAMES: usize = 3;
@@ -296,7 +298,7 @@ impl TokenScore {
             .iter()
             .find(|(limit, _)| tokens <= *limit)
             .map_or(TOKENS_OVER_SCORE, |(_, score)| *score);
-        let average = if tools == 0 { 0 } else { tokens / tools };
+        let average = tokens.checked_div(tools).unwrap_or(0);
         let heavy_tools = if average > HEAVY_TOOL_TOKENS {
             HEAVY_TOOL_PENALTY
         } else if average > MEDIUM_TOOL_TOKENS {
@@ -322,31 +324,28 @@ impl TokenScore {
     }
 }
 
-/// Weighted mean of the category scores. Without a quality score the other
-/// weights are scaled up so they still add to 1.
+/// Weighted mean of the category scores, rounded half up, in integers. Without a quality
+/// score the other weights are renormalised to add up to 100.
 fn overall(scores: &CategoryScores) -> u32 {
-    let mut weighted = SPEC_WEIGHT * f64::from(scores.spec)
-        + SECURITY_WEIGHT * f64::from(scores.security)
-        + PERFORMANCE_WEIGHT * f64::from(scores.performance);
-    let mut weights = SPEC_WEIGHT + SECURITY_WEIGHT + PERFORMANCE_WEIGHT;
+    let mut weighted = SPEC_WEIGHT * scores.spec
+        + SECURITY_WEIGHT * scores.security
+        + PERFORMANCE_WEIGHT * scores.performance;
+    let mut total = WEIGHT_TOTAL - QUALITY_WEIGHT;
     if let Some(quality) = scores.quality {
-        weighted += QUALITY_WEIGHT * f64::from(quality);
-        weights += QUALITY_WEIGHT;
+        weighted += QUALITY_WEIGHT * quality;
+        total += QUALITY_WEIGHT;
     }
-    (weighted / weights).round() as u32
+    (weighted + total / 2) / total
 }
 
 /// The share of the overall score a category carries, with the weights scaled to add to 1.
-fn weight_share(scores: &CategoryScores, weight: f64) -> f64 {
-    let total = SPEC_WEIGHT
-        + SECURITY_WEIGHT
-        + PERFORMANCE_WEIGHT
-        + if scores.quality.is_some() {
-            QUALITY_WEIGHT
-        } else {
-            0.0
-        };
-    weight / total
+fn weight_share(scores: &CategoryScores, weight: u32) -> f64 {
+    let total = if scores.quality.is_some() {
+        WEIGHT_TOTAL
+    } else {
+        WEIGHT_TOTAL - QUALITY_WEIGHT
+    };
+    f64::from(weight) / f64::from(total)
 }
 
 /// Short label for a security rule, used in cap messages.
@@ -524,7 +523,7 @@ fn why_not_a(
         return Vec::new();
     }
     let mut reasons: Vec<(f64, String)> = Vec::new();
-    let weighted = |weight: f64, category_score: u32| {
+    let weighted = |weight: u32, category_score: u32| {
         weight_share(scores, weight) * f64::from(100 - category_score)
     };
     let in_category = |category: Category| -> Vec<&Finding> {
@@ -559,7 +558,7 @@ fn why_not_a(
                 (*points, format!("{place} (-{points})"))
             })
             .collect();
-        ranked.sort_by(|a, b| b.0.cmp(&a.0));
+        ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
         let top: Vec<String> = ranked.into_iter().take(2).map(|(_, text)| text).collect();
         reasons.push((
             weighted(QUALITY_WEIGHT, quality),
@@ -574,7 +573,7 @@ fn why_not_a(
             .map(|group| (security_points(group), describe(snapshot, group, true)))
             .filter(|(points, _)| *points > 0)
             .collect();
-        ranked.sort_by(|a, b| b.0.cmp(&a.0));
+        ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
         let top: Vec<String> = ranked
             .into_iter()
             .take(2)
@@ -586,36 +585,40 @@ fn why_not_a(
         ));
     }
 
-    if scores.performance < 100 {
-        let mut parts: Vec<String> = Vec::new();
-        if tokens.lost() > 0 {
-            let mut text = format!("tools/list is {} tokens", thousands(tokens.tokens));
-            if tokens.heavy_tools > 0 {
-                text.push_str(&format!(
-                    ", {} per tool",
-                    thousands(tokens.tokens / tokens.tools.max(1))
-                ));
-            }
-            parts.push(text);
+    if tokens.lost() > 0 {
+        let mut text = format!("tools/list is {} tokens", thousands(tokens.tokens));
+        if tokens.heavy_tools > 0 {
+            text.push_str(&format!(
+                ", {} per tool",
+                thousands(tokens.tokens / tokens.tools.max(1))
+            ));
         }
-        let perf: Vec<&Finding> = in_category(Category::Performance)
-            .into_iter()
-            .filter(|f| f.id != "PERF004" && f.id != "PERF005")
-            .collect();
-        parts.extend(
-            by_rule(&perf)
-                .iter()
-                .filter(|group| performance_points(group) > 0)
-                .map(|group| describe(snapshot, group, true)),
-        );
-        let label = if tokens.lost() > 0 {
-            "Tokens".to_string()
-        } else {
-            format!("Performance {}", scores.performance)
-        };
         reasons.push((
-            weighted(PERFORMANCE_WEIGHT, scores.performance),
-            format!("{label}: {}", parts.join("; ")),
+            weighted(PERFORMANCE_WEIGHT, tokens.score()),
+            format!("Tokens: {text} (-{})", tokens.lost()),
+        ));
+    }
+
+    let perf: Vec<&Finding> = in_category(Category::Performance)
+        .into_iter()
+        .filter(|f| f.id != "PERF004" && f.id != "PERF005")
+        .collect();
+    let perf_lost: u32 = by_rule(&perf).iter().map(|g| performance_points(g)).sum();
+    if perf_lost > 0 {
+        let mut ranked: Vec<(u32, String)> = by_rule(&perf)
+            .iter()
+            .map(|group| (performance_points(group), describe(snapshot, group, true)))
+            .filter(|(points, _)| *points > 0)
+            .collect();
+        ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
+        let top: Vec<String> = ranked
+            .into_iter()
+            .take(2)
+            .map(|(points, text)| format!("{text} (-{points})"))
+            .collect();
+        reasons.push((
+            weighted(PERFORMANCE_WEIGHT, 100 - perf_lost.min(100)),
+            format!("Performance {}: {}", scores.performance, top.join(", ")),
         ));
     }
 
@@ -627,7 +630,7 @@ fn why_not_a(
             .map(|group| (spec_points(group), describe(snapshot, group, true)))
             .filter(|(points, _)| *points > 0)
             .collect();
-        ranked.sort_by(|a, b| b.0.cmp(&a.0));
+        ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
         let top: Vec<String> = ranked
             .into_iter()
             .take(2)
@@ -639,26 +642,27 @@ fn why_not_a(
         ));
     }
 
-    // The cap or floor that holds the grade below what the score earned.
+    // The categories fill what the binding cap or floor leaves of the slots.
+    reasons.sort_by(|a, b| b.0.total_cmp(&a.0));
+    let mut chosen: Vec<(f64, String)> = Vec::new();
+
+    // The cap or floor that holds the grade below what the score earned is always listed.
     if grade.is_below(Grade::from_score(score)) {
         let held_by = caps
             .iter()
             .find(|cap| cap.starts_with(&format!("capped at {grade}")))
             .or_else(|| caps.iter().find(|cap| cap.starts_with("floored")));
         if let Some(text) = held_by {
-            reasons.push((
+            chosen.push((
                 f64::from(score.saturating_sub(ceiling(grade))),
                 text.clone(),
             ));
         }
     }
-
-    reasons.sort_by(|a, b| b.0.total_cmp(&a.0));
-    reasons
-        .into_iter()
-        .take(WHY_NOT_A_MAX)
-        .map(|(_, text)| text)
-        .collect()
+    let room = WHY_NOT_A_MAX.saturating_sub(chosen.len());
+    chosen.extend(reasons.into_iter().take(room));
+    chosen.sort_by(|a, b| b.0.total_cmp(&a.0));
+    chosen.into_iter().map(|(_, text)| text).collect()
 }
 
 #[cfg(test)]
@@ -878,6 +882,26 @@ mod tests {
         };
         // (12 + 30 + 12.5) / 0.7 = 77.9.
         assert_eq!(overall(&no_quality), 78);
+    }
+
+    #[test]
+    fn overall_rounds_a_tie_up_in_integers() {
+        let tie = CategoryScores {
+            spec: 100,
+            quality: Some(100),
+            security: 100,
+            performance: 58,
+        };
+        // 15 + 30 + 30 + 14.5 = 89.5.
+        assert_eq!(overall(&tie), 90);
+        let renormalised = CategoryScores {
+            spec: 58,
+            quality: None,
+            security: 99,
+            performance: 97,
+        };
+        // (8.7 + 29.7 + 24.25) / 0.7 = 89.5.
+        assert_eq!(overall(&renormalised), 90);
     }
 
     #[test]
@@ -1107,6 +1131,56 @@ mod tests {
         assert_eq!(
             grading.why_not_a,
             ["Security 40: SEC006 on scrape.url, map.url, map.q (-30), SEC005 x2 (-30)"]
+        );
+    }
+
+    #[test]
+    fn why_not_a_always_lists_the_binding_cap() {
+        let snapshot = snapshot_with_tools(vec![good_tool("a")]);
+        let findings = vec![
+            finding("SPEC002", Severity::Error, Category::Spec),
+            finding("SEC009", Severity::Info, Category::Security),
+            finding("SEC010", Severity::Info, Category::Security),
+            finding("SEC011", Severity::Info, Category::Security),
+            finding("PERF001", Severity::Warn, Category::Performance),
+        ];
+        let grading = grading_for(&snapshot, &findings);
+        assert_eq!(grading.score, 92);
+        assert_eq!(grading.grade, Grade::B);
+        assert_eq!(grading.why_not_a.len(), 3, "{:?}", grading.why_not_a);
+        assert!(
+            grading
+                .why_not_a
+                .contains(&"capped at B: 1 error (SPEC002)".to_string()),
+            "{:?}",
+            grading.why_not_a
+        );
+    }
+
+    #[test]
+    fn why_not_a_shows_points_and_keeps_performance_findings_out_of_tokens() {
+        let tools: Vec<_> = (0..4)
+            .map(|i| wordy_tool(&format!("t{i}"), 1_000))
+            .collect();
+        let snapshot = snapshot_with_tools(tools);
+        let findings = vec![finding("PERF001", Severity::Warn, Category::Performance)];
+        let grading = grading_for(&snapshot, &findings);
+        let tokens = grading
+            .why_not_a
+            .iter()
+            .find(|why| why.starts_with("Tokens: "))
+            .unwrap_or_else(|| panic!("{:?}", grading.why_not_a));
+        assert!(
+            tokens.ends_with("(-64)") && !tokens.contains("PERF001"),
+            "{tokens}"
+        );
+        assert!(
+            grading
+                .why_not_a
+                .iter()
+                .any(|why| why.starts_with("Performance ") && why.ends_with("PERF001: m (-10)")),
+            "{:?}",
+            grading.why_not_a
         );
     }
 

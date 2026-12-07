@@ -3,7 +3,7 @@
 ## Unreleased
 
 ### Rubric v2
-- Grades spread out: the rubric is tuned against 47 real servers (`fixtures/calibration`, `docs/calibration.md`), and `docs/rubric.md` documents every weight, band, cap and how to propose a change. A calibration test asserts the anchors (`server-everything` A or B, `mcp-atlassian` C or D, `good.json` A, `malicious.json` F) and that at most 25% grade A and at least 30% grade C, D or F.
+- Grades spread out: the rubric is tuned against real servers (`fixtures/calibration`, `docs/calibration.md`), and `docs/rubric.md` documents every weight, band, cap and how to propose a change. A calibration test asserts the anchors (`server-everything` A or B, `mcp-atlassian` C or D, `good.json` A, `malicious.json` F) and that at most 25% grade A and at least 30% grade C, D or F.
 - Quality is share-based: each rule costs `1.45 × weight × sqrt(share of tools affected)`, a finding about no tool costs half its weight, and Quality is 100 minus the sum. A finding's `deduction` is now its rule's penalty (on the first finding of the rule, 0 on the rest), so the numbers add up to `100 - Quality`.
 - New rule QUAL015, thin REST-proxy tool (warn, weight 24), for tools such as `jira_get(path, queryParams)`.
 - New rule SPEC006 (warn): a `resources/list`, `resources/templates/list` or `prompts/list` that failed although the capability is advertised. It no longer gives the grade an F; only a failed `tools/list` does. The planned SPEC006 to SPEC008 in the design doc are now SPEC007 to SPEC009.
@@ -14,6 +14,9 @@
 - Reports carry `whyNotA` (up to three reasons) below A, shown under the score bars, in markdown and in JSON. Terminal and markdown say that migration readiness is tracked separately and does not affect the grade.
 - `scripts/calibration-table.sh` prints the before and after table for `docs/calibration.md`.
 - SARIF results no longer carry `pointsLost` (the `deduction` property has the same number).
+- JSON `schemaVersion` is now `"2"`. `deduction` is a rule total (the whole penalty of a rule on its first finding, 0 on the others) and `whyNotA` is new. Readers of `schemaVersion` 1 reports should not sum `deduction` per tool.
+- `whyNotA` always includes the cap that set the grade, and the overall score is rounded in integers (a tie rounds up). The terminal shows "Top findings" as one line per rule with its total (`(-29 across 22 tools)`), a "Caps" label with the binding cap first and the others as "also capped at ...", and Performance findings apart from Tokens in the why lines.
+- Docs: a PERF004 override or `--disable PERF004` does not change the Performance token band or the cap at C over 20,000 tokens, a QUAL rule overridden to `error` counts toward the error caps, and the floor at D is a deliberate hard cliff at 60. The README config example no longer suggests a PERF004 override.
 - `RUBRIC_VERSION` is now v2 and `PERF_RULES_VERSION` v5. `SECURITY_RULES_VERSION` and `MIGRATION_RULES_VERSION` are unchanged: their patterns did not change, only what a finding costs.
 - Version 0.2.0-alpha.7.
 

@@ -49,7 +49,7 @@ expression: "report_for(\"good.json\")"
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
   "rubric": "v2",
-  "schemaVersion": "1",
+  "schemaVersion": "2",
   "score": 100,
   "scores": {
     "performance": 100,

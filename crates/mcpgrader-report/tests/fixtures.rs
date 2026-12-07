@@ -222,8 +222,15 @@ fn good_fixture_is_clean() {
 }
 
 #[test]
-fn qual015_flags_only_the_thin_rest_proxy_in_the_false_positives_fixture() {
+fn false_positives_fixture_has_no_thin_rest_proxy_findings() {
+    // `get_transcript(url)` and `read_file(path)` are ordinary tools, `jira_get(input)` has no path.
     let report = report_for("false_positives.json");
+    assert_eq!(count_findings(&report, "QUAL015"), 0);
+}
+
+#[test]
+fn qual015_flags_a_thin_rest_proxy() {
+    let report = report_for("qual015_positive.json");
     let tools: Vec<&str> = report["findings"]
         .as_array()
         .unwrap()
@@ -231,6 +238,5 @@ fn qual015_flags_only_the_thin_rest_proxy_in_the_false_positives_fixture() {
         .filter(|f| f["id"] == "QUAL015")
         .map(|f| f["tool"].as_str().unwrap())
         .collect();
-    // `get_transcript(url)` and `read_file(path)` are ordinary tools, `jira_get(input)` has no path.
     assert_eq!(tools, ["bitbucket_get"]);
 }

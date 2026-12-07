@@ -18,6 +18,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
   Migration readiness for 2026-07-28: 0/2
   Migration readiness is tracked separately and does not affect the grade.
 
+  Caps
   capped at B: 1 error (QUAL001 on getData)
 
   ERROR  QUAL001  getData: Tool has no description  (-13)

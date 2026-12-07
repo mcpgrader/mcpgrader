@@ -130,7 +130,7 @@ expression: "report_for(\"memory.json\")"
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
   "rubric": "v2",
-  "schemaVersion": "1",
+  "schemaVersion": "2",
   "score": 89,
   "scores": {
     "performance": 94,
@@ -211,6 +211,6 @@ expression: "report_for(\"memory.json\")"
   "version": "[version]",
   "whyNotA": [
     "Quality 68: QUAL005 on 4 of 9 tools (-24), QUAL013 on read_graph, search_nodes, open_nodes (-7)",
-    "Tokens: tools/list is 2,392 tokens"
+    "Tokens: tools/list is 2,392 tokens (-6)"
   ]
 }

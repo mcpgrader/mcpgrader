@@ -9,7 +9,7 @@ timeout = 60                            # seconds
 [grading]
 fail_under = "B"
 disable = ["QUAL011"]
-severity = { PERF004 = "info" }         # per-rule override: error, warn or info
+severity = { QUAL003 = "info" }         # per-rule override: error, warn or info
 
 [lock]
 locked = false

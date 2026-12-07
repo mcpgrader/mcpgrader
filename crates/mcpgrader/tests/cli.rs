@@ -180,7 +180,7 @@ fn reports_carry_a_grade_and_caps() {
         "--format",
         "json",
     ]);
-    assert_eq!(good["schemaVersion"], "1");
+    assert_eq!(good["schemaVersion"], "2");
     assert_eq!(good["grade"], "A");
     assert_eq!(good["caps"], serde_json::json!([]));
 

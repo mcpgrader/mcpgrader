@@ -249,7 +249,7 @@ headers = { Authorization = "Bearer ${MCP_TOKEN}" }   # env interpolation
 fail_under = "B"
 target_spec = "2026-07-28"
 disable = ["QUAL011"]                    # rule ids
-severity = { PERF004 = "info" }          # per-rule overrides
+severity = { QUAL003 = "info" }          # per-rule overrides
 
 [[probe.fixture]]
 tool = "search_issues"

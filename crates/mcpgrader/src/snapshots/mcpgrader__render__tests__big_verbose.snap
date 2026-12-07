@@ -13,11 +13,12 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
 
   Why not A
   - Quality 0: QUAL005 on 98 of 98 tools (-32), QUAL001 on 20 of 98 tools (-26)
-  - Tokens: tools/list is 6,073 tokens
+  - Tokens: tools/list is 6,073 tokens (-28)
 
   Migration readiness for 2026-07-28: 0/2
   Migration readiness is tracked separately and does not affect the grade.
 
+  Caps
   capped at C: 20 errors (QUAL001 on tool-00, tool-05, tool-10 +17 more)
 
   ERROR  QUAL001 × 20 tools (-26): tool-00, tool-05, tool-10, tool-15, tool-20, tool-25,

@@ -22,7 +22,7 @@ pub use site::{SiteFile, SiteOptions, build_site, valid_site_name};
 pub const MARKDOWN_MAX_CHARS: usize = 60_000;
 
 /// Version of the JSON report layout.
-const SCHEMA_VERSION: &str = "1";
+const SCHEMA_VERSION: &str = "2";
 
 /// The graded result for one server, in the shape of the JSON report.
 #[derive(Debug, Clone, PartialEq, Serialize)]
@@ -412,7 +412,7 @@ mod tests {
         assert!(value["tools"][0]["quality"].is_u64());
         let hash = value["tools"][0]["hash"].as_str().unwrap();
         assert!(hash.starts_with("sha256:") && hash.len() == 71);
-        assert_eq!(value["schemaVersion"], "1");
+        assert_eq!(value["schemaVersion"], "2");
         assert_eq!(value["securityRules"], "v6");
         assert_eq!(value["migrationRules"], "v4");
         assert_eq!(
