@@ -6,6 +6,11 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
+homepage.workspace = true
+readme = "README.md"
+keywords = ["mcp", "sarif", "mcpgrader"]
+categories = ["development-tools"]
+exclude = ["tests"]
 
 [dependencies]
 mcpgrader-checks = { workspace = true }

@@ -197,7 +197,7 @@ Output uses colour only when stdout is a TTY. Exit codes: `0` ok, `1` below `--f
 
 ```
 crates/
-  mcpgrader-cli/      # clap args, output rendering (terminal, md), exit codes
+  mcpgrader/          # clap args, output rendering (terminal, md), exit codes
   mcpgrader-core/     # Check trait, registry, Finding, scoring, rubric v1, config
   mcpgrader-probe/    # connects via rmcp; collects a Snapshot (discover/init, lists, timings, raw frames)
   mcpgrader-checks/   # spec, mig, qual, sec, perf modules: pure fns Snapshot -> Vec<Finding>

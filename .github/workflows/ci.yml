@@ -66,4 +66,4 @@ jobs:
           if [ -n "${{ matrix.linker }}" ]; then
             export CARGO_TARGET_AARCH64_UNKNOWN_LINUX_GNU_LINKER="${{ matrix.linker }}"
           fi
-          cargo build --release --locked -p mcpgrader-cli --target ${{ matrix.target }}
+          cargo build --release --locked -p mcpgrader --target ${{ matrix.target }}
