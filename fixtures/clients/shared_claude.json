@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "memory": { "command": "FIXTURE_SERVER", "args": ["--tools", "FIXTURE_TOOLS"], "env": { "MODE": "SENTINEL_ENV_VALUE_4" } }
+  },
+  "projects": {
+    "/work/kensingtongifts": {
+      "mcpServers": { "medusa": { "command": "FIXTURE_SERVER", "args": ["--tools", "FIXTURE_TOOLS"] } }
+    }
+  }
+}
