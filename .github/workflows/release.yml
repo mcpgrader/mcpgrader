@@ -286,3 +286,44 @@ jobs:
             fi
             cargo publish --locked -p "$crate"
           done
+
+  # Updates Formula/mcpgrader.rb in mcpgrader/homebrew-tap for stable releases only, so
+  # `brew install mcpgrader/tap/mcpgrader` never picks up a pre-release. Needs a
+  # HOMEBREW_TAP_TOKEN secret (a fine-grained token with contents: write on the tap repo,
+  # stored in the `release` environment). Skips with a notice while the secret is missing.
+  homebrew:
+    needs: [publish]
+    if: ${{ !contains(github.event.inputs.tag || github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - name: Check the tag
+        run: |
+          [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
+          case "$TAG" in v[0-9]*.[0-9]*.[0-9]*) ;; *) echo "::error::not a version tag: $TAG"; exit 1 ;; esac
+      - name: Update the tap
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          if [ -z "$TAP_TOKEN" ]; then
+            echo "::notice::HOMEBREW_TAP_TOKEN is not set; skipping the tap update"
+            exit 0
+          fi
+          work="$(mktemp -d)"
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern mcpgrader.rb --dir "$work"
+          ruby -c "$work/mcpgrader.rb"
+          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/mcpgrader/homebrew-tap.git" "$work/tap"
+          mkdir -p "$work/tap/Formula"
+          cp "$work/mcpgrader.rb" "$work/tap/Formula/mcpgrader.rb"
+          cd "$work/tap"
+          if git diff --quiet -- Formula/mcpgrader.rb && git ls-files --error-unmatch Formula/mcpgrader.rb >/dev/null 2>&1; then
+            echo "Formula already up to date"; exit 0
+          fi
+          git -c user.name="mcpgrader-release" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            add Formula/mcpgrader.rb
+          git -c user.name="mcpgrader-release" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -m "mcpgrader ${TAG#v}"
+          git push origin HEAD

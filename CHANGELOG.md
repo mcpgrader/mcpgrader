@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Homebrew tap
+- Stable releases update `Formula/mcpgrader.rb` in `mcpgrader/homebrew-tap` (`brew install mcpgrader/tap/mcpgrader`), using a `HOMEBREW_TAP_TOKEN` secret in the `release` environment.
+
 
 
 ### `scan` usability

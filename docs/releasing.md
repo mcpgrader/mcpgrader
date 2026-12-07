@@ -184,7 +184,19 @@ On a push of a `v[0-9]+.[0-9]+.[0-9]+*` tag, or `workflow_dispatch` with an exis
 4. `npm` job (environment `release`): downloads the release assets, runs `scripts/npm-stage.sh`, packs the six packages, installs the packed `mcpgrader` tarball and the matching `linux-x64` tarball in an empty project and runs `npx mcpgrader --version`, then publishes those same tarballs (`npm publish <file>.tgz --provenance --access public --tag <tag>`): the staged platform packages first and `mcpgrader` last. A `package@version` that is already on npm is skipped (checked with an empty user config: found means skip, E404 means publish, anything else fails the job), so re-running the workflow is safe.
 5. `crates` job (environment `release`): gets a short-lived token from `rust-lang/crates-io-auth-action` and runs `cargo publish --locked -p <crate>` for each crate in dependency order, skipping any crate version already on crates.io.
 
+6. `homebrew` job (environment `release`, stable versions only): downloads the release's `mcpgrader.rb` and commits it to `Formula/mcpgrader.rb` in `mcpgrader/homebrew-tap`, so `brew install mcpgrader/tap/mcpgrader` gets the new version. Pre-releases never update the tap. It needs the `HOMEBREW_TAP_TOKEN` secret (see "Homebrew tap" below) and skips with a notice while that secret is missing.
+
 Both registry jobs run after the GitHub release is published, because the npm packages are built from its assets (a draft release cannot be downloaded by tag). The Windows build is best-effort (`OPTIONAL_PLATFORMS="win32-x64"` in `scripts/npm-stage.sh`). If its archive is missing, `npm-stage.sh` skips `@mcpgrader/win32-x64`, removes it from `mcpgrader`'s `optionalDependencies`, and writes a warning to the log and the job summary, and the rest is published. The trade-off: that version ships without Windows support (Windows users get the "platform package is not installed" message), and because the version is then published, it cannot be added later. To get Windows for that version, do not approve the environment, fix the build and re-run. Any other missing archive still fails the job. `first-publish-npm.sh` stays strict. The crates job does not depend on any of this.
+
+## Homebrew tap
+
+One-time setup:
+
+1. Create the public repository `mcpgrader/homebrew-tap` (the `homebrew-` prefix is what lets `brew install mcpgrader/tap/mcpgrader` find it), with a README and an empty `Formula/` directory.
+2. Create a fine-grained personal access token (or a GitHub App token) limited to `mcpgrader/homebrew-tap` with **Contents: read and write**. No other repositories, no other permissions.
+3. Store it as the secret `HOMEBREW_TAP_TOKEN` in the `release` environment of `mcpgrader/mcpgrader` (Settings, Environments, release, Environment secrets), so only approved release runs can use it.
+
+The tap is updated by the next stable release. To seed it earlier, copy `mcpgrader.rb` from a release into `Formula/` by hand. While the repository is new, check `brew install mcpgrader/tap/mcpgrader` and `brew test mcpgrader` once on macOS.
 
 ## Tag by hand
 
