@@ -612,7 +612,10 @@ fn the_user_level_vscode_file_is_read() {
         stdout
             .lines()
             .skip(1)
-            .all(|l| l.starts_with('…') && l.contains("mcp.json") && l.contains(" user ")),
+            // The macOS path is long enough to be cut from the front; the Linux one fits.
+            .all(|l| (l.starts_with('…') || l.starts_with("~/"))
+                && l.contains("mcp.json")
+                && l.contains(" user ")),
         "{stdout}"
     );
     assert!(!stdout.contains(home.to_str().unwrap()), "{stdout}");
