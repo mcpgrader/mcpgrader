@@ -10,6 +10,9 @@
 - The single-server terminal report is summary first: top 5 findings, a per-rule count table and the worst 10 tools. `-v` lists every finding grouped by rule, with each fix once. Servers with 15 findings or fewer still list everything, grouped.
 - Version 0.2.0-alpha.5.
 
+### Packaging
+- The binary package is now named `mcpgrader` (was `mcpgrader-cli`) and all crates carry crates.io metadata, so `cargo install mcpgrader` works once published. The directory `crates/mcpgrader-cli` is now `crates/mcpgrader`.
+
 ### Fixes
 - Fix: the curl install path picked the oldest release instead of the newest.
 

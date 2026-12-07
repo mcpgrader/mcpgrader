@@ -7,7 +7,7 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 [![CI](https://github.com/pureartisan/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/pureartisan/mcpgrader/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
-![mcpgrader grading an MCP server in the terminal](docs/demo.svg)
+![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/pureartisan/mcpgrader/main/docs/demo.svg)
 
 ## Why
 
@@ -32,7 +32,15 @@ or pass `--dir`). `--version vX.Y.Z` picks a release.
 ### cargo
 
 ```bash
-cargo install --git https://github.com/pureartisan/mcpgrader mcpgrader-cli --locked
+cargo install mcpgrader --locked
+```
+
+Pre-releases are skipped by `cargo install` unless you pass an explicit
+version, e.g. `cargo install mcpgrader --version 0.2.0-alpha.5 --locked`
+(see [releases](https://github.com/pureartisan/mcpgrader/releases) for the latest). The `--git` form still works:
+
+```bash
+cargo install --git https://github.com/pureartisan/mcpgrader mcpgrader --locked
 ```
 
 ### Release download
@@ -49,7 +57,7 @@ A formula is attached to each release; a tap is coming.
 
 ```bash
 git clone https://github.com/pureartisan/mcpgrader && cd mcpgrader
-cargo install --path crates/mcpgrader-cli --locked
+cargo install --path crates/mcpgrader --locked
 ```
 
 ## Quick start
@@ -281,7 +289,7 @@ tool definitions on two `tools/list` calls in one run.
 
 `mcpgrader.toml` in the current directory (or `--config <file>`) holds the
 settings of a project, so CI needs no long command line. `--no-config` skips it.
-See [`examples/mcpgrader.toml`](examples/mcpgrader.toml).
+See [`examples/mcpgrader.toml`](https://github.com/pureartisan/mcpgrader/blob/main/examples/mcpgrader.toml).
 
 ```toml
 [server]
@@ -421,7 +429,7 @@ mcpgrader --config mcpgrader.toml
 ### Batch grading
 
 Grade many servers in one run and write the results to a directory, for example
-to feed a leaderboard. See [`examples/servers.toml`](examples/servers.toml).
+to feed a leaderboard. See [`examples/servers.toml`](https://github.com/pureartisan/mcpgrader/blob/main/examples/servers.toml).
 
 ```toml
 [[server]]
@@ -674,15 +682,15 @@ not test what a tool does when it runs.
 
 ## Contributing
 
-Issues and pull requests are welcome. See [AGENTS.md](AGENTS.md) for the build
+Issues and pull requests are welcome. See [AGENTS.md](https://github.com/pureartisan/mcpgrader/blob/main/AGENTS.md) for the build
 and test commands, the layout of the workspace and the rules the code follows.
 
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/pureartisan/mcpgrader/blob/main/LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](https://github.com/pureartisan/mcpgrader/blob/main/LICENSE-MIT))
 
 at your option.
 
