@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Docs
+- README quick start and contents at the top, `CONTRIBUTING.md`, `SECURITY.md`, issue forms for bugs and feature requests, and a pull request template.
+
 ### Fixes
 - `--out` and `--report` create missing parent directories instead of failing with "No such file or directory" (exit 4) after the probe.
 
