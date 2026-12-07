@@ -154,6 +154,61 @@ pub fn redact_args(args: &[String]) -> Vec<String> {
     out
 }
 
+/// Best-effort redaction of one line of free text, such as a child's stderr.
+///
+/// Redacts the value of `KEY=value` and `KEY: value` when the key looks secret
+/// (same word rule as [`redact_args`]), the word after `Bearer`, and the
+/// `user:pass` of `scheme://user:pass@host`. A heuristic: it cannot find every secret.
+pub fn redact_text(line: &str) -> String {
+    let mut out: Vec<String> = Vec::new();
+    let mut redact_next = false;
+    for word in line.split_whitespace() {
+        if redact_next {
+            redact_next = false;
+            out.push(REDACTED.to_string());
+            continue;
+        }
+        let word = redact_userinfo(word);
+        if word.eq_ignore_ascii_case("bearer") {
+            redact_next = true;
+            out.push(word);
+        } else if let Some((name, _)) = split_assignment(&word)
+            && secret_name(name)
+        {
+            out.push(format!("{name}={REDACTED}"));
+        } else if let Some(name) = word.strip_suffix(':')
+            && split_assignment(&format!("{name}=")).is_some()
+            && secret_name(name)
+        {
+            redact_next = true;
+            out.push(word);
+        } else if let Some((name, value)) = word.split_once(':')
+            && !value.is_empty()
+            && !value.starts_with("//")
+            && split_assignment(&format!("{name}=")).is_some()
+            && secret_name(name)
+        {
+            out.push(format!("{name}:{REDACTED}"));
+        } else {
+            out.push(word);
+        }
+    }
+    out.join(" ")
+}
+
+/// `scheme://user:pass@host` becomes `scheme://<redacted>@host`.
+fn redact_userinfo(word: &str) -> String {
+    let Some(at) = word.find("://").map(|i| i + 3) else {
+        return word.to_string();
+    };
+    let (head, rest) = word.split_at(at);
+    let authority_end = rest.find('/').unwrap_or(rest.len());
+    match rest[..authority_end].rfind('@') {
+        Some(i) => format!("{head}{REDACTED}{}", &rest[i..]),
+        None => word.to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -260,5 +315,24 @@ mod tests {
             "--monkey=banana",
         ]);
         assert_eq!(redact_args(&plain), plain);
+    }
+
+    #[test]
+    fn redact_text_hides_assignments_bearer_and_userinfo() {
+        assert_eq!(
+            redact_text(
+                "API_KEY=abc123 PORT=80 token: xyz password:hunter2 Authorization: Bearer q1w2"
+            ),
+            "API_KEY=<redacted> PORT=80 token: <redacted> password:<redacted> Authorization: Bearer <redacted>"
+        );
+        assert_eq!(
+            redact_text("connect postgres://bob:pw@db.test:5432/x failed"),
+            "connect postgres://<redacted>@db.test:5432/x failed"
+        );
+        assert_eq!(
+            redact_text("listening on http://h.test:80/a"),
+            "listening on http://h.test:80/a"
+        );
+        assert_eq!(redact_text("keyboard-layout=us"), "keyboard-layout=us");
     }
 }

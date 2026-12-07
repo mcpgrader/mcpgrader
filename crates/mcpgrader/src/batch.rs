@@ -608,7 +608,8 @@ fn summary_lines(
         (false, Some(dir)) => format!(" (details in {})", clean(&dir.display().to_string())),
         (false, None) => " (run with -v or --out DIR for details)".to_string(),
     };
-    lines.push(format!("{}{hint}", counts.join(" · ")));
+    let separator = if utf8 { " · " } else { " | " };
+    lines.push(format!("{}{hint}", counts.join(separator)));
     lines
 }
 
@@ -879,6 +880,11 @@ mod tests {
         assert!(lines[3].ends_with("(details in out)"), "{lines:?}");
         let lines = summary_lines(&entries, &labels, None, true, false);
         assert!(lines[3].ends_with("1 skipped"), "{lines:?}");
+        assert!(
+            lines[3].starts_with("1 graded | 1 failed | 1 skipped"),
+            "{lines:?}"
+        );
+        assert!(!lines[3].contains('\u{b7}'), "{lines:?}");
     }
 
     #[test]

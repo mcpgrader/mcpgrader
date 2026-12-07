@@ -158,7 +158,7 @@ fn common_failures_read_in_plain_english() {
     let unauthorized = stderr(&mcpgrader(&[&format!("http://127.0.0.1:{port}/mcp")]));
     assert_eq!(
         unauthorized,
-        "error: needs a login (OAuth or a token); pass one with --header 'Authorization: Bearer …'\n"
+        "error: needs authentication: the server refused the request without credentials. Pass them with --header \"Authorization: Bearer <token>\" (or the header the server expects)\n"
     );
 
     let port = canned_server("405 Method Not Allowed", "", html_page());
@@ -172,7 +172,7 @@ fn common_failures_read_in_plain_english() {
     assert_eq!(output.status.code(), Some(2));
     assert_eq!(
         stderr(&output),
-        "error: the server process exited (code 3) before answering (stderr: boom)\n"
+        "error: the server process exited (code 3) before answering (run with -v to see the server's stderr)\n"
     );
 
     let missing = stderr(&mcpgrader(&[
@@ -386,7 +386,7 @@ fn batch_summary_uses_ascii_icons_when_the_locale_is_not_utf8() {
         "{summary}"
     );
     assert!(
-        summary.is_ascii() || summary.contains('\u{b7}'),
+        summary.contains(" | ") && !summary.contains('\u{b7}'),
         "{summary}"
     );
     assert!(!summary.contains('\u{2717}'), "{summary}");
@@ -502,7 +502,7 @@ fn out_and_report_confirm_each_file_on_stderr() {
     let snapshot = snapshot.to_str().unwrap();
     let output = mcpgrader_in(
         &dir,
-        &[],
+        &[("LC_ALL", "en_US.UTF-8")],
         &[
             "check",
             "--snapshot",

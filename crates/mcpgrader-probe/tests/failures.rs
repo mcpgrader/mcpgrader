@@ -122,18 +122,98 @@ async fn a_405_points_at_the_older_transport() {
     );
 }
 
+/// A 403 whose body echoes the request URL: neither the default message nor `-v` may leak the query.
 #[tokio::test]
-async fn a_401_asks_for_a_login() {
-    for headers in ["www-authenticate: Bearer realm=\"x\"\r\n", ""] {
-        let port = canned_server("401 Unauthorized", headers, html_page());
-        let error = http_failure(&format!("http://127.0.0.1:{port}/mcp")).await;
-        assert_eq!(error.kind(), Some(FailureKind::AuthRequired), "{error:?}");
-        assert_eq!(
-            error.to_string(),
-            "needs a login (OAuth or a token); pass one with --header 'Authorization: Bearer …'"
-        );
-        assert_one_clean_line(&error.to_string());
-    }
+async fn an_echoed_query_does_not_leak() {
+    let port = canned_server("403 Forbidden", "", "forbidden?token=SECRET".into());
+    let error = http_failure(&format!("http://127.0.0.1:{port}/mcp?token=SECRET")).await;
+    let message = error.to_string();
+    let detail = error.detail().unwrap_or_default();
+    assert!(
+        !message.contains("SECRET") && !detail.contains("SECRET"),
+        "{message} / {detail}"
+    );
+}
+
+const NO_HEADERS_ADVICE: &str = "needs authentication: the server refused the request without credentials. Pass them with --header \"Authorization: Bearer <token>\" (or the header the server expects)";
+
+#[tokio::test]
+async fn a_401_without_headers_asks_for_credentials() {
+    let port = canned_server("401 Unauthorized", "", html_page());
+    let error = http_failure(&format!("http://127.0.0.1:{port}/mcp")).await;
+    assert_eq!(error.kind(), Some(FailureKind::AuthRequired), "{error:?}");
+    assert_eq!(error.to_string(), NO_HEADERS_ADVICE);
+    assert_one_clean_line(&error.to_string());
+}
+
+#[tokio::test]
+async fn a_bearer_challenge_with_parameters_mentions_oauth() {
+    let port = canned_server(
+        "401 Unauthorized",
+        "www-authenticate: Bearer realm=\"x\"\r\n",
+        html_page(),
+    );
+    let error = http_failure(&format!("http://127.0.0.1:{port}/mcp")).await;
+    assert_eq!(
+        error.to_string(),
+        format!("{NO_HEADERS_ADVICE}. The server advertises OAuth sign-in")
+    );
+    let port = canned_server(
+        "401 Unauthorized",
+        "www-authenticate: Basic realm=\"x\"\r\n",
+        html_page(),
+    );
+    let error = http_failure(&format!("http://127.0.0.1:{port}/mcp")).await;
+    assert_eq!(error.to_string(), NO_HEADERS_ADVICE);
+}
+
+#[tokio::test]
+async fn a_401_with_headers_says_the_credentials_were_rejected() {
+    let port = canned_server("401 Unauthorized", "", html_page());
+    let opts = ProbeOptions {
+        headers: vec![("Authorization".into(), "Bearer SECRETTOKEN".into())],
+        ..ProbeOptions::default()
+    };
+    let error = probe_http(&format!("http://127.0.0.1:{port}/mcp"), opts)
+        .await
+        .expect_err("the probe should fail");
+    assert_eq!(error.kind(), Some(FailureKind::AuthRequired), "{error:?}");
+    assert_eq!(
+        error.to_string(),
+        "the server rejected the credentials that were sent (HTTP 401)"
+    );
+}
+
+#[tokio::test]
+async fn a_403_with_a_scope_says_the_scope_is_missing() {
+    let port = canned_server(
+        "403 Forbidden",
+        "www-authenticate: Bearer error=\"insufficient_scope\", scope=\"mcp:write\"\r\n",
+        html_page(),
+    );
+    let opts = ProbeOptions {
+        headers: vec![("Authorization".into(), "Bearer t".into())],
+        ..ProbeOptions::default()
+    };
+    let error = probe_http(&format!("http://127.0.0.1:{port}/mcp"), opts)
+        .await
+        .expect_err("the probe should fail");
+    assert_eq!(
+        error.to_string(),
+        "the token was accepted but lacks the required scope",
+        "{error:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_host_named_tls_with_a_refused_connection_still_says_refused() {
+    let port = free_port();
+    let error = http_failure(&format!("http://tls.localhost:{port}/mcp")).await;
+    assert_eq!(
+        error.kind(),
+        Some(FailureKind::ConnectionRefused),
+        "{error:?}"
+    );
 }
 
 #[tokio::test]
@@ -223,9 +303,9 @@ async fn a_server_that_never_answers_times_out_in_seconds() {
 }
 
 #[tokio::test]
-async fn a_process_that_exits_reports_its_code_and_last_stderr_line() {
+async fn a_process_that_exits_reports_its_code_and_hides_stderr_until_verbose() {
     let script = format!(
-        "echo first >&2; printf '\\033]0;owned\\007last \\033[2Jline {}\\r\\n' >&2; exit 3",
+        "echo first >&2; printf '\\033]0;owned\\007last API_KEY=hunter2 Bearer abc123 \\033[2Jline {}\\r\\n' >&2; exit 3",
         "x".repeat(400)
     );
     let cmd = ["sh", "-c", script.as_str()].map(String::from).to_vec();
@@ -234,14 +314,46 @@ async fn a_process_that_exits_reports_its_code_and_last_stderr_line() {
         .expect_err("the server exits at once");
     assert_eq!(error.kind(), Some(FailureKind::ProcessExited), "{error:?}");
     let message = error.to_string();
+    assert_eq!(
+        message,
+        "the server process exited (code 3) before answering (run with -v to see the server's stderr)"
+    );
+    let detail = error.detail().expect("a detail for -v");
     assert!(
-        message.starts_with("the server process exited (code 3) before answering (stderr: "),
+        detail.contains("last API_KEY=<redacted> Bearer <redacted>"),
+        "{detail}"
+    );
+    assert!(
+        !detail.contains("hunter2") && !detail.contains("abc123"),
+        "{detail}"
+    );
+    assert!(!detail.contains("first"), "{detail}");
+    assert_one_clean_line(&detail);
+    assert!(
+        detail.chars().count() <= 1_000,
+        "{}",
+        detail.chars().count()
+    );
+}
+
+/// A stdio server whose JSON-RPC error reads like an HTTP failure still gets the neutral message.
+#[tokio::test]
+async fn a_stdio_json_rpc_error_that_looks_like_http_stays_neutral() {
+    let script = r#"while read line; do case "$line" in *'"id"'*) id=$(printf '%s' "$line" | sed 's/.*"id":\([0-9]*\).*/\1/'); printf '{"jsonrpc":"2.0","id":%s,"error":{"code":-32600,"message":"HTTP 401 Unauthorized"}}\n' "$id";; esac; done"#;
+    let cmd = ["sh", "-c", script].map(String::from).to_vec();
+    let error = probe_stdio(cmd, ProbeOptions::default())
+        .await
+        .expect_err("the server answers with an error");
+    let message = error.to_string();
+    assert!(
+        message.starts_with("the server returned an error: "),
         "{message}"
     );
-    assert!(message.contains("last"), "{message}");
-    assert!(!message.contains("first"), "{message}");
-    assert_one_clean_line(&message);
-    assert!(message.chars().count() < 300, "{}", message.chars().count());
+    assert!(
+        !message.contains("--header") && !message.contains("URL"),
+        "{message}"
+    );
+    assert_ne!(error.kind(), Some(FailureKind::AuthRequired), "{error:?}");
 }
 
 #[tokio::test]

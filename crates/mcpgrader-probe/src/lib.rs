@@ -86,7 +86,7 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
                     &stderr_tail,
                     failure.detail().to_string(),
                 ),
-                _ => failure.finish(&Subject::Stdio, opts.connect_timeout, str::to_string),
+                _ => failure.finish(&Subject::Stdio, opts.connect_timeout, false, str::to_string),
             };
             return Err(ProbeError::Connect(failure));
         }
@@ -135,6 +135,7 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
             ProbeError::Connect(failure) => ProbeError::Connect(failure.finish(
                 &Subject::Http(&url),
                 opts.connect_timeout,
+                !opts.headers.is_empty(),
                 |text| scrub(text, &url),
             )),
             other => other,

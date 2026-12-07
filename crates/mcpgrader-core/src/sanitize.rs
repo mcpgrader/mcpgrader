@@ -73,8 +73,11 @@ fn is_format_char(c: char) -> bool {
         | '\u{180E}'              // Mongolian vowel separator
         | '\u{200B}'..='\u{200F}' // zero-width space and joiners, left-to-right and right-to-left marks
         | '\u{2028}'..='\u{202E}' // line and paragraph separators, bidi embeddings and overrides
-        | '\u{2060}'              // word joiner
+        | '\u{115F}' | '\u{1160}' // Hangul fillers
+        | '\u{2060}'..='\u{2064}' // word joiner and invisible operators
         | '\u{2066}'..='\u{206F}' // bidi isolates and deprecated format controls
+        | '\u{3164}' | '\u{FFA0}' // Hangul filler variants
+        | '\u{FE00}'..='\u{FE0F}' // variation selectors
         | '\u{FEFF}'              // byte order mark / zero-width no-break space
         | '\u{FFF9}'..='\u{FFFB}' // interlinear annotation
         | '\u{E0000}'..='\u{E007F}' // tag characters
@@ -107,6 +110,14 @@ mod tests {
         assert_eq!(
             clean("\u{2028}\u{2029}\u{61c}\u{ad}\u{180e}\u{206a}\u{206f}\u{fff9}\u{fffb}"),
             "\\u{2028}\\u{2029}\\u{061c}\\u{00ad}\\u{180e}\\u{206a}\\u{206f}\\u{fff9}\\u{fffb}"
+        );
+    }
+
+    #[test]
+    fn escapes_invisible_operators_selectors_and_fillers() {
+        assert_eq!(
+            clean("\u{2061}\u{2064}\u{fe00}\u{fe0f}\u{115f}\u{1160}\u{3164}\u{ffa0}"),
+            "\\u{2061}\\u{2064}\\u{fe00}\\u{fe0f}\\u{115f}\\u{1160}\\u{3164}\\u{ffa0}"
         );
     }
 

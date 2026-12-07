@@ -23,6 +23,9 @@ const TOP_FINDINGS: usize = 5;
 const TOP_TOOLS: usize = 10;
 /// Characters of a tool name shown in a list or table.
 const TOOL_NAME_CHARS: usize = 60;
+/// Characters of the server name, its version and the protocol version in the header.
+const SERVER_NAME_CHARS: usize = 60;
+const VERSION_CHARS: usize = 30;
 /// Characters of a rule's description in the per-rule table.
 const RULE_TEXT_CHARS: usize = 70;
 /// Where a wrapped list of tool names breaks.
@@ -47,10 +50,42 @@ fn score_style(score: u32) -> Style {
     }
 }
 
+/// The symbols of the report: Unicode, or plain ASCII for a terminal that is not UTF-8.
+#[derive(Clone, Copy)]
+struct Glyphs {
+    separator: &'static str,
+    times: &'static str,
+    full: &'static str,
+    empty: &'static str,
+}
+
+impl Glyphs {
+    const UNICODE: Self = Self {
+        separator: "·",
+        times: "×",
+        full: "█",
+        empty: "░",
+    };
+    const ASCII: Self = Self {
+        separator: "|",
+        times: "x",
+        full: "#",
+        empty: ".",
+    };
+
+    fn new(utf8: bool) -> Self {
+        if utf8 { Self::UNICODE } else { Self::ASCII }
+    }
+}
+
 /// A bar of `width` cells filled in proportion to `score` out of 100.
-fn bar(score: u32, width: usize) -> String {
+fn bar(score: u32, width: usize, glyphs: Glyphs) -> String {
     let filled = ((score.min(100) as usize * width) + 50) / 100;
-    format!("{}{}", "█".repeat(filled), "░".repeat(width - filled))
+    format!(
+        "{}{}",
+        glyphs.full.repeat(filled),
+        glyphs.empty.repeat(width - filled)
+    )
 }
 
 /// Colour for a letter grade: green for A and B, yellow for C and D, red for F.
@@ -104,12 +139,12 @@ fn count_summary(findings: &[Finding], category: Category, with_migration: bool)
 }
 
 /// One score bar line: `  Spec          92  ████...  1 warn`.
-fn score_line(label: &str, score: Option<u32>, detail: &str, dim: Style) -> String {
+fn score_line(label: &str, score: Option<u32>, detail: &str, dim: Style, glyphs: Glyphs) -> String {
     match score {
         Some(score) => format!(
             "  {label:<12}  {}  {}  {detail}",
             paint(score_style(score).bold(), format!("{score:>3}")),
-            paint(score_style(score), bar(score, BAR_WIDTH)),
+            paint(score_style(score), bar(score, BAR_WIDTH, glyphs)),
         ),
         None => format!("  {label:<12}  {}  {detail}", paint(dim, "n/a")),
     }
@@ -329,7 +364,7 @@ fn wrap_list(first_width: usize, items: &[String]) -> Vec<String> {
 
 /// Every finding, grouped by rule: a rule with several findings gets one block
 /// with its fix once and the list of tools, not one block per finding.
-fn write_grouped_findings(out: &mut String, findings: &[&Finding], dim: Style) {
+fn write_grouped_findings(out: &mut String, findings: &[&Finding], dim: Style, glyphs: Glyphs) {
     let mut last_severity = None;
     for group in group_by_rule(findings) {
         if last_severity != Some(group[0].severity) {
@@ -347,7 +382,12 @@ fn write_grouped_findings(out: &mut String, findings: &[&Finding], dim: Style) {
         } else {
             String::new()
         };
-        let head = format!("{} × {}{cost}", clean(&first.id), count_noun(&group));
+        let head = format!(
+            "{} {} {}{cost}",
+            clean(&first.id),
+            glyphs.times,
+            count_noun(&group)
+        );
         if group.iter().all(|finding| finding.tool.is_some()) {
             let tools: Vec<String> = group
                 .iter()
@@ -370,25 +410,40 @@ fn write_grouped_findings(out: &mut String, findings: &[&Finding], dim: Style) {
             let _ = writeln!(out, "{BODY_INDENT}{}", clean(&first.message));
         } else {
             let _ = writeln!(out, "{BODY_INDENT}{}", rule_text(&group));
+            for finding in &group {
+                let subject = finding
+                    .tool
+                    .as_deref()
+                    .map(|tool| format!("{}: ", excerpt(tool, TOOL_NAME_CHARS)))
+                    .unwrap_or_default();
+                let _ = writeln!(out, "{BODY_INDENT}- {subject}{}", clean(&finding.message));
+            }
         }
-        if let Some(fix) = &first.fix {
+        let mut fixes: Vec<&str> = Vec::new();
+        for fix in group.iter().filter_map(|finding| finding.fix.as_deref()) {
+            if !fixes.contains(&fix) {
+                fixes.push(fix);
+            }
+        }
+        for fix in fixes {
             let _ = writeln!(
                 out,
                 "{}",
                 paint(dim, format!("{BODY_INDENT}fix: {}", clean(fix)))
             );
         }
-        if group.iter().any(|finding| finding.tool.is_none()) {
-            for finding in &group {
-                let _ = writeln!(out, "{BODY_INDENT}- {}", clean(&finding.message));
-            }
-        }
     }
 }
 
 /// The compact report for a server with many findings: the few that matter
 /// most, then one line per rule.
-fn write_compact_findings(out: &mut String, findings: &[&Finding], bold: Style, dim: Style) {
+fn write_compact_findings(
+    out: &mut String,
+    findings: &[&Finding],
+    bold: Style,
+    dim: Style,
+    glyphs: Glyphs,
+) {
     if findings.is_empty() {
         return;
     }
@@ -421,7 +476,12 @@ fn write_compact_findings(out: &mut String, findings: &[&Finding], bold: Style, 
     );
     for group in groups {
         let first = group[0];
-        let count = format!("{} × {}", clean(&first.id), count_noun(&group));
+        let count = format!(
+            "{} {} {}",
+            clean(&first.id),
+            glyphs.times,
+            count_noun(&group)
+        );
         let _ = writeln!(
             out,
             "  {}  {count:<22}  {}",
@@ -439,9 +499,22 @@ fn severity_rank(severity: Severity) -> u8 {
     }
 }
 
+/// `12 tools | 5 findings`, plus the migration findings folded into the "not yet migrated" line.
+fn footer(tools: usize, shown: usize, folded: usize, sep: &str) -> String {
+    let mut text = format!("{tools} tools {sep} {shown} findings");
+    if folded > 0 {
+        text.push_str(&format!(
+            " {sep} {folded} migration findings folded (run with -v)"
+        ));
+    }
+    text
+}
+
 /// Render the whole report as text. For a legacy server the MIG findings are
 /// folded into one line unless `verbose` is set.
-pub fn terminal(report: &Report, verbose: bool) -> String {
+pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
+    let glyphs = Glyphs::new(utf8);
+    let sep = glyphs.separator;
     let fold_migration = report.era == Era::Legacy && !verbose;
     let bold = Style::new().bold();
     let dim = Style::new().dimmed();
@@ -453,12 +526,12 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
         paint(
             dim,
             format!(
-                "mcpgrader {} · rubric {} · {} · era: {} ({})",
+                "mcpgrader {} {sep} rubric {} {sep} {} {sep} era: {} ({})",
                 report.version,
                 report.rubric,
                 target_label(&report.target),
                 era_label(report.era),
-                clean(&report.protocol_version),
+                excerpt(&report.protocol_version, VERSION_CHARS),
             )
         )
     );
@@ -469,8 +542,8 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
     } else {
         format!(
             "{} {}",
-            clean(&report.server.name),
-            clean(&report.server.version)
+            excerpt(&report.server.name, SERVER_NAME_CHARS),
+            excerpt(&report.server.version, VERSION_CHARS)
         )
     };
     // Right-align the grade by padding the server name to a fixed column.
@@ -544,7 +617,7 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
         ),
     ];
     for (label, score, detail) in lines {
-        let _ = writeln!(out, "{}", score_line(label, score, &detail, dim));
+        let _ = writeln!(out, "{}", score_line(label, score, &detail, dim, glyphs));
     }
 
     if let Some(summary) = report.override_summary() {
@@ -598,11 +671,12 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
         .iter()
         .filter(|finding| !(fold_migration && finding.category == Category::Migration))
         .collect();
+    let folded = report.findings.len() - shown.len();
     let compact = !verbose && shown.len() > COMPACT_FINDINGS;
     if compact {
-        write_compact_findings(&mut out, &shown, bold, dim);
+        write_compact_findings(&mut out, &shown, bold, dim, glyphs);
     } else {
-        write_grouped_findings(&mut out, &shown, dim);
+        write_grouped_findings(&mut out, &shown, dim, glyphs);
     }
 
     if !report.tools.is_empty() {
@@ -621,7 +695,10 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
                 out,
                 "  {}  {}  {}",
                 paint(score_style(tool.quality), format!("{:>3}", tool.quality)),
-                paint(score_style(tool.quality), bar(tool.quality, TOOL_BAR_WIDTH)),
+                paint(
+                    score_style(tool.quality),
+                    bar(tool.quality, TOOL_BAR_WIDTH, glyphs)
+                ),
                 excerpt(&tool.name, TOOL_NAME_CHARS),
             );
         }
@@ -641,14 +718,7 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
     let _ = writeln!(
         out,
         "  {}",
-        paint(
-            dim,
-            format!(
-                "{} tools · {} findings",
-                report.tools.len(),
-                report.findings.len()
-            )
-        )
+        paint(dim, footer(report.tools.len(), shown.len(), folded, sep))
     );
     out
 }
@@ -662,7 +732,7 @@ mod tests {
 
     /// The terminal report without `-v`.
     fn terminal(report: &Report) -> String {
-        super::terminal(report, false)
+        super::terminal(report, false, true)
     }
 
     fn report(text: &str) -> Report {
@@ -740,7 +810,7 @@ mod tests {
         assert!(!text.contains("INFO  MIG001"), "{text}");
         assert!(report.findings.iter().any(|f| f.id == "MIG001"));
 
-        let verbose = plain(&super::terminal(&report, true));
+        let verbose = plain(&super::terminal(&report, true, true));
         assert!(!verbose.contains("not yet migrated"), "{verbose}");
         assert!(verbose.contains("MIG001"), "{verbose}");
     }
@@ -897,6 +967,7 @@ mod tests {
         let text = plain(&super::terminal(
             &report(include_str!("../../../fixtures/snapshots/sloppy.json")),
             true,
+            true,
         ));
         // Errors come first, then within the warnings the spec findings come before quality.
         let error = text.find("ERROR  QUAL001").unwrap();
@@ -942,15 +1013,24 @@ mod tests {
     #[test]
     fn sloppy_terminal_output_compact_and_verbose() {
         let report = report(include_str!("../../../fixtures/snapshots/sloppy.json"));
-        insta::assert_snapshot!("sloppy_compact", stable(&super::terminal(&report, false)));
-        insta::assert_snapshot!("sloppy_verbose", stable(&super::terminal(&report, true)));
+        insta::assert_snapshot!(
+            "sloppy_compact",
+            stable(&super::terminal(&report, false, true))
+        );
+        insta::assert_snapshot!(
+            "sloppy_verbose",
+            stable(&super::terminal(&report, true, true))
+        );
     }
 
     #[test]
     fn big_terminal_output_compact_and_verbose() {
         let report = generated_report(98);
-        insta::assert_snapshot!("big_compact", stable(&super::terminal(&report, false)));
-        insta::assert_snapshot!("big_verbose", stable(&super::terminal(&report, true)));
+        insta::assert_snapshot!(
+            "big_compact",
+            stable(&super::terminal(&report, false, true))
+        );
+        insta::assert_snapshot!("big_verbose", stable(&super::terminal(&report, true, true)));
     }
 
     #[test]
@@ -980,7 +1060,7 @@ mod tests {
     #[test]
     fn verbose_groups_findings_by_rule_with_the_fix_once() {
         let report = generated_report(98);
-        let text = plain(&super::terminal(&report, true));
+        let text = plain(&super::terminal(&report, true, true));
         let rule_lines = |id: &str| {
             text.lines()
                 .filter(|line| line.contains(&format!("{id} \u{d7}")))
@@ -1054,8 +1134,118 @@ mod tests {
 
     #[test]
     fn bars_scale_with_the_score() {
-        assert_eq!(bar(100, 10), "██████████");
-        assert_eq!(bar(0, 10), "░░░░░░░░░░");
-        assert_eq!(bar(50, 10), "█████░░░░░");
+        assert_eq!(bar(100, 10, Glyphs::UNICODE), "██████████");
+        assert_eq!(bar(0, 10, Glyphs::UNICODE), "░░░░░░░░░░");
+        assert_eq!(bar(50, 10, Glyphs::UNICODE), "█████░░░░░");
+    }
+
+    #[test]
+    fn ascii_terminals_get_ascii_bars_and_separators() {
+        assert_eq!(bar(50, 10, Glyphs::ASCII), "#####.....");
+        let report = report(include_str!("../../../fixtures/snapshots/sloppy.json"));
+        let text = plain(&super::terminal(&report, true, false));
+        assert!(text.contains("rubric") && text.contains(" | "), "{text}");
+        assert!(text.contains('#') && !text.contains('\u{2588}'), "{text}");
+        assert!(
+            !text.contains('\u{b7}') && !text.contains('\u{d7}'),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn header_server_text_is_capped() {
+        let mut snapshot: Snapshot =
+            serde_json::from_str(include_str!("../../../fixtures/snapshots/good.json")).unwrap();
+        snapshot.server.name = "n".repeat(500);
+        snapshot.server.version = "v".repeat(500);
+        snapshot.protocol_version = "p".repeat(500);
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let text = plain(&terminal(&Report::new(&snapshot, findings, quality, &[])));
+        let header = text.lines().next().unwrap();
+        let server = text.lines().nth(2).unwrap();
+        assert!(!header.contains(&"p".repeat(31)), "{header}");
+        assert!(header.contains(&"p".repeat(29)), "{header}");
+        assert!(
+            !server.contains(&"n".repeat(61)) && server.contains(&"n".repeat(50)),
+            "{server}"
+        );
+        assert!(!server.contains(&"v".repeat(31)), "{server}");
+    }
+
+    #[test]
+    fn verbose_groups_list_each_tools_message_and_every_distinct_fix() {
+        let report = report(include_str!("../../../fixtures/snapshots/sloppy.json"));
+        let text = plain(&super::terminal(&report, true, true));
+        let mut checked = 0;
+        for id in report
+            .findings
+            .iter()
+            .map(|f| f.id.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let group: Vec<&Finding> = report
+                .findings
+                .iter()
+                .filter(|f| f.id == id && f.tool.is_some())
+                .collect();
+            if group.len() < 2 || group.iter().all(|f| f.message == group[0].message) {
+                continue;
+            }
+            checked += 1;
+            for finding in &group {
+                let line = format!(
+                    "- {}: {}",
+                    finding.tool.as_deref().unwrap(),
+                    finding.message
+                );
+                assert!(text.contains(&line), "{line} missing:\n{text}");
+            }
+            for fix in group.iter().filter_map(|f| f.fix.as_deref()) {
+                assert!(
+                    text.contains(&format!("fix: {fix}")),
+                    "{fix} missing:\n{text}"
+                );
+            }
+        }
+        assert!(
+            checked > 0,
+            "sloppy.json has no group with differing messages"
+        );
+    }
+
+    #[test]
+    fn the_footer_counts_what_is_shown_and_names_the_folded_migration_findings() {
+        let report = report(include_str!("../../../fixtures/snapshots/good.json"));
+        let migration = report
+            .findings
+            .iter()
+            .filter(|f| f.category == Category::Migration)
+            .count();
+        assert!(report.era == Era::Legacy && migration > 0);
+        let shown = report.findings.len() - migration;
+        let last = |verbose| {
+            plain(&super::terminal(&report, verbose, true))
+                .lines()
+                .last()
+                .unwrap()
+                .trim()
+                .to_string()
+        };
+        assert_eq!(
+            last(false),
+            format!(
+                "{} tools \u{b7} {shown} findings \u{b7} {migration} migration findings folded (run with -v)",
+                report.tools.len()
+            )
+        );
+        assert_eq!(
+            last(true),
+            format!(
+                "{} tools \u{b7} {} findings",
+                report.tools.len(),
+                report.findings.len()
+            )
+        );
     }
 }

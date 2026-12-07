@@ -1,8 +1,9 @@
 //! Sorting a failed handshake into a [`FailureKind`].
 //!
 //! Typed errors are checked first: reqwest error kinds, HTTP status errors and
-//! `io::ErrorKind`. Substrings are used only where the type is erased, such as
-//! the HTTP status inside a JSON-RPC error message.
+//! `io::ErrorKind`. Substrings are used only where the type is erased (hyper's
+//! DNS and rustls errors). An HTTP status is read only from a typed transport
+//! error, never from the text of a JSON-RPC error, which the server controls.
 
 use std::error::Error;
 use std::io::ErrorKind;
@@ -13,30 +14,74 @@ use rmcp::transport::streamable_http_client::{
     AuthRequiredError, HttpStatusError, InsufficientScopeError, StreamableHttpError,
 };
 
-use crate::error::{Failure, FailureKind};
+use crate::error::{Auth, Evidence, Failure, FailureKind};
+
+/// A kind plus what the typed error said about it.
+struct Class {
+    kind: FailureKind,
+    evidence: Evidence,
+}
+
+impl Class {
+    fn new(kind: FailureKind) -> Self {
+        Self {
+            kind,
+            evidence: Evidence::default(),
+        }
+    }
+
+    fn with_status(status: u16) -> Self {
+        let mut class = Self::new(status_code_kind(status));
+        class.evidence.status = Some(status);
+        class
+    }
+
+    fn auth(header: &str, insufficient_scope: bool) -> Self {
+        let mut class = Self::new(FailureKind::AuthRequired);
+        class.evidence.auth = Some(Auth::from_challenge(header, insufficient_scope));
+        class
+    }
+}
 
 /// Classify a handshake failure. The detail is the full cause, not yet cut short.
 pub fn classify_init(error: &ClientInitializeError) -> Failure {
-    Failure::classified(kind_of(error), describe_init(error), is_closed(error))
+    let mut class = class_of(error);
+    class.evidence.rpc_message = rpc_message(error);
+    Failure::classified(class.kind, describe_init(error), is_closed(error))
+        .with_evidence(class.evidence)
 }
 
-fn kind_of(error: &ClientInitializeError) -> FailureKind {
-    if error.is_authorization_required() {
-        return FailureKind::AuthRequired;
-    }
-    match error {
+fn class_of(error: &ClientInitializeError) -> Class {
+    let class = match error {
         ClientInitializeError::LegacyFallbackFailed { discover, fallback } => {
             // The legacy attempt ran last, so its failure is the more telling one.
-            match kind_of(fallback) {
-                FailureKind::Other => kind_of(discover),
-                kind => kind,
+            let class = class_of(fallback);
+            if class.kind == FailureKind::Other && class.evidence.status.is_none() {
+                class_of(discover)
+            } else {
+                class
             }
         }
         ClientInitializeError::TransportError { error, .. } => {
-            chain_kind(Some(error.error.as_ref()))
+            chain_class(Some(error.error.as_ref()))
         }
-        ClientInitializeError::JsonRpcError(data) => status_kind(&data.message),
-        _ => FailureKind::Other,
+        _ => Class::new(FailureKind::Other),
+    };
+    if class.kind == FailureKind::Other && error.is_authorization_required() {
+        return Class::new(FailureKind::AuthRequired);
+    }
+    class
+}
+
+/// The text of a JSON-RPC error the server sent. It is server-controlled, so it
+/// is only ever shown, never read for meaning.
+fn rpc_message(error: &ClientInitializeError) -> Option<String> {
+    match error {
+        ClientInitializeError::JsonRpcError(data) => Some(data.message.to_string()),
+        ClientInitializeError::LegacyFallbackFailed { discover, fallback } => {
+            rpc_message(fallback).or_else(|| rpc_message(discover))
+        }
+        _ => None,
     }
 }
 
@@ -70,58 +115,95 @@ fn is_closed(error: &ClientInitializeError) -> bool {
 }
 
 /// Walk an error and its sources until one of them says what happened.
-fn chain_kind(mut current: Option<&(dyn Error + 'static)>) -> FailureKind {
+fn chain_class(mut current: Option<&(dyn Error + 'static)>) -> Class {
+    let mut status = None;
     while let Some(error) = current {
-        let kind = if error.is::<AuthRequiredError>() || error.is::<InsufficientScopeError>() {
-            FailureKind::AuthRequired
+        let class = if let Some(auth) = error.downcast_ref::<AuthRequiredError>() {
+            Class::auth(&auth.www_authenticate_header, false)
+        } else if let Some(scope) = error.downcast_ref::<InsufficientScopeError>() {
+            Class::auth(&scope.www_authenticate_header, true)
         } else if let Some(http) = error.downcast_ref::<StreamableHttpError<reqwest::Error>>() {
-            http_error_kind(http)
+            http_error_class(http)
         } else if let Some(reqwest) = error.downcast_ref::<reqwest::Error>() {
-            reqwest_kind(reqwest)
+            reqwest_class(reqwest)
         } else if let Some(io) = error.downcast_ref::<std::io::Error>() {
-            io_kind(io)
+            Class::new(io_kind(io))
         } else {
-            text_kind(&error.to_string())
+            Class::new(text_kind(&error.to_string()))
         };
-        if kind != FailureKind::Other {
-            return kind;
+        if class.kind != FailureKind::Other {
+            return class;
         }
+        status = status.or(class.evidence.status);
         current = error.source();
     }
-    FailureKind::Other
+    let mut class = Class::new(FailureKind::Other);
+    class.evidence.status = status;
+    class
 }
 
-fn http_error_kind(error: &StreamableHttpError<reqwest::Error>) -> FailureKind {
+fn http_error_class(error: &StreamableHttpError<reqwest::Error>) -> Class {
     match error {
-        StreamableHttpError::AuthRequired(_) | StreamableHttpError::InsufficientScope(_) => {
-            FailureKind::AuthRequired
+        StreamableHttpError::AuthRequired(error) => {
+            Class::auth(&error.www_authenticate_header, false)
         }
-        StreamableHttpError::SessionExpired => FailureKind::NotFound,
+        StreamableHttpError::InsufficientScope(error) => {
+            Class::auth(&error.www_authenticate_header, true)
+        }
+        StreamableHttpError::SessionExpired => Class::new(FailureKind::NotFound),
         StreamableHttpError::HttpStatus(HttpStatusError { status, .. }) => {
-            status_code_kind(*status)
+            Class::with_status(*status)
         }
-        StreamableHttpError::UnexpectedServerResponse(text) => status_kind(text),
-        StreamableHttpError::Client(error) => reqwest_kind(error),
-        StreamableHttpError::Io(error) => io_kind(error),
-        _ => FailureKind::Other,
+        StreamableHttpError::UnexpectedServerResponse(text) => {
+            leading_status(text).map_or_else(|| Class::new(FailureKind::Other), Class::with_status)
+        }
+        StreamableHttpError::Client(error) => reqwest_class(error),
+        StreamableHttpError::Io(error) => Class::new(io_kind(error)),
+        _ => Class::new(FailureKind::Other),
     }
 }
 
-fn reqwest_kind(error: &reqwest::Error) -> FailureKind {
-    if let Some(status) = error.status() {
-        let kind = status_code_kind(status.as_u16());
-        if kind != FailureKind::Other {
-            return kind;
-        }
+fn reqwest_class(error: &reqwest::Error) -> Class {
+    let status = error.status().map(|status| status.as_u16());
+    if let Some(status) = status
+        && status_code_kind(status) != FailureKind::Other
+    {
+        return Class::with_status(status);
     }
     if error.is_timeout() {
-        return FailureKind::Timeout;
+        return Class::new(FailureKind::Timeout);
     }
-    // The causes (hyper, io, rustls) hang off `source`.
-    match chain_kind(error.source()) {
-        FailureKind::Other if error.is_connect() => text_kind(&format!("{error:?}")),
-        kind => kind,
+    // The causes (hyper, io, rustls) hang off `source`. The error itself is not
+    // read as text: its message and Debug output carry the URL.
+    let mut class = chain_class(error.source());
+    if class.kind == FailureKind::Other {
+        if error.is_connect() {
+            class.kind = source_text_kind(error);
+        }
+        class.evidence.status = class.evidence.status.or(status);
     }
+    class
+}
+
+/// The sources of `error` as text (Display and Debug, lowercased), for causes
+/// whose type is not reachable. Never includes the error's own URL.
+fn source_text_kind(error: &reqwest::Error) -> FailureKind {
+    let mut text = String::new();
+    let mut current = error.source();
+    while let Some(source) = current {
+        text.push_str(&format!("{source} {source:?} "));
+        current = source.source();
+    }
+    text_kind(&text)
+}
+
+/// The status rmcp writes at the start of an unexpected-response message, such as
+/// `HTTP 401 Unauthorized: <body>`. Only the leading phrase is read, never the
+/// body that follows, which is the server's text.
+fn leading_status(text: &str) -> Option<u16> {
+    let rest = text.strip_prefix("HTTP ")?;
+    let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
+    digits.parse().ok()
 }
 
 fn io_kind(error: &std::io::Error) -> FailureKind {
@@ -141,32 +223,8 @@ fn status_code_kind(status: u16) -> FailureKind {
     }
 }
 
-/// The HTTP status rmcp wrote into a message, such as
-/// `server/discover rejected with HTTP 404 Not Found: <body>`. The status is
-/// only read from the start of the phrase, never from the body that follows.
-fn status_kind(message: &str) -> FailureKind {
-    if let Some(rest) = message.strip_prefix("HTTP ") {
-        return leading_status_kind(rest);
-    }
-    for marker in ["rejected with HTTP ", "unexpected server response: HTTP "] {
-        if let Some(rest) = message.split(marker).nth(1) {
-            return leading_status_kind(rest);
-        }
-    }
-    FailureKind::Other
-}
-
-fn leading_status_kind(text: &str) -> FailureKind {
-    let digits: String = text.chars().take_while(char::is_ascii_digit).collect();
-    digits.parse().map_or(FailureKind::Other, status_code_kind)
-}
-
 /// Substring matching, for causes whose type is not reachable (hyper's DNS and rustls errors).
 fn text_kind(text: &str) -> FailureKind {
-    match status_kind(text) {
-        FailureKind::Other => {}
-        kind => return kind,
-    }
     let text = text.to_ascii_lowercase();
     let has = |needles: &[&str]| needles.iter().any(|needle| text.contains(needle));
     if text.starts_with("auth required") {
@@ -180,7 +238,10 @@ fn text_kind(text: &str) -> FailureKind {
     ]) {
         FailureKind::DnsFailure
     } else if has(&[
-        "tls",
+        "tls handshake",
+        "rustls",
+        "invalid peer certificate",
+        "certificate verify",
         "certificate",
         "handshake",
         "invalidcontenttype",
@@ -233,27 +294,6 @@ mod tests {
     use super::*;
 
     #[test]
-    fn status_is_read_from_the_phrase_not_the_body() {
-        assert_eq!(
-            status_kind("server/discover rejected with HTTP 404 Not Found: <html>"),
-            FailureKind::NotFound
-        );
-        assert_eq!(
-            status_kind("unexpected server response: HTTP 405 Method Not Allowed: x"),
-            FailureKind::MethodNotAllowed
-        );
-        assert_eq!(
-            status_kind("server/discover rejected with HTTP 400 Bad Request: HTTP 404"),
-            FailureKind::Other
-        );
-        assert_eq!(status_kind("something HTTP 404"), FailureKind::Other);
-        assert_eq!(
-            status_kind("HTTP 401 Unauthorized: <html>"),
-            FailureKind::AuthRequired
-        );
-    }
-
-    #[test]
     fn text_fallbacks_cover_erased_types() {
         assert_eq!(
             text_kind("dns error: failed to lookup address information"),
@@ -265,6 +305,31 @@ mod tests {
         );
         assert_eq!(text_kind("Auth required"), FailureKind::AuthRequired);
         assert_eq!(text_kind("boom"), FailureKind::Other);
+    }
+
+    #[test]
+    fn only_the_leading_status_phrase_is_read() {
+        assert_eq!(leading_status("HTTP 401 Unauthorized: <html>"), Some(401));
+        assert_eq!(leading_status("HTTP 400 Bad Request: HTTP 404"), Some(400));
+        assert_eq!(leading_status("something HTTP 404"), None);
+        assert_eq!(leading_status("expect json, got HTTP 404"), None);
+    }
+
+    #[test]
+    fn a_host_named_tls_is_not_a_tls_failure() {
+        assert_eq!(
+            text_kind("error sending request for url (https://tls.example.test/mcp)"),
+            FailureKind::Other
+        );
+        assert_eq!(
+            text_kind("tcp connect error: Connection refused (os error 61)"),
+            FailureKind::ConnectionRefused
+        );
+        assert_eq!(
+            text_kind("rustls: received fatal alert"),
+            FailureKind::TlsFailure
+        );
+        assert_eq!(text_kind("tls handshake eof"), FailureKind::TlsFailure);
     }
 
     #[test]

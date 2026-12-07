@@ -168,19 +168,24 @@ A failed probe says what to do about it in one line:
 
 | Situation | Message |
 |---|---|
-| HTTP 401, or an OAuth challenge | `needs a login (OAuth or a token); pass one with --header 'Authorization: Bearer …'` |
+| HTTP 401 with no `--header` | `needs authentication: the server refused the request without credentials. Pass them with --header "Authorization: Bearer <token>" (or the header the server expects)` |
+| HTTP 401 with `--header` | `the server rejected the credentials that were sent (HTTP 401)` |
+| HTTP 403 for a missing scope | `the token was accepted but lacks the required scope` |
 | Connection refused | `connection refused at 127.0.0.1:3000, is the server running?` |
 | Name does not resolve | `could not resolve example.invalid` |
 | TLS error | `TLS handshake failed with example.com` |
 | HTTP 404 | `HTTP 404 at https://example.com/mcp, check the URL` |
 | HTTP 405 | `the endpoint rejected POST (HTTP 405); it may only support the older HTTP+SSE transport` |
 | No answer in time | `timed out after 15s` |
-| A command that exits | `the server process exited (code 1) before answering (stderr: <last line>)` |
+| A command that exits | `the server process exited (code 1) before answering (run with -v to see the server's stderr)` |
 | A command that cannot start | `could not start my-server: not found` |
+| Another HTTP status | `HTTP 403 Forbidden` |
+| An error the server sent | `the server returned an error: <short excerpt>` |
 | Anything else | `could not talk to the server: <short cause>` |
 
 URL queries are never shown. `-v` adds a `detail:` line with the raw cause, cleaned
-and cut to about 1,000 characters. In `batch` and `scan --out`, `index.json` rows
+and cut to about 1,000 characters. For a command that exits it includes the last
+stderr line, with secret-looking values redacted. In `batch` and `scan --out`, `index.json` rows
 keep the message in `error` and add `errorKind` (`auth_required`,
 `connection_refused`, `dns_failure`, `tls_failure`, `not_found`,
 `method_not_allowed`, `timeout`, `process_exited`, `spawn_failed` or `other`).

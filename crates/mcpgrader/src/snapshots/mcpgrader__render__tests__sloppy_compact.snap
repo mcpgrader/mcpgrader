@@ -1,6 +1,6 @@
 ---
-source: crates/mcpgrader-cli/src/render.rs
-expression: "stable(&super::terminal(&report, false))"
+source: crates/mcpgrader/src/render.rs
+expression: "stable(&super::terminal(&report, false, true))"
 ---
 mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
 
@@ -53,4 +53,4 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
    84  ████████░░  lookup_records
    84  ████████░░  search_item
 
-  9 tools · 44 findings
+  9 tools · 42 findings · 2 migration findings folded (run with -v)

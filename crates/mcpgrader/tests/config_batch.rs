@@ -550,7 +550,9 @@ fn batch_writes_files_and_a_sorted_index_and_exits_2_for_a_broken_server() {
         "{summary}"
     );
     assert!(
-        lines[3].starts_with("2 graded \u{b7} 1 failed (details in "),
+        lines[3].starts_with("2 graded ")
+            && lines[3].contains(" 1 failed (details in ")
+            && lines[3].contains(['\u{b7}', '|']),
         "{summary}"
     );
 

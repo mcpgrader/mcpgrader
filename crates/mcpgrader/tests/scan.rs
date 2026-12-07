@@ -278,7 +278,9 @@ fn grading_skips_what_cannot_run_and_never_starts_project_servers() {
     // One line per server and a totals line; no table header and no multi-line detail.
     let summary = stdout.lines().last().unwrap();
     assert!(
-        summary.contains(" graded \u{b7} ") && summary.contains(" failed \u{b7} "),
+        summary.contains(" graded ")
+            && summary.contains(" failed ")
+            && summary.contains(['\u{b7}', '|']),
         "{stdout}"
     );
     assert!(summary.contains("skipped"), "{stdout}");

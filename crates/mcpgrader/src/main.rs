@@ -732,7 +732,11 @@ fn render_report(
             .to_sarif(&sarif_file(output))
             .context("serializing report")?,
         Format::Junit => report.to_junit(),
-        Format::Terminal => render::terminal(report, verbose),
+        Format::Terminal => render::terminal(
+            report,
+            verbose,
+            batch::utf8_locale(|key| std::env::var(key).ok()),
+        ),
     })
 }
 
@@ -771,11 +775,21 @@ fn emit(
     Ok(())
 }
 
+/// The separator for status lines: `·`, or `|` when the locale is not UTF-8.
+fn separator() -> &'static str {
+    if batch::utf8_locale(|key| std::env::var(key).ok()) {
+        "·"
+    } else {
+        "|"
+    }
+}
+
 /// One stderr line per file written, so a run with `--out` or `--report` is not silent.
 fn confirm_written(path: &Path, report: &Report) {
     eprintln!(
-        "wrote {} · grade {} ({})",
+        "wrote {} {} grade {} ({})",
         clean(&path.display().to_string()),
+        separator(),
         report.grade,
         report.score
     );
@@ -1164,8 +1178,9 @@ async fn snapshot(args: SnapshotArgs, verbose: bool) -> anyhow::Result<u8> {
             std::fs::write(&path, format!("{json}\n"))
                 .with_context(|| format!("writing {}", path.display()))?;
             eprintln!(
-                "wrote {} · {} tools",
+                "wrote {} {} {} tools",
                 clean(&path.display().to_string()),
+                separator(),
                 snapshot.tools.len()
             );
         }

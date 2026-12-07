@@ -1,6 +1,6 @@
 ---
-source: crates/mcpgrader-cli/src/render.rs
-expression: "stable(&super::terminal(&report, true))"
+source: crates/mcpgrader/src/render.rs
+expression: "stable(&super::terminal(&report, true, true))"
 ---
 mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
 
@@ -17,9 +17,16 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
 
   WARN   SPEC005 × 2 tools: get data, run
                   Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique
+                  - get data: Tool name `get data` has characters outside A-Z a-z 0-9 _ . -
+                  - run: Tool name `run` is also used by tools[3]
                   fix: Remove spaces, commas and other special characters from the name
+                  fix: Give every tool a unique name
   WARN   QUAL002 × 4 tools (-80): do_stuff, get data, run, ping
                   Description is shorter than 20 characters or 4 words
+                  - do_stuff: Description is too short (10 characters, 2 words)
+                  - get data: Description is too short (9 characters, 2 words)
+                  - run: Description is too short (17 characters, 3 words)
+                  - ping: Description is too short (5 characters, 1 words)
                   fix: Write at least a full sentence: what the tool does, on what, and what comes back
   WARN   QUAL003 × 4 tools (-60): do_stuff, get data, run, run
                   Description is vague: it restates the name or says little
@@ -28,14 +35,20 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
                   fix: Shorten the description to the essentials. Long descriptions cost tokens on every request
   WARN   QUAL005 × 2 tools (-20): do_stuff, getData
                   Parameter has no description
+                  - do_stuff: 3 param(s) without description (input, mode, opts)
+                  - getData: 1 param(s) without description (id)
                   fix: Add a "description" to each property in inputSchema
   WARN   QUAL006 × 2 tools (-15): do_stuff, run
                   Parameter has no type, or is an untyped object with no properties
+                  - do_stuff: 2 param(s) without a usable type (input, opts)
+                  - run: 1 param(s) without a usable type (config)
                   fix: Give each property a "type", and list "properties" for object params
   WARN   QUAL008  search_items: `required` lists unknown properties (page)  (-10)
                   fix: Remove the names from `required` or add them to `properties`
   WARN   QUAL012 × 2 tools (-20): search_items, search_item
                   Two tools have nearly identical descriptions
+                  - search_items: Description is nearly identical to `search_item`, so agents cannot tell them apart
+                  - search_item: Description is nearly identical to `search_items`, so agents cannot tell them apart
                   fix: Say what makes this tool different, or merge the two tools
 
   INFO   QUAL007  run: Param `mode` lists its options in text  (-3)
@@ -48,6 +61,15 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
   INFO   QUAL011 × 9 tools (-27): do_stuff, getData, get data, run, run, search_items,
                   search_item, lookup_records, ping
                   Tool is missing a `title` or `annotations`
+                  - do_stuff: Tool is missing title and annotations
+                  - getData: Tool is missing title and annotations
+                  - get data: Tool is missing title and annotations
+                  - run: Tool is missing title and annotations
+                  - run: Tool is missing title and annotations
+                  - search_items: Tool is missing title and annotations
+                  - search_item: Tool is missing title and annotations
+                  - lookup_records: Tool is missing title and annotations
+                  - ping: Tool is missing annotations
                   fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
   INFO   QUAL013 × 8 tools (-24): do_stuff, get data, run, run, search_items, search_item,
                   lookup_records, ping
@@ -55,6 +77,8 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
                   fix: Mention the result, e.g. "Returns a list of matching issues"
   INFO   QUAL014 × 2 tools (-10): summarize, translate
                   Prompt argument has no description
+                  - summarize: Prompt `summarize` has 3 argument(s) without description (text, style, length)
+                  - translate: Prompt `translate` has 5 argument(s) without description (text, language, tone, audience, glossary)
                   fix: Add a "description" to each prompt argument
   INFO   MIG001  No working `server/discover` (method not found or not answered)
                   fix: Implement `server/discover`, which 2026-07-28 requires of every server
