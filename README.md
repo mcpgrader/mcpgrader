@@ -4,10 +4,10 @@ A report card for MCP servers. One offline binary that grades your
 [Model Context Protocol](https://modelcontextprotocol.io) server A to F on spec
 conformance, tool quality, security and token cost, in your terminal and in CI.
 
-[![CI](https://github.com/pureartisan/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/pureartisan/mcpgrader/actions/workflows/ci.yml)
+[![CI](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
-![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/pureartisan/mcpgrader/main/docs/demo.svg)
+![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/docs/demo.svg)
 
 ## Why
 
@@ -22,7 +22,7 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 macOS and Linux (x86_64 and arm64):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/pureartisan/mcpgrader/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/install.sh | sh
 ```
 
 It downloads the archive for your platform, verifies its SHA-256 checksum and
@@ -37,16 +37,16 @@ cargo install mcpgrader --locked
 
 Pre-releases are skipped by `cargo install` unless you pass an explicit
 version, e.g. `cargo install mcpgrader --version 0.2.0-alpha.5 --locked`
-(see [releases](https://github.com/pureartisan/mcpgrader/releases) for the latest). The `--git` form still works:
+(see [releases](https://github.com/mcpgrader/mcpgrader/releases) for the latest). The `--git` form still works:
 
 ```bash
-cargo install --git https://github.com/pureartisan/mcpgrader mcpgrader --locked
+cargo install --git https://github.com/mcpgrader/mcpgrader mcpgrader --locked
 ```
 
 ### Release download
 
 Download the archive for your platform from the
-[Releases](https://github.com/pureartisan/mcpgrader/releases) page, check it
+[Releases](https://github.com/mcpgrader/mcpgrader/releases) page, check it
 against the `.sha256` file next to it, and put `mcpgrader` on your `PATH`.
 
 ### Homebrew
@@ -56,7 +56,7 @@ A formula is attached to each release; a tap is coming.
 ### Build from source
 
 ```bash
-git clone https://github.com/pureartisan/mcpgrader && cd mcpgrader
+git clone https://github.com/mcpgrader/mcpgrader && cd mcpgrader
 cargo install --path crates/mcpgrader --locked
 ```
 
@@ -294,7 +294,7 @@ tool definitions on two `tools/list` calls in one run.
 
 `mcpgrader.toml` in the current directory (or `--config <file>`) holds the
 settings of a project, so CI needs no long command line. `--no-config` skips it.
-See [`examples/mcpgrader.toml`](https://github.com/pureartisan/mcpgrader/blob/main/examples/mcpgrader.toml).
+See [`examples/mcpgrader.toml`](https://github.com/mcpgrader/mcpgrader/blob/main/examples/mcpgrader.toml).
 
 ```toml
 [server]
@@ -434,7 +434,7 @@ mcpgrader --config mcpgrader.toml
 ### Batch grading
 
 Grade many servers in one run and write the results to a directory, for example
-to feed a leaderboard. See [`examples/servers.toml`](https://github.com/pureartisan/mcpgrader/blob/main/examples/servers.toml).
+to feed a leaderboard. See [`examples/servers.toml`](https://github.com/mcpgrader/mcpgrader/blob/main/examples/servers.toml).
 
 ```toml
 [[server]]
@@ -615,7 +615,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm ci && npm run build
-      - uses: pureartisan/mcpgrader@v0
+      - uses: mcpgrader/mcpgrader@v0
         with:
           command: node build/index.js   # or url: https://..., or snapshot: path.json
           fail-under: B
@@ -638,7 +638,7 @@ With `sarif: true` the SARIF report is uploaded to code scanning with
 For a remote server, pass headers one per line. Their values are masked in logs:
 
 ```yaml
-- uses: pureartisan/mcpgrader@v0
+- uses: mcpgrader/mcpgrader@v0
   with:
     url: https://example.com/mcp
     headers: |
@@ -687,15 +687,15 @@ not test what a tool does when it runs.
 
 ## Contributing
 
-Issues and pull requests are welcome. See [AGENTS.md](https://github.com/pureartisan/mcpgrader/blob/main/AGENTS.md) for the build
+Issues and pull requests are welcome. See [AGENTS.md](https://github.com/mcpgrader/mcpgrader/blob/main/AGENTS.md) for the build
 and test commands, the layout of the workspace and the rules the code follows.
 
 ## License
 
 Licensed under either of
 
-- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/pureartisan/mcpgrader/blob/main/LICENSE-APACHE))
-- MIT license ([LICENSE-MIT](https://github.com/pureartisan/mcpgrader/blob/main/LICENSE-MIT))
+- Apache License, Version 2.0 ([LICENSE-APACHE](https://github.com/mcpgrader/mcpgrader/blob/main/LICENSE-APACHE))
+- MIT license ([LICENSE-MIT](https://github.com/mcpgrader/mcpgrader/blob/main/LICENSE-MIT))
 
 at your option.
 

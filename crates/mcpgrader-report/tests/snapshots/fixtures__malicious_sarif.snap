@@ -270,7 +270,7 @@ expression: value
       ],
       "tool": {
         "driver": {
-          "informationUri": "https://github.com/pureartisan/mcpgrader",
+          "informationUri": "https://github.com/mcpgrader/mcpgrader",
           "name": "mcpgrader",
           "rules": [
             {

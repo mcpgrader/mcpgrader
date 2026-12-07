@@ -95,7 +95,7 @@ fn sarif_has_the_required_fields() {
     assert!(!driver["version"].as_str().unwrap().is_empty());
     assert_eq!(
         driver["informationUri"],
-        "https://github.com/pureartisan/mcpgrader"
+        "https://github.com/mcpgrader/mcpgrader"
     );
     let rules = driver["rules"].as_array().unwrap();
     assert_eq!(rules.len(), mcpgrader_checks::registry().len());

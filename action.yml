@@ -1,6 +1,6 @@
 name: mcpgrader
 description: Grade an MCP server A to F, comment the report on pull requests, and optionally upload SARIF to code scanning.
-author: pureartisan
+author: mcpgrader
 branding:
   icon: check-circle
   color: blue
@@ -117,7 +117,7 @@ runs:
       env:
         GH_TOKEN: ${{ inputs.github-token }}
         MCPGRADER_VERSION: ${{ inputs.version }}
-        MCPGRADER_REPO: pureartisan/mcpgrader
+        MCPGRADER_REPO: mcpgrader/mcpgrader
       run: |
         case "$RUNNER_OS-$RUNNER_ARCH" in
           Linux-X64)    target=x86_64-unknown-linux-gnu; ext=tar.gz ;;
@@ -154,7 +154,7 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.github-token }}
-        MCPGRADER_REPO: pureartisan/mcpgrader
+        MCPGRADER_REPO: mcpgrader/mcpgrader
         MCPGRADER_TAG: ${{ steps.target.outputs.tag }}
         MCPGRADER_TARGET: ${{ steps.target.outputs.target }}
         MCPGRADER_ASSET: ${{ steps.target.outputs.asset }}
