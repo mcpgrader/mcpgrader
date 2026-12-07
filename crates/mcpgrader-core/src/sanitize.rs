@@ -17,6 +17,37 @@ pub fn clean_multiline(text: &str) -> String {
     clean_with(text, true)
 }
 
+/// Default length cap for server text placed in one line of output.
+pub const EXCERPT_CHARS: usize = 200;
+
+/// A one-line, bounded, terminal-safe version of server text: [`clean`]ed,
+/// whitespace runs collapsed to single spaces, and cut to `max_chars`
+/// characters (at a char boundary) with a trailing `…`.
+pub fn excerpt(text: &str, max_chars: usize) -> String {
+    let flattened = text
+        .chars()
+        .map(|c| if c.is_whitespace() { ' ' } else { c })
+        .collect::<String>();
+    let collapsed = flattened.split_whitespace().collect::<Vec<_>>().join(" ");
+    // Cut before cleaning so a huge body is never expanded; escapes can grow
+    // each char by a few more, so clean first only on the bounded prefix.
+    let bounded: String = collapsed.chars().take(max_chars + 1).collect();
+    let cleaned = clean(&bounded);
+    if cleaned.chars().count() <= max_chars {
+        return cleaned;
+    }
+    let mut out: String = cleaned.chars().take(max_chars.saturating_sub(1)).collect();
+    // Do not leave half an escape such as `\x1` at the cut.
+    if let Some(at) = out.rfind('\\')
+        && out[at..].chars().count() < 9
+        && !out[at..].contains(' ')
+    {
+        out.truncate(at);
+    }
+    out.push('…');
+    out
+}
+
 fn clean_with(text: &str, keep_newlines: bool) -> String {
     text.chars()
         .map(|c| {
@@ -42,8 +73,11 @@ fn is_format_char(c: char) -> bool {
         | '\u{180E}'              // Mongolian vowel separator
         | '\u{200B}'..='\u{200F}' // zero-width space and joiners, left-to-right and right-to-left marks
         | '\u{2028}'..='\u{202E}' // line and paragraph separators, bidi embeddings and overrides
-        | '\u{2060}'              // word joiner
+        | '\u{115F}' | '\u{1160}' // Hangul fillers
+        | '\u{2060}'..='\u{2064}' // word joiner and invisible operators
         | '\u{2066}'..='\u{206F}' // bidi isolates and deprecated format controls
+        | '\u{3164}' | '\u{FFA0}' // Hangul filler variants
+        | '\u{FE00}'..='\u{FE0F}' // variation selectors
         | '\u{FEFF}'              // byte order mark / zero-width no-break space
         | '\u{FFF9}'..='\u{FFFB}' // interlinear annotation
         | '\u{E0000}'..='\u{E007F}' // tag characters
@@ -77,6 +111,46 @@ mod tests {
             clean("\u{2028}\u{2029}\u{61c}\u{ad}\u{180e}\u{206a}\u{206f}\u{fff9}\u{fffb}"),
             "\\u{2028}\\u{2029}\\u{061c}\\u{00ad}\\u{180e}\\u{206a}\\u{206f}\\u{fff9}\\u{fffb}"
         );
+    }
+
+    #[test]
+    fn escapes_invisible_operators_selectors_and_fillers() {
+        assert_eq!(
+            clean("\u{2061}\u{2064}\u{fe00}\u{fe0f}\u{115f}\u{1160}\u{3164}\u{ffa0}"),
+            "\\u{2061}\\u{2064}\\u{fe00}\\u{fe0f}\\u{115f}\\u{1160}\\u{3164}\\u{ffa0}"
+        );
+    }
+
+    #[test]
+    fn excerpt_caps_a_huge_html_body() {
+        let body = format!(
+            "<!DOCTYPE html>\n<html>{}</html>",
+            "<p>hello</p>\n".repeat(10_000)
+        );
+        assert!(body.len() > 130_000);
+        let out = excerpt(&body, 200);
+        assert!(out.chars().count() <= 200, "{}", out.chars().count());
+        assert!(out.ends_with('…'));
+        assert!(!out.contains('\n'));
+    }
+
+    #[test]
+    fn excerpt_strips_escapes_and_stays_on_one_line() {
+        let out = excerpt(
+            "a\u{1b}[31mred\u{1b}]0;title\u{7}\r\n\r\n  b\tc\u{202e}",
+            200,
+        );
+        assert!(!out.contains('\u{1b}') && !out.contains('\n') && !out.contains('\r'));
+        assert!(out.contains("\\x1b[31mred"));
+        assert!(out.contains(" b c"));
+    }
+
+    #[test]
+    fn excerpt_cuts_at_a_char_boundary_and_keeps_short_text() {
+        assert_eq!(excerpt("short  text", 200), "short text");
+        let out = excerpt(&"é\u{1b}".repeat(300), 50);
+        assert!(out.chars().count() <= 50);
+        assert!(out.ends_with('…'));
     }
 
     #[test]

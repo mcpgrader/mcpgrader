@@ -533,18 +533,28 @@ fn batch_writes_files_and_a_sorted_index_and_exits_2_for_a_broken_server() {
             .contains("could not start")
     );
 
-    let table = String::from_utf8_lossy(&output.stdout);
-    for needle in [
-        "name",
-        "grade",
-        "tools",
-        "tokens",
-        "era",
-        "zeta-good",
-        "broken",
-    ] {
-        assert!(table.contains(needle), "{needle}: {table}");
-    }
+    // One line per server, then the totals; the failure is a short reason, not a table cell.
+    let summary = String::from_utf8_lossy(&output.stdout);
+    let lines: Vec<&str> = summary.lines().collect();
+    assert_eq!(lines.len(), 4, "{summary}");
+    assert!(
+        lines[0].contains("zeta-good") && lines[0].contains("tools"),
+        "{summary}"
+    );
+    assert!(
+        lines[0].contains("tokens") && lines[0].contains('('),
+        "{summary}"
+    );
+    assert!(
+        lines[2].contains("broken") && lines[2].contains("could not start"),
+        "{summary}"
+    );
+    assert!(
+        lines[3].starts_with("2 graded ")
+            && lines[3].contains(" 1 failed (details in ")
+            && lines[3].contains(['\u{b7}', '|']),
+        "{summary}"
+    );
 
     // Regrade: offline, from the saved snapshots.
     std::fs::write(out.join("zeta-good/report.json"), "stale").unwrap();

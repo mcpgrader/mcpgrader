@@ -8,7 +8,7 @@ use mcpgrader_checks::{
     SeverityOverrides, grade, readiness, rubric::RUBRIC_VERSION,
     security_rules::SECURITY_RULES_VERSION, tool_hash, tools_list_metrics,
 };
-use mcpgrader_core::{Era, Finding, Severity, Snapshot, Target};
+use mcpgrader_core::{EXCERPT_CHARS, Era, Finding, Severity, Snapshot, Target, clean, excerpt};
 use serde::Serialize;
 
 mod junit;
@@ -156,6 +156,18 @@ impl Report {
         let grading = grade(snapshot, &findings, &quality);
         let migration = readiness(snapshot, &findings, disabled);
         let list = tools_list_metrics(snapshot);
+        // Server text in a message is cleaned, kept on one line and cut short.
+        // Names, fixes and pointers are cleaned only, so a tool name is never truncated.
+        let findings = findings
+            .into_iter()
+            .map(|finding| Finding {
+                message: excerpt(&finding.message, EXCERPT_CHARS),
+                tool: finding.tool.as_deref().map(clean),
+                fix: finding.fix.as_deref().map(clean),
+                json_pointer: finding.json_pointer.as_deref().map(clean),
+                ..finding
+            })
+            .collect::<Vec<_>>();
         Self {
             schema_version: SCHEMA_VERSION.to_string(),
             tool: "mcpgrader".to_string(),
@@ -166,11 +178,11 @@ impl Report {
             performance_rules: PERF_RULES_VERSION.to_string(),
             target: snapshot.target.clone(),
             server: ReportServer {
-                name: snapshot.server.name.clone(),
-                version: snapshot.server.version.clone(),
+                name: clean(&snapshot.server.name),
+                version: clean(&snapshot.server.version),
             },
             era: snapshot.era,
-            protocol_version: snapshot.protocol_version.clone(),
+            protocol_version: clean(&snapshot.protocol_version),
             grade: grading.grade,
             score: grading.score,
             caps: grading.caps,
@@ -202,12 +214,20 @@ impl Report {
                 .map(|((score, tool), &tokens)| ToolReport {
                     hash: tool_hash(tool),
                     tokens,
-                    name: score.name,
+                    name: clean(&score.name),
                     quality: score.quality,
                 })
                 .collect(),
-            probe_errors: snapshot.errors.clone(),
-            probe_notes: snapshot.notes.clone(),
+            probe_errors: snapshot
+                .errors
+                .iter()
+                .map(|text| excerpt(text, EXCERPT_CHARS))
+                .collect(),
+            probe_notes: snapshot
+                .notes
+                .iter()
+                .map(|text| excerpt(text, EXCERPT_CHARS))
+                .collect(),
             severity_overrides: SeverityOverrides::new(),
             config_file: None,
             fail_under: None,
@@ -440,6 +460,35 @@ mod tests {
     }
 
     #[test]
+    fn server_text_in_errors_notes_and_findings_is_cut_short_on_one_line() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        let page = format!("<html>\r\n{}\u{1b}[2J", "<p>x</p>\n".repeat(20_000));
+        snapshot.errors = vec![format!("tools/list failed: {page}")];
+        snapshot.notes = vec![page.clone()];
+        snapshot.tools[0]["name"] = "bad name\n".repeat(200).into();
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let report = Report::new(&snapshot, findings, quality, &[]);
+        let mut texts: Vec<&String> = report
+            .probe_errors
+            .iter()
+            .chain(&report.probe_notes)
+            .collect();
+        texts.extend(report.findings.iter().map(|finding| &finding.message));
+        assert!(texts.len() > 2);
+        for text in texts {
+            assert!(text.chars().count() <= 200, "{}", text.len());
+            assert!(!text.contains(['\n', '\r', '\u{1b}']), "{text:?}");
+        }
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.message.ends_with('\u{2026}'))
+        );
+    }
+
+    #[test]
     fn probe_errors_are_copied_from_the_snapshot() {
         let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
         snapshot.errors = vec!["tools/list failed: timed out after 10s".into()];
@@ -455,5 +504,49 @@ mod tests {
             value["caps"],
             serde_json::json!(["capped at F: tools/list failed"])
         );
+    }
+
+    #[test]
+    fn server_text_in_the_json_report_is_cleaned_but_tool_names_are_not_cut() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        let long = format!("{}\u{202e}\u{1b}[2J", "n".repeat(300));
+        snapshot.server.name = "srv\u{202e}x".into();
+        snapshot.server.version = "1\u{2061}0".into();
+        snapshot.protocol_version = "2025\u{1b}[31m".into();
+        snapshot.tools[0]["name"] = long.clone().into();
+        let findings = vec![
+            Finding::new(
+                "QUAL001",
+                Severity::Warn,
+                mcpgrader_core::Category::Quality,
+                "m",
+            )
+            .with_tool(&long)
+            .with_fix("fix\u{202e}it")
+            .with_pointer("/tools/0/\u{202e}name"),
+        ];
+        let quality = mcpgrader_checks::score_quality(&snapshot, &findings);
+        let report = Report::new(&snapshot, findings, quality, &[]);
+        let json = serde_json::to_string(&report).unwrap();
+        for raw in ['\u{202e}', '\u{2061}', '\u{1b}'] {
+            assert!(!json.contains(raw), "{raw:?} in {json}");
+        }
+        assert_eq!(report.server.name, "srv\\u{202e}x");
+        assert_eq!(report.server.version, "1\\u{2061}0");
+        assert_eq!(report.protocol_version, "2025\\x1b[31m");
+        assert_eq!(report.findings[0].fix.as_deref(), Some("fix\\u{202e}it"));
+        assert!(
+            report.findings[0]
+                .json_pointer
+                .as_deref()
+                .unwrap()
+                .contains("\\u{202e}")
+        );
+        let tool = report.findings[0].tool.as_deref().unwrap();
+        assert!(
+            tool.starts_with(&"n".repeat(300)) && tool.ends_with("\\x1b[2J"),
+            "{tool}"
+        );
+        assert!(report.tools[0].name.starts_with(&"n".repeat(300)));
     }
 }

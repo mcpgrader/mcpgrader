@@ -8,13 +8,30 @@ use std::fmt::{Display, Write as _};
 
 use anstyle::{AnsiColor, Style};
 use mcpgrader_checks::Grade;
-use mcpgrader_core::{Category, Era, Finding, Severity, Target, clean};
+use mcpgrader_core::{Category, Era, Finding, Severity, Target, clean, excerpt};
 use mcpgrader_report::Report;
 
 const BAR_WIDTH: usize = 20;
 /// Column where the grade starts on the server line.
 const SERVER_COLUMN: usize = 52;
 const TOOL_BAR_WIDTH: usize = 10;
+/// Most findings a server can have and still get every one listed by default.
+const COMPACT_FINDINGS: usize = 15;
+/// Findings in the "Top findings" list of the compact report.
+const TOP_FINDINGS: usize = 5;
+/// Rows of the tool quality table in the compact report.
+const TOP_TOOLS: usize = 10;
+/// Characters of a tool name shown in a list or table.
+const TOOL_NAME_CHARS: usize = 60;
+/// Characters of the server name, its version and the protocol version in the header.
+const SERVER_NAME_CHARS: usize = 60;
+const VERSION_CHARS: usize = 30;
+/// Characters of a rule's description in the per-rule table.
+const RULE_TEXT_CHARS: usize = 70;
+/// Where a wrapped list of tool names breaks.
+const WRAP_WIDTH: usize = 100;
+/// Indent of the lines under a finding's first line.
+const BODY_INDENT: &str = "                  ";
 
 fn paint(style: Style, text: impl Display) -> String {
     format!("{}{text}{}", style.render(), style.render_reset())
@@ -33,10 +50,42 @@ fn score_style(score: u32) -> Style {
     }
 }
 
+/// The symbols of the report: Unicode, or plain ASCII for a terminal that is not UTF-8.
+#[derive(Clone, Copy)]
+struct Glyphs {
+    separator: &'static str,
+    times: &'static str,
+    full: &'static str,
+    empty: &'static str,
+}
+
+impl Glyphs {
+    const UNICODE: Self = Self {
+        separator: "·",
+        times: "×",
+        full: "█",
+        empty: "░",
+    };
+    const ASCII: Self = Self {
+        separator: "|",
+        times: "x",
+        full: "#",
+        empty: ".",
+    };
+
+    fn new(utf8: bool) -> Self {
+        if utf8 { Self::UNICODE } else { Self::ASCII }
+    }
+}
+
 /// A bar of `width` cells filled in proportion to `score` out of 100.
-fn bar(score: u32, width: usize) -> String {
+fn bar(score: u32, width: usize, glyphs: Glyphs) -> String {
     let filled = ((score.min(100) as usize * width) + 50) / 100;
-    format!("{}{}", "█".repeat(filled), "░".repeat(width - filled))
+    format!(
+        "{}{}",
+        glyphs.full.repeat(filled),
+        glyphs.empty.repeat(width - filled)
+    )
 }
 
 /// Colour for a letter grade: green for A and B, yellow for C and D, red for F.
@@ -90,12 +139,12 @@ fn count_summary(findings: &[Finding], category: Category, with_migration: bool)
 }
 
 /// One score bar line: `  Spec          92  ████...  1 warn`.
-fn score_line(label: &str, score: Option<u32>, detail: &str, dim: Style) -> String {
+fn score_line(label: &str, score: Option<u32>, detail: &str, dim: Style, glyphs: Glyphs) -> String {
     match score {
         Some(score) => format!(
             "  {label:<12}  {}  {}  {detail}",
             paint(score_style(score).bold(), format!("{score:>3}")),
-            paint(score_style(score), bar(score, BAR_WIDTH)),
+            paint(score_style(score), bar(score, BAR_WIDTH, glyphs)),
         ),
         None => format!("  {label:<12}  {}  {detail}", paint(dim, "n/a")),
     }
@@ -112,7 +161,7 @@ fn performance_detail(report: &Report) -> String {
 }
 
 /// `6812` as `6,812`.
-fn group_thousands(n: usize) -> String {
+pub(crate) fn group_thousands(n: usize) -> String {
     let digits = n.to_string().into_bytes();
     // Three digits at a time from the right, then put the groups back in order.
     let groups: Vec<&str> = digits
@@ -192,9 +241,280 @@ fn not_yet_migrated(findings: &[Finding]) -> Option<String> {
     ))
 }
 
+/// The severity word, with `(was X)` when a config override changed it.
+fn severity_tag(finding: &Finding, dim: Style) -> String {
+    let (label, style) = severity_label(finding.severity);
+    match finding.default_severity {
+        Some(default) => format!(
+            "{} {}",
+            paint(style, label.trim_end()),
+            paint(
+                dim,
+                format!("(was {})", severity_label(default).0.trim_end())
+            )
+        ),
+        None => paint(style, label),
+    }
+}
+
+/// One finding: its line, then its fix.
+fn write_finding(out: &mut String, finding: &Finding, dim: Style) {
+    let subject = finding
+        .tool
+        .as_deref()
+        .map(|tool| format!("{}: ", excerpt(tool, TOOL_NAME_CHARS)))
+        .unwrap_or_default();
+    let cost = finding
+        .deduction
+        .map(|points| paint(dim, format!("  (-{points})")))
+        .unwrap_or_default();
+    let _ = writeln!(
+        out,
+        "  {}  {}  {subject}{}{cost}",
+        severity_tag(finding, dim),
+        clean(&finding.id),
+        clean(&finding.message),
+    );
+    if let Some(fix) = &finding.fix {
+        let _ = writeln!(
+            out,
+            "{}",
+            paint(dim, format!("{BODY_INDENT}fix: {}", clean(fix)))
+        );
+    }
+}
+
+/// The findings of each severity, in report order (errors first, then by
+/// category), grouped by rule: `(severity, rule id) -> findings`.
+fn group_by_rule<'a>(findings: &[&'a Finding]) -> Vec<Vec<&'a Finding>> {
+    let mut groups: Vec<Vec<&Finding>> = Vec::new();
+    for severity in [Severity::Error, Severity::Warn, Severity::Info] {
+        let mut of_severity: Vec<&Finding> = findings
+            .iter()
+            .copied()
+            .filter(|finding| finding.severity == severity)
+            .collect();
+        // Stable sort: findings of one category keep the order the checks produced.
+        of_severity.sort_by_key(|finding| category_rank(finding.category));
+        let first_of_severity = groups.len();
+        for finding in of_severity {
+            match groups[first_of_severity..]
+                .iter_mut()
+                .find(|group| group[0].id == finding.id)
+            {
+                Some(group) => group.push(finding),
+                None => groups.push(vec![finding]),
+            }
+        }
+    }
+    groups
+}
+
+/// What the tool or finding count of a rule is called: `3 tools`, `1 finding`.
+fn count_noun(group: &[&Finding]) -> String {
+    let n = group.len();
+    let noun = if group.iter().all(|finding| finding.tool.is_some()) {
+        "tool"
+    } else {
+        "finding"
+    };
+    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+}
+
+/// What a rule looks for, from the registry; the first message for an unknown rule.
+fn rule_text(group: &[&Finding]) -> String {
+    let id = group[0].id.as_str();
+    let text = mcpgrader_checks::registry()
+        .into_iter()
+        .find(|check| check.id() == id)
+        .map_or_else(
+            || group[0].message.clone(),
+            |check| check.description().to_string(),
+        );
+    excerpt(&text, RULE_TEXT_CHARS)
+}
+
+/// `items` joined by commas, broken into lines that start after `first_width`
+/// columns on the first line and `BODY_INDENT` on the rest.
+fn wrap_list(first_width: usize, items: &[String]) -> Vec<String> {
+    let mut lines = Vec::new();
+    let mut current = String::new();
+    let mut width = first_width;
+    for (i, item) in items.iter().enumerate() {
+        let piece = if i + 1 == items.len() {
+            item.clone()
+        } else {
+            format!("{item},")
+        };
+        let piece_width = piece.chars().count();
+        if !current.is_empty() && width + 1 + piece_width > WRAP_WIDTH {
+            lines.push(std::mem::take(&mut current));
+            width = BODY_INDENT.len();
+        }
+        if !current.is_empty() {
+            current.push(' ');
+            width += 1;
+        }
+        current.push_str(&piece);
+        width += piece_width;
+    }
+    lines.push(current);
+    lines
+}
+
+/// Every finding, grouped by rule: a rule with several findings gets one block
+/// with its fix once and the list of tools, not one block per finding.
+fn write_grouped_findings(out: &mut String, findings: &[&Finding], dim: Style, glyphs: Glyphs) {
+    let mut last_severity = None;
+    for group in group_by_rule(findings) {
+        if last_severity != Some(group[0].severity) {
+            let _ = writeln!(out);
+            last_severity = Some(group[0].severity);
+        }
+        if group.len() == 1 {
+            write_finding(out, group[0], dim);
+            continue;
+        }
+        let first = group[0];
+        let cost: u32 = group.iter().filter_map(|finding| finding.deduction).sum();
+        let cost = if cost > 0 {
+            format!(" (-{cost})")
+        } else {
+            String::new()
+        };
+        let head = format!(
+            "{} {} {}{cost}",
+            clean(&first.id),
+            glyphs.times,
+            count_noun(&group)
+        );
+        if group.iter().all(|finding| finding.tool.is_some()) {
+            let tools: Vec<String> = group
+                .iter()
+                .filter_map(|finding| finding.tool.as_deref())
+                .map(|tool| excerpt(tool, TOOL_NAME_CHARS))
+                .collect();
+            let prefix_width = BODY_INDENT.len() + head.chars().count() + 2;
+            let lines = wrap_list(prefix_width, &tools);
+            let _ = writeln!(
+                out,
+                "  {}  {head}: {}",
+                severity_tag(first, dim),
+                lines.join(&format!("\n{BODY_INDENT}"))
+            );
+        } else {
+            let _ = writeln!(out, "  {}  {head}", severity_tag(first, dim));
+        }
+        let same_message = group.iter().all(|finding| finding.message == first.message);
+        if same_message {
+            let _ = writeln!(out, "{BODY_INDENT}{}", clean(&first.message));
+        } else {
+            let _ = writeln!(out, "{BODY_INDENT}{}", rule_text(&group));
+            for finding in &group {
+                let subject = finding
+                    .tool
+                    .as_deref()
+                    .map(|tool| format!("{}: ", excerpt(tool, TOOL_NAME_CHARS)))
+                    .unwrap_or_default();
+                let _ = writeln!(out, "{BODY_INDENT}- {subject}{}", clean(&finding.message));
+            }
+        }
+        let mut fixes: Vec<&str> = Vec::new();
+        for fix in group.iter().filter_map(|finding| finding.fix.as_deref()) {
+            if !fixes.contains(&fix) {
+                fixes.push(fix);
+            }
+        }
+        for fix in fixes {
+            let _ = writeln!(
+                out,
+                "{}",
+                paint(dim, format!("{BODY_INDENT}fix: {}", clean(fix)))
+            );
+        }
+    }
+}
+
+/// The compact report for a server with many findings: the few that matter
+/// most, then one line per rule.
+fn write_compact_findings(
+    out: &mut String,
+    findings: &[&Finding],
+    bold: Style,
+    dim: Style,
+    glyphs: Glyphs,
+) {
+    if findings.is_empty() {
+        return;
+    }
+    let mut top: Vec<&Finding> = findings.to_vec();
+    // Errors first, then the biggest deductions; the sort is stable, so ties keep report order.
+    top.sort_by_key(|finding| {
+        (
+            severity_rank(finding.severity),
+            std::cmp::Reverse(finding.deduction.unwrap_or(0)),
+        )
+    });
+    let _ = writeln!(out);
+    let _ = writeln!(out, "  {}", paint(bold, "Top findings"));
+    for finding in top.into_iter().take(TOP_FINDINGS) {
+        write_finding(out, finding, dim);
+    }
+
+    let mut groups = group_by_rule(findings);
+    groups.sort_by_key(|group| {
+        (
+            severity_rank(group[0].severity),
+            std::cmp::Reverse(group.len()),
+        )
+    });
+    let _ = writeln!(out);
+    let _ = writeln!(
+        out,
+        "  {}",
+        paint(bold, "Findings by rule (run with -v for every finding)")
+    );
+    for group in groups {
+        let first = group[0];
+        let count = format!(
+            "{} {} {}",
+            clean(&first.id),
+            glyphs.times,
+            count_noun(&group)
+        );
+        let _ = writeln!(
+            out,
+            "  {}  {count:<22}  {}",
+            severity_tag(first, dim),
+            paint(dim, rule_text(&group))
+        );
+    }
+}
+
+fn severity_rank(severity: Severity) -> u8 {
+    match severity {
+        Severity::Error => 0,
+        Severity::Warn => 1,
+        Severity::Info => 2,
+    }
+}
+
+/// `12 tools | 5 findings`, plus the migration findings folded into the "not yet migrated" line.
+fn footer(tools: usize, shown: usize, folded: usize, sep: &str) -> String {
+    let mut text = format!("{tools} tools {sep} {shown} findings");
+    if folded > 0 {
+        text.push_str(&format!(
+            " {sep} {folded} migration findings folded (run with -v)"
+        ));
+    }
+    text
+}
+
 /// Render the whole report as text. For a legacy server the MIG findings are
 /// folded into one line unless `verbose` is set.
-pub fn terminal(report: &Report, verbose: bool) -> String {
+pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
+    let glyphs = Glyphs::new(utf8);
+    let sep = glyphs.separator;
     let fold_migration = report.era == Era::Legacy && !verbose;
     let bold = Style::new().bold();
     let dim = Style::new().dimmed();
@@ -206,12 +526,12 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
         paint(
             dim,
             format!(
-                "mcpgrader {} · rubric {} · {} · era: {} ({})",
+                "mcpgrader {} {sep} rubric {} {sep} {} {sep} era: {} ({})",
                 report.version,
                 report.rubric,
                 target_label(&report.target),
                 era_label(report.era),
-                clean(&report.protocol_version),
+                excerpt(&report.protocol_version, VERSION_CHARS),
             )
         )
     );
@@ -222,8 +542,8 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
     } else {
         format!(
             "{} {}",
-            clean(&report.server.name),
-            clean(&report.server.version)
+            excerpt(&report.server.name, SERVER_NAME_CHARS),
+            excerpt(&report.server.version, VERSION_CHARS)
         )
     };
     // Right-align the grade by padding the server name to a fixed column.
@@ -297,7 +617,7 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
         ),
     ];
     for (label, score, detail) in lines {
-        let _ = writeln!(out, "{}", score_line(label, score, &detail, dim));
+        let _ = writeln!(out, "{}", score_line(label, score, &detail, dim, glyphs));
     }
 
     if let Some(summary) = report.override_summary() {
@@ -346,55 +666,17 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
         }
     }
 
-    for severity in [Severity::Error, Severity::Warn, Severity::Info] {
-        let mut group: Vec<&Finding> = report
-            .findings
-            .iter()
-            .filter(|finding| finding.severity == severity)
-            .filter(|finding| !(fold_migration && finding.category == Category::Migration))
-            .collect();
-        // Stable sort: findings of one category keep the order the checks produced.
-        group.sort_by_key(|finding| category_rank(finding.category));
-        if group.is_empty() {
-            continue;
-        }
-        let (label, style) = severity_label(severity);
-        let _ = writeln!(out);
-        for finding in group {
-            let subject = finding
-                .tool
-                .as_deref()
-                .map(|tool| format!("{}: ", clean(tool)))
-                .unwrap_or_default();
-            let cost = finding
-                .deduction
-                .map(|points| paint(dim, format!("  (-{points})")))
-                .unwrap_or_default();
-            let tag = match finding.default_severity {
-                Some(default) => format!(
-                    "{} {}",
-                    paint(style, label.trim_end()),
-                    paint(
-                        dim,
-                        format!("(was {})", severity_label(default).0.trim_end())
-                    )
-                ),
-                None => paint(style, label),
-            };
-            let _ = writeln!(
-                out,
-                "  {tag}  {}  {subject}{}{cost}",
-                clean(&finding.id),
-                clean(&finding.message),
-            );
-            if let Some(fix) = &finding.fix {
-                let _ = writeln!(
-                    out,
-                    "{}",
-                    paint(dim, format!("                  fix: {}", clean(fix)))
-                );
-            }
-        }
+    let shown: Vec<&Finding> = report
+        .findings
+        .iter()
+        .filter(|finding| !(fold_migration && finding.category == Category::Migration))
+        .collect();
+    let folded = report.findings.len() - shown.len();
+    let compact = !verbose && shown.len() > COMPACT_FINDINGS;
+    if compact {
+        write_compact_findings(&mut out, &shown, bold, dim, glyphs);
+    } else {
+        write_grouped_findings(&mut out, &shown, dim, glyphs);
     }
 
     if !report.tools.is_empty() {
@@ -402,13 +684,32 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
         let _ = writeln!(out, "  {}", paint(bold, "Tool quality (worst first)"));
         let mut rows: Vec<_> = report.tools.iter().collect();
         rows.sort_by(|a, b| a.quality.cmp(&b.quality).then_with(|| a.name.cmp(&b.name)));
+        let hidden = if verbose {
+            0
+        } else {
+            rows.len().saturating_sub(TOP_TOOLS)
+        };
+        rows.truncate(rows.len() - hidden);
         for tool in rows {
             let _ = writeln!(
                 out,
                 "  {}  {}  {}",
                 paint(score_style(tool.quality), format!("{:>3}", tool.quality)),
-                paint(score_style(tool.quality), bar(tool.quality, TOOL_BAR_WIDTH)),
-                clean(&tool.name),
+                paint(
+                    score_style(tool.quality),
+                    bar(tool.quality, TOOL_BAR_WIDTH, glyphs)
+                ),
+                excerpt(&tool.name, TOOL_NAME_CHARS),
+            );
+        }
+        if hidden > 0 {
+            let _ = writeln!(
+                out,
+                "  {}",
+                paint(
+                    dim,
+                    format!("+{hidden} more (run with -v to list every tool)")
+                )
             );
         }
     }
@@ -417,14 +718,7 @@ pub fn terminal(report: &Report, verbose: bool) -> String {
     let _ = writeln!(
         out,
         "  {}",
-        paint(
-            dim,
-            format!(
-                "{} tools · {} findings",
-                report.tools.len(),
-                report.findings.len()
-            )
-        )
+        paint(dim, footer(report.tools.len(), shown.len(), folded, sep))
     );
     out
 }
@@ -438,7 +732,7 @@ mod tests {
 
     /// The terminal report without `-v`.
     fn terminal(report: &Report) -> String {
-        super::terminal(report, false)
+        super::terminal(report, false, true)
     }
 
     fn report(text: &str) -> Report {
@@ -516,7 +810,7 @@ mod tests {
         assert!(!text.contains("INFO  MIG001"), "{text}");
         assert!(report.findings.iter().any(|f| f.id == "MIG001"));
 
-        let verbose = plain(&super::terminal(&report, true));
+        let verbose = plain(&super::terminal(&report, true, true));
         assert!(!verbose.contains("not yet migrated"), "{verbose}");
         assert!(verbose.contains("MIG001"), "{verbose}");
     }
@@ -670,9 +964,11 @@ mod tests {
 
     #[test]
     fn findings_are_sorted_by_severity_then_category() {
-        let text = plain(&terminal(&report(include_str!(
-            "../../../fixtures/snapshots/sloppy.json"
-        ))));
+        let text = plain(&super::terminal(
+            &report(include_str!("../../../fixtures/snapshots/sloppy.json")),
+            true,
+            true,
+        ));
         // Errors come first, then within the warnings the spec findings come before quality.
         let error = text.find("ERROR  QUAL001").unwrap();
         let spec = text.find("WARN   SPEC").unwrap();
@@ -680,10 +976,276 @@ mod tests {
         assert!(error < spec && spec < quality, "{text}");
     }
 
+    /// A snapshot of `count` tools that trips many rules, many times each.
+    fn generated_report(count: usize) -> Report {
+        let mut snapshot: Snapshot =
+            serde_json::from_str(include_str!("../../../fixtures/snapshots/good.json")).unwrap();
+        snapshot.server.name = "big-server".into();
+        snapshot.tools = (0..count)
+            .map(|i| {
+                let mut tool = serde_json::json!({
+                    "name": format!("tool-{i:02}"),
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "mode": { "type": "string", "description": "Mode: one of fast, slow or auto." },
+                            "id": { "type": "string" }
+                        }
+                    }
+                });
+                if i % 5 != 0 {
+                    tool["description"] =
+                        format!("Fetches record {i} from the store and applies the mode.").into();
+                }
+                tool
+            })
+            .collect();
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        Report::new(&snapshot, findings, quality, &[])
+    }
+
+    /// The report as a plain, version-independent string for snapshots.
+    fn stable(text: &str) -> String {
+        plain(text).replace(env!("CARGO_PKG_VERSION"), "<version>")
+    }
+
+    #[test]
+    fn sloppy_terminal_output_compact_and_verbose() {
+        let report = report(include_str!("../../../fixtures/snapshots/sloppy.json"));
+        insta::assert_snapshot!(
+            "sloppy_compact",
+            stable(&super::terminal(&report, false, true))
+        );
+        insta::assert_snapshot!(
+            "sloppy_verbose",
+            stable(&super::terminal(&report, true, true))
+        );
+    }
+
+    #[test]
+    fn big_terminal_output_compact_and_verbose() {
+        let report = generated_report(98);
+        insta::assert_snapshot!(
+            "big_compact",
+            stable(&super::terminal(&report, false, true))
+        );
+        insta::assert_snapshot!("big_verbose", stable(&super::terminal(&report, true, true)));
+    }
+
+    #[test]
+    fn a_98_tool_server_gets_a_short_summary_first_report() {
+        let report = generated_report(98);
+        assert!(report.findings.len() > 200, "{}", report.findings.len());
+        let text = plain(&terminal(&report));
+        assert!(
+            text.lines().count() < 60,
+            "{}\n{text}",
+            text.lines().count()
+        );
+        let top = text.find("Top findings").unwrap();
+        let rules = text.find("Findings by rule").unwrap();
+        let tools = text.find("Tool quality (worst first)").unwrap();
+        assert!(
+            text.find("Grade").unwrap() < top && top < rules && rules < tools,
+            "{text}"
+        );
+        assert!(text.contains("QUAL013 \u{d7} 78 tools"), "{text}");
+        assert!(text.contains("+88 more"), "{text}");
+        // Errors lead the top findings.
+        let first = text[top..].lines().nth(1).unwrap();
+        assert!(first.contains("ERROR"), "{first}");
+    }
+
+    #[test]
+    fn verbose_groups_findings_by_rule_with_the_fix_once() {
+        let report = generated_report(98);
+        let text = plain(&super::terminal(&report, true, true));
+        let rule_lines = |id: &str| {
+            text.lines()
+                .filter(|line| line.contains(&format!("{id} \u{d7}")))
+                .count()
+        };
+        assert_eq!(rule_lines("QUAL013"), 1, "{text}");
+        assert_eq!(rule_lines("QUAL011"), 1, "{text}");
+        assert_eq!(text.matches("Mention the result").count(), 1, "{text}");
+        assert!(text.contains("QUAL013 \u{d7} 78 tools"), "{text}");
+        // Every tool is still named, and the tool table is complete.
+        assert!(text.contains("tool-97"), "{text}");
+        assert!(!text.contains("more (run with -v"), "{text}");
+        assert!(text.lines().count() < 98 * 2, "{}", text.lines().count());
+    }
+
+    #[test]
+    fn small_servers_list_every_finding_by_default() {
+        let report = generated_report(2);
+        let shown = report.findings.len();
+        assert!(shown > 0 && shown <= COMPACT_FINDINGS, "{shown}");
+        let text = plain(&terminal(&report));
+        assert!(!text.contains("Top findings"), "{text}");
+        for finding in &report.findings {
+            assert!(
+                text.contains(&finding.id),
+                "{} missing:\n{text}",
+                finding.id
+            );
+        }
+    }
+
+    #[test]
+    fn top_findings_are_errors_first_then_the_biggest_deductions() {
+        let text = plain(&terminal(&report(include_str!(
+            "../../../fixtures/snapshots/sloppy.json"
+        ))));
+        let top: Vec<&str> = text
+            .split("Top findings")
+            .nth(1)
+            .unwrap()
+            .lines()
+            .skip(1)
+            .take_while(|line| !line.trim().is_empty())
+            .filter(|line| line.trim_start().starts_with(['E', 'W', 'I']))
+            .collect();
+        assert_eq!(top.len(), TOP_FINDINGS, "{top:?}");
+        assert!(top[0].contains("ERROR  QUAL001"), "{top:?}");
+        assert!(
+            top[1..].iter().all(|line| line.contains("(-20)")),
+            "{top:?}"
+        );
+    }
+
+    #[test]
+    fn long_tool_names_and_server_text_are_cut_and_stay_on_one_line() {
+        let mut snapshot: Snapshot =
+            serde_json::from_str(include_str!("../../../fixtures/snapshots/good.json")).unwrap();
+        snapshot.errors = vec![format!(
+            "tools/list failed: {}",
+            "<p>x</p>\r\n".repeat(20_000)
+        )];
+        snapshot.notes = vec![format!("\u{1b}]0;t\u{7}{}", "note ".repeat(5_000))];
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let raw = terminal(&Report::new(&snapshot, findings, quality, &[]));
+        assert!(raw.len() < 4_000, "{}", raw.len());
+        let text = without_colour_codes(&raw);
+        assert!(!text.contains('\u{1b}') && !text.contains('\r'), "{text:?}");
+        assert!(text.contains("PROBE ERRORS"));
+    }
+
     #[test]
     fn bars_scale_with_the_score() {
-        assert_eq!(bar(100, 10), "██████████");
-        assert_eq!(bar(0, 10), "░░░░░░░░░░");
-        assert_eq!(bar(50, 10), "█████░░░░░");
+        assert_eq!(bar(100, 10, Glyphs::UNICODE), "██████████");
+        assert_eq!(bar(0, 10, Glyphs::UNICODE), "░░░░░░░░░░");
+        assert_eq!(bar(50, 10, Glyphs::UNICODE), "█████░░░░░");
+    }
+
+    #[test]
+    fn ascii_terminals_get_ascii_bars_and_separators() {
+        assert_eq!(bar(50, 10, Glyphs::ASCII), "#####.....");
+        let report = report(include_str!("../../../fixtures/snapshots/sloppy.json"));
+        let text = plain(&super::terminal(&report, true, false));
+        assert!(text.contains("rubric") && text.contains(" | "), "{text}");
+        assert!(text.contains('#') && !text.contains('\u{2588}'), "{text}");
+        assert!(
+            !text.contains('\u{b7}') && !text.contains('\u{d7}'),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn header_server_text_is_capped() {
+        let mut snapshot: Snapshot =
+            serde_json::from_str(include_str!("../../../fixtures/snapshots/good.json")).unwrap();
+        snapshot.server.name = "n".repeat(500);
+        snapshot.server.version = "v".repeat(500);
+        snapshot.protocol_version = "p".repeat(500);
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let text = plain(&terminal(&Report::new(&snapshot, findings, quality, &[])));
+        let header = text.lines().next().unwrap();
+        let server = text.lines().nth(2).unwrap();
+        assert!(!header.contains(&"p".repeat(31)), "{header}");
+        assert!(header.contains(&"p".repeat(29)), "{header}");
+        assert!(
+            !server.contains(&"n".repeat(61)) && server.contains(&"n".repeat(50)),
+            "{server}"
+        );
+        assert!(!server.contains(&"v".repeat(31)), "{server}");
+    }
+
+    #[test]
+    fn verbose_groups_list_each_tools_message_and_every_distinct_fix() {
+        let report = report(include_str!("../../../fixtures/snapshots/sloppy.json"));
+        let text = plain(&super::terminal(&report, true, true));
+        let mut checked = 0;
+        for id in report
+            .findings
+            .iter()
+            .map(|f| f.id.as_str())
+            .collect::<std::collections::BTreeSet<_>>()
+        {
+            let group: Vec<&Finding> = report
+                .findings
+                .iter()
+                .filter(|f| f.id == id && f.tool.is_some())
+                .collect();
+            if group.len() < 2 || group.iter().all(|f| f.message == group[0].message) {
+                continue;
+            }
+            checked += 1;
+            for finding in &group {
+                let line = format!(
+                    "- {}: {}",
+                    finding.tool.as_deref().unwrap(),
+                    finding.message
+                );
+                assert!(text.contains(&line), "{line} missing:\n{text}");
+            }
+            for fix in group.iter().filter_map(|f| f.fix.as_deref()) {
+                assert!(
+                    text.contains(&format!("fix: {fix}")),
+                    "{fix} missing:\n{text}"
+                );
+            }
+        }
+        assert!(
+            checked > 0,
+            "sloppy.json has no group with differing messages"
+        );
+    }
+
+    #[test]
+    fn the_footer_counts_what_is_shown_and_names_the_folded_migration_findings() {
+        let report = report(include_str!("../../../fixtures/snapshots/good.json"));
+        let migration = report
+            .findings
+            .iter()
+            .filter(|f| f.category == Category::Migration)
+            .count();
+        assert!(report.era == Era::Legacy && migration > 0);
+        let shown = report.findings.len() - migration;
+        let last = |verbose| {
+            plain(&super::terminal(&report, verbose, true))
+                .lines()
+                .last()
+                .unwrap()
+                .trim()
+                .to_string()
+        };
+        assert_eq!(
+            last(false),
+            format!(
+                "{} tools \u{b7} {shown} findings \u{b7} {migration} migration findings folded (run with -v)",
+                report.tools.len()
+            )
+        );
+        assert_eq!(
+            last(true),
+            format!(
+                "{} tools \u{b7} {} findings",
+                report.tools.len(),
+                report.findings.len()
+            )
+        );
     }
 }

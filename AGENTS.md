@@ -49,6 +49,7 @@ Other places:
 - **MIG rules** live in `mcpgrader-checks/src/migration.rs`, in `Category::Migration`. Bump `MIGRATION_RULES_VERSION` when one changes. For a legacy server every MIG finding is `info` and is left out of the Spec score.
 - **Stay offline.** No network access during checks. `jsonschema` is built without remote `$ref` resolution. Keep it that way.
 - **Sanitize server text.** Every string that comes from a server and reaches the terminal goes through `mcpgrader_core::clean`.
+- **JSON report text is cleaned, snapshots are verbatim.** `Report::new` runs `clean` (no truncation) over the server name, version, protocol version, tool names and finding `tool`/`fix`/`pointer`; snapshot files keep server text exactly as received.
 - **Avoid false positives.** Security heuristics say "suspicious", never "malicious". Add a regression case to `fixtures/snapshots/false_positives.json` whenever you tighten a rule. Popular real servers must not be misgraded.
 - **Version the rules.** Changing a weight, threshold or pattern means bumping `RUBRIC_VERSION`, `SECURITY_RULES_VERSION` or `PERF_RULES_VERSION`.
 - **SEC008 is a registry no-op.** It needs a lockfile, so its findings come from `run_checks_locked`; the registry entry only serves `--disable` validation and metadata.

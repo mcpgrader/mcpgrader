@@ -10,6 +10,7 @@
 //! documented there. Without fixtures it cannot trigger side effects in the server.
 
 mod call;
+mod classify;
 mod collect;
 mod error;
 mod http;
@@ -20,7 +21,7 @@ mod signals;
 mod stderr;
 mod stdio;
 
-pub use error::ProbeError;
+pub use error::{DETAIL_CHARS, Failure, FailureKind, ProbeError};
 pub use options::{CallFixture, ProbeOptions};
 pub use stderr::{STDERR_TAIL_BYTES, TailBuffer};
 
@@ -29,6 +30,7 @@ use std::time::{Duration, Instant};
 use mcpgrader_core::{RawProbe, Snapshot, Target, redact_args, redact_url};
 use tracing::debug;
 
+use crate::error::Subject;
 use crate::scrub::scrub;
 use crate::signals::ShutdownSignals;
 use url::Url;
@@ -61,7 +63,7 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
         () = signals.recv() => None,
     };
 
-    server.shutdown().await;
+    let exit = server.shutdown().await;
     let stderr_tail = match stderr {
         Some(capture) => capture.finish().await,
         None => String::new(),
@@ -75,7 +77,21 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
     };
 
     // `?` on a Result with a different error type converts it using `From`.
-    let mut collected = outcome.map_err(|_| ProbeError::TotalTimeout(opts.total_timeout))??;
+    let mut collected = match outcome.map_err(|_| ProbeError::TotalTimeout(opts.total_timeout))? {
+        Ok(collected) => collected,
+        Err(ProbeError::Connect(failure)) => {
+            let failure = match exit {
+                Some(status) if failure.kind_is_closed_other() => Failure::process_exited(
+                    status.code(),
+                    &stderr_tail,
+                    failure.detail().to_string(),
+                ),
+                _ => failure.finish(&Subject::Stdio, opts.connect_timeout, false, str::to_string),
+            };
+            return Err(ProbeError::Connect(failure));
+        }
+        Err(other) => return Err(other),
+    };
     if opts.raw {
         let (raw, notes) = raw_stdio(&cmd, &opts, &collected, started, &mut signals).await?;
         collected.set_raw(raw, notes);
@@ -116,7 +132,12 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
     let mut collected = outcome
         .map_err(|_| ProbeError::TotalTimeout(opts.total_timeout))?
         .map_err(|error| match error {
-            ProbeError::Connect(message) => ProbeError::Connect(scrub(&message, &url)),
+            ProbeError::Connect(failure) => ProbeError::Connect(failure.finish(
+                &Subject::Http(&url),
+                opts.connect_timeout,
+                !opts.headers.is_empty(),
+                |text| scrub(text, &url),
+            )),
             other => other,
         })?;
     if opts.raw {

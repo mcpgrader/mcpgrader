@@ -1,14 +1,14 @@
 //! `mcpgrader batch`: grade many servers listed in a TOML file, or grade the
 //! saved snapshots of an earlier batch again.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::Context;
 use mcpgrader_checks::{Grade, Readiness, SeverityOverrides};
-use mcpgrader_core::{Era, Snapshot, Target, clean, redact_args, redact_url};
+use mcpgrader_core::{Era, Snapshot, Target, clean, excerpt, redact_args, redact_url};
 use mcpgrader_probe::ProbeError;
 use mcpgrader_report::{Scores, TokenCounts};
 use serde::{Deserialize, Serialize};
@@ -18,10 +18,16 @@ use tokio::task::JoinSet;
 use url::Url;
 
 use crate::config::{ServerSpec, parse_toml};
+use crate::render::group_thousands;
 use crate::{
     CallPolicy, DEFAULT_TIMEOUT, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED, EXIT_USAGE,
-    ProbeFailure, ProbeRequest, grade, load_snapshot, try_probe, write_report_file,
+    LINE_CHARS, ProbeFailure, ProbeRequest, grade, load_snapshot, try_probe, write_report_file,
 };
+
+/// Characters of a server's name shown in the one-line-per-server summary.
+const NAME_WIDTH: usize = 40;
+/// Characters of an error reason or skip note shown on a summary row.
+const REASON_CHARS: usize = 110;
 
 #[derive(Debug, clap::Args)]
 pub struct BatchArgs {
@@ -111,6 +117,7 @@ impl BatchServer {
                 calls: CallPolicy::default(),
             },
             target: self.index_target(),
+            label: self.name.clone(),
             announce: None,
             legacy_note: None,
         }
@@ -152,6 +159,9 @@ struct IndexEntry {
     tokens: Option<TokenCounts>,
     #[serde(skip_serializing_if = "Option::is_none")]
     error: Option<String>,
+    /// The class of a probe failure, such as `auth_required` or `connection_refused`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    error_kind: Option<String>,
     /// Why the server was not graded. A skipped server is not a failure.
     #[serde(skip_serializing_if = "Option::is_none")]
     note: Option<String>,
@@ -170,6 +180,7 @@ pub(crate) fn skipped_entry(name: &str, target: Target, note: String) -> Value {
         tools_count: None,
         tokens: None,
         error: None,
+        error_kind: None,
         note: Some(note),
     };
     serde_json::to_value(entry).unwrap_or(Value::Null)
@@ -179,11 +190,17 @@ pub(crate) fn skipped_entry(name: &str, target: Target, note: String) -> Value {
 struct Graded {
     entry: Value,
     failed: bool,
+    /// How the server is named in the summary.
+    label: String,
+    /// The raw cause of a failure, shown with `-v` only.
+    detail: Option<String>,
 }
 
-fn graded(entry: IndexEntry) -> anyhow::Result<Graded> {
+fn graded(entry: IndexEntry, detail: Option<String>) -> anyhow::Result<Graded> {
     Ok(Graded {
         failed: entry.error.is_some(),
+        label: entry.name.clone(),
+        detail,
         entry: serde_json::to_value(entry).context("serializing index entry")?,
     })
 }
@@ -202,7 +219,11 @@ fn grade_and_write(
     save_snapshot: bool,
 ) -> anyhow::Result<Graded> {
     let report = grade(snapshot, &[], None, &SeverityOverrides::new(), None);
-    let lines: Vec<String> = snapshot.errors.iter().map(|e| clean(e)).collect();
+    let lines: Vec<String> = snapshot
+        .errors
+        .iter()
+        .map(|e| excerpt(e, LINE_CHARS))
+        .collect();
     if let Some(dir) = dir {
         if save_snapshot {
             let json = serde_json::to_string_pretty(snapshot).context("serializing snapshot")?;
@@ -218,19 +239,23 @@ fn grade_and_write(
         }
     }
     let error = (!lines.is_empty()).then(|| lines.join("; "));
-    graded(IndexEntry {
-        name: name.to_string(),
-        target: report.target.clone(),
-        grade: Some(report.grade),
-        score: Some(report.score),
-        scores: Some(report.scores.clone()),
-        era: Some(report.era),
-        migration: Some(report.migration.clone()),
-        tools_count: Some(report.tools.len()),
-        tokens: Some(report.metrics.tools_list_tokens.clone()),
-        error,
-        note: None,
-    })
+    graded(
+        IndexEntry {
+            name: name.to_string(),
+            target: report.target.clone(),
+            grade: Some(report.grade),
+            score: Some(report.score),
+            scores: Some(report.scores.clone()),
+            era: Some(report.era),
+            migration: Some(report.migration.clone()),
+            tools_count: Some(report.tools.len()),
+            tokens: Some(report.metrics.tools_list_tokens.clone()),
+            error,
+            error_kind: None,
+            note: None,
+        },
+        None,
+    )
 }
 
 enum Outcome {
@@ -248,6 +273,8 @@ pub(crate) struct Job {
     pub request: ProbeRequest,
     /// The target as it may appear in the index: URL queries redacted.
     pub target: Target,
+    /// How the server is named in the summary, when the id is not readable enough.
+    pub label: String,
     /// A line for stderr before the server starts.
     pub announce: Option<String>,
     /// For a server that may only speak a legacy transport: when its probe fails,
@@ -256,9 +283,9 @@ pub(crate) struct Job {
 }
 
 /// Probe one server and write its files into `<out>/<name>`, when there is an `out`.
-async fn grade_job(job: Job, out: Option<&Path>) -> anyhow::Result<Outcome> {
+async fn grade_job(job: Job, out: Option<&Path>, verbose: bool) -> anyhow::Result<Outcome> {
     if let Some(line) = &job.announce {
-        eprintln!("{line}");
+        eprintln!("{}", excerpt(line, LINE_CHARS));
     }
     let dir = match out {
         Some(out) => {
@@ -283,16 +310,15 @@ async fn grade_job(job: Job, out: Option<&Path>) -> anyhow::Result<Outcome> {
         name,
         request,
         target,
+        label,
         legacy_note,
         ..
     } = job;
     match try_probe(request).await {
-        Ok(snapshot) => Ok(Outcome::Done(grade_and_write(
-            dir.as_deref(),
-            &name,
-            &snapshot,
-            true,
-        )?)),
+        Ok(snapshot) => {
+            let graded = grade_and_write(dir.as_deref(), &name, &snapshot, true)?;
+            Ok(Outcome::Done(Graded { label, ..graded }))
+        }
         Err(ProbeFailure::Probe(ProbeError::Interrupted)) => {
             // Leave no empty directory for a server that never finished.
             if let Some(dir) = &dir {
@@ -313,24 +339,36 @@ async fn grade_job(job: Job, out: Option<&Path>) -> anyhow::Result<Outcome> {
                         format!("{note}. Tried Streamable HTTP once: {message}"),
                     ),
                     failed: false,
+                    label,
+                    detail: None,
                 }));
             }
+            let detail = failure.detail();
             if let Some(dir) = &dir {
-                write_text(&dir.join("error.txt"), &format!("{message}\n"))?;
+                let mut text = format!("{message}\n");
+                if verbose && let Some(detail) = &detail {
+                    text.push_str(&format!("detail: {detail}\n"));
+                }
+                write_text(&dir.join("error.txt"), &text)?;
             }
-            Ok(Outcome::Done(graded(IndexEntry {
-                name,
-                target,
-                grade: None,
-                score: None,
-                scores: None,
-                era: None,
-                migration: None,
-                tools_count: None,
-                tokens: None,
-                error: Some(message),
-                note: None,
-            })?))
+            let graded = graded(
+                IndexEntry {
+                    name,
+                    target,
+                    grade: None,
+                    score: None,
+                    scores: None,
+                    era: None,
+                    migration: None,
+                    tools_count: None,
+                    tokens: None,
+                    error: Some(message),
+                    error_kind: failure.kind().map(|kind| kind.as_str().to_string()),
+                    note: None,
+                },
+                detail,
+            )?;
+            Ok(Outcome::Done(Graded { label, ..graded }))
         }
     }
 }
@@ -338,6 +376,10 @@ async fn grade_job(job: Job, out: Option<&Path>) -> anyhow::Result<Outcome> {
 /// What the jobs produced.
 pub(crate) struct Finished {
     pub entries: Vec<Value>,
+    /// Server id to the name shown in the summary.
+    pub labels: BTreeMap<String, String>,
+    /// Server id to the raw cause of its failure, shown with `-v` only.
+    pub details: BTreeMap<String, String>,
     pub failed: bool,
     pub stopped: bool,
 }
@@ -348,6 +390,7 @@ pub(crate) async fn run_jobs(
     jobs: Vec<Job>,
     out: Option<PathBuf>,
     parallel: u64,
+    verbose: bool,
 ) -> anyhow::Result<Finished> {
     let ctrl_c = tokio::signal::ctrl_c();
     tokio::pin!(ctrl_c);
@@ -368,7 +411,7 @@ pub(crate) async fn run_jobs(
         let (out, stop) = (out.clone(), stop.clone());
         tasks.spawn(async move {
             let _permit = permit;
-            let outcome = grade_job(job, out.as_deref()).await;
+            let outcome = grade_job(job, out.as_deref(), verbose).await;
             if matches!(outcome, Ok(Outcome::Interrupted)) {
                 stop.store(true, Ordering::SeqCst);
             }
@@ -377,11 +420,20 @@ pub(crate) async fn run_jobs(
     }
 
     let mut entries = Vec::new();
+    let (mut labels, mut details) = (BTreeMap::new(), BTreeMap::new());
     let mut failed = false;
     while let Some(joined) = tasks.join_next().await {
         match joined.context("a grading task panicked")?? {
             Outcome::Done(graded) => {
                 failed |= graded.failed;
+                let name = graded.entry["name"]
+                    .as_str()
+                    .unwrap_or_default()
+                    .to_string();
+                if let Some(detail) = graded.detail {
+                    details.insert(name.clone(), detail);
+                }
+                labels.insert(name, graded.label);
                 entries.push(graded.entry);
             }
             Outcome::Interrupted => {}
@@ -389,6 +441,8 @@ pub(crate) async fn run_jobs(
     }
     Ok(Finished {
         entries,
+        labels,
+        details,
         failed,
         stopped: stop.load(Ordering::SeqCst),
     })
@@ -396,9 +450,15 @@ pub(crate) async fn run_jobs(
 
 /// Sort the rows, write index.json into `out` when there is one, print the summary
 /// and return the exit code.
-pub(crate) fn conclude(out: Option<&Path>, finished: Finished) -> anyhow::Result<u8> {
+pub(crate) fn conclude(
+    out: Option<&Path>,
+    finished: Finished,
+    verbose: bool,
+) -> anyhow::Result<u8> {
     let Finished {
         mut entries,
+        labels,
+        details,
         failed,
         stopped,
     } = finished;
@@ -406,7 +466,7 @@ pub(crate) fn conclude(out: Option<&Path>, finished: Finished) -> anyhow::Result
     if let Some(out) = out {
         write_index(out, &entries)?;
     }
-    print_summary(&entries);
+    print_summary(&entries, &labels, &details, out, verbose);
     if stopped {
         if out.is_some() {
             eprintln!("interrupted: index.json lists the servers that finished");
@@ -434,57 +494,153 @@ fn write_index(out: &Path, entries: &[Value]) -> anyhow::Result<()> {
     write_text(&out.join("index.json"), &json)
 }
 
-fn print_summary(entries: &[Value]) {
-    let text = |entry: &Value, key: &str| entry[key].as_str().map(clean);
-    let number = |value: &Value| value.as_u64().map_or("-".to_string(), |n| n.to_string());
-    let rows: Vec<[String; 6]> = entries
-        .iter()
-        .map(|entry| {
-            [
-                text(entry, "name").unwrap_or_default(),
-                text(entry, "grade").unwrap_or_else(|| "-".into()),
-                number(&entry["score"]),
-                number(&entry["toolsCount"]),
-                number(&entry["tokens"]["o200k_base"]),
-                text(entry, "era").unwrap_or_else(|| {
-                    if entry["note"].is_null() {
-                        "error"
-                    } else {
-                        "skipped"
-                    }
-                    .into()
-                }),
-            ]
-        })
-        .collect();
-    let headers = ["name", "grade", "score", "tools", "tokens", "era"];
-    let widths: Vec<usize> = (0..6)
-        .map(|i| {
-            rows.iter()
-                .map(|row| row[i].chars().count())
-                .chain([headers[i].len()])
-                .max()
-                .unwrap_or(0)
-        })
-        .collect();
-    let line = |cells: [&str; 6]| {
-        let padded: Vec<String> = cells
-            .iter()
-            .enumerate()
-            .map(|(i, cell)| format!("{cell:<width$}", width = widths[i]))
-            .collect();
-        println!("{}", padded.join("  ").trim_end());
-    };
-    line(headers);
-    for row in &rows {
-        line(row.each_ref().map(String::as_str));
+/// What happened to one server.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Status {
+    Graded,
+    Failed,
+    Skipped,
+}
+
+impl Status {
+    fn of(entry: &Value) -> Self {
+        if !entry["error"].is_null() {
+            Self::Failed
+        } else if entry["grade"].is_null() {
+            Self::Skipped
+        } else {
+            Self::Graded
+        }
     }
+
+    fn icon(self, utf8: bool) -> &'static str {
+        match (self, utf8) {
+            (Self::Graded, true) => "✓",
+            (Self::Failed, true) => "✗",
+            (Self::Graded, false) => "+",
+            (Self::Failed, false) => "x",
+            (Self::Skipped, _) => "-",
+        }
+    }
+}
+
+/// Whether the locale says the terminal speaks UTF-8, from the first of
+/// `LC_ALL`, `LC_CTYPE` and `LANG` that is set. Windows terminals are assumed to.
+pub(crate) fn utf8_locale(lookup: impl Fn(&str) -> Option<String>) -> bool {
+    if cfg!(windows) {
+        return true;
+    }
+    ["LC_ALL", "LC_CTYPE", "LANG"]
+        .into_iter()
+        .filter_map(lookup)
+        .find(|value| !value.is_empty())
+        .is_some_and(|value| {
+            let value = value.to_ascii_lowercase();
+            value.contains("utf-8") || value.contains("utf8")
+        })
+}
+
+/// One line per server, then the totals line. No multi-line detail.
+fn summary_lines(
+    entries: &[Value],
+    labels: &BTreeMap<String, String>,
+    out: Option<&Path>,
+    verbose: bool,
+    utf8: bool,
+) -> Vec<String> {
+    let text =
+        |entry: &Value, key: &str| entry[key].as_str().map(|text| excerpt(text, REASON_CHARS));
+    let label = |entry: &Value| {
+        let name = entry["name"].as_str().unwrap_or_default();
+        excerpt(labels.get(name).map_or(name, String::as_str), NAME_WIDTH)
+    };
+    let width = entries
+        .iter()
+        .map(|entry| label(entry).chars().count())
+        .max()
+        .unwrap_or(0);
+    let mut lines = Vec::new();
+    let (mut graded, mut failed, mut skipped) = (0, 0, 0);
     for entry in entries {
-        if let (Some(name), Some(message)) = (
-            text(entry, "name"),
-            text(entry, "error").or_else(|| text(entry, "note")),
-        ) {
-            eprintln!("{name}: {message}");
+        let status = Status::of(entry);
+        match status {
+            Status::Graded => graded += 1,
+            Status::Failed => failed += 1,
+            Status::Skipped => skipped += 1,
+        }
+        let figures = match (entry["grade"].as_str(), entry["score"].as_u64()) {
+            (Some(grade), Some(score)) => {
+                let tools = entry["toolsCount"].as_u64().unwrap_or(0);
+                let tokens = entry["tokens"]["o200k_base"].as_u64().unwrap_or(0);
+                let tokens = group_thousands(usize::try_from(tokens).unwrap_or(0));
+                Some(format!(
+                    "{} ({score})  {tools} tools  {tokens} tokens",
+                    excerpt(grade, 4)
+                ))
+            }
+            _ => None,
+        };
+        let reason = text(entry, "error").or_else(|| text(entry, "note"));
+        let rest = match (status, figures, reason) {
+            (Status::Graded, Some(figures), _) => figures,
+            (Status::Failed, Some(figures), Some(reason)) => format!("{figures}  {reason}"),
+            (_, _, Some(reason)) => reason,
+            (_, Some(figures), None) => figures,
+            (_, None, None) => String::new(),
+        };
+        let name = label(entry);
+        let padding = " ".repeat(width.saturating_sub(name.chars().count()));
+        lines.push(
+            format!("{} {name}{padding}  {rest}", status.icon(utf8))
+                .trim_end()
+                .to_string(),
+        );
+    }
+    let mut counts = vec![format!("{graded} graded")];
+    if failed > 0 {
+        counts.push(format!("{failed} failed"));
+    }
+    if skipped > 0 {
+        counts.push(format!("{skipped} skipped"));
+    }
+    let hint = match (verbose, out) {
+        (true, _) => String::new(),
+        (false, Some(dir)) => format!(" (details in {})", clean(&dir.display().to_string())),
+        (false, None) => " (run with -v or --out DIR for details)".to_string(),
+    };
+    let separator = if utf8 { " · " } else { " | " };
+    lines.push(format!("{}{hint}", counts.join(separator)));
+    lines
+}
+
+fn print_summary(
+    entries: &[Value],
+    labels: &BTreeMap<String, String>,
+    details: &BTreeMap<String, String>,
+    out: Option<&Path>,
+    verbose: bool,
+) {
+    let utf8 = utf8_locale(|key| std::env::var(key).ok());
+    for line in summary_lines(entries, labels, out, verbose, utf8) {
+        println!("{line}");
+    }
+    if !verbose {
+        return;
+    }
+    // The full reason and the raw cause, only on request.
+    for entry in entries {
+        let name = entry["name"].as_str().unwrap_or_default();
+        let shown = labels.get(name).map_or(name, String::as_str);
+        let reason = entry["error"].as_str().or_else(|| entry["note"].as_str());
+        if let Some(reason) = reason {
+            eprintln!(
+                "{}: {}",
+                excerpt(shown, NAME_WIDTH),
+                excerpt(reason, LINE_CHARS)
+            );
+        }
+        if let Some(detail) = details.get(name) {
+            eprintln!("  detail: {detail}");
         }
     }
 }
@@ -494,9 +650,9 @@ fn usage(message: &str) -> anyhow::Result<u8> {
     Ok(EXIT_USAGE)
 }
 
-pub async fn run(args: BatchArgs) -> anyhow::Result<u8> {
+pub async fn run(args: BatchArgs, verbose: bool) -> anyhow::Result<u8> {
     if let Some(dir) = args.regrade {
-        return regrade(&dir);
+        return regrade(&dir, verbose);
     }
     let (Some(file), Some(out)) = (args.file, args.out) else {
         return usage("batch needs a servers file and --out <dir>");
@@ -530,14 +686,14 @@ pub async fn run(args: BatchArgs) -> anyhow::Result<u8> {
     std::fs::create_dir_all(&out).with_context(|| format!("creating {}", out.display()))?;
 
     let jobs = batch.server.iter().map(BatchServer::job).collect();
-    let finished = run_jobs(jobs, Some(out.clone()), args.jobs).await?;
-    conclude(Some(&out), finished)
+    let finished = run_jobs(jobs, Some(out.clone()), args.jobs, verbose).await?;
+    conclude(Some(&out), finished, verbose)
 }
 
 /// Grade every `<dir>/*/snapshot.json` again and rewrite the reports and the
 /// index. Servers that could not be probed at all (no snapshot, only error.txt)
 /// keep their row from the old index.json.
-fn regrade(dir: &Path) -> anyhow::Result<u8> {
+fn regrade(dir: &Path, verbose: bool) -> anyhow::Result<u8> {
     let listing = match std::fs::read_dir(dir) {
         Ok(listing) => listing,
         Err(error) => return usage(&format!("cannot read {}: {error}", dir.display())),
@@ -595,7 +751,13 @@ fn regrade(dir: &Path) -> anyhow::Result<u8> {
 
     sort_entries(&mut entries);
     write_index(dir, &entries)?;
-    print_summary(&entries);
+    print_summary(
+        &entries,
+        &BTreeMap::new(),
+        &BTreeMap::new(),
+        Some(dir),
+        verbose,
+    );
     Ok(if failed { EXIT_PROBE_FAILED } else { EXIT_OK })
 }
 
@@ -647,6 +809,82 @@ mod tests {
         )
         .unwrap_err();
         assert!(err.contains("no_rawr"), "{err}");
+    }
+
+    #[test]
+    fn the_locale_decides_whether_icons_are_unicode() {
+        let env = |pairs: &'static [(&str, &str)]| {
+            move |key: &str| {
+                pairs
+                    .iter()
+                    .find(|(name, _)| *name == key)
+                    .map(|(_, value)| value.to_string())
+            }
+        };
+        assert!(utf8_locale(env(&[("LANG", "en_US.UTF-8")])));
+        assert!(utf8_locale(env(&[("LC_ALL", "C.utf8")])));
+        // LC_ALL wins over LANG.
+        assert!(!utf8_locale(env(&[
+            ("LC_ALL", "C"),
+            ("LANG", "en_US.UTF-8")
+        ])));
+        assert!(!utf8_locale(env(&[])));
+    }
+
+    fn rows() -> (Vec<Value>, BTreeMap<String, String>) {
+        let entries = vec![
+            json!({ "name": "good", "grade": "A", "score": 99, "toolsCount": 13,
+                    "tokens": { "o200k_base": 1603 } }),
+            json!({ "name": "down", "grade": null, "score": null,
+                    "error": format!("connection refused at 127.0.0.1:1 {}", "x".repeat(300)) }),
+            json!({ "name": "later", "grade": null, "note": "needs input\nthe client provides" }),
+        ];
+        let labels = BTreeMap::from([("good".to_string(), "claude-code/good".to_string())]);
+        (entries, labels)
+    }
+
+    #[test]
+    fn the_summary_is_one_line_per_server_then_the_totals() {
+        let (entries, labels) = rows();
+        let lines = summary_lines(&entries, &labels, None, false, true);
+        assert_eq!(lines.len(), 4, "{lines:?}");
+        assert_eq!(
+            lines[0],
+            "\u{2713} claude-code/good  A (99)  13 tools  1,603 tokens"
+        );
+        assert!(
+            lines[1].starts_with("\u{2717} down              connection refused at"),
+            "{lines:?}"
+        );
+        assert!(
+            lines[1].chars().count() < 160 && lines[1].ends_with('\u{2026}'),
+            "{lines:?}"
+        );
+        assert_eq!(
+            lines[2],
+            "- later             needs input the client provides"
+        );
+        assert_eq!(
+            lines[3],
+            "1 graded \u{b7} 1 failed \u{b7} 1 skipped (run with -v or --out DIR for details)"
+        );
+        assert!(lines.iter().all(|line| !line.contains('\n')));
+    }
+
+    #[test]
+    fn the_summary_falls_back_to_ascii_and_adapts_its_hint() {
+        let (entries, labels) = rows();
+        let lines = summary_lines(&entries, &labels, Some(Path::new("out")), false, false);
+        assert!(lines[0].starts_with("+ "), "{lines:?}");
+        assert!(lines[1].starts_with("x "), "{lines:?}");
+        assert!(lines[3].ends_with("(details in out)"), "{lines:?}");
+        let lines = summary_lines(&entries, &labels, None, true, false);
+        assert!(lines[3].ends_with("1 skipped"), "{lines:?}");
+        assert!(
+            lines[3].starts_with("1 graded | 1 failed | 1 skipped"),
+            "{lines:?}"
+        );
+        assert!(!lines[3].contains('\u{b7}'), "{lines:?}");
     }
 
     #[test]

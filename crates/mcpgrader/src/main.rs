@@ -18,8 +18,10 @@ use mcpgrader_checks::{
     Grade, HASH_INPUT, LOCKFILE_VERSION, Lockfile, SeverityOverrides, apply_overrides,
     is_known_rule, run_checks_locked, score_quality,
 };
-use mcpgrader_core::{Snapshot, clean, failed_list_method, redact_args, redact_url};
-use mcpgrader_probe::{CallFixture, ProbeError, ProbeOptions, probe_http, probe_stdio};
+use mcpgrader_core::{Snapshot, clean, excerpt, failed_list_method, redact_args, redact_url};
+use mcpgrader_probe::{
+    CallFixture, FailureKind, ProbeError, ProbeOptions, probe_http, probe_stdio,
+};
 use mcpgrader_report::Report;
 use tracing::debug;
 use tracing_subscriber::filter::{LevelFilter, Targets};
@@ -134,6 +136,13 @@ enum Command {
 
 /// Probe time limit in seconds when neither a flag nor the config sets one.
 const DEFAULT_TIMEOUT: u64 = 120;
+
+/// Characters of one error line shown on the terminal or written to a file: the
+/// message itself is short, this bounds whatever server text it carries.
+const LINE_CHARS: usize = 400;
+
+/// Characters of the raw error detail shown with `-v`.
+const DETAIL_CHARS: usize = 1000;
 
 /// Default lockfile location.
 const DEFAULT_LOCKFILE: &str = "mcpgrader.lock";
@@ -445,11 +454,11 @@ fn init_tracing(verbose: u8) {
 /// Run the chosen command and return its exit code.
 async fn run(cli: Cli) -> anyhow::Result<u8> {
     match cli.command {
-        Some(Command::Snapshot(args)) => snapshot(args).await,
+        Some(Command::Snapshot(args)) => snapshot(args, cli.verbose > 0).await,
         Some(Command::Check(args)) => check(args, cli.verbose > 0, cli.color),
-        Some(Command::Lock(args)) => lock(args).await,
-        Some(Command::Batch(args)) => batch::run(args).await,
-        Some(Command::Scan(args)) => scan::run(args).await,
+        Some(Command::Lock(args)) => lock(args, cli.verbose > 0).await,
+        Some(Command::Batch(args)) => batch::run(args, cli.verbose > 0).await,
+        Some(Command::Scan(args)) => scan::run(args, cli.verbose > 0).await,
         Some(Command::Site(args)) => site::run(args),
         None => grade_top(cli).await,
     }
@@ -723,7 +732,11 @@ fn render_report(
             .to_sarif(&sarif_file(output))
             .context("serializing report")?,
         Format::Junit => report.to_junit(),
-        Format::Terminal => render::terminal(report, verbose),
+        Format::Terminal => render::terminal(
+            report,
+            verbose,
+            batch::utf8_locale(|key| std::env::var(key).ok()),
+        ),
     })
 }
 
@@ -743,10 +756,14 @@ fn emit(
     for (format, path) in &output.report {
         let text = render_report(report, *format, output, verbose)?;
         write_report_file(path, &text)?;
+        confirm_written(path, report);
     }
     let text = render_report(report, output.format, output, verbose)?;
     match &output.out {
-        Some(path) => write_report_file(path, &text)?,
+        Some(path) => {
+            write_report_file(path, &text)?;
+            confirm_written(path, report);
+        }
         None => {
             // With `auto`, colour is stripped unless stdout is a TTY and NO_COLOR is unset.
             let mut stdout = anstream::AutoStream::new(std::io::stdout(), color.choice());
@@ -758,14 +775,38 @@ fn emit(
     Ok(())
 }
 
+/// The separator for status lines: `·`, or `|` when the locale is not UTF-8.
+fn separator() -> &'static str {
+    if batch::utf8_locale(|key| std::env::var(key).ok()) {
+        "·"
+    } else {
+        "|"
+    }
+}
+
+/// One stderr line per file written, so a run with `--out` or `--report` is not silent.
+fn confirm_written(path: &Path, report: &Report) {
+    eprintln!(
+        "wrote {} {} grade {} ({})",
+        clean(&path.display().to_string()),
+        separator(),
+        report.grade,
+        report.score
+    );
+}
+
 /// Print why the probe failed and return the matching exit code.
-fn report_probe_failure(error: &ProbeError) -> u8 {
+fn report_probe_failure(error: &ProbeError, verbose: bool) -> u8 {
     if matches!(error, ProbeError::Interrupted) {
         eprintln!("interrupted");
         return EXIT_INTERRUPTED;
     }
-    // Messages can embed text the server sent, so clean them like everything else.
-    eprintln!("error: {}", clean(&error.to_string()));
+    // Messages can embed text the server sent, so they are cleaned, kept to one
+    // line and cut short like everything else.
+    eprintln!("error: {}", excerpt(&error.to_string(), LINE_CHARS));
+    if verbose && let Some(detail) = error.detail() {
+        eprintln!("detail: {}", excerpt(&detail, DETAIL_CHARS));
+    }
     if matches!(error, ProbeError::InvalidHeader(_) | ProbeError::InvalidUrl) {
         return EXIT_USAGE;
     }
@@ -819,19 +860,35 @@ impl ProbeFailure {
     fn message(&self) -> String {
         match self {
             Self::Usage(message) => message.clone(),
-            Self::Probe(error) => clean(&error.to_string()),
+            Self::Probe(error) => excerpt(&error.to_string(), LINE_CHARS),
+        }
+    }
+
+    /// The class of failure, for the `kind` field of JSON output.
+    fn kind(&self) -> Option<FailureKind> {
+        match self {
+            Self::Usage(_) => None,
+            Self::Probe(error) => error.kind(),
+        }
+    }
+
+    /// The raw cause, cleaned and cut short, which only `-v` shows.
+    fn detail(&self) -> Option<String> {
+        match self {
+            Self::Usage(_) => None,
+            Self::Probe(error) => error.detail().map(|detail| excerpt(&detail, DETAIL_CHARS)),
         }
     }
 }
 
 /// Probe the server. On failure the message is already printed and the exit code is returned.
-async fn probe(request: ProbeRequest) -> Result<Snapshot, u8> {
+async fn probe(request: ProbeRequest, verbose: bool) -> Result<Snapshot, u8> {
     try_probe(request).await.map_err(|failure| match failure {
         ProbeFailure::Usage(message) => {
             eprintln!("error: {message}");
             EXIT_USAGE
         }
-        ProbeFailure::Probe(error) => report_probe_failure(&error),
+        ProbeFailure::Probe(error) => report_probe_failure(&error, verbose),
     })
 }
 
@@ -962,7 +1019,7 @@ async fn grade_live(
             return Ok(EXIT_USAGE);
         }
     };
-    let snapshot = match probe(request).await {
+    let snapshot = match probe(request, verbose).await {
         Ok(snapshot) => snapshot,
         Err(code) => return Ok(code),
     };
@@ -1042,7 +1099,7 @@ fn exit_for_grade(report: &Report, fail_under: Option<Grade>) -> u8 {
 }
 
 /// `mcpgrader lock`: pin the tools of a live server (or a saved snapshot) in a lockfile.
-async fn lock(args: LockArgs) -> anyhow::Result<u8> {
+async fn lock(args: LockArgs, verbose: bool) -> anyhow::Result<u8> {
     // Fail before probing if the lockfile could not be written anyway.
     if let Err(message) = check_lockfile_target(&args.lockfile) {
         eprintln!("error: {message}");
@@ -1069,7 +1126,7 @@ async fn lock(args: LockArgs) -> anyhow::Result<u8> {
                 raw: args.raw,
                 calls: CallPolicy::default(),
             };
-            match probe(request).await {
+            match probe(request, verbose).await {
                 Ok(snapshot) => snapshot,
                 Err(code) => return Ok(code),
             }
@@ -1082,7 +1139,10 @@ async fn lock(args: LockArgs) -> anyhow::Result<u8> {
         .iter()
         .find(|error| failed_list_method(error) == Some("tools/list"))
     {
-        eprintln!("error: not writing a lockfile: {}", clean(error));
+        eprintln!(
+            "error: not writing a lockfile: {}",
+            excerpt(error, LINE_CHARS)
+        );
         return Ok(EXIT_PROBE_FAILED);
     }
 
@@ -1097,7 +1157,7 @@ async fn lock(args: LockArgs) -> anyhow::Result<u8> {
     Ok(EXIT_OK)
 }
 
-async fn snapshot(args: SnapshotArgs) -> anyhow::Result<u8> {
+async fn snapshot(args: SnapshotArgs, verbose: bool) -> anyhow::Result<u8> {
     let request = ProbeRequest {
         target: ProbeTarget::from_args(args.target),
         env: args.env,
@@ -1106,7 +1166,7 @@ async fn snapshot(args: SnapshotArgs) -> anyhow::Result<u8> {
         raw: !args.no_raw,
         calls: CallPolicy::default(),
     };
-    let snapshot = match probe(request).await {
+    let snapshot = match probe(request, verbose).await {
         Ok(snapshot) => snapshot,
         Err(code) => return Ok(code),
     };
@@ -1114,8 +1174,16 @@ async fn snapshot(args: SnapshotArgs) -> anyhow::Result<u8> {
     let json = serde_json::to_string_pretty(&snapshot).context("serializing snapshot")?;
     match args.out {
         // `with_context` adds a message to the error; `?` then returns it.
-        Some(path) => std::fs::write(&path, format!("{json}\n"))
-            .with_context(|| format!("writing {}", path.display()))?,
+        Some(path) => {
+            std::fs::write(&path, format!("{json}\n"))
+                .with_context(|| format!("writing {}", path.display()))?;
+            eprintln!(
+                "wrote {} {} {} tools",
+                clean(&path.display().to_string()),
+                separator(),
+                snapshot.tools.len()
+            );
+        }
         None => println!("{json}"),
     }
     Ok(EXIT_OK)
