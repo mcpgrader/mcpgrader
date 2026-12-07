@@ -1,0 +1,6 @@
+{
+  "mcpServers": {
+    "medusa": { "command": "FIXTURE_SERVER", "args": ["--tools", "FIXTURE_TOOLS"] },
+    "memory": { "command": "FIXTURE_SERVER", "args": ["--tools", "FIXTURE_TOOLS"], "env": { "MODE": "SENTINEL_ENV_VALUE_5" } }
+  }
+}

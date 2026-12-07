@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+
+
+### `scan` usability
+- A project file that is the same file as a user-level one (running `scan` from `~`) is listed once, as the user-level entry. Paths are canonicalised first.
+- Sources show as `~/...` or `<project folder>/<file>`, never the absolute home path or user name, in the table, the JSON list, progress lines, notes and `index.json`. Absolute paths in a command are shortened too. Per-project servers from `~/.claude.json` have level `local` and name `<server> (<folder>)`. Wide cells end in `…` and the table stays within about 120 columns. The JSON list has a new `scope` field.
+- Entries with the same transport and target (command, args and env, or URL and headers) are graded once. The summary and `index.json` show one row per target and list every place it is configured (`medusa: claude-code (local kensingtongifts), cursor`, and `sources` in the index). A duplicate is not a second failure.
+- Output directory and index names are the server name when unique, otherwise `<name>-<source>` (`memory-cursor`), never a home path segment.
+- Progress lines read `grading <name>: <places> (<target>)`.
+- README: new section "Servers that need a login" (bearer tokens with `${VAR}`, OAuth-only servers, `${input:...}` placeholders).
+
 ### npm distribution and automated releases
 - `npx mcpgrader` and `npm i -g mcpgrader`: a small launcher plus one prebuilt binary package per platform (`@mcpgrader/darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `win32-x64`), no install script and no download. The Linux packages are glibc only.
 - Releases are automated: `scripts/bump.sh` opens the release PR, `tag-release.yml` tags the merged version once CI passes, and `release.yml` publishes the npm packages (with provenance) and the crates through trusted publishing, after one approval of the `release` environment. See `docs/releasing.md`.

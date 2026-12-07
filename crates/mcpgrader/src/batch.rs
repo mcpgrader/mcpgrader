@@ -15,6 +15,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Semaphore;
 use tokio::task::JoinSet;
+use unicode_width::{UnicodeWidthChar, UnicodeWidthStr};
 use url::Url;
 
 use crate::config::{ServerSpec, parse_toml};
@@ -25,7 +26,7 @@ use crate::{
 };
 
 /// Characters of a server's name shown in the one-line-per-server summary.
-const NAME_WIDTH: usize = 40;
+pub const NAME_WIDTH: usize = 64;
 /// Characters of an error reason or skip note shown on a summary row.
 const REASON_CHARS: usize = 110;
 
@@ -543,6 +544,48 @@ pub(crate) fn utf8_locale(lookup: impl Fn(&str) -> Option<String>) -> bool {
         })
 }
 
+/// Columns the text takes on a terminal.
+pub fn display_width(text: &str) -> usize {
+    UnicodeWidthStr::width(text)
+}
+
+/// `text` cut to at most `max` columns, ending in `…` when it was cut.
+pub fn truncate(text: &str, max: usize) -> String {
+    if display_width(text) <= max {
+        return text.to_string();
+    }
+    let mut head = String::new();
+    let mut used = 0;
+    for c in text.chars() {
+        let width = c.width().unwrap_or(0);
+        if used + width > max.saturating_sub(1) {
+            break;
+        }
+        used += width;
+        head.push(c);
+    }
+    format!("{head}…")
+}
+
+/// Like `truncate`, but keeps the end, where a path says most.
+pub fn truncate_start(text: &str, max: usize) -> String {
+    if display_width(text) <= max {
+        return text.to_string();
+    }
+    let mut tail = Vec::new();
+    let mut used = 0;
+    for c in text.chars().rev() {
+        let width = c.width().unwrap_or(0);
+        if used + width > max.saturating_sub(1) {
+            break;
+        }
+        used += width;
+        tail.push(c);
+    }
+    tail.reverse();
+    format!("…{}", tail.into_iter().collect::<String>())
+}
+
 /// One line per server, then the totals line. No multi-line detail.
 fn summary_lines(
     entries: &[Value],
@@ -551,15 +594,21 @@ fn summary_lines(
     verbose: bool,
     utf8: bool,
 ) -> Vec<String> {
-    let text =
-        |entry: &Value, key: &str| entry[key].as_str().map(|text| excerpt(text, REASON_CHARS));
+    let text = |entry: &Value, key: &str| {
+        entry[key]
+            .as_str()
+            .map(|text| truncate(&excerpt(text, REASON_CHARS), REASON_CHARS))
+    };
     let label = |entry: &Value| {
         let name = entry["name"].as_str().unwrap_or_default();
-        excerpt(labels.get(name).map_or(name, String::as_str), NAME_WIDTH)
+        truncate(
+            &excerpt(labels.get(name).map_or(name, String::as_str), NAME_WIDTH),
+            NAME_WIDTH,
+        )
     };
     let width = entries
         .iter()
-        .map(|entry| label(entry).chars().count())
+        .map(|entry| display_width(&label(entry)))
         .max()
         .unwrap_or(0);
     let mut lines = Vec::new();
@@ -592,7 +641,7 @@ fn summary_lines(
             (_, None, None) => String::new(),
         };
         let name = label(entry);
-        let padding = " ".repeat(width.saturating_sub(name.chars().count()));
+        let padding = " ".repeat(width.saturating_sub(display_width(&name)));
         lines.push(
             format!("{} {name}{padding}  {rest}", status.icon(utf8))
                 .trim_end()
@@ -638,7 +687,7 @@ fn print_summary(
         if let Some(reason) = reason {
             eprintln!(
                 "{}: {}",
-                excerpt(shown, NAME_WIDTH),
+                truncate(&excerpt(shown, NAME_WIDTH), NAME_WIDTH),
                 excerpt(reason, LINE_CHARS)
             );
         }
@@ -899,6 +948,36 @@ mod tests {
             Target::Http {
                 url: "https://h.test/mcp?<redacted>".into()
             }
+        );
+    }
+
+    #[test]
+    fn wide_names_stay_within_120_columns() {
+        let names = ["\u{1F980}".repeat(60), "\u{65E5}\u{672C}".repeat(60)];
+        let entries: Vec<Value> = names
+            .iter()
+            .map(|name| {
+                serde_json::json!({
+                    "name": name, "grade": "A", "score": 99, "toolsCount": 13,
+                    "tokens": {"o200k_base": 1603}
+                })
+            })
+            .collect();
+        let labels = names
+            .iter()
+            .map(|name| (name.clone(), name.clone()))
+            .collect();
+        for line in summary_lines(&entries, &labels, None, false, true) {
+            assert!(
+                display_width(&line) <= 120,
+                "{} wide: {line}",
+                display_width(&line)
+            );
+        }
+        assert_eq!(display_width(&truncate(&names[0], 10)), 9);
+        assert_eq!(
+            truncate_start("\u{65E5}\u{672C}\u{8A9E}", 4),
+            "\u{2026}\u{8A9E}"
         );
     }
 }

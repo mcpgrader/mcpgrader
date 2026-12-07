@@ -571,7 +571,7 @@ It reads these files (a missing file just means the client is not installed):
 | Level | Client | File |
 |---|---|---|
 | user | Claude Desktop | `~/Library/Application Support/Claude/claude_desktop_config.json` (macOS), `%APPDATA%\Claude\claude_desktop_config.json` (Windows), `~/.config/Claude/claude_desktop_config.json` (Linux) |
-| user | Claude Code | `~/.claude.json`, including each `projects.<path>.mcpServers` |
+| user, local | Claude Code | `~/.claude.json`: `mcpServers` is user, each `projects.<path>.mcpServers` is local |
 | user | Cursor | `~/.cursor/mcp.json` |
 | user | Windsurf | `~/.codeium/windsurf/mcp_config.json` |
 | user | VS Code | `~/Library/Application Support/Code/User/mcp.json` (macOS), `%APPDATA%\Code\User\mcp.json` (Windows), `~/.config/Code/User/mcp.json` (Linux), key `servers`. `settings.json` is not read |
@@ -590,7 +590,7 @@ Trust rules:
   note says how many were left out.
 - **Env and header values are secrets.** Listings show only how many there are.
   Each server gets its own `env` on top of a clean environment, and its `headers`,
-  as the client would send them. Stdio targets are cut to about 60 characters and
+  as the client would send them. Stdio targets are cut to about 60 characters (`…`) and
   HTTP targets have their query removed. Command arguments are redacted too: the
   value after a flag such as `--api-key`, the value of `NAME=VALUE` when the name
   looks secret (`--token=...`), URLs (userinfo and query dropped) and values with a
@@ -616,13 +616,76 @@ Trust rules:
   are refused with a warning; user-level symlinks are followed.
 - A file that is not valid JSON gives a warning and the scan goes on.
 
-Each server is announced on one stderr line (`grading <source>/<name>: <target>`)
-before it starts. The summary (one line per server, named `<source>/<name>`, then the
-totals) and the `--out` files are the ones `batch` writes, in
-directories named `<source>-<name>` (lowercase `a-z`, `0-9` and `-`), so the same
-server name in two clients keeps both. The exit code is 0 when everything that ran
-was graded and 2 when any probe failed. Skipped servers are not failures. Ctrl-C
-works as it does for `batch`.
+What the listing shows:
+
+- **Source** is the file, shown relative to your home directory (`~/.cursor/mcp.json`)
+  or, for a project file, as the project folder and the file (`myproj/.mcp.json`).
+  The absolute home path and your user name are never printed, in the table, the
+  JSON list, the progress lines, `index.json` or notes. In a command, an absolute path
+  is shown as `~/...` below your home directory and as its file name elsewhere. A
+  file named with `--source` shows only its file name.
+- **Level** is `user`, `project`, or `local`. `local` is Claude Code's own name for
+  the servers it keeps per project in `~/.claude.json` (`projects.<path>.mcpServers`).
+  Their name carries the project folder, not the full path: `medusa (kensingtongifts)`.
+  Servers from project files are named the same way. A user-level name stands alone
+  when it is unique.
+- Wide cells end in `…` so the table stays within about 120 columns.
+- A project file that is the same file as a user-level one (running `scan` from `~`
+  finds `~/.cursor/mcp.json` twice) is listed once, as the user-level file.
+
+With `--grade`, two entries that have the same transport and target (the same command,
+arguments and env, or the same URL and headers) count as one server. It is graded once,
+and its summary row lists where it is configured (when the places do not fit, the first one and `+N more`); `index.json` has the full list in `sources`. When the entries have different names, the place shows the alias, such as `cursor (as b)`:
+
+```
++ medusa: claude-code (local kensingtongifts), cursor   A (100)  3 tools  357 tokens
++ memory: claude-code                                   A (100)  3 tools  357 tokens
++ memory: cursor                                        A (100)  3 tools  357 tokens
+```
+
+Env and header values are compared in memory and never printed. A skipped duplicate is
+not a second failure.
+
+Each server is announced on one stderr line (`grading <name>: <places> (<target>)`)
+before it starts. The summary (one line per target, then the totals) and the `--out`
+files are the ones `batch` writes. Output directories and `index.json` names are the
+server name (`medusa`) when it is unique, and `<name>-<source>` when two different
+servers share a name (`memory-cursor`, `medusa-kensingtongifts`). They use only
+lowercase `a-z`, `0-9` and `-`, and never a home path segment or a user name. The exit
+code is 0 when everything that ran was graded and 2 when any probe failed. Skipped
+servers are not failures. Ctrl-C works as it does for `batch`.
+
+### Servers that need a login
+
+A remote server that answers 401 needs credentials. Pass a header:
+
+```bash
+export MCP_TOKEN=...
+mcpgrader --header "Authorization: Bearer ${MCP_TOKEN}" https://example.com/mcp
+```
+
+`${VAR}` is read from the environment when mcpgrader starts, so the token stays out of
+your shell history and the command line. The header value is a secret: it is never
+printed or written to a report. The same works in a config file (`headers = {
+Authorization = "Bearer ${MCP_TOKEN}" }`) and in `batch`.
+
+**OAuth-only remote servers** (for example `mcp.atlassian.com`, Supabase and Vercel)
+only accept a token from a browser login. mcpgrader does not run OAuth flows yet, so
+without a token the probe fails with "needs authentication". Options:
+
+- If the provider offers API tokens or personal access tokens, create one and pass it
+  as a header as above.
+- Otherwise grade the server's stdio package instead, if one exists (for example the
+  `mcp-atlassian` package, run with `npx` or `uvx`).
+
+An OAuth login flow is a possible future feature. There is no promise or date.
+
+**`scan --grade` and `${input:...}`.** A config entry with `${input:token}`,
+`${env:NAME}` or any other `${...}` placeholder depends on something the client fills
+in, such as a prompt. `scan --grade` never fills placeholders in and does not read
+your environment for them: it skips the server with the note "needs input the client
+provides interactively". To grade it, run `mcpgrader` on that server yourself, with
+the token in `--header` or `--env`.
 
 ### Exit codes
 
