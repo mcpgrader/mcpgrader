@@ -9,7 +9,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
   Spec          100  ████████████████████  no findings
   Quality         0  ░░░░░░░░░░░░░░░░░░░░  316 findings across 98 tools
   Security      100  ████████████████████  no findings
-  Performance    72  ██████████████░░░░░░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
+  Performance    72  ██████████████░░░░░░  tools/list = 6,073 tokens (o200k), 2 findings: 1 warn, 1 info
 
   Why not A
   - Quality 0: QUAL005 on 98 of 98 tools (-32), QUAL001 on 20 of 98 tools (-26)
@@ -59,7 +59,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
                   Param `mode` lists its options in text
                   fix: Declare the allowed values with "enum" in the property schema
   INFO   QUAL010  Naming: near-duplicate names (tool-00 / tool-01; tool-00 / tool-02; tool-00 / tool-03)  (-4)
-                  fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different
+                  fix: Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different
   INFO   QUAL011 × 98 tools (-23): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
                   tool-06, tool-07, tool-08, tool-09, tool-10, tool-11, tool-12, tool-13, tool-14,
                   tool-15, tool-16, tool-17, tool-18, tool-19, tool-20, tool-21, tool-22, tool-23,
@@ -74,7 +74,16 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
                   tool-96, tool-97
                   Tool is missing title
                   fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
-  INFO   QUAL013  78 tools do not say what they return: tool-01, tool-02, tool-03, tool-04, tool-06, tool-07, tool-08, tool-09, tool-11, tool-12, +68 more  (-9)
+  INFO   QUAL013 × 78 tools (-9): tool-01, tool-02, tool-03, tool-04, tool-06, tool-07,
+                  tool-08, tool-09, tool-11, tool-12, tool-13, tool-14, tool-16, tool-17, tool-18,
+                  tool-19, tool-21, tool-22, tool-23, tool-24, tool-26, tool-27, tool-28, tool-29,
+                  tool-31, tool-32, tool-33, tool-34, tool-36, tool-37, tool-38, tool-39, tool-41,
+                  tool-42, tool-43, tool-44, tool-46, tool-47, tool-48, tool-49, tool-51, tool-52,
+                  tool-53, tool-54, tool-56, tool-57, tool-58, tool-59, tool-61, tool-62, tool-63,
+                  tool-64, tool-66, tool-67, tool-68, tool-69, tool-71, tool-72, tool-73, tool-74,
+                  tool-76, tool-77, tool-78, tool-79, tool-81, tool-82, tool-83, tool-84, tool-86,
+                  tool-87, tool-88, tool-89, tool-91, tool-92, tool-93, tool-94, tool-96, tool-97
+                  Description does not say what the tool returns
                   fix: Say what the tool returns, e.g. the fields or the shape of the result
   INFO   PERF005  tool list is 25033 bytes: descriptions 4360 bytes (17%), schemas 12642 bytes (50%)
   INFO   MIG001  No working `server/discover` (method not found or not answered)
@@ -182,4 +191,4 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
    44  ████░░░░░░  tool-96
    44  ████░░░░░░  tool-97
 
-  98 tools · 320 findings
+  98 tools · 320 findings (316 quality, 2 performance, 2 migration)

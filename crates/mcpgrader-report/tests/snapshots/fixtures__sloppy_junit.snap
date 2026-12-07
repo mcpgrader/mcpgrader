@@ -41,19 +41,19 @@ fix: Write at least a full sentence: what the tool does, on what, and what comes
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL003 do_stuff">
       <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
-fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+fix: Say what the tool does with a verb and an object: what it acts on and what changes</failure>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL003 get data">
       <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
-fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+fix: Say what the tool does with a verb and an object: what it acts on and what changes</failure>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL003 run">
       <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
-fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+fix: Say what the tool does with a verb and an object: what it acts on and what changes</failure>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL003 run #2">
       <failure message="Description is vague: it restates the name or says little" type="warning">Description is vague: it restates the name or says little
-fix: Say what the tool does with a verb and an object, e.g. &quot;Creates an issue in a repository&quot;</failure>
+fix: Say what the tool does with a verb and an object: what it acts on and what changes</failure>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL004 lookup_records">
       <failure message="Description is 1252 characters long" type="warning">Description is 1252 characters long
@@ -93,7 +93,7 @@ fix: Use {&quot;type&quot;: &quot;object&quot;, &quot;additionalProperties&quot;
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL010">
       <system-out>Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data)
-fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different</system-out>
+fix: Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different</system-out>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL011 do_stuff">
       <system-out>Tool is missing title and annotations

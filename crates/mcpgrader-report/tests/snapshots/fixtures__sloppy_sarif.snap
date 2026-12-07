@@ -264,7 +264,7 @@ expression: value
             }
           ],
           "message": {
-            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object: what it acts on and what changes"
           },
           "partialFingerprints": {
             "mcpgraderFinding/v1": "6a0149561dfc5151e9a55cbb51ef96e2995a54423aa5a252374769bfd35836d6",
@@ -298,7 +298,7 @@ expression: value
             }
           ],
           "message": {
-            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object: what it acts on and what changes"
           },
           "partialFingerprints": {
             "mcpgraderFinding/v1": "f2273eca5b914598151b0e21f24575ea02ddd0cd655a23fc71ca90c0c6d679d2",
@@ -332,7 +332,7 @@ expression: value
             }
           ],
           "message": {
-            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object: what it acts on and what changes"
           },
           "partialFingerprints": {
             "mcpgraderFinding/v1": "5e743d6aa2b55c51d55f98d96bd04b40108e79b14bea7c0af09b142053110c56",
@@ -366,7 +366,7 @@ expression: value
             }
           ],
           "message": {
-            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\""
+            "text": "Description is vague: it restates the name or says little Fix: Say what the tool does with a verb and an object: what it acts on and what changes"
           },
           "partialFingerprints": {
             "mcpgraderFinding/v1": "f4ef696f39b0722839e30d61194506874a8d929fd04fd3b87c58a49ab76a50bf",
@@ -706,7 +706,7 @@ expression: value
             }
           ],
           "message": {
-            "text": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data) Fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different"
+            "text": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data) Fix: Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different"
           },
           "partialFingerprints": {
             "mcpgraderFinding/v1": "3776dd43f9465698d87a820d6e5145fc0eb7eb0f564178f6d21dac441f3433ab",

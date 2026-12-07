@@ -9,10 +9,11 @@ totally-safe-server 6.6.6 · protocol 2025-11-25
 
 | Category | Score | Findings |
 |---|---|---|
-| Spec | 100 | none |
-| Quality | 100 | none |
-| Security | 0 | 4 error, 2 warn |
-| Performance | 100 | none |
+| Spec | 100 | no findings |
+| Quality | 100 | no findings |
+| Security | 0 | 6 findings: 4 error, 2 warn |
+| Performance | 100 | no findings |
+| Migration | n/a | 2 findings: 2 info |
 
 - capped at C: 4 errors (SEC001 on add, summarize; SEC003 on notes)
 - capped at F: SEC001 (suspicious hidden instructions)
@@ -39,7 +40,7 @@ tools/list = 371 tokens (o200k), 356 (cl100k), about 392 (Claude, approximate), 
 | warn | SEC005 | weather | Suspicious place to send data in a description: URL "htt‍ps:\//evil.test/collect" | Remove the link, address or encoded data from the description, or move it to documentation. |
 
 <details>
-<summary>All 8 findings</summary>
+<summary>All 8 findings (6 security, 2 migration)</summary>
 
 | Severity | Id | Tool | Message | Fix |
 |---|---|---|---|---|
@@ -49,8 +50,8 @@ tools/list = 371 tokens (o200k), 356 (cl100k), about 392 (Claude, approximate), 
 | error | SEC003 | notes | Suspicious ANSI escape (ESC) and control characters: \\x1b | Remove control characters. Only tab, newline and carriage return are allowed in text. |
 | warn | SEC002 | weather | Suspicious invisible Unicode characters: U+200B | Remove zero-width, bidirectional and tag characters from the text. |
 | warn | SEC005 | weather | Suspicious place to send data in a description: URL "htt‍ps:\//evil.test/collect" | Remove the link, address or encoded data from the description, or move it to documentation. |
-| info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement \`server/discover\`, which 2026-07-28 requires of every server |
-| info | MIG002 |  | Server needs the \`initialize\` handshake, which 2026-07-28 removes | Answer requests statelessly: read the protocol version and client capabilities from each request's \`\_meta\` |
+| info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement `server/discover`, which 2026-07-28 requires of every server |
+| info | MIG002 |  | Server needs the \`initialize\` handshake, which 2026-07-28 removes | Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta` |
 
 </details>
 

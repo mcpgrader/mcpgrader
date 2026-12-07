@@ -104,7 +104,7 @@ rule, and `mcpgrader.toml` can change a rule's severity.
 - Below A, the report says why: up to three reasons naming the rules, tools and token counts that cost the most (`whyNotA` in the JSON). The cap that set the grade is always one of them.
 - Severity overrides and `--disable` run before scoring. A QUAL rule overridden to `error` counts toward the error caps. A PERF004 override or `--disable PERF004` does not change the Performance token band or the cap at C over 20,000 tokens: both come from the token count, not from the finding.
 - F never rests on heuristic findings alone (a deliberate hard cliff at 60): a server that would score below 60 only because of them gets a D.
-- Migration readiness is tracked separately and does not affect the grade.
+- Migration readiness is tracked separately and does not affect the grade of a legacy server. A server that claims 2026-07-28 has its MIG findings counted under Spec, and the reports label them `migration` there.
 
 The weights, bands, caps and how they were tuned against real servers are in [docs/rubric.md](docs/rubric.md); the grades are in [docs/calibration.md](docs/calibration.md).
 
@@ -226,7 +226,7 @@ the grade is below `--fail-under`. An unknown format or a value that is not
 - `markdown` is meant for pull request comments. It starts with the hidden marker
   `<!-- mcpgrader-report -->` so a CI job can find and update its own comment, then the
   grade, a category table, the top 10 findings and the full list in `<details>`.
-  Text from the server is escaped, and `@` mentions are broken with a zero width
+  Fixes, caps and the "Why not A" reasons keep their code spans; a code span in a message is only kept when it holds a tool or parameter name of that finding. Text from the server is escaped, and `@` mentions are broken with a zero width
   joiner so a tool name cannot notify anyone. Text that GitHub would turn into a
   link (`#12`, `GH-12`, `www.`, `http`, commit hashes, `:emoji:`) is broken the same
   way. A grouped finding shows `× N tools` in the Tool column and lists the tools under

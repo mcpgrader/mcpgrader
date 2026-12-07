@@ -86,7 +86,7 @@ expression: "report_for(\"sloppy.json\")"
     {
       "category": "quality",
       "deduction": 13,
-      "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
       "id": "QUAL003",
       "jsonPointer": "/tools/0/description",
       "message": "Description is vague: it restates the name or says little",
@@ -97,7 +97,7 @@ expression: "report_for(\"sloppy.json\")"
     {
       "category": "quality",
       "deduction": 0,
-      "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
       "id": "QUAL003",
       "jsonPointer": "/tools/2/description",
       "message": "Description is vague: it restates the name or says little",
@@ -108,7 +108,7 @@ expression: "report_for(\"sloppy.json\")"
     {
       "category": "quality",
       "deduction": 0,
-      "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
       "id": "QUAL003",
       "jsonPointer": "/tools/3/description",
       "message": "Description is vague: it restates the name or says little",
@@ -119,7 +119,7 @@ expression: "report_for(\"sloppy.json\")"
     {
       "category": "quality",
       "deduction": 0,
-      "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
       "id": "QUAL003",
       "jsonPointer": "/tools/4/description",
       "message": "Description is vague: it restates the name or says little",
@@ -229,7 +229,7 @@ expression: "report_for(\"sloppy.json\")"
     {
       "category": "quality",
       "deduction": 2,
-      "fix": "Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different",
+      "fix": "Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different",
       "id": "QUAL010",
       "jsonPointer": "/tools",
       "message": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data)",
