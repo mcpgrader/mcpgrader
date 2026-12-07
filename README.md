@@ -59,6 +59,8 @@ mcpgrader starts the command you give it, reads what the server advertises and g
 [What it checks](#what-it-checks) ·
 [How grading works](#how-grading-works) ·
 [Usage](#usage) ·
+[Interactive view](#interactive-view) ·
+[Leaderboard site](#leaderboard-site) ·
 [GitHub Action](#github-action) ·
 [How it compares](#how-it-compares) ·
 [Contributing](#contributing) ·
