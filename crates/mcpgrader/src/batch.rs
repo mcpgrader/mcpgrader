@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// Characters of a server's name shown in the one-line-per-server summary.
-const NAME_WIDTH: usize = 40;
+const NAME_WIDTH: usize = 64;
 /// Characters of an error reason or skip note shown on a summary row.
 const REASON_CHARS: usize = 110;
 
