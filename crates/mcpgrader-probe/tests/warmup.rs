@@ -47,7 +47,13 @@ fn good_tools() -> PathBuf {
 /// A directory holding an executable `name` that sleeps 2 s on its first run only (a marker
 /// file remembers it), then runs the fixture server like a package manager would.
 fn fake_runner(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("mcpgrader-warmup-{name}-{}", std::process::id()));
+    // Tests share a process, so each fake gets its own directory.
+    static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!(
+        "mcpgrader-warmup-{name}-{}-{n}",
+        std::process::id()
+    ));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let script = dir.join(name);
@@ -131,5 +137,98 @@ async fn other_commands_are_started_once() {
     assert!(!timings.startup_warm);
     assert!(!timings.startup_includes_package_manager);
     assert!(timings.startup_ms >= 1_900, "{} ms", timings.startup_ms);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+fn alive(pid: &str) -> bool {
+    Command::new("kill")
+        .args(["-0", pid])
+        .stderr(std::process::Stdio::null())
+        .status()
+        .is_ok_and(|status| status.success())
+}
+
+#[tokio::test]
+async fn a_warm_up_that_times_out_leaves_no_process_behind() {
+    // The first start spawns a grandchild and never replies; later starts run the fixture.
+    let dir = std::env::temp_dir().join(format!("mcpgrader-warmup-hang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("npx");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nmarker=\"{dir}/started\"\nif [ ! -e \"$marker\" ]; then\n  touch \"$marker\"\n  echo $$ > \"{dir}/parent.pid\"\n  sleep 300 &\n  echo $! > \"{dir}/child.pid\"\n  wait\nfi\nexec \"{server}\" --tools \"{tools}\"\n",
+            dir = dir.display(),
+            server = fixture_server().display(),
+            tools = good_tools().display(),
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let opts = ProbeOptions {
+        connect_timeout: std::time::Duration::from_millis(500),
+        ..opts_with_path(&dir)
+    };
+    let snapshot = probe_stdio(vec!["npx".into(), "some-package".into()], opts)
+        .await
+        .expect("probe should succeed after the warm-up gives up");
+    assert!(!snapshot.timings.startup_warm);
+
+    let pids: Vec<String> = ["parent.pid", "child.pid"]
+        .iter()
+        .map(|name| {
+            std::fs::read_to_string(dir.join(name))
+                .unwrap()
+                .trim()
+                .to_string()
+        })
+        .collect();
+    for _ in 0..40 {
+        if !pids.iter().any(|pid| alive(pid)) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    for pid in &pids {
+        assert!(!alive(pid), "process {pid} outlived the warm-up");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn mcp_remote_is_never_warmed_up() {
+    let dir = fake_runner("npx");
+    let snapshot = probe_stdio(
+        vec![
+            "npx".into(),
+            "-y".into(),
+            "mcp-remote".into(),
+            "https://x".into(),
+        ],
+        opts_with_path(&dir),
+    )
+    .await
+    .expect("probe should succeed");
+
+    let timings = &snapshot.timings;
+    assert!(!timings.startup_warm);
+    assert!(timings.startup_includes_package_manager);
+    assert!(timings.startup_ms >= 1_900, "{} ms", timings.startup_ms);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn the_warm_up_counts_toward_the_total_timeout() {
+    // The first start sleeps 2 s, so the warm-up alone uses the whole 1 s budget.
+    let dir = fake_runner("npx");
+    let opts = ProbeOptions {
+        total_timeout: std::time::Duration::from_secs(1),
+        connect_timeout: std::time::Duration::from_secs(5),
+        ..opts_with_path(&dir)
+    };
+    let result = probe_stdio(vec!["npx".into(), "some-package".into()], opts).await;
+    assert!(result.is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }

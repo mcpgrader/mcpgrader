@@ -11,7 +11,7 @@ use crate::stderr::StderrCapture;
 const EXIT_GRACE: Duration = Duration::from_secs(2);
 
 /// Whether `cmd` runs a package through a package manager that may download it first:
-/// `npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx`, `yarn dlx` or `docker run`. A leading
+/// `npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx` or `yarn dlx`. A leading
 /// `env` with its `KEY=VALUE` words and flags, and a path before the program, are skipped.
 pub fn is_package_runner(cmd: &[String]) -> bool {
     let program_name = |word: &str| {
@@ -39,10 +39,14 @@ pub fn is_package_runner(cmd: &[String]) -> bool {
     };
     matches!(
         (program_name(program).as_str(), words.next()),
-        ("npx" | "uvx" | "bunx", _)
-            | ("pipx" | "docker", Some("run"))
-            | ("pnpm" | "yarn", Some("dlx"))
+        ("npx" | "uvx" | "bunx", _) | ("pipx", Some("run")) | ("pnpm" | "yarn", Some("dlx"))
     )
+}
+
+/// Whether any argument mentions `mcp-remote`, a bridge whose startup opens OAuth flows.
+/// Starting it twice would trigger them twice, so it is never warmed up.
+pub fn is_mcp_remote(cmd: &[String]) -> bool {
+    cmd.iter().any(|word| word.contains("mcp-remote"))
 }
 
 /// A spawned MCP server process.
@@ -156,11 +160,28 @@ mod tests {
         assert!(runner(&["pipx", "run", "pkg"]));
         assert!(runner(&["pnpm", "dlx", "pkg"]));
         assert!(runner(&["yarn", "dlx", "pkg"]));
-        assert!(runner(&["docker", "run", "-i", "image"]));
+        assert!(!runner(&["docker", "run", "-i", "image"]));
         assert!(!runner(&["node", "server.js"]));
         assert!(!runner(&["pnpm", "start"]));
         assert!(!runner(&["docker", "ps"]));
         assert!(!runner(&["pipx", "install", "pkg"]));
         assert!(!runner(&[]));
+    }
+
+    #[test]
+    fn mcp_remote_is_found_in_any_argument() {
+        let cmd = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
+        assert!(is_mcp_remote(&cmd(&[
+            "npx",
+            "-y",
+            "mcp-remote",
+            "https://x"
+        ])));
+        assert!(is_mcp_remote(&cmd(&[
+            "npx",
+            "mcp-remote@latest",
+            "https://x"
+        ])));
+        assert!(!is_mcp_remote(&cmd(&["npx", "-y", "other"])));
     }
 }

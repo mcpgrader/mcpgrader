@@ -27,7 +27,7 @@ pub use stderr::{STDERR_TAIL_BYTES, TailBuffer};
 
 use std::time::{Duration, Instant};
 
-use mcpgrader_core::{RawProbe, Snapshot, Target, redact_args, redact_url};
+use mcpgrader_core::{LIST_BASELINE_CAP_MS, RawProbe, Snapshot, Target, redact_args, redact_url};
 use tracing::debug;
 
 use crate::error::Subject;
@@ -47,15 +47,26 @@ use url::Url;
 /// forbids), and the `kill_on_drop` safety net only kills the direct child, not
 /// the rest of its group, so grandchildren may survive.
 ///
-/// A package-manager command (`npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx`, `yarn dlx`,
-/// `docker run`) is started once first and stopped after its first reply (or a timeout),
-/// so the measured startup leaves out download time (`opts.warmup`). Any other command is
-/// started once for the probe, because a server can have startup side effects.
+/// A package-manager command (`npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx`, `yarn dlx`) is
+/// started once first and stopped after its first reply (or a timeout), so the measured
+/// startup leaves out download time (`opts.warmup`). The warm-up counts toward
+/// `opts.total_timeout`. A command with an `mcp-remote` argument is never warmed up (its
+/// startup opens OAuth flows), and neither is any other command, because a server can have
+/// startup side effects.
 pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapshot, ProbeError> {
     let mut signals = ShutdownSignals::install().map_err(ProbeError::Signals)?;
+    let overall = Instant::now();
     let package_runner = stdio::is_package_runner(&cmd);
-    let warm = package_runner && opts.warmup && warm_up(&cmd, &opts, &mut signals).await?;
+    let warm = package_runner
+        && opts.warmup
+        && !stdio::is_mcp_remote(&cmd)
+        && warm_up(&cmd, &opts, &mut signals).await?;
     let started = Instant::now();
+    // The warm-up spent part of the budget; the measured start gets what is left.
+    let collect_opts = ProbeOptions {
+        total_timeout: opts.total_timeout.saturating_sub(overall.elapsed()),
+        ..opts.clone()
+    };
     let mut server = stdio::spawn(&cmd, &opts.env)?;
     let stderr = server.take_stderr();
     let io = server.take_io();
@@ -64,7 +75,7 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
     // branch loses is dropped; the child is still ours to clean up below.
     // `outcome` is `None` when a signal arrived.
     let outcome = tokio::select! {
-        result = tokio::time::timeout(opts.total_timeout, collect::collect((io.stdout, io.stdin), &opts, started, 1)) => {
+        result = tokio::time::timeout(collect_opts.total_timeout, collect::collect((io.stdout, io.stdin), &collect_opts, started, 1)) => {
             Some(result)
         }
         () = signals.recv() => None,
@@ -101,7 +112,7 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
     };
     collected.set_startup_context(warm, package_runner && !warm);
     if opts.raw {
-        let (raw, notes) = raw_stdio(&cmd, &opts, &collected, started, &mut signals).await?;
+        let (raw, notes) = raw_stdio(&cmd, &opts, &collected, overall, &mut signals).await?;
         collected.set_raw(raw, notes);
     }
     Ok(collected.into_snapshot(
@@ -150,7 +161,7 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
         })?;
     if collected.has_list_timing() {
         let baseline = tokio::select! {
-            baseline = http_baseline_ms(&url, &opts) => baseline,
+            baseline = http_baseline_ms(&url, &opts, started) => baseline,
             () = signals.recv() => return Err(ProbeError::Interrupted),
         };
         if let Some(ms) = baseline {
@@ -175,8 +186,10 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
 
 /// `tools/list` runs timed per HTTP probe. The median is kept.
 const HTTP_LIST_SAMPLES: usize = 5;
-/// Requests timed for the HTTP network baseline. The median is kept.
+/// Requests timed for the HTTP network baseline. The fastest is kept.
 const BASELINE_SAMPLES: usize = 5;
+/// The whole baseline series gets this long.
+const BASELINE_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Start `cmd` once and stop it after its first reply or `connect_timeout`, so the
 /// package manager has downloaded and cached what it needs. Whether a reply came back.
@@ -190,7 +203,7 @@ async fn warm_up(
     };
     let stderr = server.take_stderr();
     let io = server.take_io();
-    let timeout = opts.connect_timeout;
+    let timeout = opts.connect_timeout.min(opts.total_timeout);
     let mut session = raw::Session::stdio(io.stdout, io.stdin, timeout, timeout);
     let replied = tokio::select! {
         replied = raw::first_reply(&mut session) => Some(replied),
@@ -206,22 +219,35 @@ async fn warm_up(
 }
 
 /// The round trip of a request that costs the server nothing: an HTTP `OPTIONS` to the
-/// endpoint, with the same headers, redirect policy and a fresh connection per request
-/// as the `tools/list` requests. Any HTTP status counts. It is the network distance
-/// (connect, TLS, one round trip), which PERF002 subtracts from `tools/list`. No
-/// JSON-RPC is sent. The median of the requests that got an answer, or `None`.
-async fn http_baseline_ms(url: &Url, opts: &ProbeOptions) -> Option<u64> {
+/// endpoint, with the same headers (the user's, like every other request), redirect policy
+/// and a fresh connection per request as the `tools/list` requests. Any HTTP status counts.
+/// It is the network distance (connect, TLS, one round trip), which PERF002 subtracts from
+/// `tools/list`. No JSON-RPC is sent. The fastest request that got an answer, capped at
+/// `LIST_BASELINE_CAP_MS`, or `None`. The whole series shares one `BASELINE_TIMEOUT` (and
+/// what is left of `total_timeout`) and stops at the first request that times out.
+async fn http_baseline_ms(url: &Url, opts: &ProbeOptions, started: Instant) -> Option<u64> {
     let headers = http::parse_headers(&opts.headers).ok()?;
     let client = http::build_client(Some(&headers), &http::RedirectLog::default()).ok()?;
+    let budget = BASELINE_TIMEOUT.min(opts.total_timeout.saturating_sub(started.elapsed()));
     let mut samples = Vec::new();
-    for _ in 0..BASELINE_SAMPLES {
-        let sent = Instant::now();
-        let request = client.request(reqwest::Method::OPTIONS, url.clone()).send();
-        if let Ok(Ok(_)) = tokio::time::timeout(opts.raw_request_timeout, request).await {
-            samples.push(u64::try_from(sent.elapsed().as_millis()).unwrap_or(u64::MAX));
+    let series = async {
+        for _ in 0..BASELINE_SAMPLES {
+            let sent = Instant::now();
+            let sent_request = client.request(reqwest::Method::OPTIONS, url.clone()).send();
+            match tokio::time::timeout(opts.raw_request_timeout, sent_request).await {
+                Ok(Ok(_)) => {
+                    samples.push(u64::try_from(sent.elapsed().as_millis()).unwrap_or(u64::MAX));
+                }
+                Ok(Err(_)) => {}
+                Err(_) => break,
+            }
         }
-    }
-    collect::median(&mut samples)
+    };
+    let _ = tokio::time::timeout(budget, series).await;
+    samples
+        .into_iter()
+        .min()
+        .map(|ms| ms.min(LIST_BASELINE_CAP_MS))
 }
 
 /// The raw probes for a stdio server: a fresh child, killed (with its group) when done.

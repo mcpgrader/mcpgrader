@@ -37,6 +37,7 @@
 //! `--startup-log` writes one `notifications/message` to stdout as soon as a stdio server starts.
 //! `--startup-delay-ms <n>` makes a stdio server sleep that long before the startup log and before reading stdin.
 //! `--response-delay-ms <n>` makes an HTTP server wait that long before answering every request.
+//! `--hang-options` makes an HTTP server accept `OPTIONS` requests and never answer them.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -122,6 +123,10 @@ struct Args {
     /// With `--http`: accept requests but never answer them.
     #[arg(long, requires = "http")]
     hang: bool,
+
+    /// With `--http`: accept `OPTIONS` requests but never answer them.
+    #[arg(long, requires = "http")]
+    hang_options: bool,
 }
 
 fn load_tools(path: &PathBuf) -> Result<Vec<Value>, String> {
@@ -343,6 +348,7 @@ fn serve_http(
     port: u16,
     mut fixture: Fixture,
     hang: bool,
+    hang_options: bool,
     accept_mismatched_method_header: bool,
     response_delay: Option<std::time::Duration>,
 ) -> ExitCode {
@@ -371,7 +377,7 @@ fn serve_http(
                 header.field.as_str().as_str().to_ascii_lowercase()
             );
         }
-        if hang {
+        if hang || (hang_options && *request.method() == Method::Options) {
             held.push(request);
             continue;
         }
@@ -465,6 +471,7 @@ fn main() -> ExitCode {
             port,
             Fixture::new(tools, &args),
             args.hang,
+            args.hang_options,
             args.accept_mismatched_method_header,
             args.response_delay_ms.map(std::time::Duration::from_millis),
         );

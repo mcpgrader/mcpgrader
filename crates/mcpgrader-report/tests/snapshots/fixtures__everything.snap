@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 46
 expression: "report_for(\"everything.json\")"
 ---
 {
@@ -63,9 +64,9 @@ expression: "report_for(\"everything.json\")"
     },
     {
       "affectedTools": [
-        0,
-        1,
-        11
+        "echo",
+        "get-annotated-message",
+        "trigger-long-running-operation"
       ],
       "category": "quality",
       "deduction": 3,

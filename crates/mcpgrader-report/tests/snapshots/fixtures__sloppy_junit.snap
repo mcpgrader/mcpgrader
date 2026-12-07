@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 74
 expression: "redact_version(report_struct(\"sloppy.json\").to_junit())"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
@@ -140,6 +141,7 @@ fix: Say what makes this tool different, or merge the two tools</failure>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL013">
       <system-out>4 tools do not say what they return: get data, search_items, search_item, lookup_records
+affected tools: get data, search_items, search_item, lookup_records
 fix: Say what the tool returns, e.g. the fields or the shape of the result</system-out>
     </testcase>
     <testcase classname="mcpgrader.quality" name="QUAL014 summarize">

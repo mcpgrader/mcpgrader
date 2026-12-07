@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 48
 expression: "report_for(\"memory.json\")"
 ---
 {
@@ -63,9 +64,9 @@ expression: "report_for(\"memory.json\")"
     },
     {
       "affectedTools": [
-        6,
-        7,
-        8
+        "read_graph",
+        "search_nodes",
+        "open_nodes"
       ],
       "category": "quality",
       "deduction": 3,

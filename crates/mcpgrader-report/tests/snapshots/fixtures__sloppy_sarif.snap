@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 74
 expression: value
 ---
 {
@@ -1121,8 +1122,15 @@ expression: value
             "primaryLocationLineHash": "7670ea63541a3bb5:1"
           },
           "properties": {
+            "affectedTools": [
+              "get data",
+              "search_items",
+              "search_item",
+              "lookup_records"
+            ],
             "deduction": 3,
-            "jsonPointer": "/tools"
+            "jsonPointer": "/tools",
+            "pointsLost": 12
           },
           "ruleId": "QUAL013",
           "ruleIndex": 16

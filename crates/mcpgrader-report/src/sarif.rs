@@ -67,6 +67,12 @@ fn result(finding: &Finding, rule_index: Option<usize>, file: &str, repeat: bool
     if let Some(deduction) = finding.deduction {
         properties.insert("deduction".into(), json!(deduction));
     }
+    if !finding.affected_tool_names.is_empty() {
+        properties.insert("affectedTools".into(), json!(finding.affected_tool_names));
+        if let Some(points) = finding.points_lost() {
+            properties.insert("pointsLost".into(), json!(points));
+        }
+    }
     if let Some(default) = finding.default_severity {
         properties.insert("defaultLevel".into(), json!(level(default)));
     }
@@ -246,6 +252,36 @@ mod tests {
             .collect();
         assert_ne!(ids[0], ids[1]);
         assert_eq!(ids[1], ids[2]);
+    }
+
+    #[test]
+    fn a_grouped_finding_carries_its_tools_and_points_and_a_stable_fingerprint() {
+        let grouped = |message: &str, names: &[&str]| {
+            let mut finding = Finding::new("QUAL013", Severity::Warn, Category::Quality, message)
+                .with_pointer("/tools")
+                .with_deduction(3);
+            finding.affected_tools = (0..names.len()).collect();
+            finding.affected_tool_names = names.iter().map(|n| n.to_string()).collect();
+            finding
+        };
+        let value = render(
+            &report_with(vec![
+                grouped("2 tools do not say what they return: a, b", &["a", "b"]),
+                grouped(
+                    "3 tools do not say what they return: a, b, c",
+                    &["a", "b", "c"],
+                ),
+            ]),
+            "f",
+        );
+        let results = value["runs"][0]["results"].as_array().unwrap();
+        assert_eq!(results[0]["properties"]["affectedTools"], json!(["a", "b"]));
+        assert_eq!(results[0]["properties"]["pointsLost"], 6);
+        assert_eq!(results[1]["properties"]["pointsLost"], 9);
+        // Same rule and pointer: the first keeps the fingerprint that ignores the message.
+        let first = &results[0]["partialFingerprints"]["mcpgraderFinding/v1"];
+        let plain = fingerprint(&grouped("anything", &["a"]), false);
+        assert_eq!(first.as_str().unwrap(), plain);
     }
 
     #[test]

@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 44
 expression: "report_for(\"sloppy.json\")"
 ---
 {
@@ -358,10 +359,10 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "affectedTools": [
-        2,
-        5,
-        6,
-        7
+        "get data",
+        "search_items",
+        "search_item",
+        "lookup_records"
       ],
       "category": "quality",
       "deduction": 3,

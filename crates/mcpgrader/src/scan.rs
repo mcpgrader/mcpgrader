@@ -78,6 +78,13 @@ pub struct ScanArgs {
     #[arg(long, value_enum, default_value_t = ScanFormat::Table, conflicts_with = "grade")]
     format: ScanFormat,
 
+    /// With `--grade`, do not start package-manager commands (npx, uvx, pipx run, bunx, pnpm dlx,
+    /// yarn dlx) once before measuring. By default they are started twice: a warm-up, then the
+    /// measured start, so startup side effects happen twice. Commands with an `mcp-remote`
+    /// argument are never warmed up.
+    #[arg(long, requires = "grade")]
+    no_warmup: bool,
+
     /// Treat DIR as the home directory (for tests).
     #[arg(long, value_name = "DIR", hide = true)]
     home: Option<PathBuf>,
@@ -166,7 +173,7 @@ impl Server {
     }
 
     /// The probe job, or why the server is not graded.
-    fn plan(&self, project: bool) -> Result<Job, String> {
+    fn plan(&self, project: bool, warmup: bool) -> Result<Job, String> {
         if self.project && !project {
             return Err(NOTE_PROJECT.into());
         }
@@ -221,7 +228,7 @@ impl Server {
                 headers: spec.header_lines(),
                 timeout: DEFAULT_TIMEOUT,
                 raw: true,
-                warmup: true,
+                warmup,
                 calls: CallPolicy::default(),
             },
             target: self.index_target(),
@@ -702,7 +709,7 @@ pub async fn run(args: ScanArgs, verbose: bool) -> anyhow::Result<u8> {
     let mut jobs = Vec::new();
     let mut held_back = 0;
     for server in &servers {
-        match server.plan(args.project) {
+        match server.plan(args.project, !args.no_warmup) {
             Ok(job) => jobs.push(job),
             Err(note) => {
                 held_back += usize::from(note == NOTE_PROJECT);
@@ -791,8 +798,21 @@ mod tests {
                 "d":{"command":"x","disabled":true}}}"#,
         );
         assert_eq!(servers.len(), 3);
-        assert_eq!(servers[0].plan(false).err().as_deref(), Some(NOTE_INPUT));
-        assert_eq!(servers[1].plan(false).err().as_deref(), Some(NOTE_SSE));
-        assert!(servers[2].plan(false).is_ok());
+        assert_eq!(
+            servers[0].plan(false, true).err().as_deref(),
+            Some(NOTE_INPUT)
+        );
+        assert_eq!(
+            servers[1].plan(false, true).err().as_deref(),
+            Some(NOTE_SSE)
+        );
+        assert!(servers[2].plan(false, true).is_ok());
+    }
+
+    #[test]
+    fn no_warmup_reaches_the_probe_request() {
+        let (servers, _) = read(r#"{"mcpServers":{"a":{"command":"npx","args":["pkg"]}}}"#);
+        assert!(servers[0].plan(false, true).unwrap().request.warmup);
+        assert!(!servers[0].plan(false, false).unwrap().request.warmup);
     }
 }

@@ -201,6 +201,10 @@ pub enum Era {
     Dual,
 }
 
+/// The most the HTTP network baseline can be, in milliseconds. A slower `OPTIONS` answer may
+/// be a server that is slow on every request, so it is not all taken as network distance.
+pub const LIST_BASELINE_CAP_MS: u64 = 1_000;
+
 /// How long things took, in milliseconds.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -218,8 +222,9 @@ pub struct Timings {
     /// so it includes the package-manager time.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub startup_includes_package_manager: bool,
-    /// HTTP only: median round trip of a request that costs the server nothing, in
-    /// milliseconds. It is network distance, subtracted before PERF002 judges `tools/list`.
+    /// HTTP only: fastest round trip of a request that costs the server nothing, in
+    /// milliseconds, capped at `LIST_BASELINE_CAP_MS`. It is network distance, subtracted
+    /// before PERF002 judges `tools/list`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub list_baseline_ms: Option<u64>,
     /// How many `tools/list` runs `list_ms["tools/list"]` is the median of.

@@ -1,6 +1,6 @@
 //! Rules about a tool's `description` text: QUAL001 to QUAL004 and QUAL013.
 
-use mcpgrader_core::{Category, Finding, Severity, Snapshot};
+use mcpgrader_core::{Category, Finding, Severity, Snapshot, excerpt};
 use serde_json::Value;
 
 use crate::rubric;
@@ -196,13 +196,26 @@ fn no_return_info(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     if flagged.is_empty() {
         return Vec::new();
     }
-    let listed = flagged
-        .iter()
-        .take(rubric::NO_RETURN_LISTED_TOOLS)
-        .map(|(_, name)| name.as_str())
-        .collect::<Vec<_>>()
-        .join(", ");
-    let more = flagged.len().saturating_sub(rubric::NO_RETURN_LISTED_TOOLS);
+    // The names come first in the message and the "+N more" suffix last, so the report's
+    // length cap can never cut the suffix off: names stop at a character budget.
+    let mut listed = String::new();
+    let mut shown = 0;
+    for (_, name) in flagged.iter().take(rubric::NO_RETURN_LISTED_TOOLS) {
+        let name = excerpt(name, rubric::NO_RETURN_NAME_CHARS);
+        let separator = if shown == 0 { 0 } else { 2 };
+        if shown > 0
+            && listed.chars().count() + separator + name.chars().count()
+                > rubric::NO_RETURN_LISTED_CHARS
+        {
+            break;
+        }
+        if shown > 0 {
+            listed.push_str(", ");
+        }
+        listed.push_str(&name);
+        shown += 1;
+    }
+    let more = flagged.len() - shown;
     let suffix = if more > 0 {
         format!(", +{more} more")
     } else {
@@ -329,6 +342,36 @@ mod tests {
     #[test]
     fn qual004_accepts_a_normal_description() {
         assert!(run(&QUAL004, json!({ "name": "a", "description": "Short." })).is_empty());
+    }
+
+    #[test]
+    fn qual013_message_keeps_its_more_suffix_within_a_report_line() {
+        let tools = (0..30)
+            .map(|i| {
+                let name = format!("get_a_rather_long_tool_name_number_{i}_{}", "x".repeat(40));
+                json!({ "name": name, "description": "Echoes the message" })
+            })
+            .collect();
+        let findings = QUAL013.run(&snapshot_with_tools(tools));
+        let message = &findings[0].message;
+        assert!(
+            message.chars().count() <= mcpgrader_core::EXCERPT_CHARS,
+            "{message}"
+        );
+        assert_eq!(excerpt(message, mcpgrader_core::EXCERPT_CHARS), *message);
+        assert!(
+            message.starts_with("30 tools do not say what they return: "),
+            "{message}"
+        );
+        let more: usize = message
+            .rsplit(", +")
+            .next()
+            .and_then(|tail| tail.strip_suffix(" more"))
+            .and_then(|n| n.parse().ok())
+            .unwrap_or_else(|| panic!("no suffix in {message}"));
+        let shown = message.matches("get_a_rather").count();
+        assert_eq!(shown + more, 30);
+        assert_eq!(findings[0].affected_tools.len(), 30);
     }
 
     #[test]

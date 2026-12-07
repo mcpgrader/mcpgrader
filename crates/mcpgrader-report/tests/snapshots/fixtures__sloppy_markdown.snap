@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 74
 expression: "redact_version(report_struct(\"sloppy.json\").to_markdown())"
 ---
 <!-- mcpgrader-report -->
@@ -70,11 +71,15 @@ tools/list = 535 tokens (o200k), 518 (cl100k), about 570 (Claude, approximate), 
 | info | QUAL011 | search\_item | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
 | info | QUAL011 | lookup\_records | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
 | info | QUAL011 | ping | Tool is missing annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL013 |  | 4 tools do not say what they return: get data, search\_items, search\_item, lookup\_records | Say what the tool returns, e.g. the fields or the shape of the result |
+| info | QUAL013 | × 4 tools | 4 tools do not say what they return: get data, search\_items, search\_item, lookup\_records | Say what the tool returns, e.g. the fields or the shape of the result |
 | info | QUAL014 | summarize | Prompt \`summarize\` has 3 argument(s) without description (text, style, length) | Add a "description" to each prompt argument |
 | info | QUAL014 | translate | Prompt \`translate\` has 5 argument(s) without description (text, language, tone, audience, glossary) | Add a "description" to each prompt argument |
 | info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement \`server/discover\`, which 2026-07-28 requires of every server |
 | info | MIG002 |  | Server needs the \`initialize\` handshake, which 2026-07-28 removes | Answer requests statelessly: read the protocol version and client capabilities from each request's \`\_meta\` |
+
+**Affected tools**
+
+- QUAL013 (4 tools): get data, search\_items, search\_item, lookup\_records
 
 </details>
 

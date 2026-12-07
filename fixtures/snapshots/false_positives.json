@@ -476,6 +476,206 @@
       "annotations": {
         "readOnlyHint": false
       }
+    },
+    {
+      "name": "write_document",
+      "title": "write_document",
+      "description": "Writes a document to the workspace.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Either 'content' or 'content_file' must be provided"
+          },
+          "content_file": {
+            "type": "string",
+            "description": "Path of a file holding the content."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "find_in_text",
+      "title": "find_in_text",
+      "description": "Finds matches in a block of text and returns their positions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Provide either text or regex, not both"
+          },
+          "regex": {
+            "type": "string",
+            "description": "Regular expression to look for."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "set_mode",
+      "title": "set_mode",
+      "description": "Sets the working mode of the session.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "common values include 'a', 'b', but this list is not exhaustive"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "post_payload",
+      "title": "post_payload",
+      "description": "Posts a payload to the service.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string",
+            "description": "JSON body {\"mode\": \"fast\", \"kind\": 'x' or 'y'}, sent as is"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "jira_get_issue_development_info",
+      "title": "jira_get_issue_development_info",
+      "description": "Gets development information for one issue.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "jira_get_issues_development_info",
+      "title": "jira_get_issues_development_info",
+      "description": "Gets development information for several issues.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "maintenance_on",
+      "title": "maintenance_on",
+      "description": "Turns maintenance mode on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "maintenance_off",
+      "title": "maintenance_off",
+      "description": "Turns maintenance mode off.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "browser_drop",
+      "title": "browser_drop",
+      "description": "Drops a dragged item onto an element.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "browser_drag",
+      "title": "browser_drag",
+      "description": "Starts dragging an element in the page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
     }
   ],
   "prompts": [],

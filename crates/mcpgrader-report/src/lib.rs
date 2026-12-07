@@ -165,6 +165,11 @@ impl Report {
                 tool: finding.tool.as_deref().map(clean),
                 fix: finding.fix.as_deref().map(clean),
                 json_pointer: finding.json_pointer.as_deref().map(clean),
+                affected_tool_names: finding
+                    .affected_tools
+                    .iter()
+                    .map(|&index| clean(&tool_label(snapshot, index)))
+                    .collect(),
                 ..finding
             })
             .collect::<Vec<_>>();
@@ -317,6 +322,16 @@ impl Report {
     pub fn to_junit(&self) -> String {
         junit::render(self)
     }
+}
+
+/// The name of the tool at `index`, or `tools[index]` when it has none.
+fn tool_label(snapshot: &Snapshot, index: usize) -> String {
+    snapshot
+        .tools
+        .get(index)
+        .and_then(|tool| tool.get("name"))
+        .and_then(serde_json::Value::as_str)
+        .map_or_else(|| format!("tools[{index}]"), str::to_string)
 }
 
 /// Lower case name of a severity: `error`, `warn` or `info`.
@@ -486,6 +501,30 @@ mod tests {
                 .iter()
                 .any(|f| f.message.ends_with('\u{2026}'))
         );
+    }
+
+    #[test]
+    fn grouped_findings_list_tool_names_not_indices() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        snapshot.tools[0]["name"] = "get_\u{202e}x".into();
+        let findings = vec![
+            Finding::new(
+                "QUAL013",
+                Severity::Info,
+                mcpgrader_core::Category::Quality,
+                "2 tools do not say what they return: a, b",
+            )
+            .with_pointer("/tools")
+            .with_deduction(3)
+            .with_affected_tools(vec![0, 1]),
+        ];
+        let quality = score_quality(&snapshot, &findings);
+        let report = Report::new(&snapshot, findings, quality, &[]);
+        let value = serde_json::to_value(&report).unwrap();
+        let names = &value["findings"][0]["affectedTools"];
+        assert_eq!(names[0], "get_\\u{202e}x");
+        assert_eq!(names[1], snapshot.tools[1]["name"]);
+        assert!(names[0].is_string() && names.as_array().unwrap().len() == 2);
     }
 
     #[test]

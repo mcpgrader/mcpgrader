@@ -76,6 +76,10 @@ fn write_case(out: &mut String, classname: &str, name: &str, finding: Option<&Fi
     };
     let _ = writeln!(out, ">");
     let mut text = finding.message.clone();
+    if !finding.affected_tool_names.is_empty() {
+        text.push_str("\naffected tools: ");
+        text.push_str(&finding.affected_tool_names.join(", "));
+    }
     if let Some(fix) = &finding.fix {
         text.push_str("\nfix: ");
         text.push_str(fix);
@@ -212,5 +216,18 @@ mod tests {
             .unwrap();
         assert_eq!(tests, cases);
         assert_eq!(results, 3);
+    }
+
+    #[test]
+    fn a_grouped_finding_lists_its_tools_in_the_failure_text() {
+        let mut grouped = Finding::new(
+            "QUAL013",
+            Severity::Warn,
+            Category::Quality,
+            "2 tools do not say what they return: a, b",
+        );
+        grouped.affected_tool_names = vec!["a".into(), "b<c>".into()];
+        let xml = render(&report_with(vec![grouped]));
+        assert!(xml.contains("affected tools: a, b&lt;c&gt;"), "{xml}");
     }
 }

@@ -94,9 +94,11 @@ struct Cli {
     #[arg(long)]
     no_raw: bool,
 
-    /// Do not start package-manager commands (npx, uvx, pipx run, bunx, pnpm dlx, yarn dlx,
-    /// docker run) once before measuring. By default they get one warm-up start, so PERF001
-    /// leaves out download time. Other commands are never started twice for this.
+    /// Do not start package-manager commands (npx, uvx, pipx run, bunx, pnpm dlx, yarn dlx)
+    /// once before measuring. By default they are started twice, a warm-up and then the
+    /// measured start, so PERF001 leaves out download time but startup side effects happen
+    /// twice. Commands with an `mcp-remote` argument and other commands are never warmed up.
+    /// `lock` never warms up. The warm-up counts toward `--timeout`.
     #[arg(long)]
     no_warmup: bool,
 
@@ -309,9 +311,11 @@ struct SnapshotArgs {
     #[arg(long)]
     no_raw: bool,
 
-    /// Do not start package-manager commands (npx, uvx, pipx run, bunx, pnpm dlx, yarn dlx,
-    /// docker run) once before measuring. By default they get one warm-up start, so PERF001
-    /// leaves out download time. Other commands are never started twice for this.
+    /// Do not start package-manager commands (npx, uvx, pipx run, bunx, pnpm dlx, yarn dlx)
+    /// once before measuring. By default they are started twice, a warm-up and then the
+    /// measured start, so PERF001 leaves out download time but startup side effects happen
+    /// twice. Commands with an `mcp-remote` argument and other commands are never warmed up.
+    /// `lock` never warms up. The warm-up counts toward `--timeout`.
     #[arg(long)]
     no_warmup: bool,
 

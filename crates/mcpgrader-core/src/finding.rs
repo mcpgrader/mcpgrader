@@ -42,9 +42,18 @@ pub struct Finding {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deduction: Option<u32>,
     /// Positions in `tools` of the tools one grouped finding is about. When set, `deduction`
-    /// comes off each of these tools, not off the server.
-    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    /// comes off each of these tools, not off the server. Not serialized: reports carry
+    /// `affected_tool_names` instead.
+    #[serde(skip)]
     pub affected_tools: Vec<usize>,
+    /// The names of `affected_tools`, cleaned, filled in when a report is built. Serialized
+    /// as `affectedTools`.
+    #[serde(
+        rename = "affectedTools",
+        default,
+        skip_serializing_if = "Vec::is_empty"
+    )]
+    pub affected_tool_names: Vec<String>,
     /// The severity the rule has by default. Only set when a config override changed `severity`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub default_severity: Option<Severity>,
@@ -69,6 +78,7 @@ impl Finding {
             json_pointer: None,
             deduction: None,
             affected_tools: Vec::new(),
+            affected_tool_names: Vec::new(),
             default_severity: None,
         }
     }
@@ -130,6 +140,7 @@ mod tests {
             json_pointer: Some("/tools/0".into()),
             deduction: Some(40),
             affected_tools: Vec::new(),
+            affected_tool_names: Vec::new(),
             default_severity: Some(Severity::Error),
         };
         let value = serde_json::to_value(&finding).unwrap();

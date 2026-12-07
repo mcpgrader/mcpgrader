@@ -106,7 +106,8 @@ pub const NEAR_DUPLICATE_MIN_CHARS: usize = 6;
 /// deliberate family, not near-duplicates.
 pub const NAME_VERBS: &[&str] = &[
     "get", "list", "post", "put", "patch", "delete", "create", "update", "set", "add", "remove",
-    "read", "write", "search", "fetch", "start", "stop", "enable", "disable",
+    "read", "write", "search", "fetch", "start", "stop", "enable", "disable", "on", "off", "open",
+    "close", "drop", "drag", "show", "hide", "lock", "unlock", "attach", "detach",
 ];
 /// Names longer than this are not compared for near-duplicates (spec names are at most 128).
 pub const NEAR_DUPLICATE_MAX_CHARS: usize = 128;
@@ -131,6 +132,10 @@ pub const SIMILARITY_MIN_WORDS: usize = 4;
 pub const NO_RETURN_INFO: u32 = 3;
 /// How many tool names the QUAL013 message lists before saying "+N more".
 pub const NO_RETURN_LISTED_TOOLS: usize = 10;
+/// Listed names stop at this many characters in all, so the "+N more" suffix fits in a report line.
+pub const NO_RETURN_LISTED_CHARS: usize = 110;
+/// A single listed name is cut to this many characters.
+pub const NO_RETURN_NAME_CHARS: usize = 60;
 pub const READ_VERBS: &[&str] = &[
     "get", "list", "search", "find", "fetch", "read", "query", "describe", "show", "lookup",
     "count", "check",

@@ -2,7 +2,7 @@
 //! PERF003 and PERF006 from the opt-in tool-call fixtures, PERF004 and PERF005
 //! from the size of the `tools/list` payload.
 
-use mcpgrader_core::{Category, Finding, Severity, Snapshot};
+use mcpgrader_core::{Category, Finding, LIST_BASELINE_CAP_MS, Severity, Snapshot};
 
 use crate::Rule;
 use crate::metrics::{byte_split, tools_list_metrics};
@@ -114,7 +114,11 @@ fn list_latency(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     if ms <= LIST_WARN_MS {
         return Vec::new();
     }
-    let message = if baseline.is_some() {
+    let message = if baseline.is_some_and(|b| b >= LIST_BASELINE_CAP_MS) {
+        format!(
+            "tools/list took {ms} ms beyond network round-trip (the round-trip is capped at {LIST_BASELINE_CAP_MS} ms); if the list is built per request, consider caching it"
+        )
+    } else if baseline.is_some() {
         format!(
             "tools/list took {ms} ms beyond network round-trip; if the list is built per request, consider caching it"
         )
@@ -294,6 +298,27 @@ mod tests {
         // A baseline above the sample floors at zero.
         snapshot.timings.list_baseline_ms = Some(2_000);
         assert!(list_latency(&PERF002, &snapshot).is_empty());
+    }
+
+    #[test]
+    fn a_capped_baseline_is_said_in_the_message() {
+        let mut snapshot = timed(0, 1_600);
+        snapshot.timings.list_baseline_ms = Some(LIST_BASELINE_CAP_MS);
+        let found = list_latency(&PERF002, &snapshot);
+        assert_eq!(found.len(), 1);
+        assert!(
+            found[0]
+                .message
+                .contains("tools/list took 600 ms beyond network round-trip (the round-trip is capped at 1000 ms)"),
+            "{}",
+            found[0].message
+        );
+        snapshot.timings.list_baseline_ms = Some(999);
+        assert!(
+            !list_latency(&PERF002, &snapshot)[0]
+                .message
+                .contains("capped")
+        );
     }
 
     #[test]

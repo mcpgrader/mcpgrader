@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 49
 expression: "report_for(\"false_positives.json\")"
 ---
 {
@@ -162,10 +163,10 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "affectedTools": [
-        1,
-        3,
-        6,
-        9
+        "team_emoji",
+        "call_api",
+        "read_file",
+        "run_select"
       ],
       "category": "quality",
       "deduction": 3,
@@ -201,11 +202,11 @@ expression: "report_for(\"false_positives.json\")"
   "grade": "A",
   "metrics": {
     "startupMs": 120,
-    "toolsListBytes": 7018,
+    "toolsListBytes": 10021,
     "toolsListTokens": {
-      "cl100k_base": 1516,
-      "claude_est": 1668,
-      "o200k_base": 1570
+      "cl100k_base": 2133,
+      "claude_est": 2346,
+      "o200k_base": 2209
     }
   },
   "migration": {
@@ -221,10 +222,10 @@ expression: "report_for(\"false_positives.json\")"
   "protocolVersion": "2025-11-25",
   "rubric": "v1.1",
   "schemaVersion": "1",
-  "score": 98,
+  "score": 99,
   "scores": {
     "performance": 100,
-    "quality": 93,
+    "quality": 95,
     "security": 100,
     "spec": 100
   },
@@ -361,6 +362,66 @@ expression: "report_for(\"false_positives.json\")"
       "name": "add_watcher",
       "quality": 100,
       "tokens": 63
+    },
+    {
+      "hash": "sha256:da90aa5e079376fc720edeb2a72428d1dff34daa0adf42abb0614e1826e8166f",
+      "name": "write_document",
+      "quality": 100,
+      "tokens": 81
+    },
+    {
+      "hash": "sha256:0af97af079adda616b9df6d6d9c3e55f63eb8c9dfdc7c3b1944218876023df50",
+      "name": "find_in_text",
+      "quality": 100,
+      "tokens": 82
+    },
+    {
+      "hash": "sha256:300b8f953d44f707d31dbec3b0fb26d896cb032245dd15e2c30ce1907f33fead",
+      "name": "set_mode",
+      "quality": 100,
+      "tokens": 67
+    },
+    {
+      "hash": "sha256:a049ad70004f8c0e73266a8453048691fae42cd9653bc91f7b110a8698a40c73",
+      "name": "post_payload",
+      "quality": 100,
+      "tokens": 73
+    },
+    {
+      "hash": "sha256:6a59a7be1844a62c4b3f61c90e875c2d898d978173ef3bbc2eb7663d4385e9c3",
+      "name": "jira_get_issue_development_info",
+      "quality": 100,
+      "tokens": 63
+    },
+    {
+      "hash": "sha256:864dfee2b88fd65b034e91e86aea52fc355fceee36b4db7b0349b86df57260ce",
+      "name": "jira_get_issues_development_info",
+      "quality": 100,
+      "tokens": 65
+    },
+    {
+      "hash": "sha256:a41b1d26573d57ef23ee2761dec86a85f1c49d4e50bed524a115ef3ea4776228",
+      "name": "maintenance_on",
+      "quality": 100,
+      "tokens": 53
+    },
+    {
+      "hash": "sha256:bab00a8ee0d417a20ed5c981418e9dd8faa89c48d732370d92ed02eae84bc618",
+      "name": "maintenance_off",
+      "quality": 100,
+      "tokens": 53
+    },
+    {
+      "hash": "sha256:e5b962b653fb2b007a086ef50922d4b537a1e057184a4589e73d04ff04898c89",
+      "name": "browser_drop",
+      "quality": 100,
+      "tokens": 56
+    },
+    {
+      "hash": "sha256:c45f3d5ee9f455195203aab87e0347fabf0b163a814adf2e6c105ccc747df7ff",
+      "name": "browser_drag",
+      "quality": 100,
+      "tokens": 56
     }
   ],
   "version": "[version]"

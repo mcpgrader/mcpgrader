@@ -178,9 +178,18 @@ static CLOSED_SET: LazyLock<Regex> = LazyLock::new(|| {
 
 static CLOSED_SET_WEAK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!(
-        r#"(?i)\beither\s+{OPTION}\s+or\s+{OPTION}|\bmust be\s+["'`][\w.\-]{{1,32}}["'`]\s+or\s+["'`][\w.\-]{{1,32}}["'`]|["'`][\w.\-]{{1,32}}["'`]{SEP}["'`][\w.\-]{{1,32}}["'`]"#
+        r#"(?i)\beither\s+{OPTION}\s+or\s+{OPTION}|\bmust be\s+["'`][\w.\-]{{1,32}}["'`]\s+or\s+["'`][\w.\-]{{1,32}}["'`]"#
     ))
     .expect("CLOSED_SET_WEAK is a valid regex")
+});
+
+/// Two quoted values joined by a separator. Not trusted inside text with a `{`, which is
+/// usually a JSON blob.
+static QUOTED_PAIR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(&format!(
+        r#"["'`][\w.\-]{{1,32}}["'`]{SEP}["'`][\w.\-]{{1,32}}["'`]"#
+    ))
+    .expect("QUOTED_PAIR is a valid regex")
 });
 
 /// Wording that gives examples rather than a closed set.
@@ -189,8 +198,46 @@ static EXAMPLE_MARKER: LazyLock<Regex> = LazyLock::new(|| {
         .expect("EXAMPLE_MARKER is a valid regex")
 });
 
-fn states_closed_set(text: &str) -> bool {
-    CLOSED_SET.is_match(text) || (!EXAMPLE_MARKER.is_match(text) && CLOSED_SET_WEAK.is_match(text))
+static WORD: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"[\w.\-]+").expect("WORD is a valid regex"));
+
+/// Only this much of a description is read, so a pasted document cannot match by chance.
+const MAX_SCANNED_CHARS: usize = 2_000;
+
+/// Wording that says the values are not a closed set, or that the choice is between
+/// parameters rather than values.
+const NOT_A_CLOSED_SET: &[&str] = &["not exhaustive", "common values", "provide either"];
+
+/// `either X or Y` style text is about other params when a token is a sibling property name.
+fn names_other_params(matched: &str, siblings: &[&str]) -> bool {
+    WORD.find_iter(matched).any(|word| {
+        let word = word.as_str().to_lowercase();
+        !matches!(word.as_str(), "either" | "or" | "must" | "be")
+            && siblings.contains(&word.as_str())
+    })
+}
+
+/// `siblings` are the lowercased names of the other properties of the same tool.
+fn states_closed_set(text: &str, siblings: &[&str]) -> bool {
+    let text: String = text.chars().take(MAX_SCANNED_CHARS).collect();
+    let lower = text.to_lowercase();
+    if NOT_A_CLOSED_SET.iter().any(|phrase| lower.contains(phrase)) {
+        return false;
+    }
+    if CLOSED_SET.is_match(&text) {
+        return true;
+    }
+    if EXAMPLE_MARKER.is_match(&text) {
+        return false;
+    }
+    let weak = CLOSED_SET_WEAK
+        .find_iter(&text)
+        .any(|found| !names_other_params(found.as_str(), siblings));
+    let pair = !text.contains('{')
+        && QUOTED_PAIR
+            .find_iter(&text)
+            .any(|found| !names_other_params(found.as_str(), siblings));
+    weak || pair
 }
 
 /// Only plain scalar params can be an enum: object, array and untyped params are skipped.
@@ -218,13 +265,19 @@ fn enum_like_param(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
                 return Vec::new();
             };
             param_schemas(properties)
-                .filter(|(_, schema)| {
+                .filter(|(name, schema)| {
                     let expressed = ["enum", "const", "oneOf", "anyOf"]
                         .iter()
                         .any(|key| schema.contains_key(*key));
+                    let siblings: Vec<String> = param_schemas(properties)
+                        .map(|(other, _)| other.to_lowercase())
+                        .filter(|other| *other != name.to_lowercase())
+                        .collect();
+                    let siblings: Vec<&str> = siblings.iter().map(String::as_str).collect();
                     !expressed
                         && is_scalar_param(schema)
-                        && param_description(schema).is_some_and(states_closed_set)
+                        && param_description(schema)
+                            .is_some_and(|text| states_closed_set(text, &siblings))
                 })
                 .map(|(name, _)| {
                     tool.finding(rule, format!("Param `{name}` lists its options in text"))
@@ -420,6 +473,40 @@ mod tests {
         assert!(run(&QUAL007, untyped).is_empty());
         let bare = json!({ "properties": { "request_field_values": { "type": "object" } } });
         assert!(run(&QUAL007, bare).is_empty());
+    }
+
+    #[test]
+    fn qual007_ignores_choices_between_params_and_open_lists() {
+        let siblings = json!({ "properties": {
+            "content": { "type": "string", "description": "Either 'content' or 'content_file' must be provided" },
+            "content_file": { "type": "string", "description": "Path of a file." },
+            "text": { "type": "string", "description": "Provide either text or regex, not both" },
+            "regex": { "type": "string", "description": "A pattern." },
+        }});
+        assert!(run(&QUAL007, siblings).is_empty());
+        for text in [
+            "common values include 'a', 'b', but this list is not exhaustive",
+            "One of: a, b. The list is not exhaustive",
+            "Provide either 'a' or 'b'",
+            r#"JSON body {"mode": "fast", "kind": 'x' or 'y'}"#,
+        ] {
+            let schema =
+                json!({ "properties": { "m": { "type": "string", "description": text } } });
+            assert!(run(&QUAL007, schema).is_empty(), "should not flag: {text}");
+        }
+        // Only names of other properties excuse an either/or.
+        let unrelated = json!({ "properties": {
+            "m": { "type": "string", "description": "Either 'fast' or 'slow'" },
+            "other": { "type": "string", "description": "Another param." },
+        }});
+        assert_eq!(run(&QUAL007, unrelated).len(), 1);
+    }
+
+    #[test]
+    fn qual007_reads_only_the_start_of_a_description() {
+        let padded = format!("{} One of: a, b", "x ".repeat(1_100));
+        let schema = json!({ "properties": { "m": { "type": "string", "description": padded } } });
+        assert!(run(&QUAL007, schema).is_empty());
     }
 
     #[test]

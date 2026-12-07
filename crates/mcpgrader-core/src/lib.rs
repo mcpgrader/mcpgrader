@@ -13,6 +13,6 @@ pub use finding::{Category, Finding, Severity};
 pub use redact::{redact_args, redact_text, redact_url};
 pub use sanitize::{EXCERPT_CHARS, clean, clean_multiline, excerpt};
 pub use snapshot::{
-    CallResult, Era, LIST_METHODS, RawProbe, RawReply, RawToolsList, ServerInfo, Snapshot, Target,
-    Timings, failed_list_method, list_failure,
+    CallResult, Era, LIST_BASELINE_CAP_MS, LIST_METHODS, RawProbe, RawReply, RawToolsList,
+    ServerInfo, Snapshot, Target, Timings, failed_list_method, list_failure,
 };

@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 47
 expression: "report_for(\"filesystem.json\")"
 ---
 {
@@ -173,7 +174,7 @@ expression: "report_for(\"filesystem.json\")"
     },
     {
       "affectedTools": [
-        0
+        "read_file"
       ],
       "category": "quality",
       "deduction": 3,
