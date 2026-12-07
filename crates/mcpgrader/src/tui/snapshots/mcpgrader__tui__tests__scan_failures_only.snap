@@ -1,0 +1,18 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: "scan_frame(&mut view, \"cf\", 100, 14)"
+---
+  mcpgrader   4/6 graded  (1 failed)   ⠋ grading
+ Servers ───────────────────────────────────────────────────────────────────────────────────────────
+> ▸ ✗ remote-wiki          The server asked for a login (HTTP 401). Pass a token with --header.
+
+
+
+
+
+
+
+
+
+
+↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit   [filter: failures]

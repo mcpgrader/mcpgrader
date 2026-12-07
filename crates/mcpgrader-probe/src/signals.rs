@@ -1,4 +1,21 @@
 use std::io;
+use std::sync::LazyLock;
+
+use tokio::sync::watch;
+
+/// Set by [`request_shutdown`]. A program that owns the terminal in raw mode never
+/// receives SIGINT from Ctrl-C, so it asks for the same shutdown this way.
+static SHUTDOWN: LazyLock<watch::Sender<bool>> = LazyLock::new(|| watch::channel(false).0);
+
+/// Stop every running and later probe as if Ctrl-C had arrived: each ends with
+/// [`crate::ProbeError::Interrupted`] and its server's process group is killed.
+pub fn request_shutdown() {
+    SHUTDOWN.send_replace(true);
+}
+
+async fn requested(receiver: &mut watch::Receiver<bool>) {
+    let _ = receiver.wait_for(|requested| *requested).await;
+}
 
 /// Listens for the signals that should stop a probe: Ctrl-C (SIGINT) and, on
 /// unix, SIGTERM.
@@ -13,6 +30,7 @@ pub struct ShutdownSignals {
     terminate: tokio::signal::unix::Signal,
     #[cfg(windows)]
     ctrl_c: tokio::signal::windows::CtrlC,
+    requested: watch::Receiver<bool>,
 }
 
 impl ShutdownSignals {
@@ -25,12 +43,14 @@ impl ShutdownSignals {
             Ok(Self {
                 interrupt: signal(SignalKind::interrupt())?,
                 terminate: signal(SignalKind::terminate())?,
+                requested: SHUTDOWN.subscribe(),
             })
         }
         #[cfg(windows)]
         {
             Ok(Self {
                 ctrl_c: tokio::signal::windows::ctrl_c()?,
+                requested: SHUTDOWN.subscribe(),
             })
         }
     }
@@ -41,10 +61,12 @@ impl ShutdownSignals {
         tokio::select! {
             _ = self.interrupt.recv() => {}
             _ = self.terminate.recv() => {}
+            () = requested(&mut self.requested) => {}
         }
         #[cfg(windows)]
-        {
-            self.ctrl_c.recv().await;
+        tokio::select! {
+            _ = self.ctrl_c.recv() => {}
+            () = requested(&mut self.requested) => {}
         }
     }
 }

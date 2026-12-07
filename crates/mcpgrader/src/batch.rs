@@ -10,7 +10,7 @@ use anyhow::Context;
 use mcpgrader_checks::{Grade, Readiness, SeverityOverrides};
 use mcpgrader_core::{Era, Snapshot, Target, clean, excerpt, redact_args, redact_url};
 use mcpgrader_probe::ProbeError;
-use mcpgrader_report::{Scores, TokenCounts, tools_noun};
+use mcpgrader_report::{Report, Scores, TokenCounts, tools_noun};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Semaphore;
@@ -20,6 +20,7 @@ use url::Url;
 
 use crate::config::{ServerSpec, parse_toml};
 use crate::render::group_thousands;
+use crate::tui;
 use crate::{
     CallPolicy, DEFAULT_TIMEOUT, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED, EXIT_USAGE,
     LINE_CHARS, ProbeFailure, ProbeRequest, grade, load_snapshot, try_probe, write_report_file,
@@ -198,6 +199,8 @@ struct Graded {
     label: String,
     /// The raw cause of a failure, shown with `-v` only.
     detail: Option<String>,
+    /// The graded report, for the interactive view.
+    report: Option<Box<Report>>,
 }
 
 fn graded(entry: IndexEntry, detail: Option<String>) -> anyhow::Result<Graded> {
@@ -205,6 +208,7 @@ fn graded(entry: IndexEntry, detail: Option<String>) -> anyhow::Result<Graded> {
         failed: entry.error.is_some(),
         label: entry.name.clone(),
         detail,
+        report: None,
         entry: serde_json::to_value(entry).context("serializing index entry")?,
     })
 }
@@ -243,7 +247,7 @@ fn grade_and_write(
         }
     }
     let error = (!lines.is_empty()).then(|| lines.join("; "));
-    graded(
+    let graded = graded(
         IndexEntry {
             name: name.to_string(),
             target: report.target.clone(),
@@ -259,7 +263,11 @@ fn grade_and_write(
             note: None,
         },
         None,
-    )
+    )?;
+    Ok(Graded {
+        report: Some(Box::new(report)),
+        ..graded
+    })
 }
 
 enum Outcome {
@@ -287,8 +295,13 @@ pub(crate) struct Job {
 }
 
 /// Probe one server and write its files into `<out>/<name>`, when there is an `out`.
-async fn grade_job(job: Job, out: Option<&Path>, verbose: bool) -> anyhow::Result<Outcome> {
-    if let Some(line) = &job.announce {
+async fn grade_job(
+    job: Job,
+    out: Option<&Path>,
+    verbose: bool,
+    quiet: bool,
+) -> anyhow::Result<Outcome> {
+    if !quiet && let Some(line) = &job.announce {
         eprintln!("{}", excerpt(line, LINE_CHARS));
     }
     let dir = match out {
@@ -345,6 +358,7 @@ async fn grade_job(job: Job, out: Option<&Path>, verbose: bool) -> anyhow::Resul
                     failed: false,
                     label,
                     detail: None,
+                    report: None,
                 }));
             }
             let detail = failure.detail();
@@ -395,6 +409,7 @@ pub(crate) async fn run_jobs(
     out: Option<PathBuf>,
     parallel: u64,
     verbose: bool,
+    ui: Option<tokio::sync::mpsc::UnboundedSender<tui::Event>>,
 ) -> anyhow::Result<Finished> {
     let ctrl_c = tokio::signal::ctrl_c();
     tokio::pin!(ctrl_c);
@@ -413,9 +428,10 @@ pub(crate) async fn run_jobs(
             break;
         }
         let (out, stop) = (out.clone(), stop.clone());
+        let quiet = ui.is_some();
         tasks.spawn(async move {
             let _permit = permit;
-            let outcome = grade_job(job, out.as_deref(), verbose).await;
+            let outcome = grade_job(job, out.as_deref(), verbose, quiet).await;
             if matches!(outcome, Ok(Outcome::Interrupted)) {
                 stop.store(true, Ordering::SeqCst);
             }
@@ -434,6 +450,15 @@ pub(crate) async fn run_jobs(
                     .as_str()
                     .unwrap_or_default()
                     .to_string();
+                if let Some(ui) = &ui {
+                    // The view may already be closed; the grading carries on without it.
+                    let _ = ui.send(tui::Event::Row(Box::new(tui::RowUpdate {
+                        label: graded.label.clone(),
+                        entry: graded.entry.clone(),
+                        report: graded.report,
+                        detail: graded.detail.clone(),
+                    })));
+                }
                 if let Some(detail) = graded.detail {
                     details.insert(name.clone(), detail);
                 }
@@ -500,14 +525,14 @@ fn write_index(out: &Path, entries: &[Value]) -> anyhow::Result<()> {
 
 /// What happened to one server.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Status {
+pub(crate) enum Status {
     Graded,
     Failed,
     Skipped,
 }
 
 impl Status {
-    fn of(entry: &Value) -> Self {
+    pub(crate) fn of(entry: &Value) -> Self {
         if !entry["error"].is_null() {
             Self::Failed
         } else if entry["grade"].is_null() {
@@ -517,7 +542,7 @@ impl Status {
         }
     }
 
-    fn icon(self, utf8: bool) -> &'static str {
+    pub(crate) fn icon(self, utf8: bool) -> &'static str {
         match (self, utf8) {
             (Self::Graded, true) => "✓",
             (Self::Failed, true) => "✗",
@@ -586,6 +611,36 @@ pub fn truncate_start(text: &str, max: usize) -> String {
     format!("…{}", tail.into_iter().collect::<String>())
 }
 
+/// What a server's row says after its name: the grade and figures, the error reason or the skip note.
+pub(crate) fn row_text(entry: &Value, status: Status) -> String {
+    let text = |key: &str| {
+        entry[key]
+            .as_str()
+            .map(|text| truncate(&excerpt(text, REASON_CHARS), REASON_CHARS))
+    };
+    let figures = match (entry["grade"].as_str(), entry["score"].as_u64()) {
+        (Some(grade), Some(score)) => {
+            let tools =
+                tools_noun(usize::try_from(entry["toolsCount"].as_u64().unwrap_or(0)).unwrap_or(0));
+            let tokens = entry["tokens"]["o200k_base"].as_u64().unwrap_or(0);
+            let tokens = group_thousands(usize::try_from(tokens).unwrap_or(0));
+            Some(format!(
+                "{} ({score})  {tools}  {tokens} tokens",
+                excerpt(grade, 4)
+            ))
+        }
+        _ => None,
+    };
+    let reason = text("error").or_else(|| text("note"));
+    match (status, figures, reason) {
+        (Status::Graded, Some(figures), _) => figures,
+        (Status::Failed, Some(figures), Some(reason)) => format!("{figures}  {reason}"),
+        (_, _, Some(reason)) => reason,
+        (_, Some(figures), None) => figures,
+        (_, None, None) => String::new(),
+    }
+}
+
 /// One line per server, then the totals line. No multi-line detail.
 fn summary_lines(
     entries: &[Value],
@@ -594,11 +649,6 @@ fn summary_lines(
     verbose: bool,
     utf8: bool,
 ) -> Vec<String> {
-    let text = |entry: &Value, key: &str| {
-        entry[key]
-            .as_str()
-            .map(|text| truncate(&excerpt(text, REASON_CHARS), REASON_CHARS))
-    };
     let label = |entry: &Value| {
         let name = entry["name"].as_str().unwrap_or_default();
         truncate(
@@ -620,28 +670,7 @@ fn summary_lines(
             Status::Failed => failed += 1,
             Status::Skipped => skipped += 1,
         }
-        let figures = match (entry["grade"].as_str(), entry["score"].as_u64()) {
-            (Some(grade), Some(score)) => {
-                let tools = tools_noun(
-                    usize::try_from(entry["toolsCount"].as_u64().unwrap_or(0)).unwrap_or(0),
-                );
-                let tokens = entry["tokens"]["o200k_base"].as_u64().unwrap_or(0);
-                let tokens = group_thousands(usize::try_from(tokens).unwrap_or(0));
-                Some(format!(
-                    "{} ({score})  {tools}  {tokens} tokens",
-                    excerpt(grade, 4)
-                ))
-            }
-            _ => None,
-        };
-        let reason = text(entry, "error").or_else(|| text(entry, "note"));
-        let rest = match (status, figures, reason) {
-            (Status::Graded, Some(figures), _) => figures,
-            (Status::Failed, Some(figures), Some(reason)) => format!("{figures}  {reason}"),
-            (_, _, Some(reason)) => reason,
-            (_, Some(figures), None) => figures,
-            (_, None, None) => String::new(),
-        };
+        let rest = row_text(entry, status);
         let name = label(entry);
         let padding = " ".repeat(width.saturating_sub(display_width(&name)));
         lines.push(
@@ -704,7 +733,7 @@ fn usage(message: &str) -> anyhow::Result<u8> {
     Ok(EXIT_USAGE)
 }
 
-pub async fn run(args: BatchArgs, verbose: bool) -> anyhow::Result<u8> {
+pub async fn run(args: BatchArgs, verbose: bool, interactive: bool) -> anyhow::Result<u8> {
     if let Some(dir) = args.regrade {
         return regrade(&dir, verbose);
     }
@@ -740,7 +769,11 @@ pub async fn run(args: BatchArgs, verbose: bool) -> anyhow::Result<u8> {
     std::fs::create_dir_all(&out).with_context(|| format!("creating {}", out.display()))?;
 
     let jobs = batch.server.iter().map(BatchServer::job).collect();
-    let finished = run_jobs(jobs, Some(out.clone()), args.jobs, verbose).await?;
+    let finished = if interactive {
+        tui::run_jobs(jobs, Some(out.clone()), args.jobs, verbose, Vec::new()).await?
+    } else {
+        run_jobs(jobs, Some(out.clone()), args.jobs, verbose, None).await?
+    };
     conclude(Some(&out), finished, verbose)
 }
 

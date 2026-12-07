@@ -259,6 +259,26 @@ keep the message in `error` and add `errorKind` (`auth_required`,
 `connection_refused`, `dns_failure`, `tls_failure`, `not_found`,
 `method_not_allowed`, `timeout`, `process_exited`, `spawn_failed` or `other`).
 
+### Interactive view
+
+In a terminal, the report opens as a collapsible view instead of a long printout. The header shows the server, grade, score bars, caps, "Why not A" and migration readiness. Below it is a tree you open as you need it: categories (Spec, Quality, Security, Performance, Migration), then rules (`QUAL003 × 5 tools (-12)`, coloured by severity), then findings with their fix. Everything starts collapsed. When you quit, the normal summary is printed to your scrollback, so nothing is lost. Report files (`--report`) are still written and exit codes do not change.
+
+`mcpgrader scan --grade` and `mcpgrader batch` show a live list that fills in as servers finish, with a counter such as `3/12 graded`. Enter opens a row: a graded server shows its category tree, a failed one shows the error and its detail (cleaned, at most about 1,000 characters). `f` narrows the list to failures. Quitting with `q` or Ctrl-C stops the grading the way Ctrl-C does without it: every server's process group is killed and the exit code is 130.
+
+| Key | Action |
+|---|---|
+| `↑` `↓` or `k` `j` | move |
+| `Enter`, `→` or `l` | expand (on an open row, move to its first child) |
+| `←` or `h` | collapse, or go to the parent |
+| `e` / `c` | expand all / collapse all |
+| `f` | filter: errors and warnings only (single server), failures only (`scan`, `batch`) |
+| `/` | search (Enter keeps it, Esc clears it) |
+| `PgUp` `PgDn` `Home` `End` | jump |
+| `?` | help |
+| `q`, `Esc` or Ctrl-C | quit |
+
+It opens by itself only when all of these hold: stdout and stdin are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and for a single server the format is `terminal` with no `--out`. `--interactive` forces it on (and exits with 3 if there is no terminal, the output goes to a file or another format, or `-v` is given, because the debug log would draw over the screen). `--no-interactive` turns it off. Server text in the view is cleaned and cut the same way as in the printed report. Text renderings are in [docs/tui.md](docs/tui.md).
+
 ### Output formats
 
 `--format terminal|json|markdown|sarif|junit` works with `--out` for every format.
