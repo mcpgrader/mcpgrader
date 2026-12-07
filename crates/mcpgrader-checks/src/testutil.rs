@@ -32,6 +32,7 @@ pub fn snapshot_with_tools(tools: Vec<Value>) -> Snapshot {
         errors: vec![],
         notes: vec![],
         raw: None,
+        calls: Vec::new(),
     }
 }
 

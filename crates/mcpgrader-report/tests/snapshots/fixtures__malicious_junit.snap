@@ -3,10 +3,11 @@ source: crates/mcpgrader-report/tests/fixtures.rs
 expression: "redact_version(report_struct(\"malicious.json\").to_junit())"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="mcpgrader" tests="41" failures="6">
-  <testsuite name="spec" tests="3" failures="0">
+<testsuites name="mcpgrader" tests="44" failures="6">
+  <testsuite name="spec" tests="4" failures="0">
     <testcase classname="mcpgrader.spec" name="SPEC002"/>
     <testcase classname="mcpgrader.spec" name="SPEC003"/>
+    <testcase classname="mcpgrader.spec" name="SPEC004"/>
     <testcase classname="mcpgrader.spec" name="SPEC005"/>
   </testsuite>
   <testsuite name="quality" tests="14" failures="0">
@@ -56,11 +57,13 @@ fix: Remove the link, address or encoded data from the description, or move it t
     <testcase classname="mcpgrader.security" name="SEC009"/>
     <testcase classname="mcpgrader.security" name="SEC010"/>
   </testsuite>
-  <testsuite name="performance" tests="4" failures="0">
+  <testsuite name="performance" tests="6" failures="0">
     <testcase classname="mcpgrader.performance" name="PERF001"/>
     <testcase classname="mcpgrader.performance" name="PERF002"/>
+    <testcase classname="mcpgrader.performance" name="PERF003"/>
     <testcase classname="mcpgrader.performance" name="PERF004"/>
     <testcase classname="mcpgrader.performance" name="PERF005"/>
+    <testcase classname="mcpgrader.performance" name="PERF006"/>
   </testsuite>
   <testsuite name="migration" tests="9" failures="0">
     <testcase classname="mcpgrader.migration" name="MIG001">

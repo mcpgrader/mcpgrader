@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Call fixtures
+- Opt-in tool calls to measure latency and check results. Fixtures are `[[probe.fixture]]` entries (`tool`, `args`, optional `calls`, default 10, max 50) in a config file, and only an explicit `--config` may carry them: an implicit `./mcpgrader.toml` with fixtures is a usage error. No flag adds a fixture.
+- A fixture is called only when the tool is listed, its args validate against `inputSchema`, it is not annotated `destructiveHint: true` (unless `--allow-destructive`), and it is annotated `readOnlyHint: true` or `idempotentHint: true` (unless `--allow-unannotated`). Skipped fixtures print a reason.
+- One stderr line announces each fixture without the argument values. Args and text content are never stored; the snapshot gets `calls` with durations, the `isError` count, error codes and the first `structuredContent` (at most 64 KiB).
+- New rules: PERF003 (warn, p95 call duration over 1000 ms), SPEC004 (error, `structuredContent` does not match `outputSchema`) and PERF006 (info, every call returned `isError`). `PERF_RULES_VERSION` is now v3.
+- The test fixture server answers `tools/call` only with `--callable` (plus `--call-delay-ms` and `--bad-output`).
+- Version 0.2.0-alpha.3.
+
 ### Leaderboard site
 - `mcpgrader site <batch-dir> --out <dir>` builds a static, self-contained leaderboard from the results of `mcpgrader batch`: a ranked table, a page per server with all findings and fixes, and a methodology section. Server text is sanitized and HTML-escaped, there is no external asset, and the output is deterministic for a fixed `--date`. Options: `--title`, `--base-url`, `--issues-url`, `--date`.
 - Version 0.2.0-alpha.2.

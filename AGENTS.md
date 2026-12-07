@@ -44,13 +44,13 @@ Other places:
 ## Rules that matter
 
 - **Probing is separate from checking.** Probe code does the I/O. Checks are pure, synchronous functions of a `Snapshot`: no network, no filesystem, no clock.
-- **Never call tools.** The probe must not send `tools/call`, and grading must never trigger side effects in the server being graded.
+- **Never call tools, except configured fixtures under the rules in `call_fixtures`** (`mcpgrader-probe/src/call.rs`, the only code that may send `tools/call`). Fixtures come only from `[[probe.fixture]]` in a config file named with `--config`; no flag adds one, and an implicit `./mcpgrader.toml` with fixtures is a usage error. A call needs the tool in `tools/list`, args valid against its `inputSchema`, no `destructiveHint: true` (unless `--allow-destructive`), and `readOnlyHint` or `idempotentHint` true (unless `--allow-unannotated`). Print the announce line, never store or print args or text content. Checks and grading must never trigger side effects in the server being graded.
 - **Raw probes are read-only.** After the rmcp collection, `mcpgrader-probe` runs a short raw JSON-RPC session (`raw.rs`) in a fresh child or with plain POSTs. It may send only `initialize` and `notifications/initialized` (legacy), `server/discover`, `tools/list`, and `resources/read` of `mcpgrader-nonexistent://probe`. Never `tools/call` or `ping`. A failure is a note, never an error, and never changes the exit code or the grade cap. `--no-raw` turns it off. Server strings in `Snapshot.raw` are stored as received and cleaned only when printed.
 - **MIG rules** live in `mcpgrader-checks/src/migration.rs`, in `Category::Migration`. Bump `MIGRATION_RULES_VERSION` when one changes. For a legacy server every MIG finding is `info` and is left out of the Spec score.
 - **Stay offline.** No network access during checks. `jsonschema` is built without remote `$ref` resolution. Keep it that way.
 - **Sanitize server text.** Every string that comes from a server and reaches the terminal goes through `mcpgrader_core::clean`.
 - **Avoid false positives.** Security heuristics say "suspicious", never "malicious". Add a regression case to `fixtures/snapshots/false_positives.json` whenever you tighten a rule. Popular real servers must not be misgraded.
-- **Version the rules.** Changing a weight, threshold or pattern means bumping `RUBRIC_VERSION` or `SECURITY_RULES_VERSION`.
+- **Version the rules.** Changing a weight, threshold or pattern means bumping `RUBRIC_VERSION`, `SECURITY_RULES_VERSION` or `PERF_RULES_VERSION`.
 - **SEC008 is a registry no-op.** It needs a lockfile, so its findings come from `run_checks_locked`; the registry entry only serves `--disable` validation and metadata.
 - **No `unsafe`.** The workspace forbids it.
 - **Kill the whole process group.** Child servers run in their own process group, and every exit path kills that group.

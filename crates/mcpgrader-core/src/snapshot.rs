@@ -41,6 +41,31 @@ pub struct Snapshot {
     /// `--no-raw`, or before raw probing existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw: Option<RawProbe>,
+    /// What the opt-in tool-call fixtures measured. Empty unless the config file
+    /// listed `[[probe.fixture]]` entries and the probe ran them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<CallResult>,
+}
+
+/// The outcome of the fixture calls for one tool. It never holds the arguments
+/// or the text content of a result: both can carry secrets or user data.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallResult {
+    pub tool: String,
+    /// Wall-clock time of each call, in call order. A call that timed out or got a JSON-RPC error counts too.
+    pub durations_ms: Vec<u64>,
+    /// How many calls returned a result with `isError: true`.
+    pub is_error_count: u32,
+    /// `structuredContent` of the first call that returned one, kept for SPEC004 only.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub structured_content: Option<Value>,
+    /// The first `structuredContent` was over 64 KiB and was dropped.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub structured_content_truncated: bool,
+    /// JSON-RPC error codes the calls returned, in order, without repeats.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub error_codes: Vec<i64>,
 }
 
 /// The raw JSON-RPC probes sent in a short second session, after the normal
@@ -196,6 +221,7 @@ mod tests {
             errors: vec!["prompts/list failed: boom".into()],
             notes: vec![],
             raw: None,
+            calls: Vec::new(),
         }
     }
 

@@ -1,5 +1,26 @@
 use std::time::Duration;
 
+use serde_json::{Map, Value};
+
+/// One configured tool-call fixture: call `tool` `calls` times with `args`.
+/// The arguments may hold secrets, so `Debug` never shows them.
+#[derive(Clone)]
+pub struct CallFixture {
+    pub tool: String,
+    pub args: Map<String, Value>,
+    pub calls: u32,
+}
+
+impl std::fmt::Debug for CallFixture {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("CallFixture")
+            .field("tool", &self.tool)
+            .field("args", &format_args!("(redacted)"))
+            .field("calls", &self.calls)
+            .finish()
+    }
+}
+
 /// Knobs for a probe run.
 #[derive(Clone)]
 pub struct ProbeOptions {
@@ -18,6 +39,12 @@ pub struct ProbeOptions {
     pub raw_request_timeout: Duration,
     /// Send the raw JSON-RPC probes after the normal collection.
     pub raw: bool,
+    /// Tools to call, from the config file only. Empty means the probe never sends `tools/call`.
+    pub fixtures: Vec<CallFixture>,
+    /// Call tools annotated `destructiveHint: true`.
+    pub allow_destructive: bool,
+    /// Call tools that are not annotated read-only or idempotent.
+    pub allow_unannotated: bool,
 }
 
 impl ProbeOptions {
@@ -35,6 +62,9 @@ impl Default for ProbeOptions {
             total_timeout: Duration::from_secs(120),
             raw_request_timeout: Self::RAW_REQUEST_TIMEOUT,
             raw: true,
+            fixtures: Vec::new(),
+            allow_destructive: false,
+            allow_unannotated: false,
         }
     }
 }
@@ -54,6 +84,9 @@ impl std::fmt::Debug for ProbeOptions {
             .field("total_timeout", &self.total_timeout)
             .field("raw_request_timeout", &self.raw_request_timeout)
             .field("raw", &self.raw)
+            .field("fixtures", &self.fixtures)
+            .field("allow_destructive", &self.allow_destructive)
+            .field("allow_unannotated", &self.allow_unannotated)
             .finish()
     }
 }

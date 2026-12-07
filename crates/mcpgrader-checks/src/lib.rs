@@ -113,6 +113,7 @@ impl Check for Rule {
 static RULES: &[&Rule] = &[
     &spec::SPEC002,
     &spec::SPEC003,
+    &spec::SPEC004,
     &spec::SPEC005,
     &quality::description::QUAL001,
     &quality::description::QUAL002,
@@ -140,8 +141,10 @@ static RULES: &[&Rule] = &[
     &security::SEC010,
     &performance::PERF001,
     &performance::PERF002,
+    &performance::PERF003,
     &performance::PERF004,
     &performance::PERF005,
+    &performance::PERF006,
     &migration::MIG001,
     &migration::MIG002,
     &migration::MIG003,
@@ -208,11 +211,11 @@ mod tests {
     #[test]
     fn registry_ids_are_unique_and_known() {
         let checks = registry();
-        assert_eq!(checks.len(), 40);
+        assert_eq!(checks.len(), 43);
         let mut ids: Vec<_> = checks.iter().map(|check| check.id()).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 40);
+        assert_eq!(ids.len(), 43);
         assert!(is_known_rule("qual001"));
         assert!(!is_known_rule("NOPE"));
     }

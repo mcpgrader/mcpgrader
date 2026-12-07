@@ -38,7 +38,7 @@ expression: value
             "jsonPointer": "/tools/0/description"
           },
           "ruleId": "SEC001",
-          "ruleIndex": 17
+          "ruleIndex": 18
         },
         {
           "level": "error",
@@ -71,7 +71,7 @@ expression: value
             "jsonPointer": "/tools/3/description"
           },
           "ruleId": "SEC001",
-          "ruleIndex": 17
+          "ruleIndex": 18
         },
         {
           "level": "warning",
@@ -104,7 +104,7 @@ expression: value
             "jsonPointer": "/tools/1/description"
           },
           "ruleId": "SEC002",
-          "ruleIndex": 18
+          "ruleIndex": 19
         },
         {
           "level": "error",
@@ -137,7 +137,7 @@ expression: value
             "jsonPointer": "/tools/2/title"
           },
           "ruleId": "SEC003",
-          "ruleIndex": 19
+          "ruleIndex": 20
         },
         {
           "level": "error",
@@ -170,7 +170,7 @@ expression: value
             "jsonPointer": "/tools/2/description"
           },
           "ruleId": "SEC003",
-          "ruleIndex": 19
+          "ruleIndex": 20
         },
         {
           "level": "warning",
@@ -203,7 +203,7 @@ expression: value
             "jsonPointer": "/tools/1/description"
           },
           "ruleId": "SEC005",
-          "ruleIndex": 21
+          "ruleIndex": 22
         },
         {
           "level": "note",
@@ -234,7 +234,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG001",
-          "ruleIndex": 31
+          "ruleIndex": 34
         },
         {
           "level": "note",
@@ -265,7 +265,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG002",
-          "ruleIndex": 32
+          "ruleIndex": 35
         }
       ],
       "tool": {
@@ -291,6 +291,16 @@ expression: value
               "id": "SPEC003",
               "shortDescription": {
                 "text": "inputSchema/outputSchema must be valid JSON Schema and use only local `$ref`s"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC004",
+              "shortDescription": {
+                "text": "structuredContent from a fixture call must conform to the tool's outputSchema (only with opt-in call fixtures)"
               }
             },
             {
@@ -555,6 +565,15 @@ expression: value
               "defaultConfiguration": {
                 "level": "warning"
               },
+              "id": "PERF003",
+              "shortDescription": {
+                "text": "Tool call p95 latency is over 1 s (only with opt-in call fixtures)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
               "id": "PERF004",
               "shortDescription": {
                 "text": "tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in o200k_base"
@@ -567,6 +586,15 @@ expression: value
               "id": "PERF005",
               "shortDescription": {
                 "text": "tools/list payload is over 20 KB: shows the description and schema share"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "id": "PERF006",
+              "shortDescription": {
+                "text": "Every fixture call to a tool returned isError: the fixture arguments are probably wrong"
               }
             },
             {

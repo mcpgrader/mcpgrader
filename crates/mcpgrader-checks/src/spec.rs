@@ -1,4 +1,4 @@
-//! Spec conformance checks: SPEC002, SPEC003 and SPEC005.
+//! Spec conformance checks: SPEC002, SPEC003, SPEC004 and SPEC005.
 //!
 //! Snapshots taken through rmcp normally pass SPEC002, because rmcp's types
 //! already insist on a name and a schema. It matters for hand-made
@@ -31,6 +31,15 @@ pub const SPEC003: Rule = Rule {
     severity: Severity::Error,
     description: "inputSchema/outputSchema must be valid JSON Schema and use only local `$ref`s",
     run: schema_validity,
+};
+
+pub const SPEC004: Rule = Rule {
+    id: "SPEC004",
+    help_uri: Some(crate::quality::TOOLS_SPEC_URL),
+    category: Category::Spec,
+    severity: Severity::Error,
+    description: "structuredContent from a fixture call must conform to the tool's outputSchema (only with opt-in call fixtures)",
+    run: output_conformance,
 };
 
 pub const SPEC005: Rule = Rule {
@@ -165,6 +174,30 @@ impl Dialect {
     }
 }
 
+impl Dialect {
+    /// Where `instance` first fails `schema` under this dialect: the instance path,
+    /// never the value. `Ok(None)` when it conforms, `Err` when the schema cannot be
+    /// compiled (SPEC003 reports that).
+    fn first_violation(self, schema: &Value, instance: &Value) -> Result<Option<String>, ()> {
+        let validator = match self {
+            Dialect::Draft4 => jsonschema::draft4::new(schema),
+            Dialect::Draft6 => jsonschema::draft6::new(schema),
+            Dialect::Draft7 => jsonschema::draft7::new(schema),
+            Dialect::Draft201909 => jsonschema::draft201909::new(schema),
+            Dialect::Draft202012 => jsonschema::draft202012::new(schema),
+        }
+        .map_err(|_| ())?;
+        Ok(validator.iter_errors(instance).next().map(|error| {
+            let path = error.instance_path().to_string();
+            if path.is_empty() {
+                "/".to_string()
+            } else {
+                path
+            }
+        }))
+    }
+}
+
 /// Keys whose values are data, not schemas, so `$ref` inside them is not a reference.
 const DATA_KEYWORDS: &[&str] = &["enum", "const", "default", "examples"];
 
@@ -284,6 +317,45 @@ fn schema_validity(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     findings
 }
 
+fn output_conformance(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (index, call) in snapshot.calls.iter().enumerate() {
+        let Some(content) = &call.structured_content else {
+            continue;
+        };
+        let Some(tool) = tools(snapshot).find(|tool| tool.name() == Some(call.tool.as_str()))
+        else {
+            continue;
+        };
+        let Some(schema) = tool.value.get("outputSchema").filter(|s| s.is_object()) else {
+            continue;
+        };
+        // An unsupported dialect is SPEC003's warning, so there is nothing to validate against.
+        let dialect = match schema.get("$schema").and_then(Value::as_str) {
+            None => Dialect::Draft202012,
+            Some(uri) => match Dialect::from_uri(uri) {
+                Some(dialect) => dialect,
+                None => continue,
+            },
+        };
+        if let Ok(Some(path)) = dialect.first_violation(schema, content) {
+            findings.push(
+                tool.finding(
+                    rule,
+                    format!(
+                        "structuredContent from a fixture call does not match outputSchema (JSON Schema {}), first error at {path}",
+                        dialect.label()
+                    ),
+                )
+                .with_fix("Make the tool's structuredContent conform to its outputSchema, or correct the schema")
+                .with_spec_url(TOOLS_SPEC_URL)
+                .with_pointer(format!("/calls/{index}/structuredContent")),
+            );
+        }
+    }
+    findings
+}
+
 fn tool_names(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let mut findings = Vec::new();
     // First position of each name, to report duplicates.
@@ -346,6 +418,50 @@ mod tests {
 
     fn run(rule: &Rule, tools: Vec<Value>) -> Vec<Finding> {
         rule.run(&snapshot_with_tools(tools))
+    }
+
+    fn with_call(output_schema: Value, content: Option<Value>) -> Snapshot {
+        let mut snapshot = snapshot_with_tools(vec![json!({
+            "name": "search",
+            "inputSchema": { "type": "object" },
+            "outputSchema": output_schema
+        })]);
+        snapshot.calls.push(mcpgrader_core::CallResult {
+            tool: "search".into(),
+            durations_ms: vec![1],
+            structured_content: content,
+            ..Default::default()
+        });
+        snapshot
+    }
+
+    #[test]
+    fn spec004_flags_structured_content_that_breaks_the_output_schema() {
+        let schema = json!({
+            "type": "object",
+            "properties": { "count": { "type": "integer" } },
+            "required": ["count"]
+        });
+        let bad = with_call(schema.clone(), Some(json!({ "count": "SENTINEL" })));
+        let found = SPEC004.run(&bad);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].severity, Severity::Error);
+        assert!(found[0].message.contains("/count"));
+        assert!(!found[0].message.contains("SENTINEL"));
+        assert!(
+            SPEC004
+                .run(&with_call(schema.clone(), Some(json!({ "count": 3 }))))
+                .is_empty()
+        );
+        assert!(SPEC004.run(&with_call(schema, None)).is_empty());
+    }
+
+    #[test]
+    fn spec004_honours_the_declared_dialect_and_skips_unknown_ones() {
+        let draft4 = json!({ "$schema": "http://json-schema.org/draft-04/schema#", "type": "object", "required": ["a"] });
+        assert_eq!(SPEC004.run(&with_call(draft4, Some(json!({})))).len(), 1);
+        let unknown = json!({ "$schema": "https://example.com/custom", "type": "string" });
+        assert!(SPEC004.run(&with_call(unknown, Some(json!({})))).is_empty());
     }
 
     #[test]

@@ -107,7 +107,7 @@ expression: "report_for(\"malicious.json\")"
     "total": 2
   },
   "migrationRules": "v2",
-  "performanceRules": "v2",
+  "performanceRules": "v3",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",

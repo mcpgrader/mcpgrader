@@ -11,7 +11,7 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 
 ## Why
 
-- **Offline, single binary.** No account, no service, no network during grading. Checks are pure functions of what the server advertises, and mcpgrader never calls a tool.
+- **Offline, single binary.** No account, no service, no network during grading. Checks are pure functions of what the server advertises, and mcpgrader never calls a tool unless you list fixtures in a config file ([see below](#measuring-call-latency-opt-in)).
 - **An A to F report card.** Spec conformance, tool quality, security and token cost roll up into one letter, with the findings and fixes behind it.
 - **CI native.** Exit codes, `--fail-under`, markdown, SARIF and JUnit output, a lockfile for changed tools, and a GitHub Action that comments on pull requests.
 
@@ -69,10 +69,10 @@ mcpgrader --fail-under B -- node build/index.js
 
 | Group | What it looks at | Rules |
 |---|---|---|
-| SPEC | Tool names, input and output schemas | SPEC002, SPEC003, SPEC005 |
+| SPEC | Tool names, input and output schemas | SPEC002, SPEC003, SPEC004, SPEC005 |
 | QUAL | Descriptions, parameters, naming, annotations | QUAL001 to QUAL014 |
 | SEC | Hidden instructions, suspicious Unicode, control characters, tool shadowing, exfiltration hints, command-like parameters, destructive tools without hints, plain HTTP, changed tools | SEC001 to SEC010 |
-| PERF | Response time and the token cost of `tools/list` | PERF001, PERF002, PERF004, PERF005 |
+| PERF | Response time, tool call latency (opt-in) and the token cost of `tools/list` | PERF001, PERF002, PERF003, PERF004, PERF005, PERF006 |
 | MIG | Readiness for MCP 2026-07-28 | MIG001 to MIG005, MIG007, MIG008, MIG009, MIG011 |
 
 Security heuristics say "suspicious", never "malicious". `--disable <ID>` skips a
@@ -239,7 +239,7 @@ sarif_file = "mcpgrader.toml"
   An implicit config prints `mcpgrader: grading the server from ./mcpgrader.toml: ...`
   to stderr before probing when it supplies the server. It may not use `${VAR}` in
   `[server]` `headers` or `env`, and it may not lower the severity of a `SEC` rule
-  (raising one is fine). Both are usage errors (exit 3) that say to pass
+  (raising one is fine). It may not list `[[probe.fixture]]` tool calls either. All three are usage errors (exit 3) that say to pass
   `--config mcpgrader.toml`, which allows everything. The GitHub Action always
   relies on the implicit config, so a pull request cannot weaken the SEC rules or
   read environment variables through it.
@@ -265,6 +265,55 @@ step summary are the markdown output, so they show it too. The JSON report gets
 read, and each overridden finding has `defaultSeverity`. SARIF has
 `run.properties.severityOverrides` and `properties.defaultLevel` on each overridden
 result.
+
+### Measuring call latency (opt-in)
+
+By default mcpgrader never calls a tool. To measure call latency (PERF003) and
+check `structuredContent` against `outputSchema` (SPEC004), list fixtures in a
+config file and pass it with `--config`:
+
+```toml
+[server]
+command = ["node", "build/index.js"]
+
+[[probe.fixture]]
+tool = "search_issues"
+args = { query = "bug", limit = 5 }
+calls = 10                # optional: default 10, at most 50
+```
+
+```bash
+mcpgrader --config mcpgrader.toml
+```
+
+- PERF003 (warn) fires when the p95 call duration of a tool is over 1000 ms, and
+  the message gives p50, p95 and max. SPEC004 (error) fires when a call returned
+  `structuredContent` that does not validate against the tool's `outputSchema`
+  (offline, in the declared dialect or 2020-12). PERF006 (info, no deduction) says
+  every call to a tool returned `isError: true`, which usually means the fixture
+  `args` are wrong.
+- Fixtures come only from the config file. There is no flag that adds one, so a call
+  cannot happen by accident. A fixture in an implicit `./mcpgrader.toml` is a usage
+  error (exit 3): running tools needs an explicit `--config`, the same trust model
+  as `${VAR}`. `check`, `batch` and `scan` never call tools.
+- A fixture is called only when all of these hold. Each skipped fixture prints a
+  reason to stderr.
+  - The tool is in `tools/list`.
+  - The `args` validate against the tool's `inputSchema` (offline).
+  - The tool is not annotated `destructiveHint: true`, unless you pass
+    `--allow-destructive`.
+  - The tool is annotated `readOnlyHint: true` or `idempotentHint: true`. Any other
+    tool, including one with no annotations, needs `--allow-unannotated`.
+- Before each fixture mcpgrader prints `mcpgrader: calling <tool> N times with the
+  configured arguments` to stderr. The argument values are never printed, stored in
+  a snapshot or written to a report, and neither is the text content of a result.
+  The snapshot keeps only the durations, the `isError` count, JSON-RPC error codes
+  and the first `structuredContent` (dropped when over 64 KiB).
+- Calls are sequential. Each one is bounded by the request timeout (10 s) and all of
+  them share the overall timeout. Ctrl-C stops the calls and kills the server, as
+  elsewhere.
+- Even a read-only tool can cost money or hit a rate limit. Point the config at a
+  test server or a sandbox account.
 
 ### Batch grading
 

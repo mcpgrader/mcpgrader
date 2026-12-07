@@ -8,6 +8,7 @@ license.workspace = true
 repository.workspace = true
 
 [dependencies]
+jsonschema = { workspace = true }
 mcpgrader-core = { workspace = true }
 process-wrap = { workspace = true }
 reqwest = { workspace = true }

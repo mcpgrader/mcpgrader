@@ -7,7 +7,8 @@ use std::path::{Path, PathBuf};
 use std::str::FromStr;
 
 use mcpgrader_checks::{Grade, SeverityOverrides, default_severity, is_known_rule};
-use mcpgrader_core::Severity;
+use mcpgrader_core::{Severity, clean};
+use mcpgrader_probe::CallFixture;
 use mcpgrader_report::FailUnderSource;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
@@ -140,6 +141,25 @@ struct RawConfig {
     lock: RawLock,
     #[serde(default)]
     output: RawOutput,
+    #[serde(default)]
+    probe: RawProbeSection,
+}
+
+#[derive(Debug, Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawProbeSection {
+    #[serde(default)]
+    fixture: Vec<RawFixture>,
+}
+
+/// One `[[probe.fixture]]`. `args` may hold secrets, so errors never echo it.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RawFixture {
+    tool: String,
+    #[serde(default)]
+    args: toml::Table,
+    calls: Option<u32>,
 }
 
 #[derive(Debug, Default, Deserialize)]
@@ -180,7 +200,14 @@ pub struct Config {
     pub locked: bool,
     pub lockfile: Option<PathBuf>,
     pub sarif_file: Option<String>,
+    /// Tools to call to measure latency. Needs an explicit `--config`.
+    pub fixtures: Vec<CallFixture>,
 }
+
+/// Calls per fixture when `calls` is not set.
+pub const DEFAULT_FIXTURE_CALLS: u32 = 10;
+/// The most calls one fixture may ask for.
+pub const MAX_FIXTURE_CALLS: u32 = 50;
 
 /// An id that appears twice differing only in case, upper cased.
 fn duplicate_ignoring_case<'a>(ids: impl Iterator<Item = &'a String>) -> Option<String> {
@@ -210,7 +237,7 @@ pub fn parse_toml<T: DeserializeOwned>(text: &str) -> Result<T, String> {
         let path = error.path().to_string();
         let inner = error.inner();
         let line = inner.span().map_or(0, |span| line_of(span.start));
-        let message = if path.contains("headers") || path.contains("env") {
+        let message = if path.contains("headers") || path.contains("env") || path.contains("args") {
             "invalid value (not shown, it may be a secret)"
         } else {
             inner.message()
@@ -247,10 +274,16 @@ impl Config {
         Ok(Some(config))
     }
 
-    /// An implicit config may not read the environment or weaken a SEC rule.
+    /// An implicit config may not read the environment, weaken a SEC rule or run tools.
     fn check_trust(&self) -> Result<(), String> {
         if self.source == ConfigSource::Explicit {
             return Ok(());
+        }
+        if !self.fixtures.is_empty() {
+            return Err(format!(
+                "[[probe.fixture]] in {} makes mcpgrader call tools on the server, which needs an explicit --config; pass --config mcpgrader.toml to allow it",
+                self.path
+            ));
         }
         if let Some(server) = &self.server
             && server
@@ -299,6 +332,20 @@ impl Config {
                 .validate()
                 .map_err(|message| format!("[server] {message}"))?;
         }
+        if let Some(tool) = raw
+            .probe
+            .fixture
+            .iter()
+            .enumerate()
+            .find_map(|(index, fixture)| {
+                raw.probe.fixture[..index]
+                    .iter()
+                    .any(|earlier| earlier.tool == fixture.tool)
+                    .then(|| clean(&fixture.tool))
+            })
+        {
+            return Err(format!("probe.fixture: two fixtures for tool `{tool}`"));
+        }
         let fail_under = raw
             .grading
             .fail_under
@@ -342,6 +389,39 @@ impl Config {
             locked: raw.lock.locked,
             lockfile: raw.lock.lockfile,
             sarif_file: raw.output.sarif_file,
+            fixtures: raw
+                .probe
+                .fixture
+                .into_iter()
+                .map(Self::fixture)
+                .collect::<Result<_, _>>()?,
+        })
+    }
+
+    fn fixture(raw: RawFixture) -> Result<CallFixture, String> {
+        if raw.tool.is_empty() {
+            return Err("probe.fixture: `tool` must not be empty".into());
+        }
+        let calls = raw.calls.unwrap_or(DEFAULT_FIXTURE_CALLS);
+        if !(1..=MAX_FIXTURE_CALLS).contains(&calls) {
+            return Err(format!(
+                "probe.fixture `{}`: `calls` must be 1 to {MAX_FIXTURE_CALLS}",
+                clean(&raw.tool)
+            ));
+        }
+        let args = match serde_json::to_value(raw.args) {
+            Ok(serde_json::Value::Object(args)) => args,
+            _ => {
+                return Err(format!(
+                    "probe.fixture `{}`: `args` cannot be converted to JSON",
+                    clean(&raw.tool)
+                ));
+            }
+        };
+        Ok(CallFixture {
+            tool: raw.tool,
+            args,
+            calls,
         })
     }
 
@@ -399,6 +479,48 @@ pub fn merge_headers(config: Vec<String>, flags: Vec<String>) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_fixtures_with_defaults_and_converts_args_to_json() {
+        let config = Config::parse(
+            "[[probe.fixture]]\ntool = \"search\"\nargs = { query = \"bug\", limit = 5, nested = { a = [1, 2] } }\n\n[[probe.fixture]]\ntool = \"ping\"\ncalls = 50\n",
+        )
+        .unwrap();
+        assert_eq!(config.fixtures.len(), 2);
+        let search = &config.fixtures[0];
+        assert_eq!(search.calls, 10);
+        assert_eq!(
+            serde_json::Value::Object(search.args.clone()),
+            serde_json::json!({ "query": "bug", "limit": 5, "nested": { "a": [1, 2] } })
+        );
+        assert_eq!(config.fixtures[1].calls, 50);
+        assert!(config.fixtures[1].args.is_empty());
+    }
+
+    #[test]
+    fn rejects_bad_fixtures_without_echoing_arguments() {
+        for text in [
+            "[[probe.fixture]]\ntool = \"\"\n",
+            "[[probe.fixture]]\ntool = \"a\"\ncalls = 0\n",
+            "[[probe.fixture]]\ntool = \"a\"\ncalls = 51\n",
+            "[[probe.fixture]]\ntool = \"a\"\n[[probe.fixture]]\ntool = \"a\"\n",
+            "[[probe.fixture]]\ntool = \"a\"\nargs = \"SECRET\"\n",
+            "[[probe.fixture]]\ntool = \"a\"\nargs = { x = 1 }\nextra = 1\n",
+        ] {
+            let error = Config::parse(text).unwrap_err();
+            assert!(!error.contains("SECRET"), "{error}");
+        }
+    }
+
+    #[test]
+    fn an_implicit_config_may_not_run_tools() {
+        let mut config = Config::parse("[[probe.fixture]]\ntool = \"a\"\n").unwrap();
+        config.path = "./mcpgrader.toml".into();
+        assert!(config.check_trust().is_ok());
+        config.source = ConfigSource::Implicit;
+        let error = config.check_trust().unwrap_err();
+        assert!(error.contains("--config"), "{error}");
+    }
 
     const FULL: &str = r#"
 [server]

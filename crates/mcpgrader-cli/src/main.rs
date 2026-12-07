@@ -19,7 +19,7 @@ use mcpgrader_checks::{
     is_known_rule, run_checks_locked, score_quality,
 };
 use mcpgrader_core::{Snapshot, clean, failed_list_method, redact_args, redact_url};
-use mcpgrader_probe::{ProbeError, ProbeOptions, probe_http, probe_stdio};
+use mcpgrader_probe::{CallFixture, ProbeError, ProbeOptions, probe_http, probe_stdio};
 use mcpgrader_report::Report;
 use tracing::debug;
 use tracing_subscriber::filter::{LevelFilter, Targets};
@@ -91,6 +91,14 @@ struct Cli {
     /// startup side effects happen twice. `--no-raw` avoids that.
     #[arg(long)]
     no_raw: bool,
+
+    /// Let `[[probe.fixture]]` calls reach tools annotated `destructiveHint: true`. Only with fixtures in --config.
+    #[arg(long)]
+    allow_destructive: bool,
+
+    /// Let `[[probe.fixture]]` calls reach tools that are not annotated `readOnlyHint: true` or `idempotentHint: true`. Only with fixtures in --config.
+    #[arg(long)]
+    allow_unannotated: bool,
 
     #[command(subcommand)]
     command: Option<Command>,
@@ -460,6 +468,16 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
         None => None,
     };
     let raw = !cli.no_raw;
+    // Fixtures come only from a config file named with --config (an implicit one with
+    // fixtures was already refused at load), never from a flag.
+    let calls = CallPolicy {
+        fixtures: config
+            .as_ref()
+            .map(|config| config.fixtures.clone())
+            .unwrap_or_default(),
+        allow_destructive: cli.allow_destructive,
+        allow_unannotated: cli.allow_unannotated,
+    };
     let request = match (cli_target, config.as_ref().and_then(|c| c.server.as_ref())) {
         (Some(target), _) => ProbeRequest {
             target,
@@ -467,6 +485,7 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
             headers: cli.header,
             timeout: cli.timeout.unwrap_or(DEFAULT_TIMEOUT),
             raw,
+            calls,
         },
         (None, Some(spec)) => {
             if let Some(config) = config
@@ -485,6 +504,7 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
                 headers: merge_headers(spec.header_lines(), cli.header),
                 timeout: cli.timeout.or(spec.timeout).unwrap_or(DEFAULT_TIMEOUT),
                 raw,
+                calls,
             }
         }
         (None, None) => {
@@ -764,6 +784,15 @@ struct ProbeRequest {
     headers: Vec<String>,
     timeout: u64,
     raw: bool,
+    calls: CallPolicy,
+}
+
+/// The opt-in tool calls of a run: fixtures from `--config` and the flags that widen what may be called.
+#[derive(Default)]
+struct CallPolicy {
+    fixtures: Vec<CallFixture>,
+    allow_destructive: bool,
+    allow_unannotated: bool,
 }
 
 /// Why a probe did not produce a snapshot.
@@ -802,6 +831,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
         headers,
         timeout,
         raw,
+        calls,
     } = request;
     let usage = ProbeFailure::Usage;
     let total_timeout = Duration::from_secs(timeout);
@@ -817,6 +847,9 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 env,
                 total_timeout,
                 raw,
+                fixtures: calls.fixtures,
+                allow_destructive: calls.allow_destructive,
+                allow_unannotated: calls.allow_unannotated,
                 ..ProbeOptions::default()
             };
             debug!(command = ?redact_args(&command), "probing");
@@ -834,6 +867,9 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 headers,
                 total_timeout,
                 raw,
+                fixtures: calls.fixtures,
+                allow_destructive: calls.allow_destructive,
+                allow_unannotated: calls.allow_unannotated,
                 ..ProbeOptions::default()
             };
             debug!(url = %loggable_url(&url), ?opts, "probing");
@@ -1019,6 +1055,7 @@ async fn lock(args: LockArgs) -> anyhow::Result<u8> {
                 headers: args.header,
                 timeout: args.timeout,
                 raw: args.raw,
+                calls: CallPolicy::default(),
             };
             match probe(request).await {
                 Ok(snapshot) => snapshot,
@@ -1055,6 +1092,7 @@ async fn snapshot(args: SnapshotArgs) -> anyhow::Result<u8> {
         headers: args.header,
         timeout: args.timeout,
         raw: !args.no_raw,
+        calls: CallPolicy::default(),
     };
     let snapshot = match probe(request).await {
         Ok(snapshot) => snapshot,

@@ -38,7 +38,7 @@ expression: value
             "jsonPointer": "/tools/2/name"
           },
           "ruleId": "SPEC005",
-          "ruleIndex": 2
+          "ruleIndex": 3
         },
         {
           "level": "warning",
@@ -71,7 +71,7 @@ expression: value
             "jsonPointer": "/tools/4/name"
           },
           "ruleId": "SPEC005",
-          "ruleIndex": 2
+          "ruleIndex": 3
         },
         {
           "level": "error",
@@ -105,7 +105,7 @@ expression: value
             "jsonPointer": "/tools/1"
           },
           "ruleId": "QUAL001",
-          "ruleIndex": 3
+          "ruleIndex": 4
         },
         {
           "level": "warning",
@@ -139,7 +139,7 @@ expression: value
             "jsonPointer": "/tools/0/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 4
+          "ruleIndex": 5
         },
         {
           "level": "warning",
@@ -173,7 +173,7 @@ expression: value
             "jsonPointer": "/tools/2/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 4
+          "ruleIndex": 5
         },
         {
           "level": "warning",
@@ -207,7 +207,7 @@ expression: value
             "jsonPointer": "/tools/4/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 4
+          "ruleIndex": 5
         },
         {
           "level": "warning",
@@ -241,7 +241,7 @@ expression: value
             "jsonPointer": "/tools/8/description"
           },
           "ruleId": "QUAL002",
-          "ruleIndex": 4
+          "ruleIndex": 5
         },
         {
           "level": "warning",
@@ -275,7 +275,7 @@ expression: value
             "jsonPointer": "/tools/0/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -309,7 +309,7 @@ expression: value
             "jsonPointer": "/tools/2/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -343,7 +343,7 @@ expression: value
             "jsonPointer": "/tools/3/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -377,7 +377,7 @@ expression: value
             "jsonPointer": "/tools/4/description"
           },
           "ruleId": "QUAL003",
-          "ruleIndex": 5
+          "ruleIndex": 6
         },
         {
           "level": "warning",
@@ -411,7 +411,7 @@ expression: value
             "jsonPointer": "/tools/7/description"
           },
           "ruleId": "QUAL004",
-          "ruleIndex": 6
+          "ruleIndex": 7
         },
         {
           "level": "warning",
@@ -445,7 +445,7 @@ expression: value
             "jsonPointer": "/tools/0/inputSchema/properties"
           },
           "ruleId": "QUAL005",
-          "ruleIndex": 7
+          "ruleIndex": 8
         },
         {
           "level": "warning",
@@ -479,7 +479,7 @@ expression: value
             "jsonPointer": "/tools/1/inputSchema/properties"
           },
           "ruleId": "QUAL005",
-          "ruleIndex": 7
+          "ruleIndex": 8
         },
         {
           "level": "warning",
@@ -513,7 +513,7 @@ expression: value
             "jsonPointer": "/tools/0/inputSchema/properties"
           },
           "ruleId": "QUAL006",
-          "ruleIndex": 8
+          "ruleIndex": 9
         },
         {
           "level": "warning",
@@ -547,7 +547,7 @@ expression: value
             "jsonPointer": "/tools/3/inputSchema/properties"
           },
           "ruleId": "QUAL006",
-          "ruleIndex": 8
+          "ruleIndex": 9
         },
         {
           "level": "note",
@@ -581,7 +581,7 @@ expression: value
             "jsonPointer": "/tools/3/inputSchema/properties/mode"
           },
           "ruleId": "QUAL007",
-          "ruleIndex": 9
+          "ruleIndex": 10
         },
         {
           "level": "warning",
@@ -615,7 +615,7 @@ expression: value
             "jsonPointer": "/tools/5/inputSchema/required"
           },
           "ruleId": "QUAL008",
-          "ruleIndex": 10
+          "ruleIndex": 11
         },
         {
           "level": "note",
@@ -649,7 +649,7 @@ expression: value
             "jsonPointer": "/tools/4/inputSchema"
           },
           "ruleId": "QUAL009",
-          "ruleIndex": 11
+          "ruleIndex": 12
         },
         {
           "level": "note",
@@ -683,7 +683,7 @@ expression: value
             "jsonPointer": "/tools/8/inputSchema"
           },
           "ruleId": "QUAL009",
-          "ruleIndex": 11
+          "ruleIndex": 12
         },
         {
           "level": "note",
@@ -717,7 +717,7 @@ expression: value
             "jsonPointer": "/tools"
           },
           "ruleId": "QUAL010",
-          "ruleIndex": 12
+          "ruleIndex": 13
         },
         {
           "level": "note",
@@ -751,7 +751,7 @@ expression: value
             "jsonPointer": "/tools/0"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -785,7 +785,7 @@ expression: value
             "jsonPointer": "/tools/1"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -819,7 +819,7 @@ expression: value
             "jsonPointer": "/tools/2"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -853,7 +853,7 @@ expression: value
             "jsonPointer": "/tools/3"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -887,7 +887,7 @@ expression: value
             "jsonPointer": "/tools/4"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -921,7 +921,7 @@ expression: value
             "jsonPointer": "/tools/5"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -955,7 +955,7 @@ expression: value
             "jsonPointer": "/tools/6"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -989,7 +989,7 @@ expression: value
             "jsonPointer": "/tools/7"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "note",
@@ -1023,7 +1023,7 @@ expression: value
             "jsonPointer": "/tools/8"
           },
           "ruleId": "QUAL011",
-          "ruleIndex": 13
+          "ruleIndex": 14
         },
         {
           "level": "warning",
@@ -1057,7 +1057,7 @@ expression: value
             "jsonPointer": "/tools/5/description"
           },
           "ruleId": "QUAL012",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "warning",
@@ -1091,7 +1091,7 @@ expression: value
             "jsonPointer": "/tools/6/description"
           },
           "ruleId": "QUAL012",
-          "ruleIndex": 14
+          "ruleIndex": 15
         },
         {
           "level": "note",
@@ -1125,7 +1125,7 @@ expression: value
             "jsonPointer": "/tools/0/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1159,7 +1159,7 @@ expression: value
             "jsonPointer": "/tools/2/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1193,7 +1193,7 @@ expression: value
             "jsonPointer": "/tools/3/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1227,7 +1227,7 @@ expression: value
             "jsonPointer": "/tools/4/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1261,7 +1261,7 @@ expression: value
             "jsonPointer": "/tools/5/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1295,7 +1295,7 @@ expression: value
             "jsonPointer": "/tools/6/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1329,7 +1329,7 @@ expression: value
             "jsonPointer": "/tools/7/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1363,7 +1363,7 @@ expression: value
             "jsonPointer": "/tools/8/description"
           },
           "ruleId": "QUAL013",
-          "ruleIndex": 15
+          "ruleIndex": 16
         },
         {
           "level": "note",
@@ -1397,7 +1397,7 @@ expression: value
             "jsonPointer": "/prompts/0/arguments"
           },
           "ruleId": "QUAL014",
-          "ruleIndex": 16
+          "ruleIndex": 17
         },
         {
           "level": "note",
@@ -1431,7 +1431,7 @@ expression: value
             "jsonPointer": "/prompts/1/arguments"
           },
           "ruleId": "QUAL014",
-          "ruleIndex": 16
+          "ruleIndex": 17
         },
         {
           "level": "note",
@@ -1462,7 +1462,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG001",
-          "ruleIndex": 31
+          "ruleIndex": 34
         },
         {
           "level": "note",
@@ -1493,7 +1493,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG002",
-          "ruleIndex": 32
+          "ruleIndex": 35
         }
       ],
       "tool": {
@@ -1519,6 +1519,16 @@ expression: value
               "id": "SPEC003",
               "shortDescription": {
                 "text": "inputSchema/outputSchema must be valid JSON Schema and use only local `$ref`s"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "SPEC004",
+              "shortDescription": {
+                "text": "structuredContent from a fixture call must conform to the tool's outputSchema (only with opt-in call fixtures)"
               }
             },
             {
@@ -1783,6 +1793,15 @@ expression: value
               "defaultConfiguration": {
                 "level": "warning"
               },
+              "id": "PERF003",
+              "shortDescription": {
+                "text": "Tool call p95 latency is over 1 s (only with opt-in call fixtures)"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
               "id": "PERF004",
               "shortDescription": {
                 "text": "tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in o200k_base"
@@ -1795,6 +1814,15 @@ expression: value
               "id": "PERF005",
               "shortDescription": {
                 "text": "tools/list payload is over 20 KB: shows the description and schema share"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "id": "PERF006",
+              "shortDescription": {
+                "text": "Every fixture call to a tool returned isError: the fixture arguments are probably wrong"
               }
             },
             {
