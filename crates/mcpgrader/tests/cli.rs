@@ -1035,3 +1035,26 @@ fn bad_report_values_are_usage_errors() {
     let output = mcpgrader(&["--report", "markdown", "check", "--snapshot", "x.json"]);
     assert_eq!(output.status.code(), Some(3), "{output:?}");
 }
+
+#[test]
+fn interactive_errors_without_a_terminal_and_the_flags_conflict() {
+    let snapshot = fixture("sloppy.json");
+    let snapshot = snapshot.to_str().unwrap();
+    let output = mcpgrader(&["check", "--snapshot", snapshot, "--interactive"]);
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    assert!(
+        String::from_utf8_lossy(&output.stderr).contains("needs a terminal"),
+        "{output:?}"
+    );
+    let output = mcpgrader(&[
+        "check",
+        "--snapshot",
+        snapshot,
+        "--interactive",
+        "--no-interactive",
+    ]);
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    let output = mcpgrader(&["check", "--snapshot", snapshot, "--no-interactive"]);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(String::from_utf8_lossy(&output.stdout).contains("Grade"));
+}

@@ -42,7 +42,7 @@ fn fg(color: AnsiColor) -> Style {
 }
 
 /// Colour for a 0 to 100 score: green from 90, yellow from 70, red below.
-fn score_style(score: u32) -> Style {
+pub(crate) fn score_style(score: u32) -> Style {
     match score {
         90.. => fg(AnsiColor::Green),
         70..=89 => fg(AnsiColor::Yellow),
@@ -52,34 +52,34 @@ fn score_style(score: u32) -> Style {
 
 /// The symbols of the report: Unicode, or plain ASCII for a terminal that is not UTF-8.
 #[derive(Clone, Copy)]
-struct Glyphs {
-    separator: &'static str,
-    times: &'static str,
-    full: &'static str,
-    empty: &'static str,
+pub(crate) struct Glyphs {
+    pub(crate) separator: &'static str,
+    pub(crate) times: &'static str,
+    pub(crate) full: &'static str,
+    pub(crate) empty: &'static str,
 }
 
 impl Glyphs {
-    const UNICODE: Self = Self {
+    pub(crate) const UNICODE: Self = Self {
         separator: "·",
         times: "×",
         full: "█",
         empty: "░",
     };
-    const ASCII: Self = Self {
+    pub(crate) const ASCII: Self = Self {
         separator: "|",
         times: "x",
         full: "#",
         empty: ".",
     };
 
-    fn new(utf8: bool) -> Self {
+    pub(crate) fn new(utf8: bool) -> Self {
         if utf8 { Self::UNICODE } else { Self::ASCII }
     }
 }
 
 /// A bar of `width` cells filled in proportion to `score` out of 100.
-fn bar(score: u32, width: usize, glyphs: Glyphs) -> String {
+pub(crate) fn bar(score: u32, width: usize, glyphs: Glyphs) -> String {
     let filled = ((score.min(100) as usize * width) + 50) / 100;
     format!(
         "{}{}",
@@ -89,7 +89,7 @@ fn bar(score: u32, width: usize, glyphs: Glyphs) -> String {
 }
 
 /// Colour for a letter grade: green for A and B, yellow for C and D, red for F.
-fn grade_style(grade: Grade) -> Style {
+pub(crate) fn grade_style(grade: Grade) -> Style {
     match grade {
         Grade::A | Grade::B => fg(AnsiColor::Green),
         Grade::C | Grade::D => fg(AnsiColor::Yellow),
@@ -98,7 +98,7 @@ fn grade_style(grade: Grade) -> Style {
 }
 
 /// Position of a category in the report: the order of the score bars.
-fn category_rank(category: Category) -> u8 {
+pub(crate) fn category_rank(category: Category) -> u8 {
     match category {
         Category::Spec => 0,
         Category::Quality => 1,
@@ -121,7 +121,7 @@ fn score_line(label: &str, score: Option<u32>, detail: &str, dim: Style, glyphs:
 }
 
 /// `tools/list = 6,812 tokens (o200k)`, then the finding counts when there are any.
-fn performance_detail(report: &Report) -> String {
+pub(crate) fn performance_detail(report: &Report) -> String {
     let tokens = group_thousands(report.metrics.tools_list_tokens.o200k_base);
     let list = format!("tools/list = {tokens} tokens (o200k)");
     match report.bucket_summary(Bucket::Performance).as_str() {
@@ -228,7 +228,7 @@ fn severity_tag(finding: &Finding, dim: Style) -> String {
 }
 
 /// The rule id, with `(migration)` for a migration finding that counts under Spec.
-fn id_label(finding: &Finding, era: Era) -> String {
+pub(crate) fn id_label(finding: &Finding, era: Era) -> String {
     if finding.category == Category::Migration && era != Era::Legacy {
         format!("{} (migration)", clean(&finding.id))
     } else {
@@ -269,7 +269,7 @@ fn write_fix(out: &mut String, finding: &Finding, dim: Style) {
 }
 
 /// The points a rule's findings cost in total: the rule's whole penalty sits on its first finding.
-fn rule_cost(group: &[&Finding]) -> u32 {
+pub(crate) fn rule_cost(group: &[&Finding]) -> u32 {
     group
         .iter()
         .filter_map(|finding| finding.points_lost())
@@ -300,7 +300,7 @@ fn write_rule_line(out: &mut String, group: &[&Finding], dim: Style, era: Era) {
 
 /// The findings of each severity, in report order (errors first, then by
 /// category), grouped by rule: `(severity, rule id) -> findings`.
-fn group_by_rule<'a>(findings: &[&'a Finding]) -> Vec<Vec<&'a Finding>> {
+pub(crate) fn group_by_rule<'a>(findings: &[&'a Finding]) -> Vec<Vec<&'a Finding>> {
     let mut groups: Vec<Vec<&Finding>> = Vec::new();
     for severity in [Severity::Error, Severity::Warn, Severity::Info] {
         let mut of_severity: Vec<&Finding> = findings
@@ -355,7 +355,7 @@ fn distinct_tools<'a>(group: &[&'a Finding]) -> Vec<&'a str> {
 
 /// What the tool or finding count of a rule is called: `3 tools`, `1 finding`, or
 /// `4 findings on 2 tools` when findings outnumber the tools they are about.
-fn count_noun(group: &[&Finding]) -> String {
+pub(crate) fn count_noun(group: &[&Finding]) -> String {
     if group
         .iter()
         .all(|finding| !finding_tools(finding).is_empty())
@@ -589,7 +589,7 @@ fn write_compact_findings(
 
 /// The cap lines, the one that set the grade first and the others as `also capped at B: ...`.
 /// When the score alone set the grade no cap is binding and every line is left as it is.
-fn cap_lines(caps: &[String], grade: Grade) -> Vec<String> {
+pub(crate) fn cap_lines(caps: &[String], grade: Grade) -> Vec<String> {
     let binding = caps
         .iter()
         .position(|cap| cap.starts_with(&format!("capped at {grade}")))
