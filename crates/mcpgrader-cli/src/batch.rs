@@ -19,8 +19,8 @@ use url::Url;
 
 use crate::config::{ServerSpec, parse_toml};
 use crate::{
-    DEFAULT_TIMEOUT, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED, EXIT_USAGE, ProbeFailure,
-    ProbeRequest, grade, load_snapshot, try_probe, write_report_file,
+    CallPolicy, DEFAULT_TIMEOUT, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED, EXIT_USAGE,
+    ProbeFailure, ProbeRequest, grade, load_snapshot, try_probe, write_report_file,
 };
 
 #[derive(Debug, clap::Args)]
@@ -108,6 +108,7 @@ impl BatchServer {
                 headers: spec.header_lines(),
                 timeout: spec.timeout.unwrap_or(DEFAULT_TIMEOUT),
                 raw: !self.args.no_raw,
+                calls: CallPolicy::default(),
             },
             target: self.index_target(),
             announce: None,

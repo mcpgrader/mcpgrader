@@ -196,7 +196,7 @@ expression: "report_for(\"everything.json\")"
     "total": 4
   },
   "migrationRules": "v2",
-  "performanceRules": "v2",
+  "performanceRules": "v3",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",

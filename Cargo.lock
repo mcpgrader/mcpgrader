@@ -1115,7 +1115,7 @@ checksum = "4050469837a6ff301cd14c1f8f24f88549e6d548f24f64e2148eb0f72cebc51f"
 
 [[package]]
 name = "mcpgrader-checks"
-version = "0.2.0-alpha.2"
+version = "0.2.0-alpha.3"
 dependencies = [
  "jsonschema",
  "mcpgrader-core",
@@ -1129,7 +1129,7 @@ dependencies = [
 
 [[package]]
 name = "mcpgrader-cli"
-version = "0.2.0-alpha.2"
+version = "0.2.0-alpha.3"
 dependencies = [
  "anstream",
  "anstyle",
@@ -1151,7 +1151,7 @@ dependencies = [
 
 [[package]]
 name = "mcpgrader-core"
-version = "0.2.0-alpha.2"
+version = "0.2.0-alpha.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -1160,7 +1160,7 @@ dependencies = [
 
 [[package]]
 name = "mcpgrader-fixture-server"
-version = "0.2.0-alpha.2"
+version = "0.2.0-alpha.3"
 dependencies = [
  "clap",
  "serde_json",
@@ -1169,8 +1169,9 @@ dependencies = [
 
 [[package]]
 name = "mcpgrader-probe"
-version = "0.2.0-alpha.2"
+version = "0.2.0-alpha.3"
 dependencies = [
+ "jsonschema",
  "mcpgrader-checks",
  "mcpgrader-core",
  "process-wrap",
@@ -1186,7 +1187,7 @@ dependencies = [
 
 [[package]]
 name = "mcpgrader-report"
-version = "0.2.0-alpha.2"
+version = "0.2.0-alpha.3"
 dependencies = [
  "insta",
  "mcpgrader-checks",
@@ -1199,7 +1200,7 @@ dependencies = [
 
 [[package]]
 name = "mcpgrader-tokens"
-version = "0.2.0-alpha.2"
+version = "0.2.0-alpha.3"
 dependencies = [
  "tiktoken-rs",
 ]

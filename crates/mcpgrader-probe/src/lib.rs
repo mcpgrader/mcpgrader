@@ -5,9 +5,11 @@
 //! This crate does all the I/O. Checks never talk to a server; they only read
 //! the snapshot produced here.
 //!
-//! The probe is read-only: it never sends `tools/call`, so it cannot trigger
-//! side effects in the server.
+//! The probe is read-only: it never sends `tools/call` unless the config file
+//! listed call fixtures, and then only in `call::call_fixtures`, under the rules
+//! documented there. Without fixtures it cannot trigger side effects in the server.
 
+mod call;
 mod collect;
 mod error;
 mod http;
@@ -19,7 +21,7 @@ mod stderr;
 mod stdio;
 
 pub use error::ProbeError;
-pub use options::ProbeOptions;
+pub use options::{CallFixture, ProbeOptions};
 pub use stderr::{STDERR_TAIL_BYTES, TailBuffer};
 
 use std::time::{Duration, Instant};

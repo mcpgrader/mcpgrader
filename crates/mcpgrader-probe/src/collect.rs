@@ -2,7 +2,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::future::Future;
 use std::time::{Duration, Instant};
 
-use mcpgrader_core::{Era, RawProbe, ServerInfo, Snapshot, Target, Timings, list_failure};
+use mcpgrader_core::{
+    CallResult, Era, RawProbe, ServerInfo, Snapshot, Target, Timings, list_failure,
+};
 use rmcp::ClientServiceExt;
 use rmcp::RoleClient;
 use rmcp::model::{
@@ -14,6 +16,7 @@ use serde::Serialize;
 use serde_json::Value;
 use tracing::debug;
 
+use crate::call::call_fixtures;
 use crate::error::ProbeError;
 use crate::options::ProbeOptions;
 
@@ -37,6 +40,7 @@ pub struct Collected {
     errors: Vec<String>,
     notes: Vec<String>,
     raw: Option<RawProbe>,
+    calls: Vec<CallResult>,
 }
 
 impl Collected {
@@ -94,6 +98,7 @@ impl Collected {
             errors: self.errors,
             notes: self.notes,
             raw: self.raw,
+            calls: self.calls,
         }
     }
 }
@@ -175,7 +180,7 @@ where
     let mut resources = Vec::new();
     let mut resource_templates = Vec::new();
 
-    // Only list what the server advertises. Never `tools/call`.
+    // Only list what the server advertises.
     if info.capabilities.tools.is_some() {
         tools = run
             .list("tools/list", |cursor| async move {
@@ -224,6 +229,16 @@ where
             .await;
     }
 
+    // The one place that may send `tools/call`, and only for configured fixtures. The
+    // deadline leaves a second of the total budget for closing the connection.
+    let mut calls = Vec::new();
+    if !opts.fixtures.is_empty() {
+        let deadline = started + opts.total_timeout.saturating_sub(Duration::from_secs(1));
+        let outcome = call_fixtures(peer, &tools, opts, deadline).await;
+        calls = outcome.results;
+        run.notes.extend(outcome.notes);
+    }
+
     let protocol_version = info.protocol_version.to_string();
     // Cancels the service, which closes the child's stdin or the HTTP session.
     let _ = service.close_with_timeout(CLOSE_TIMEOUT).await;
@@ -245,6 +260,7 @@ where
         errors: run.errors,
         notes: run.notes,
         raw: None,
+        calls,
     })
 }
 

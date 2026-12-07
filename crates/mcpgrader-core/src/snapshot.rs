@@ -41,6 +41,41 @@ pub struct Snapshot {
     /// `--no-raw`, or before raw probing existed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub raw: Option<RawProbe>,
+    /// What the opt-in tool-call fixtures measured. Empty unless the config file
+    /// listed `[[probe.fixture]]` entries and the probe ran them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub calls: Vec<CallResult>,
+}
+
+/// The outcome of the fixture calls for one tool. It never holds the arguments
+/// or the text content of a result: both can carry secrets or user data.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallResult {
+    pub tool: String,
+    /// Wall-clock time of each call that got a result (`isError: true` included), in
+    /// call order. The warm-up call, JSON-RPC errors, timeouts and calls cut short by
+    /// the deadline are not samples.
+    pub durations_ms: Vec<u64>,
+    /// How many of the sampled calls returned a result with `isError: true`.
+    pub is_error_count: u32,
+    /// How many calls returned a JSON-RPC error.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub rpc_error_count: u32,
+    /// `structuredContent` of the first sampled call that returned one, kept in memory
+    /// for SPEC004 only. It is never serialized, so `check --snapshot` cannot re-run SPEC004.
+    #[serde(skip_serializing, default)]
+    pub structured_content: Option<Value>,
+    /// The first `structuredContent` was over 64 KiB and was dropped. Not serialized either.
+    #[serde(skip_serializing, default)]
+    pub structured_content_truncated: bool,
+    /// JSON-RPC error codes the calls returned, in order, without repeats.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub error_codes: Vec<i64>,
+}
+
+fn is_zero(count: &u32) -> bool {
+    *count == 0
 }
 
 /// The raw JSON-RPC probes sent in a short second session, after the normal
@@ -196,7 +231,26 @@ mod tests {
             errors: vec!["prompts/list failed: boom".into()],
             notes: vec![],
             raw: None,
+            calls: Vec::new(),
         }
+    }
+
+    #[test]
+    fn structured_content_is_never_serialized() {
+        let mut snapshot = sample();
+        snapshot.calls.push(CallResult {
+            tool: "echo".into(),
+            durations_ms: vec![5],
+            structured_content: Some(json!({ "secret": "SENTINEL" })),
+            structured_content_truncated: true,
+            ..CallResult::default()
+        });
+        let text = serde_json::to_string(&snapshot).unwrap();
+        assert!(!text.contains("SENTINEL"), "{text}");
+        assert!(!text.contains("tructuredContent"), "{text}");
+        let back: Snapshot = serde_json::from_str(&text).unwrap();
+        assert_eq!(back.calls[0].structured_content, None);
+        assert!(!back.calls[0].structured_content_truncated);
     }
 
     #[test]

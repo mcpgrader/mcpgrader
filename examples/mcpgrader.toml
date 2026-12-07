@@ -17,3 +17,10 @@ lockfile = "mcpgrader.lock"
 
 [output]
 sarif_file = "mcpgrader.toml"
+
+# Opt-in tool calls to measure latency (PERF003) and check outputSchema (SPEC004).
+# Needs an explicit --config. See "Measuring call latency" in the README.
+# [[probe.fixture]]
+# tool = "search_issues"
+# args = { query = "bug", limit = 5 }
+# calls = 20                            # measured calls (plus 1 warm-up): default 20, max 50

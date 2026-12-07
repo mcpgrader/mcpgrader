@@ -1,5 +1,6 @@
 //! Performance checks: PERF001 and PERF002 from the timings the probe recorded,
-//! PERF004 and PERF005 from the size of the `tools/list` payload.
+//! PERF003 and PERF006 from the opt-in tool-call fixtures, PERF004 and PERF005
+//! from the size of the `tools/list` payload.
 
 use mcpgrader_core::{Category, Finding, Severity, Snapshot};
 
@@ -7,7 +8,7 @@ use crate::Rule;
 use crate::metrics::{byte_split, tools_list_metrics};
 
 /// Printed in every report. Bump it when a PERF threshold or the token bonus changes.
-pub const PERF_RULES_VERSION: &str = "v2";
+pub const PERF_RULES_VERSION: &str = "v3";
 
 /// PERF004: a tool list over this many `o200k_base` tokens warns, over the error limit fails.
 const TOKENS_WARN: usize = 5_000;
@@ -22,6 +23,10 @@ const STARTUP_WARN_MS: u64 = 2_000;
 const STARTUP_ERROR_MS: u64 = 10_000;
 /// PERF002: a `tools/list` slower than this warns.
 const LIST_WARN_MS: u64 = 500;
+/// PERF003: a tool whose p95 call duration is over this warns.
+const CALL_P95_WARN_MS: u64 = 1_000;
+/// PERF003 needs at least this many samples, or a p95 says nothing.
+const CALL_MIN_SAMPLES: usize = 10;
 
 pub const PERF001: Rule = Rule {
     id: "PERF001",
@@ -41,6 +46,15 @@ pub const PERF002: Rule = Rule {
     run: list_latency,
 };
 
+pub const PERF003: Rule = Rule {
+    id: "PERF003",
+    help_uri: None,
+    category: Category::Performance,
+    severity: Severity::Warn,
+    description: "Tool call p95 latency is over 1 s (only with opt-in call fixtures)",
+    run: call_latency,
+};
+
 pub const PERF004: Rule = Rule {
     id: "PERF004",
     help_uri: None,
@@ -57,6 +71,15 @@ pub const PERF005: Rule = Rule {
     severity: Severity::Info,
     description: "tools/list payload is over 20 KB: shows the description and schema share",
     run: list_payload,
+};
+
+pub const PERF006: Rule = Rule {
+    id: "PERF006",
+    help_uri: None,
+    category: Category::Performance,
+    severity: Severity::Info,
+    description: "Every fixture call to a tool failed (isError or a JSON-RPC error): the fixture arguments are probably wrong",
+    run: fixture_errors,
 };
 
 fn startup(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
@@ -83,6 +106,60 @@ fn list_latency(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
         ],
         _ => Vec::new(),
     }
+}
+
+/// Nearest-rank percentile of an ascending, non-empty slice.
+fn percentile(sorted: &[u64], percent: usize) -> u64 {
+    let rank = (sorted.len() * percent).div_ceil(100).max(1);
+    sorted[rank - 1]
+}
+
+fn call_latency(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (index, call) in snapshot.calls.iter().enumerate() {
+        if call.durations_ms.len() < CALL_MIN_SAMPLES {
+            continue;
+        }
+        let mut sorted = call.durations_ms.clone();
+        sorted.sort_unstable();
+        let p95 = percentile(&sorted, 95);
+        if p95 <= CALL_P95_WARN_MS {
+            continue;
+        }
+        findings.push(
+            rule.finding(format!(
+                "{} calls: p50 {} ms, p95 {p95} ms, max {} ms",
+                sorted.len(),
+                percentile(&sorted, 50),
+                sorted[sorted.len() - 1]
+            ))
+            .with_tool(call.tool.clone())
+            .with_fix("Cache or precompute what the tool returns, and do slow work in the background instead of before replying.")
+            .with_pointer(format!("/calls/{index}/durationsMs")),
+        );
+    }
+    findings
+}
+
+fn fixture_errors(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for (index, call) in snapshot.calls.iter().enumerate() {
+        let results = call.durations_ms.len();
+        let rpc_errors = call.rpc_error_count as usize;
+        let is_errors = call.is_error_count as usize;
+        if results + rpc_errors > 0 && is_errors == results {
+            findings.push(
+                rule.finding(format!(
+                    "all {} fixture calls failed ({is_errors} returned isError: true, {rpc_errors} returned a JSON-RPC error), so the fixture arguments are probably wrong and no latency was measured for a working call",
+                    results + rpc_errors
+                ))
+                .with_tool(call.tool.clone())
+                .with_fix("Fix the `args` of this `[[probe.fixture]]` so the tool succeeds.")
+                .with_pointer(format!("/calls/{index}")),
+            );
+        }
+    }
+    findings
 }
 
 fn list_tokens(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
@@ -177,6 +254,69 @@ mod tests {
             found[0].json_pointer.as_deref(),
             Some("/timings/listMs/tools~1list")
         );
+    }
+
+    fn with_calls(durations_ms: Vec<u64>, is_error_count: u32, rpc_error_count: u32) -> Snapshot {
+        let mut snapshot = snapshot_with_tools(vec![]);
+        snapshot.calls.push(mcpgrader_core::CallResult {
+            tool: "search".into(),
+            durations_ms,
+            is_error_count,
+            rpc_error_count,
+            ..Default::default()
+        });
+        snapshot
+    }
+
+    #[test]
+    fn call_latency_warns_when_p95_is_over_1_s() {
+        let fast = with_calls(vec![100; 10], 0, 0);
+        assert!(call_latency(&PERF003, &fast).is_empty());
+        let mut durations = vec![100; 9];
+        durations.push(1_001);
+        let found = call_latency(&PERF003, &with_calls(durations, 0, 0));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].severity, Severity::Warn);
+        assert_eq!(found[0].tool.as_deref(), Some("search"));
+        assert!(
+            found[0]
+                .message
+                .contains("p50 100 ms, p95 1001 ms, max 1001 ms")
+        );
+        assert!(call_latency(&PERF003, &snapshot_with_tools(vec![])).is_empty());
+    }
+
+    #[test]
+    fn call_latency_needs_ten_samples() {
+        assert!(call_latency(&PERF003, &with_calls(vec![5_000; 9], 0, 0)).is_empty());
+        assert_eq!(
+            call_latency(&PERF003, &with_calls(vec![5_000; 10], 0, 0)).len(),
+            1
+        );
+    }
+
+    #[test]
+    fn one_slow_call_in_twenty_does_not_move_p95() {
+        let mut durations = vec![100; 19];
+        durations.push(5_000);
+        assert!(call_latency(&PERF003, &with_calls(durations, 0, 0)).is_empty());
+    }
+
+    #[test]
+    fn fixture_errors_need_every_call_to_fail() {
+        assert!(fixture_errors(&PERF006, &with_calls(vec![1, 2], 1, 0)).is_empty());
+        assert!(fixture_errors(&PERF006, &with_calls(vec![1, 2], 2, 1)).len() == 1);
+        assert!(fixture_errors(&PERF006, &with_calls(vec![1], 0, 1)).is_empty());
+        let found = fixture_errors(&PERF006, &with_calls(vec![1, 2], 2, 0));
+        assert_eq!(found[0].severity, Severity::Info);
+        assert!(found[0].message.contains("all 2 fixture calls failed"));
+        let rpc_only = fixture_errors(&PERF006, &with_calls(vec![], 0, 3));
+        assert!(
+            rpc_only[0]
+                .message
+                .contains("(0 returned isError: true, 3 returned a JSON-RPC error)")
+        );
+        assert!(fixture_errors(&PERF006, &with_calls(vec![], 0, 0)).is_empty());
     }
 
     #[test]

@@ -28,7 +28,7 @@ use url::Url;
 
 use crate::batch::{Finished, Job, conclude, run_jobs, skipped_entry};
 use crate::config::ServerSpec;
-use crate::{DEFAULT_TIMEOUT, EXIT_OK, EXIT_USAGE, ProbeRequest, loggable_url};
+use crate::{CallPolicy, DEFAULT_TIMEOUT, EXIT_OK, EXIT_USAGE, ProbeRequest, loggable_url};
 
 /// Characters of a stdio command line shown in a listing.
 const TARGET_WIDTH: usize = 60;
@@ -216,6 +216,7 @@ impl Server {
                 headers: spec.header_lines(),
                 timeout: DEFAULT_TIMEOUT,
                 raw: true,
+                calls: CallPolicy::default(),
             },
             target: self.index_target(),
             announce: Some(format!(

@@ -15,6 +15,15 @@
 //! `--ignore-discover` makes it stay silent on `server/discover`.
 //! Every method it receives is logged to stderr.
 //!
+//! `tools/call` is rejected as unknown unless `--callable` is given, so the
+//! tests that check the probe never calls tools keep working. With it, a call
+//! to a listed tool answers with the tool's `fixtureStructuredContent` (default
+//! `{"ok": true}`) as `structuredContent`, an `isError` result when the tool
+//! has `"fixtureIsError": true`, and the arguments echoed as text content (so
+//! tests can prove the probe never stores it). `--call-delay-ms` sleeps before
+//! each answer, `--call-hang` never answers a call (the `notifications/cancelled` the client
+//! sends is still logged) and `--bad-output` returns content that breaks any object `outputSchema`.
+//!
 //! With `--http <port>` it serves the same JSON-RPC over Streamable HTTP on
 //! 127.0.0.1 instead: each POST gets a plain JSON response (no SSE), the legacy
 //! `initialize` reply carries an `Mcp-Session-Id`, and GET gets 405 (no server
@@ -66,6 +75,22 @@ struct Args {
     #[arg(long, value_name = "PORT")]
     http: Option<u16>,
 
+    /// Answer `tools/call` for listed tools instead of rejecting it.
+    #[arg(long)]
+    callable: bool,
+
+    /// With `--callable`: sleep this many milliseconds before answering each call.
+    #[arg(long, value_name = "MS", default_value_t = 0, requires = "callable")]
+    call_delay_ms: u64,
+
+    /// With `--callable`: never answer a `tools/call`.
+    #[arg(long, requires = "callable")]
+    call_hang: bool,
+
+    /// With `--callable`: return structuredContent that violates an object `outputSchema`.
+    #[arg(long, requires = "callable")]
+    bad_output: bool,
+
     /// With `--http`: accept requests but never answer them.
     #[arg(long, requires = "http")]
     hang: bool,
@@ -100,6 +125,10 @@ struct Fixture {
     sloppy: bool,
     resources: bool,
     ignore_discover: bool,
+    callable: bool,
+    call_delay_ms: u64,
+    call_hang: bool,
+    bad_output: bool,
     /// `tools/list` calls answered so far, for the sloppy order flip.
     tools_lists: usize,
 }
@@ -112,6 +141,10 @@ impl Fixture {
             sloppy: args.modern_sloppy,
             resources: args.resources,
             ignore_discover: args.ignore_discover,
+            callable: args.callable,
+            call_delay_ms: args.call_delay_ms,
+            call_hang: args.call_hang,
+            bad_output: args.bad_output,
             tools_lists: 0,
         }
     }
@@ -211,10 +244,45 @@ impl Fixture {
                 };
                 error(id, code, "Resource not found")
             }
+            "tools/call" if self.callable && self.call_hang => return None,
+            "tools/call" if self.callable => self.call(id, message),
             "ping" => result(id, json!({})),
             _ => error(id, METHOD_NOT_FOUND, "Method not found"),
         };
         Some(reply)
+    }
+
+    /// Answer a `tools/call` from the tool's fixture definition.
+    fn call(&self, id: &Value, message: &Value) -> Value {
+        let name = message.pointer("/params/name").and_then(Value::as_str);
+        let Some(tool) = self
+            .tools
+            .iter()
+            .find(|tool| tool.get("name").and_then(Value::as_str) == name)
+        else {
+            return error(id, INVALID_PARAMS, "Unknown tool");
+        };
+        if self.call_delay_ms > 0 {
+            std::thread::sleep(std::time::Duration::from_millis(self.call_delay_ms));
+        }
+        let structured = if self.bad_output {
+            json!("not an object")
+        } else {
+            tool.get("fixtureStructuredContent")
+                .cloned()
+                .unwrap_or_else(|| json!({ "ok": true }))
+        };
+        let echoed = message
+            .pointer("/params/arguments")
+            .map_or_else(String::new, Value::to_string);
+        result(
+            id,
+            self.with_cache(json!({
+                "content": [{ "type": "text", "text": echoed }],
+                "structuredContent": structured,
+                "isError": tool.get("fixtureIsError") == Some(&json!(true))
+            })),
+        )
     }
 
     fn with_cache(&self, body: Value) -> Value {
@@ -425,6 +493,21 @@ mod tests {
             "params": { "protocolVersion": "2025-06-18" } });
         let reply = fixture(&[]).handle(&message).unwrap();
         assert_eq!(reply["result"]["protocolVersion"], "2025-06-18");
+    }
+
+    #[test]
+    fn tools_call_is_rejected_unless_callable() {
+        let call = json!({ "jsonrpc": "2.0", "id": 9, "method": "tools/call",
+            "params": { "name": "a", "arguments": { "q": "x" } } });
+        let reply = fixture(&[]).handle(&call).unwrap();
+        assert_eq!(reply["error"]["code"], METHOD_NOT_FOUND);
+        let reply = fixture(&["--callable"]).handle(&call).unwrap();
+        assert_eq!(reply["result"]["structuredContent"], json!({ "ok": true }));
+        assert_eq!(reply["result"]["isError"], false);
+        let bad = fixture(&["--callable", "--bad-output"])
+            .handle(&call)
+            .unwrap();
+        assert_eq!(bad["result"]["structuredContent"], "not an object");
     }
 
     #[test]

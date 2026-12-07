@@ -35,7 +35,7 @@ Source: the official changelog and the basic, tools, versioning and caching page
 | SPEC001 | error | Malformed JSON-RPC: null/duplicate ids, missing `jsonrpc`, bad framing on stdio (non-JSON on stdout). |
 | SPEC002 | error | `tools/list` result invalid: missing `name`/`inputSchema`, or `inputSchema` null or not an object schema. |
 | SPEC003 | error | `inputSchema`/`outputSchema` not valid under its declared dialect (default 2020-12). Uses an unresolved external `$ref`. |
-| SPEC004 | error | Tool declares `outputSchema`, but `structuredContent` in a sampled call result doesn't conform (only when a safe call fixture exists). |
+| SPEC004 | error | Tool declares `outputSchema`, but the `structuredContent` of the first fixture call result doesn't validate against it, offline, in the declared dialect or 2020-12. Only with opt-in call fixtures. The message gives the failing keyword and the schema path (e.g. `#/properties/items/type (type)`), never an instance path or a value. `structuredContent` is not serialized, so `check --snapshot` cannot re-run it. |
 | SPEC005 | warn | Tool name breaks naming rules: 1–128 chars, `[A-Za-z0-9_.-]`, no spaces or commas, unique. |
 | SPEC006 | error | Uses an error code in the reserved `-32020..-32099` range that the spec doesn't define. |
 | SPEC007 | warn | Unknown tool returns something other than a JSON-RPC `-32602` protocol error. |
@@ -118,7 +118,7 @@ All heuristics produce **"suspicious"**, not "malicious". Wording matters for th
 |---|---|---|
 | PERF001 | warn > 2 s, error > 10 s | **Startup / first response:** spawn → first valid `server/discover` (or `initialize`) response. HTTP: first-byte latency of the first request. |
 | PERF002 | warn > 500 ms | **List latency:** p50/p95 of `tools/list` over N = 20 calls. |
-| PERF003 | warn p95 > 1 s | **Tool call latency**, only for tools that are safe to probe: annotated read-only **and** covered by a user fixture, or listed in `probe.allow`. N = 10 by default. Reports p50/p95/max. |
+| PERF003 | warn p95 > 1 s | **Tool call latency**, only for tools with a `[[probe.fixture]]` that passes the call rules (see Opt-in call fixtures). One unmeasured warm-up call comes first; `calls` measured calls follow (20 by default, at most 50). Only calls that got a result are samples, and with fewer than 10 there is no finding. Reports p50/p95/max per tool. PERF006 (info, no deduction) notes, with counts only, when every call failed (`isError` or a JSON-RPC error). |
 | PERF004 | warn > 5k, error > 15k | **Token cost of the tool list**, i.e. the serialized `tools/list` as a client would inject it. Reported per tokenizer: `o200k_base` and `cl100k_base` (exact, via `tiktoken-rs`), plus a **Claude estimate** (labelled *approximate*; Anthropic's tokenizer isn't public offline). Also lists the top 5 most expensive tools. |
 | PERF005 | info | Payload size of `tools/list` in bytes, and the share taken by descriptions vs schemas. |
 
@@ -229,7 +229,7 @@ fixtures/servers/     # tiny deliberately-bad MCP servers for tests
 
 - **Timeouts:** connect 15 s, per request 10 s, whole run 120 s, all configurable. Kill the process group on exit (process-wrap, which rmcp already uses).
 - **No tool calls by default.** v0.1 grades from `discover`/`list` metadata plus negative protocol probes (unknown tool name, missing `_meta`), which never run user logic.
-- **Opt-in call fixtures.** `tools/call` runs only for tools listed in config with explicit arguments. Even then we refuse tools annotated destructive unless `--allow-destructive` is set. The CLI prints every call before making it.
+- **Opt-in call fixtures.** `tools/call` runs only for tools listed as `[[probe.fixture]]` in a config file passed with `--config`, and only against that config's own `[server]` (a command line target with fixtures, or an implicit `./mcpgrader.toml` whose fixtures would run, is a usage error; `check` ignores fixtures). A call needs the tool listed exactly once, an `inputSchema` that compiles and accepts the args, and two gates. With `ro` = `readOnlyHint: true`, `destr` = `destructiveHint` not `false` and `idem` = `idempotentHint: true`: the destructive gate passes if `ro`, or not `destr`, or `--allow-destructive` (`ro` together with `destructiveHint: true` is a contradiction and also needs the flag); the side-effect gate passes if `ro`, or `idem` and not `destr`, or `--allow-side-effects`. Annotations are claims by the server, so the gates protect against honest, unannotated tools, and listing a fixture is the user's real authorization. The CLI prints one announce line per fixture, never the argument values. The snapshot keeps no args, text content or `structuredContent`. A timed-out call is cancelled with `notifications/cancelled` and ends its fixture; the overall deadline ends the phase.
 - **Resource limits** (later): optional `--sandbox` runs the child under `bwrap` (Linux) / `sandbox-exec` (macOS) with no network. For the leaderboard, batch mode runs each server in a throwaway Docker container.
 
 ### Config file (`mcpgrader.toml`)
@@ -246,11 +246,10 @@ target_spec = "2026-07-28"
 disable = ["QUAL011"]                    # rule ids
 severity = { PERF004 = "info" }          # per-rule overrides
 
-[probe]
-calls = 10
 [[probe.fixture]]
 tool = "search_issues"
 args = { query = "bug", limit = 5 }
+calls = 10                               # optional, default 10, max 50
 
 [tools]
 source = "src/tools.ts"                  # optional, improves SARIF locations
