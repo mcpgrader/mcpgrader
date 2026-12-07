@@ -315,15 +315,27 @@ jobs:
           work="$(mktemp -d)"
           gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern mcpgrader.rb --dir "$work"
           ruby -c "$work/mcpgrader.rb"
-          git clone --depth 1 "https://x-access-token:${TAP_TOKEN}@github.com/mcpgrader/homebrew-tap.git" "$work/tap"
+          # Authenticate with a header, never in the URL, so the token is not written to
+          # .git/config or echoed on an error. The base64 form is masked too.
+          auth="$(printf 'x-access-token:%s' "$TAP_TOKEN" | base64 | tr -d '\n')"
+          echo "::add-mask::$auth"
+          tap() { git -C "$work/tap" -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+                    -c user.name="mcpgrader-release" \
+                    -c user.email="41898282+github-actions[bot]@users.noreply.github.com" "$@"; }
+          git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" \
+            clone --depth 1 https://github.com/mcpgrader/homebrew-tap.git "$work/tap"
+          # A brand-new, empty tap has no branch yet: start main.
+          if ! tap rev-parse --verify HEAD >/dev/null 2>&1; then tap checkout -B main; fi
+          branch="$(tap symbolic-ref --short HEAD)"
           mkdir -p "$work/tap/Formula"
           cp "$work/mcpgrader.rb" "$work/tap/Formula/mcpgrader.rb"
-          cd "$work/tap"
-          if git diff --quiet -- Formula/mcpgrader.rb && git ls-files --error-unmatch Formula/mcpgrader.rb >/dev/null 2>&1; then
+          if tap ls-files --error-unmatch Formula/mcpgrader.rb >/dev/null 2>&1 && tap diff --quiet -- Formula/mcpgrader.rb; then
             echo "Formula already up to date"; exit 0
           fi
-          git -c user.name="mcpgrader-release" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            add Formula/mcpgrader.rb
-          git -c user.name="mcpgrader-release" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit -m "mcpgrader ${TAG#v}"
-          git push origin HEAD
+          tap add Formula/mcpgrader.rb
+          tap commit -m "mcpgrader ${TAG#v}"
+          # Two releases can race: rebase once on a rejected push, then fail loudly.
+          if ! tap push origin "HEAD:refs/heads/$branch"; then
+            tap pull --rebase --depth 1 origin "$branch"
+            tap push origin "HEAD:refs/heads/$branch"
+          fi

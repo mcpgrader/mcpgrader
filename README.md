@@ -74,7 +74,7 @@ against the `.sha256` file next to it, and put `mcpgrader` on your `PATH`.
 brew install mcpgrader/tap/mcpgrader
 ```
 
-The tap follows stable releases only. Each release also attaches the formula (`mcpgrader.rb`) to its [Releases](https://github.com/mcpgrader/mcpgrader/releases) page.
+The tap follows stable releases only, so this works from the first stable release. Each release also attaches the formula (`mcpgrader.rb`) to its [Releases](https://github.com/mcpgrader/mcpgrader/releases) page.
 
 ### Build from source
 
