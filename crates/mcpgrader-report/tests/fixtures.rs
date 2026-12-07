@@ -155,8 +155,10 @@ fn real_filesystem_server_grades_a_or_b_without_false_positives() {
 }
 
 #[test]
-fn real_memory_server_grades_a() {
-    assert_eq!(report_for("memory.json")["grade"], "A");
+fn real_memory_server_grades_a_or_b() {
+    let report = report_for("memory.json");
+    let grade = report["grade"].as_str().unwrap();
+    assert!(["A", "B"].contains(&grade), "{grade}");
 }
 
 #[test]
@@ -217,4 +219,18 @@ fn good_fixture_is_clean() {
         .iter()
         .filter(|f| f["severity"] != "info");
     assert_eq!(bad.count(), 0);
+}
+
+#[test]
+fn qual015_flags_only_the_thin_rest_proxy_in_the_false_positives_fixture() {
+    let report = report_for("false_positives.json");
+    let tools: Vec<&str> = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["id"] == "QUAL015")
+        .map(|f| f["tool"].as_str().unwrap())
+        .collect();
+    // `get_transcript(url)` and `read_file(path)` are ordinary tools, `jira_get(input)` has no path.
+    assert_eq!(tools, ["bitbucket_get"]);
 }

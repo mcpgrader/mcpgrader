@@ -1,0 +1,80 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@kimtaeyoon83/mcp-server-youtube-transcript"
+    ]
+  },
+  "server": {
+    "name": "mcp-servers-youtube-transcript",
+    "version": "0.1.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "tools": {}
+  },
+  "tools": [
+    {
+      "description": "Extract transcript from a YouTube video URL or ID",
+      "inputSchema": {
+        "properties": {
+          "lang": {
+            "default": "en",
+            "description": "Language code for transcript (e.g., 'ko', 'en')",
+            "type": "string"
+          },
+          "url": {
+            "description": "YouTube video URL or ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "lang"
+        ],
+        "type": "object"
+      },
+      "name": "get_transcript"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Extract transcript from a YouTube video URL or ID",
+      "inputSchema": {
+        "properties": {
+          "lang": {
+            "default": "en",
+            "description": "Language code for transcript (e.g., 'ko', 'en')",
+            "type": "string"
+          },
+          "url": {
+            "description": "YouTube video URL or ID",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "lang"
+        ],
+        "type": "object"
+      },
+      "name": "get_transcript"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 2189,
+    "listMs": {
+      "tools/list": 0
+    }
+  },
+  "stderrTail": "",
+  "errors": []
+}

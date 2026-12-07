@@ -1,0 +1,315 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "http",
+    "url": "https://docs.mcp.cloudflare.com/mcp"
+  },
+  "server": {
+    "name": "docs-ai-search",
+    "version": "0.5.0",
+    "title": null
+  },
+  "era": "modern",
+  "protocolVersion": "2026-07-28",
+  "capabilities": {
+    "prompts": {
+      "listChanged": true
+    },
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "annotations": {
+        "readOnlyHint": true,
+        "title": "Search Cloudflare docs"
+      },
+      "description": "Search the Cloudflare documentation.\n\n\t\tThis tool should be used to answer any question about Cloudflare products or features, including:\n\t\t- Workers, Pages, R2, Images, Stream, D1, Durable Objects, KV, Workflows, Hyperdrive, Queues\n\t\t- AI Search, Workers AI, Vectorize, AI Gateway, Browser Run\n\t\t- Zero Trust, Access, Tunnel, Gateway, Browser Isolation, WARP, DDOS, Magic Transit, Magic WAN\n\t\t- CDN, Cache, DNS, Zaraz, Argo, Rulesets, Terraform, Account and Billing\n\n\t\tResults are returned as semantically similar chunks to the query.\n\t\t",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_cloudflare_documentation",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "similarity": {
+                  "description": "Similarity score from AI Search",
+                  "type": "number"
+                },
+                "text": {
+                  "description": "Matching documentation chunk text",
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Documentation page title",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "Developer documentation URL",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "similarity",
+                "url",
+                "title",
+                "text"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "readOnlyHint": true,
+        "title": "Get Pages migration guide"
+      },
+      "description": "ALWAYS read this guide before migrating Pages projects to Workers.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "migrate_pages_to_workers_guide"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "annotations": {
+        "readOnlyHint": true,
+        "title": "Search Cloudflare docs"
+      },
+      "description": "Search the Cloudflare documentation.\n\n\t\tThis tool should be used to answer any question about Cloudflare products or features, including:\n\t\t- Workers, Pages, R2, Images, Stream, D1, Durable Objects, KV, Workflows, Hyperdrive, Queues\n\t\t- AI Search, Workers AI, Vectorize, AI Gateway, Browser Run\n\t\t- Zero Trust, Access, Tunnel, Gateway, Browser Isolation, WARP, DDOS, Magic Transit, Magic WAN\n\t\t- CDN, Cache, DNS, Zaraz, Argo, Rulesets, Terraform, Account and Billing\n\n\t\tResults are returned as semantically similar chunks to the query.\n\t\t",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {
+          "query": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_cloudflare_documentation",
+      "outputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "additionalProperties": false,
+        "properties": {
+          "results": {
+            "items": {
+              "additionalProperties": false,
+              "properties": {
+                "similarity": {
+                  "description": "Similarity score from AI Search",
+                  "type": "number"
+                },
+                "text": {
+                  "description": "Matching documentation chunk text",
+                  "type": "string"
+                },
+                "title": {
+                  "description": "Documentation page title",
+                  "type": "string"
+                },
+                "url": {
+                  "description": "Developer documentation URL",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "similarity",
+                "url",
+                "title",
+                "text"
+              ],
+              "type": "object"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "results"
+        ],
+        "type": "object"
+      }
+    },
+    {
+      "annotations": {
+        "readOnlyHint": true,
+        "title": "Get Pages migration guide"
+      },
+      "description": "ALWAYS read this guide before migrating Pages projects to Workers.",
+      "inputSchema": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "migrate_pages_to_workers_guide"
+    }
+  ],
+  "prompts": [
+    {
+      "description": "Detailed prompt for generating Cloudflare Workers code (and other developer platform products) from https://developers.cloudflare.com/workers/prompt.txt",
+      "name": "workers-prompt-full"
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 69,
+    "listMs": {
+      "prompts/list": 34,
+      "tools/list": 37
+    }
+  },
+  "stderrTail": "",
+  "errors": [],
+  "raw": {
+    "discover": {
+      "result": {
+        "_meta": {
+          "io.modelcontextprotocol/serverInfo": {
+            "name": "docs-ai-search",
+            "version": "0.5.0"
+          }
+        },
+        "cacheScope": "private",
+        "capabilities": {
+          "prompts": {
+            "listChanged": true
+          },
+          "tools": {
+            "listChanged": true
+          }
+        },
+        "resultType": "complete",
+        "supportedVersions": [
+          "2026-07-28"
+        ],
+        "ttlMs": 0
+      },
+      "httpStatus": 200
+    },
+    "toolsLists": [
+      {
+        "names": [
+          "search_cloudflare_documentation",
+          "migrate_pages_to_workers_guide"
+        ],
+        "fields": {
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "docs-ai-search",
+              "version": "0.5.0"
+            }
+          },
+          "cacheScope": "private",
+          "resultType": "complete",
+          "ttlMs": 0
+        }
+      },
+      {
+        "names": [
+          "search_cloudflare_documentation",
+          "migrate_pages_to_workers_guide"
+        ],
+        "fields": {
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "docs-ai-search",
+              "version": "0.5.0"
+            }
+          },
+          "cacheScope": "private",
+          "resultType": "complete",
+          "ttlMs": 0
+        }
+      },
+      {
+        "names": [
+          "search_cloudflare_documentation",
+          "migrate_pages_to_workers_guide"
+        ],
+        "fields": {
+          "_meta": {
+            "io.modelcontextprotocol/serverInfo": {
+              "name": "docs-ai-search",
+              "version": "0.5.0"
+            }
+          },
+          "cacheScope": "private",
+          "resultType": "complete",
+          "ttlMs": 0
+        }
+      }
+    ],
+    "noMeta": {
+      "error": {
+        "code": -32602,
+        "data": {
+          "envelope": {
+            "missing": [
+              "_meta"
+            ]
+          }
+        },
+        "message": "Invalid params: the MCP-Protocol-Version header names protocol revision 2026-07-28, but the request is missing the required per-request envelope key(s): _meta"
+      },
+      "httpStatus": 400
+    },
+    "methodHeaderMismatch": {
+      "error": {
+        "code": -32020,
+        "data": {
+          "mismatch": {
+            "body": "the body names method tools/list but the Mcp-Method header names prompts/list",
+            "header": "prompts/list"
+          }
+        },
+        "message": "Bad Request: the request headers and body disagree: the body names method tools/list but the Mcp-Method header names prompts/list"
+      },
+      "httpStatus": 400
+    },
+    "methodHeaderMissing": {
+      "error": {
+        "code": -32020,
+        "data": {
+          "mismatch": {
+            "body": "the body names method tools/list but the required Mcp-Method header is absent",
+            "header": "(missing)"
+          }
+        },
+        "message": "Bad Request: the request headers and body disagree: the body names method tools/list but the required Mcp-Method header is absent"
+      },
+      "httpStatus": 400
+    },
+    "errorCodes": [
+      -32602,
+      -32020
+    ]
+  }
+}

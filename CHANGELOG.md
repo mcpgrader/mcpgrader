@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+### Rubric v2
+- Grades spread out: the rubric is tuned against 47 real servers (`fixtures/calibration`, `docs/calibration.md`), and `docs/rubric.md` documents every weight, band, cap and how to propose a change. A calibration test asserts the anchors (`server-everything` A or B, `mcp-atlassian` C or D, `good.json` A, `malicious.json` F) and that at most 25% grade A and at least 30% grade C, D or F.
+- Quality is share-based: each rule costs `1.45 × weight × sqrt(share of tools affected)`, a finding about no tool costs half its weight, and Quality is 100 minus the sum. A finding's `deduction` is now its rule's penalty (on the first finding of the rule, 0 on the rest), so the numbers add up to `100 - Quality`.
+- New rule QUAL015, thin REST-proxy tool (warn, weight 24), for tools such as `jira_get(path, queryParams)`.
+- New rule SPEC006 (warn): a `resources/list`, `resources/templates/list` or `prompts/list` that failed although the capability is advertised. It no longer gives the grade an F; only a failed `tools/list` does. The planned SPEC006 to SPEC008 in the design doc are now SPEC007 to SPEC009.
+- Security: error -40 (uncapped), warn -15 (at most -30 per rule), info -3 (at most -6 per rule). Spec: error -20, warn -6, info -1.
+- Performance starts from a band on the `tools/list` token count, with −16 or −8 for a heavy average tool and −10 or −25 per PERF001 to PERF003 finding. The +5 small-list bonus is gone. PERF004 is now info above 1,500 tokens, warn above 5,000 and error above 20,000, and describes the band without a second deduction.
+- Overall = 0.30 Security + 0.30 Quality + 0.25 Performance + 0.15 Spec.
+- Caps: one error caps at B, two at C, a security error at D, SEC001 at F, a tool list over 20,000 tokens at C, a failed `tools/list` gives F. Every cap is listed as a sentence. An F that rests only on warn or info findings of heuristic rules (SEC004 to SEC007, QUAL003, QUAL007, QUAL010, QUAL012, QUAL013, QUAL015) is floored at D.
+- Reports carry `whyNotA` (up to three reasons) below A, shown under the score bars, in markdown and in JSON. Terminal and markdown say that migration readiness is tracked separately and does not affect the grade.
+- `scripts/calibration-table.sh` prints the before and after table for `docs/calibration.md`.
+- SARIF results no longer carry `pointsLost` (the `deduction` property has the same number).
+- `RUBRIC_VERSION` is now v2 and `PERF_RULES_VERSION` v5. `SECURITY_RULES_VERSION` and `MIGRATION_RULES_VERSION` are unchanged: their patterns did not change, only what a finding costs.
+- Version 0.2.0-alpha.7.
+
 ### Fewer false positives
 - QUAL007 only considers string, integer and number params with no `enum`, `const`, `oneOf` or `anyOf`, and fires only when the description states a closed set ("one of: a, b", "options: x | y", "possible, allowed or valid values", "either X or Y", "must be 'X' or 'Y'", two or more quoted values joined by "or" or "|"). Descriptions that only give examples ("e.g.", "for example", "such as", "like", "example:") or a single quoted value no longer fire. It fired about 60 times on `mcp-atlassian`.
 - QUAL010 no longer flags pairs that differ only in one verb from a fixed set (`jira_get` / `jira_put`) or in singular/plural (`get_issue` / `get_issues`). Real typos still fire.

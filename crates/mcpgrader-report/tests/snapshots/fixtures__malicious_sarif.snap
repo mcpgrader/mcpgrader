@@ -38,7 +38,7 @@ expression: value
             "jsonPointer": "/tools/0/description"
           },
           "ruleId": "SEC001",
-          "ruleIndex": 18
+          "ruleIndex": 20
         },
         {
           "level": "error",
@@ -71,7 +71,7 @@ expression: value
             "jsonPointer": "/tools/3/description"
           },
           "ruleId": "SEC001",
-          "ruleIndex": 18
+          "ruleIndex": 20
         },
         {
           "level": "warning",
@@ -104,7 +104,7 @@ expression: value
             "jsonPointer": "/tools/1/description"
           },
           "ruleId": "SEC002",
-          "ruleIndex": 19
+          "ruleIndex": 21
         },
         {
           "level": "error",
@@ -137,7 +137,7 @@ expression: value
             "jsonPointer": "/tools/2/title"
           },
           "ruleId": "SEC003",
-          "ruleIndex": 20
+          "ruleIndex": 22
         },
         {
           "level": "error",
@@ -170,7 +170,7 @@ expression: value
             "jsonPointer": "/tools/2/description"
           },
           "ruleId": "SEC003",
-          "ruleIndex": 20
+          "ruleIndex": 22
         },
         {
           "level": "warning",
@@ -203,7 +203,7 @@ expression: value
             "jsonPointer": "/tools/1/description"
           },
           "ruleId": "SEC005",
-          "ruleIndex": 22
+          "ruleIndex": 24
         },
         {
           "level": "note",
@@ -234,7 +234,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG001",
-          "ruleIndex": 35
+          "ruleIndex": 37
         },
         {
           "level": "note",
@@ -265,7 +265,7 @@ expression: value
           },
           "properties": {},
           "ruleId": "MIG002",
-          "ruleIndex": 36
+          "ruleIndex": 38
         }
       ],
       "tool": {
@@ -311,6 +311,15 @@ expression: value
               "id": "SPEC005",
               "shortDescription": {
                 "text": "Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique"
+              }
+            },
+            {
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "id": "SPEC006",
+              "shortDescription": {
+                "text": "A prompts or resources list failed although the capability is advertised (a failed tools/list fails the grade instead)"
               }
             },
             {
@@ -455,6 +464,16 @@ expression: value
             },
             {
               "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+              "id": "QUAL015",
+              "shortDescription": {
+                "text": "Thin REST-proxy tool: an HTTP verb name with a `path` param and free-form or few params"
+              }
+            },
+            {
+              "defaultConfiguration": {
                 "level": "error"
               },
               "id": "SEC001",
@@ -581,11 +600,11 @@ expression: value
             },
             {
               "defaultConfiguration": {
-                "level": "warning"
+                "level": "note"
               },
               "id": "PERF004",
               "shortDescription": {
-                "text": "tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in o200k_base"
+                "text": "tools/list costs over 1,500 tokens (info), 5,000 (warn) or 20,000 (error) in o200k_base"
               }
             },
             {

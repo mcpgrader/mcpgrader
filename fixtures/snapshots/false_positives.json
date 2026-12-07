@@ -676,6 +676,50 @@
       "annotations": {
         "readOnlyHint": false
       }
+    },
+    {
+      "name": "bitbucket_get",
+      "title": "bitbucket_get",
+      "description": "Sends a GET request to the Bitbucket API and returns the response body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "API path, such as /2.0/repositories."
+          },
+          "queryParams": {
+            "type": "object",
+            "description": "Query string parameters."
+          }
+        },
+        "required": [
+          "path"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_transcript",
+      "title": "get_transcript",
+      "description": "Returns the transcript of the video at the given URL.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "description": "Video URL."
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
     }
   ],
   "prompts": [],

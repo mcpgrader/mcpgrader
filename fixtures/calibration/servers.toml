@@ -1,0 +1,400 @@
+# mcpgrader calibration set. Placeholder credentials only; never real ones.
+# Skipped entries are commented out with the reason.
+# Before re-capturing: mkdir -p /tmp/example/fs and git init a repo at /tmp/example/repo (with one commit).
+
+[[server]]
+name = "server-everything"
+command = ["npx", "-y", "@modelcontextprotocol/server-everything"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-memory"
+command = ["npx", "-y", "@modelcontextprotocol/server-memory"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-filesystem"
+command = ["npx", "-y", "@modelcontextprotocol/server-filesystem", "/tmp/example/fs"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-sequential-thinking"
+command = ["npx", "-y", "@modelcontextprotocol/server-sequential-thinking"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "mcp-server-fetch"
+command = ["uvx", "mcp-server-fetch"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "mcp-server-git"
+command = ["uvx", "mcp-server-git", "--repository", "/tmp/example/repo"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "mcp-server-time"
+command = ["uvx", "mcp-server-time"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "atlassian-jira-aashari"
+command = ["npx", "-y", "@aashari/mcp-server-atlassian-jira"]
+timeout = 90
+env = { ATLASSIAN_SITE_NAME = "example", ATLASSIAN_USER_EMAIL = "user@example.com", ATLASSIAN_API_TOKEN = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "atlassian-confluence-aashari"
+command = ["npx", "-y", "@aashari/mcp-server-atlassian-confluence"]
+timeout = 90
+env = { ATLASSIAN_SITE_NAME = "example", ATLASSIAN_USER_EMAIL = "user@example.com", ATLASSIAN_API_TOKEN = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "atlassian-bitbucket-aashari"
+command = ["npx", "-y", "@aashari/mcp-server-atlassian-bitbucket"]
+timeout = 90
+env = { ATLASSIAN_USER_EMAIL = "user@example.com", ATLASSIAN_API_TOKEN = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "mcp-atlassian"
+command = ["uvx", "mcp-atlassian"]
+timeout = 90
+env = { JIRA_URL = "https://example.atlassian.net", JIRA_USERNAME = "user@example.com", JIRA_API_TOKEN = "placeholder", CONFLUENCE_URL = "https://example.atlassian.net/wiki", CONFLUENCE_USERNAME = "user@example.com", CONFLUENCE_API_TOKEN = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "playwright-mcp"
+command = ["npx", "-y", "@playwright/mcp@latest"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "context7-mcp"
+command = ["npx", "-y", "@upstash/context7-mcp"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "notion-mcp-server"
+command = ["npx", "-y", "@notionhq/notion-mcp-server"]
+timeout = 90
+env = { NOTION_TOKEN = "ntn_placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "supabase-mcp"
+command = ["npx", "-y", "@supabase/mcp-server-supabase@latest"]
+timeout = 90
+env = { SUPABASE_ACCESS_TOKEN = "sbp_placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-github"
+command = ["npx", "-y", "@modelcontextprotocol/server-github"]
+timeout = 90
+env = { GITHUB_PERSONAL_ACCESS_TOKEN = "ghp_placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-puppeteer"
+command = ["npx", "-y", "@modelcontextprotocol/server-puppeteer"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-brave-search"
+command = ["npx", "-y", "@modelcontextprotocol/server-brave-search"]
+timeout = 90
+env = { BRAVE_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-slack"
+command = ["npx", "-y", "@modelcontextprotocol/server-slack"]
+timeout = 90
+env = { SLACK_BOT_TOKEN = "xoxb-placeholder", SLACK_TEAM_ID = "T00000000" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-postgres"
+command = ["npx", "-y", "@modelcontextprotocol/server-postgres", "postgresql://localhost:5999/example"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "firecrawl-mcp"
+command = ["npx", "-y", "firecrawl-mcp"]
+timeout = 90
+env = { FIRECRAWL_API_KEY = "fc-placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "browserbase-mcp"
+command = ["npx", "-y", "@browserbasehq/mcp"]
+timeout = 90
+env = { BROWSERBASE_API_KEY = "placeholder", BROWSERBASE_PROJECT_ID = "placeholder", GEMINI_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "exa-mcp-server"
+command = ["npx", "-y", "exa-mcp-server"]
+timeout = 90
+env = { EXA_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "tavily-mcp"
+command = ["npx", "-y", "tavily-mcp"]
+timeout = 90
+env = { TAVILY_API_KEY = "tvly-placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "sentry-mcp"
+command = ["npx", "-y", "@sentry/mcp-server"]
+timeout = 90
+env = { SENTRY_ACCESS_TOKEN = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "heroku-mcp"
+command = ["npx", "-y", "@heroku/mcp-server"]
+timeout = 90
+env = { HEROKU_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "youtube-transcript"
+command = ["npx", "-y", "@kimtaeyoon83/mcp-server-youtube-transcript"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "browser-tools-mcp"
+command = ["npx", "-y", "@agentdeskai/browser-tools-mcp"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "mcp-obsidian"
+command = ["uvx", "mcp-obsidian"]
+timeout = 90
+env = { OBSIDIAN_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "executeautomation-playwright"
+command = ["npx", "-y", "@executeautomation/playwright-mcp-server"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "desktop-commander"
+command = ["npx", "-y", "@wonderwhy-er/desktop-commander"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-gitlab"
+command = ["npx", "-y", "@modelcontextprotocol/server-gitlab"]
+timeout = 90
+env = { GITLAB_PERSONAL_ACCESS_TOKEN = "glpat-placeholder", GITLAB_API_URL = "https://gitlab.example.com/api/v4" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-google-maps"
+command = ["npx", "-y", "@modelcontextprotocol/server-google-maps"]
+timeout = 90
+env = { GOOGLE_MAPS_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-aws-kb-retrieval"
+command = ["npx", "-y", "@modelcontextprotocol/server-aws-kb-retrieval"]
+timeout = 90
+env = { AWS_ACCESS_KEY_ID = "placeholder", AWS_SECRET_ACCESS_KEY = "placeholder", AWS_REGION = "us-east-1" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "server-everart"
+command = ["npx", "-y", "@modelcontextprotocol/server-everart"]
+timeout = 90
+env = { EVERART_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "mcp-webresearch"
+command = ["npx", "-y", "@mzxrai/mcp-webresearch"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "hyperbrowser-mcp"
+command = ["npx", "-y", "hyperbrowser-mcp"]
+timeout = 90
+env = { HYPERBROWSER_API_KEY = "placeholder" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "duckduckgo-mcp"
+command = ["uvx", "duckduckgo-mcp-server"]
+timeout = 90
+[server.args]
+no_raw = true
+
+[[server]]
+name = "aws-documentation-mcp"
+command = ["uvx", "awslabs.aws-documentation-mcp-server@latest"]
+timeout = 90
+env = { FASTMCP_LOG_LEVEL = "ERROR" }
+[server.args]
+no_raw = true
+
+[[server]]
+name = "remote-deepwiki"
+url = "https://mcp.deepwiki.com/mcp"
+timeout = 60
+
+[[server]]
+name = "remote-cloudflare-docs"
+url = "https://docs.mcp.cloudflare.com/mcp"
+timeout = 60
+
+[[server]]
+name = "remote-gitmcp-servers"
+url = "https://gitmcp.io/modelcontextprotocol/servers"
+timeout = 60
+
+[[server]]
+name = "remote-medusa-docs"
+url = "https://docs.medusajs.com/mcp"
+timeout = 60
+
+[[server]]
+name = "remote-context7"
+url = "https://mcp.context7.com/mcp"
+timeout = 60
+
+[[server]]
+name = "remote-ms-learn"
+url = "https://learn.microsoft.com/api/mcp"
+timeout = 60
+
+[[server]]
+name = "remote-huggingface"
+url = "https://huggingface.co/mcp"
+timeout = 60
+
+[[server]]
+name = "remote-astro-docs"
+url = "https://mcp.docs.astro.build/mcp"
+timeout = 60
+
+# SKIPPED: Crashes at import: archived package with unpinned `mcp` dep (AttributeError: 'Server' object has no attribute 'list_resources'). Pinning `--with mcp==1.2.0` then fails on a pydantic import; pinning pydantic<2.10 still fails.
+# [[server]]
+# name = "mcp-server-sqlite"
+# command = ["uvx", "mcp-server-sqlite", "--db-path", "/tmp/example/test.db"]
+# timeout = 90
+# [server.args]
+# no_raw = true
+
+# SKIPPED: Exits before answering: requires a wrangler login config (~/Library/Preferences/.wrangler/config/default.toml). Needs real credentials. Cloudflare's docs server captured as a remote instead.
+# [[server]]
+# name = "cloudflare-mcp-server"
+# command = ["npx", "-y", "@cloudflare/mcp-server-cloudflare", "run", "placeholder-account-id"]
+# timeout = 90
+# [server.args]
+# no_raw = true
+
+# SKIPPED: Package is now a stdio proxy to Stripe's remote MCP; the remote rejects the placeholder key with 401 invalid_api_key, so tools/list never answers. Needs a real key.
+# [[server]]
+# name = "stripe-mcp"
+# command = ["npx", "-y", "@stripe/mcp", "--tools=all", "--api-key=sk_test_placeholder"]
+# timeout = 90
+# [server.args]
+# no_raw = true
+
+# SKIPPED: Never answers initialize without a reachable Redis (timed out). Docker not running, so no throwaway Redis.
+# [[server]]
+# name = "server-redis"
+# command = ["npx", "-y", "@modelcontextprotocol/server-redis", "redis://localhost:6399"]
+# timeout = 90
+# [server.args]
+# no_raw = true
+
+# SKIPPED: Node process exits (code 1) at startup without a valid kubeconfig.
+# [[server]]
+# name = "mcp-server-kubernetes"
+# command = ["npx", "-y", "mcp-server-kubernetes"]
+# timeout = 90
+# env = { KUBECONFIG = "/tmp/example/nonexistent-kubeconfig" }
+# [server.args]
+# no_raw = true
+
+# SKIPPED: Exits before initialize without a reachable MySQL.
+# [[server]]
+# name = "mysql-mcp"
+# command = ["npx", "-y", "@benborla29/mcp-server-mysql"]
+# timeout = 90
+# env = { MYSQL_HOST = "127.0.0.1", MYSQL_PORT = "3399", MYSQL_USER = "example", MYSQL_PASS = "placeholder", MYSQL_DB = "example" }
+# [server.args]
+# no_raw = true
+
+# SKIPPED: Now requires auth (401, advertises OAuth).
+# [[server]]
+# name = "remote-semgrep"
+# url = "https://mcp.semgrep.ai/mcp"
+# timeout = 60
+
+# SKIPPED: DNS does not resolve.
+# [[server]]
+# name = "remote-mcpservers-fetch"
+# url = "https://remote.mcpservers.org/fetch/mcp"
+# timeout = 60

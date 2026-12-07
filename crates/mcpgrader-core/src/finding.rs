@@ -38,11 +38,12 @@ pub struct Finding {
     pub spec_url: Option<String>,
     /// RFC 6901 JSON pointer into the snapshot, e.g. `/tools/3/description`.
     pub json_pointer: Option<String>,
-    /// Points taken off the quality score by this finding. Only quality findings set it.
+    /// Points taken off the quality score for this finding's rule. Only quality findings set
+    /// it. A rule's penalty is shown once, on its first finding; the rest show 0.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub deduction: Option<u32>,
-    /// Positions in `tools` of the tools one grouped finding is about. When set, `deduction`
-    /// comes off each of these tools, not off the server. Not serialized: reports carry
+    /// Positions in `tools` of the tools one grouped finding is about. They count towards the
+    /// share of tools its rule affects. Not serialized: reports carry
     /// `affected_tool_names` instead.
     #[serde(skip)]
     pub affected_tools: Vec<usize>,
@@ -110,13 +111,12 @@ impl Finding {
         self
     }
 
-    /// Points this finding takes off in all: `deduction` for each affected tool of a grouped finding.
+    /// Points this finding takes off Quality.
     pub fn points_lost(&self) -> Option<u32> {
-        let each = u32::try_from(self.affected_tools.len().max(1)).unwrap_or(u32::MAX);
-        self.deduction.map(|points| points.saturating_mul(each))
+        self.deduction
     }
 
-    /// Make this one finding stand for several tools: `deduction` then applies to each of them.
+    /// Make this one finding stand for several tools.
     pub fn with_affected_tools(mut self, tools: Vec<usize>) -> Self {
         self.affected_tools = tools;
         self

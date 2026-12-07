@@ -1,0 +1,1609 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "@executeautomation/playwright-mcp-server"
+    ]
+  },
+  "server": {
+    "name": "playwright-mcp",
+    "version": "1.0.11",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "resources": {},
+    "tools": {}
+  },
+  "tools": [
+    {
+      "description": "Start a new code generation session to record Playwright actions",
+      "inputSchema": {
+        "properties": {
+          "options": {
+            "description": "Code generation options",
+            "properties": {
+              "includeComments": {
+                "description": "Whether to include descriptive comments in generated tests",
+                "type": "boolean"
+              },
+              "outputPath": {
+                "description": "Directory path where generated tests will be saved (use absolute path)",
+                "type": "string"
+              },
+              "testNamePrefix": {
+                "description": "Prefix to use for generated test names (default: 'GeneratedTest')",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outputPath"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "type": "object"
+      },
+      "name": "start_codegen_session"
+    },
+    {
+      "description": "End a code generation session and generate the test file",
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "description": "ID of the session to end",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "end_codegen_session"
+    },
+    {
+      "description": "Get information about a code generation session",
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "description": "ID of the session to retrieve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "get_codegen_session"
+    },
+    {
+      "description": "Clear a code generation session without generating a test",
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "description": "ID of the session to clear",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "clear_codegen_session"
+    },
+    {
+      "description": "Navigate to a URL",
+      "inputSchema": {
+        "properties": {
+          "browserType": {
+            "description": "Browser type to use (chromium, firefox, webkit). Defaults to chromium",
+            "enum": [
+              "chromium",
+              "firefox",
+              "webkit"
+            ],
+            "type": "string"
+          },
+          "headless": {
+            "description": "Run browser in headless mode (default: false)",
+            "type": "boolean"
+          },
+          "height": {
+            "description": "Viewport height in pixels (default: 720)",
+            "type": "number"
+          },
+          "timeout": {
+            "description": "Navigation timeout in milliseconds",
+            "type": "number"
+          },
+          "url": {
+            "description": "URL to navigate to the website specified",
+            "type": "string"
+          },
+          "waitUntil": {
+            "description": "Navigation wait condition",
+            "type": "string"
+          },
+          "width": {
+            "description": "Viewport width in pixels (default: 1280)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_navigate"
+    },
+    {
+      "description": "Take a screenshot of the current page or a specific element",
+      "inputSchema": {
+        "properties": {
+          "downloadsDir": {
+            "description": "Custom downloads directory path (default: user's Downloads folder)",
+            "type": "string"
+          },
+          "fullPage": {
+            "description": "Store screenshot of the entire page (default: false)",
+            "type": "boolean"
+          },
+          "height": {
+            "description": "Height in pixels (default: 600)",
+            "type": "number"
+          },
+          "name": {
+            "description": "Name for the screenshot",
+            "type": "string"
+          },
+          "savePng": {
+            "description": "Save screenshot as PNG file (default: false)",
+            "type": "boolean"
+          },
+          "selector": {
+            "description": "CSS selector for element to screenshot",
+            "type": "string"
+          },
+          "storeBase64": {
+            "description": "Store screenshot in base64 format (default: true)",
+            "type": "boolean"
+          },
+          "width": {
+            "description": "Width in pixels (default: 800)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_screenshot"
+    },
+    {
+      "description": "Click an element on the page",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for the element to click",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_click"
+    },
+    {
+      "description": "Click an element in an iframe on the page",
+      "inputSchema": {
+        "properties": {
+          "iframeSelector": {
+            "description": "CSS selector for the iframe containing the element to click",
+            "type": "string"
+          },
+          "selector": {
+            "description": "CSS selector for the element to click",
+            "type": "string"
+          }
+        },
+        "required": [
+          "iframeSelector",
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_iframe_click"
+    },
+    {
+      "description": "Fill an element in an iframe on the page",
+      "inputSchema": {
+        "properties": {
+          "iframeSelector": {
+            "description": "CSS selector for the iframe containing the element to fill",
+            "type": "string"
+          },
+          "selector": {
+            "description": "CSS selector for the element to fill",
+            "type": "string"
+          },
+          "value": {
+            "description": "Value to fill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "iframeSelector",
+          "selector",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_iframe_fill"
+    },
+    {
+      "description": "fill out an input field",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for input field",
+            "type": "string"
+          },
+          "value": {
+            "description": "Value to fill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_fill"
+    },
+    {
+      "description": "Select an element on the page with Select tag",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for element to select",
+            "type": "string"
+          },
+          "value": {
+            "description": "Value to select",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_select"
+    },
+    {
+      "description": "Hover an element on the page",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for element to hover",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_hover"
+    },
+    {
+      "description": "Upload a file to an input[type='file'] element on the page",
+      "inputSchema": {
+        "properties": {
+          "filePath": {
+            "description": "Absolute path to the file to upload",
+            "type": "string"
+          },
+          "selector": {
+            "description": "CSS selector for the file input element",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "filePath"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_upload_file"
+    },
+    {
+      "description": "Execute JavaScript in the browser console",
+      "inputSchema": {
+        "properties": {
+          "script": {
+            "description": "JavaScript code to execute",
+            "type": "string"
+          }
+        },
+        "required": [
+          "script"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_evaluate"
+    },
+    {
+      "description": "Retrieve console logs from the browser with filtering options",
+      "inputSchema": {
+        "properties": {
+          "clear": {
+            "description": "Whether to clear logs after retrieval (default: false)",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum number of logs to return",
+            "type": "number"
+          },
+          "search": {
+            "description": "Text to search for in logs (handles text with square brackets)",
+            "type": "string"
+          },
+          "type": {
+            "description": "Type of logs to retrieve (all, error, warning, log, info, debug, exception)",
+            "enum": [
+              "all",
+              "error",
+              "warning",
+              "log",
+              "info",
+              "debug",
+              "exception"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_console_logs"
+    },
+    {
+      "description": "Resize the browser viewport using manual dimensions or device presets. Supports 143+ device presets including iPhone, iPad, Android devices, and desktop browsers with proper user-agent and touch emulation.",
+      "inputSchema": {
+        "properties": {
+          "device": {
+            "description": "Device preset name (e.g., 'iPhone 13', 'iPad Pro 11', 'Pixel 7', 'Galaxy S24', 'Desktop Chrome'). Automatically configures viewport, user-agent, and device capabilities. Use playwright.devices to see all available devices.",
+            "type": "string"
+          },
+          "height": {
+            "description": "Viewport height in pixels (for manual resize without device preset)",
+            "type": "number"
+          },
+          "orientation": {
+            "description": "Device orientation: 'portrait' or 'landscape' (only applies when using device preset)",
+            "enum": [
+              "portrait",
+              "landscape"
+            ],
+            "type": "string"
+          },
+          "width": {
+            "description": "Viewport width in pixels (for manual resize without device preset)",
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_resize"
+    },
+    {
+      "description": "Close the browser and release all resources",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_close"
+    },
+    {
+      "description": "Perform an HTTP GET request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform GET operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_get"
+    },
+    {
+      "description": "Perform an HTTP POST request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform POST operation",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to post in the body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_post"
+    },
+    {
+      "description": "Perform an HTTP PUT request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform PUT operation",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to PUT in the body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_put"
+    },
+    {
+      "description": "Perform an HTTP PATCH request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform PATCH operation",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to PATCH in the body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_patch"
+    },
+    {
+      "description": "Perform an HTTP DELETE request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform DELETE operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_delete"
+    },
+    {
+      "description": "Ask Playwright to start waiting for a HTTP response. This tool initiates the wait operation but does not wait for its completion.",
+      "inputSchema": {
+        "properties": {
+          "id": {
+            "description": "Unique & arbitrary identifier to be used for retrieving this response later with `Playwright_assert_response`.",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL pattern to match in the response.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_expect_response"
+    },
+    {
+      "description": "Wait for and validate a previously initiated HTTP response wait operation.",
+      "inputSchema": {
+        "properties": {
+          "id": {
+            "description": "Identifier of the HTTP response initially expected using `Playwright_expect_response`.",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to expect in the body of the HTTP response. If provided, the assertion will fail if this value is not found in the response body.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_assert_response"
+    },
+    {
+      "description": "Set a custom User Agent for the browser",
+      "inputSchema": {
+        "properties": {
+          "userAgent": {
+            "description": "Custom User Agent for the Playwright browser instance",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userAgent"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_custom_user_agent"
+    },
+    {
+      "description": "Get the visible text content of the current page",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_get_visible_text"
+    },
+    {
+      "description": "Get the HTML content of the current page. By default, all <script> tags are removed from the output unless removeScripts is explicitly set to false.",
+      "inputSchema": {
+        "properties": {
+          "cleanHtml": {
+            "description": "Perform comprehensive HTML cleaning (default: false)",
+            "type": "boolean"
+          },
+          "maxLength": {
+            "description": "Maximum number of characters to return (default: 20000)",
+            "type": "number"
+          },
+          "minify": {
+            "description": "Minify the HTML output (default: false)",
+            "type": "boolean"
+          },
+          "removeComments": {
+            "description": "Remove all HTML comments (default: false)",
+            "type": "boolean"
+          },
+          "removeMeta": {
+            "description": "Remove all meta tags from the HTML (default: false)",
+            "type": "boolean"
+          },
+          "removeScripts": {
+            "description": "Remove all script tags from the HTML (default: true)",
+            "type": "boolean"
+          },
+          "removeStyles": {
+            "description": "Remove all style tags from the HTML (default: false)",
+            "type": "boolean"
+          },
+          "selector": {
+            "description": "CSS selector to limit the HTML to a specific container",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_get_visible_html"
+    },
+    {
+      "description": "Navigate back in browser history",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_go_back"
+    },
+    {
+      "description": "Navigate forward in browser history",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_go_forward"
+    },
+    {
+      "description": "Drag an element to a target location",
+      "inputSchema": {
+        "properties": {
+          "sourceSelector": {
+            "description": "CSS selector for the element to drag",
+            "type": "string"
+          },
+          "targetSelector": {
+            "description": "CSS selector for the target location",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceSelector",
+          "targetSelector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_drag"
+    },
+    {
+      "description": "Press a keyboard key",
+      "inputSchema": {
+        "properties": {
+          "key": {
+            "description": "Key to press (e.g. 'Enter', 'ArrowDown', 'a')",
+            "type": "string"
+          },
+          "selector": {
+            "description": "Optional CSS selector to focus before pressing key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_press_key"
+    },
+    {
+      "description": "Save the current page as a PDF file",
+      "inputSchema": {
+        "properties": {
+          "filename": {
+            "description": "Name of the PDF file (default: page.pdf)",
+            "type": "string"
+          },
+          "format": {
+            "description": "Page format (e.g. 'A4', 'Letter')",
+            "type": "string"
+          },
+          "margin": {
+            "description": "Page margins",
+            "properties": {
+              "bottom": {
+                "type": "string"
+              },
+              "left": {
+                "type": "string"
+              },
+              "right": {
+                "type": "string"
+              },
+              "top": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputPath": {
+            "description": "Directory path where PDF will be saved",
+            "type": "string"
+          },
+          "printBackground": {
+            "description": "Whether to print background graphics",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outputPath"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_save_as_pdf"
+    },
+    {
+      "description": "Click a link and switch to the newly opened tab",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for the link to click",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_click_and_switch_tab"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Start a new code generation session to record Playwright actions",
+      "inputSchema": {
+        "properties": {
+          "options": {
+            "description": "Code generation options",
+            "properties": {
+              "includeComments": {
+                "description": "Whether to include descriptive comments in generated tests",
+                "type": "boolean"
+              },
+              "outputPath": {
+                "description": "Directory path where generated tests will be saved (use absolute path)",
+                "type": "string"
+              },
+              "testNamePrefix": {
+                "description": "Prefix to use for generated test names (default: 'GeneratedTest')",
+                "type": "string"
+              }
+            },
+            "required": [
+              "outputPath"
+            ],
+            "type": "object"
+          }
+        },
+        "required": [
+          "options"
+        ],
+        "type": "object"
+      },
+      "name": "start_codegen_session"
+    },
+    {
+      "description": "End a code generation session and generate the test file",
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "description": "ID of the session to end",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "end_codegen_session"
+    },
+    {
+      "description": "Get information about a code generation session",
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "description": "ID of the session to retrieve",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "get_codegen_session"
+    },
+    {
+      "description": "Clear a code generation session without generating a test",
+      "inputSchema": {
+        "properties": {
+          "sessionId": {
+            "description": "ID of the session to clear",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sessionId"
+        ],
+        "type": "object"
+      },
+      "name": "clear_codegen_session"
+    },
+    {
+      "description": "Navigate to a URL",
+      "inputSchema": {
+        "properties": {
+          "browserType": {
+            "description": "Browser type to use (chromium, firefox, webkit). Defaults to chromium",
+            "enum": [
+              "chromium",
+              "firefox",
+              "webkit"
+            ],
+            "type": "string"
+          },
+          "headless": {
+            "description": "Run browser in headless mode (default: false)",
+            "type": "boolean"
+          },
+          "height": {
+            "description": "Viewport height in pixels (default: 720)",
+            "type": "number"
+          },
+          "timeout": {
+            "description": "Navigation timeout in milliseconds",
+            "type": "number"
+          },
+          "url": {
+            "description": "URL to navigate to the website specified",
+            "type": "string"
+          },
+          "waitUntil": {
+            "description": "Navigation wait condition",
+            "type": "string"
+          },
+          "width": {
+            "description": "Viewport width in pixels (default: 1280)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_navigate"
+    },
+    {
+      "description": "Take a screenshot of the current page or a specific element",
+      "inputSchema": {
+        "properties": {
+          "downloadsDir": {
+            "description": "Custom downloads directory path (default: user's Downloads folder)",
+            "type": "string"
+          },
+          "fullPage": {
+            "description": "Store screenshot of the entire page (default: false)",
+            "type": "boolean"
+          },
+          "height": {
+            "description": "Height in pixels (default: 600)",
+            "type": "number"
+          },
+          "name": {
+            "description": "Name for the screenshot",
+            "type": "string"
+          },
+          "savePng": {
+            "description": "Save screenshot as PNG file (default: false)",
+            "type": "boolean"
+          },
+          "selector": {
+            "description": "CSS selector for element to screenshot",
+            "type": "string"
+          },
+          "storeBase64": {
+            "description": "Store screenshot in base64 format (default: true)",
+            "type": "boolean"
+          },
+          "width": {
+            "description": "Width in pixels (default: 800)",
+            "type": "number"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_screenshot"
+    },
+    {
+      "description": "Click an element on the page",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for the element to click",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_click"
+    },
+    {
+      "description": "Click an element in an iframe on the page",
+      "inputSchema": {
+        "properties": {
+          "iframeSelector": {
+            "description": "CSS selector for the iframe containing the element to click",
+            "type": "string"
+          },
+          "selector": {
+            "description": "CSS selector for the element to click",
+            "type": "string"
+          }
+        },
+        "required": [
+          "iframeSelector",
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_iframe_click"
+    },
+    {
+      "description": "Fill an element in an iframe on the page",
+      "inputSchema": {
+        "properties": {
+          "iframeSelector": {
+            "description": "CSS selector for the iframe containing the element to fill",
+            "type": "string"
+          },
+          "selector": {
+            "description": "CSS selector for the element to fill",
+            "type": "string"
+          },
+          "value": {
+            "description": "Value to fill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "iframeSelector",
+          "selector",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_iframe_fill"
+    },
+    {
+      "description": "fill out an input field",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for input field",
+            "type": "string"
+          },
+          "value": {
+            "description": "Value to fill",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_fill"
+    },
+    {
+      "description": "Select an element on the page with Select tag",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for element to select",
+            "type": "string"
+          },
+          "value": {
+            "description": "Value to select",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_select"
+    },
+    {
+      "description": "Hover an element on the page",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for element to hover",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_hover"
+    },
+    {
+      "description": "Upload a file to an input[type='file'] element on the page",
+      "inputSchema": {
+        "properties": {
+          "filePath": {
+            "description": "Absolute path to the file to upload",
+            "type": "string"
+          },
+          "selector": {
+            "description": "CSS selector for the file input element",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector",
+          "filePath"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_upload_file"
+    },
+    {
+      "description": "Execute JavaScript in the browser console",
+      "inputSchema": {
+        "properties": {
+          "script": {
+            "description": "JavaScript code to execute",
+            "type": "string"
+          }
+        },
+        "required": [
+          "script"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_evaluate"
+    },
+    {
+      "description": "Retrieve console logs from the browser with filtering options",
+      "inputSchema": {
+        "properties": {
+          "clear": {
+            "description": "Whether to clear logs after retrieval (default: false)",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Maximum number of logs to return",
+            "type": "number"
+          },
+          "search": {
+            "description": "Text to search for in logs (handles text with square brackets)",
+            "type": "string"
+          },
+          "type": {
+            "description": "Type of logs to retrieve (all, error, warning, log, info, debug, exception)",
+            "enum": [
+              "all",
+              "error",
+              "warning",
+              "log",
+              "info",
+              "debug",
+              "exception"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_console_logs"
+    },
+    {
+      "description": "Resize the browser viewport using manual dimensions or device presets. Supports 143+ device presets including iPhone, iPad, Android devices, and desktop browsers with proper user-agent and touch emulation.",
+      "inputSchema": {
+        "properties": {
+          "device": {
+            "description": "Device preset name (e.g., 'iPhone 13', 'iPad Pro 11', 'Pixel 7', 'Galaxy S24', 'Desktop Chrome'). Automatically configures viewport, user-agent, and device capabilities. Use playwright.devices to see all available devices.",
+            "type": "string"
+          },
+          "height": {
+            "description": "Viewport height in pixels (for manual resize without device preset)",
+            "type": "number"
+          },
+          "orientation": {
+            "description": "Device orientation: 'portrait' or 'landscape' (only applies when using device preset)",
+            "enum": [
+              "portrait",
+              "landscape"
+            ],
+            "type": "string"
+          },
+          "width": {
+            "description": "Viewport width in pixels (for manual resize without device preset)",
+            "type": "number"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_resize"
+    },
+    {
+      "description": "Close the browser and release all resources",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_close"
+    },
+    {
+      "description": "Perform an HTTP GET request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform GET operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_get"
+    },
+    {
+      "description": "Perform an HTTP POST request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform POST operation",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to post in the body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_post"
+    },
+    {
+      "description": "Perform an HTTP PUT request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform PUT operation",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to PUT in the body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_put"
+    },
+    {
+      "description": "Perform an HTTP PATCH request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform PATCH operation",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to PATCH in the body",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "value"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_patch"
+    },
+    {
+      "description": "Perform an HTTP DELETE request",
+      "inputSchema": {
+        "properties": {
+          "headers": {
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Additional headers to include in the request",
+            "type": "object"
+          },
+          "token": {
+            "description": "Bearer token for authorization",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL to perform DELETE operation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_delete"
+    },
+    {
+      "description": "Ask Playwright to start waiting for a HTTP response. This tool initiates the wait operation but does not wait for its completion.",
+      "inputSchema": {
+        "properties": {
+          "id": {
+            "description": "Unique & arbitrary identifier to be used for retrieving this response later with `Playwright_assert_response`.",
+            "type": "string"
+          },
+          "url": {
+            "description": "URL pattern to match in the response.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "url"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_expect_response"
+    },
+    {
+      "description": "Wait for and validate a previously initiated HTTP response wait operation.",
+      "inputSchema": {
+        "properties": {
+          "id": {
+            "description": "Identifier of the HTTP response initially expected using `Playwright_expect_response`.",
+            "type": "string"
+          },
+          "value": {
+            "description": "Data to expect in the body of the HTTP response. If provided, the assertion will fail if this value is not found in the response body.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_assert_response"
+    },
+    {
+      "description": "Set a custom User Agent for the browser",
+      "inputSchema": {
+        "properties": {
+          "userAgent": {
+            "description": "Custom User Agent for the Playwright browser instance",
+            "type": "string"
+          }
+        },
+        "required": [
+          "userAgent"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_custom_user_agent"
+    },
+    {
+      "description": "Get the visible text content of the current page",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_get_visible_text"
+    },
+    {
+      "description": "Get the HTML content of the current page. By default, all <script> tags are removed from the output unless removeScripts is explicitly set to false.",
+      "inputSchema": {
+        "properties": {
+          "cleanHtml": {
+            "description": "Perform comprehensive HTML cleaning (default: false)",
+            "type": "boolean"
+          },
+          "maxLength": {
+            "description": "Maximum number of characters to return (default: 20000)",
+            "type": "number"
+          },
+          "minify": {
+            "description": "Minify the HTML output (default: false)",
+            "type": "boolean"
+          },
+          "removeComments": {
+            "description": "Remove all HTML comments (default: false)",
+            "type": "boolean"
+          },
+          "removeMeta": {
+            "description": "Remove all meta tags from the HTML (default: false)",
+            "type": "boolean"
+          },
+          "removeScripts": {
+            "description": "Remove all script tags from the HTML (default: true)",
+            "type": "boolean"
+          },
+          "removeStyles": {
+            "description": "Remove all style tags from the HTML (default: false)",
+            "type": "boolean"
+          },
+          "selector": {
+            "description": "CSS selector to limit the HTML to a specific container",
+            "type": "string"
+          }
+        },
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_get_visible_html"
+    },
+    {
+      "description": "Navigate back in browser history",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_go_back"
+    },
+    {
+      "description": "Navigate forward in browser history",
+      "inputSchema": {
+        "properties": {},
+        "required": [],
+        "type": "object"
+      },
+      "name": "playwright_go_forward"
+    },
+    {
+      "description": "Drag an element to a target location",
+      "inputSchema": {
+        "properties": {
+          "sourceSelector": {
+            "description": "CSS selector for the element to drag",
+            "type": "string"
+          },
+          "targetSelector": {
+            "description": "CSS selector for the target location",
+            "type": "string"
+          }
+        },
+        "required": [
+          "sourceSelector",
+          "targetSelector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_drag"
+    },
+    {
+      "description": "Press a keyboard key",
+      "inputSchema": {
+        "properties": {
+          "key": {
+            "description": "Key to press (e.g. 'Enter', 'ArrowDown', 'a')",
+            "type": "string"
+          },
+          "selector": {
+            "description": "Optional CSS selector to focus before pressing key",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_press_key"
+    },
+    {
+      "description": "Save the current page as a PDF file",
+      "inputSchema": {
+        "properties": {
+          "filename": {
+            "description": "Name of the PDF file (default: page.pdf)",
+            "type": "string"
+          },
+          "format": {
+            "description": "Page format (e.g. 'A4', 'Letter')",
+            "type": "string"
+          },
+          "margin": {
+            "description": "Page margins",
+            "properties": {
+              "bottom": {
+                "type": "string"
+              },
+              "left": {
+                "type": "string"
+              },
+              "right": {
+                "type": "string"
+              },
+              "top": {
+                "type": "string"
+              }
+            },
+            "type": "object"
+          },
+          "outputPath": {
+            "description": "Directory path where PDF will be saved",
+            "type": "string"
+          },
+          "printBackground": {
+            "description": "Whether to print background graphics",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "outputPath"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_save_as_pdf"
+    },
+    {
+      "description": "Click a link and switch to the newly opened tab",
+      "inputSchema": {
+        "properties": {
+          "selector": {
+            "description": "CSS selector for the link to click",
+            "type": "string"
+          }
+        },
+        "required": [
+          "selector"
+        ],
+        "type": "object"
+      },
+      "name": "playwright_click_and_switch_tab"
+    }
+  ],
+  "prompts": [],
+  "resources": [
+    {
+      "mimeType": "text/plain",
+      "name": "Browser console logs",
+      "uri": "console://logs"
+    }
+  ],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 9717,
+    "listMs": {
+      "resources/list": 0,
+      "resources/templates/list": 0,
+      "tools/list": 1
+    }
+  },
+  "stderrTail": "npm warn deprecated node-domexception@1.0.0: Use your platform's native DOMException instead\nnpm warn deprecated @opentelemetry/sdk-trace-node@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/propagator-jaeger@2.0.0: Package no longer supported. See https://github.com/open-telemetry/opentelemetry-js/pull/7077\nnpm warn deprecated prom-client@15.1.3: prom-client has been replaced by @prometheus-io/client\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\nnpm warn deprecated @opentelemetry/sdk-trace-base@2.0.0: Use @opentelemetry/sdk-trace package\n",
+  "errors": [
+    "resources/templates/list failed: Mcp error: -32601: Method not found"
+  ]
+}

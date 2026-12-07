@@ -1,11 +1,10 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
-assertion_line: 74
 expression: "redact_version(report_struct(\"sloppy.json\").to_junit())"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="mcpgrader" tests="66" failures="19">
-  <testsuite name="spec" tests="5" failures="2">
+<testsuites name="mcpgrader" tests="68" failures="19">
+  <testsuite name="spec" tests="6" failures="2">
     <testcase classname="mcpgrader.spec" name="SPEC002"/>
     <testcase classname="mcpgrader.spec" name="SPEC003"/>
     <testcase classname="mcpgrader.spec" name="SPEC004"/>
@@ -17,8 +16,9 @@ fix: Remove spaces, commas and other special characters from the name</failure>
       <failure message="Tool name `run` is also used by tools[3]" type="warning">Tool name `run` is also used by tools[3]
 fix: Give every tool a unique name</failure>
     </testcase>
+    <testcase classname="mcpgrader.spec" name="SPEC006"/>
   </testsuite>
-  <testsuite name="quality" tests="33" failures="17">
+  <testsuite name="quality" tests="34" failures="17">
     <testcase classname="mcpgrader.quality" name="QUAL001 getData">
       <failure message="Tool has no description" type="error">Tool has no description
 fix: Add a `description` saying what the tool does and when to use it</failure>
@@ -152,6 +152,7 @@ fix: Add a &quot;description&quot; to each prompt argument</system-out>
       <system-out>Prompt `translate` has 5 argument(s) without description (text, language, tone, audience, glossary)
 fix: Add a &quot;description&quot; to each prompt argument</system-out>
     </testcase>
+    <testcase classname="mcpgrader.quality" name="QUAL015"/>
   </testsuite>
   <testsuite name="security" tests="10" failures="0">
     <testcase classname="mcpgrader.security" name="SEC001"/>

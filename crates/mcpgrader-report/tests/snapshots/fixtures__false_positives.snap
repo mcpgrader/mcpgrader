@@ -1,6 +1,5 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
-assertion_line: 49
 expression: "report_for(\"false_positives.json\")"
 ---
 {
@@ -9,7 +8,7 @@ expression: "report_for(\"false_positives.json\")"
   "findings": [
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 6,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/11/inputSchema/properties",
@@ -20,7 +19,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 15,
+      "deduction": 7,
       "fix": "Give each property a \"type\", and list \"properties\" for object params",
       "id": "QUAL006",
       "jsonPointer": "/tools/11/inputSchema/properties",
@@ -31,7 +30,18 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
+      "fix": "Give each property a \"type\", and list \"properties\" for object params",
+      "id": "QUAL006",
+      "jsonPointer": "/tools/30/inputSchema/properties",
+      "message": "1 param(s) without a usable type (queryParams)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "bitbucket_get"
+    },
+    {
+      "category": "quality",
+      "deduction": 7,
       "fix": "Remove the names from `required` or add them to `properties`",
       "id": "QUAL008",
       "jsonPointer": "/tools/3/inputSchema/required",
@@ -42,7 +52,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Remove the names from `required` or add them to `properties`",
       "id": "QUAL008",
       "jsonPointer": "/tools/6/inputSchema/required",
@@ -53,7 +63,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Remove the names from `required` or add them to `properties`",
       "id": "QUAL008",
       "jsonPointer": "/tools/7/inputSchema/required",
@@ -64,7 +74,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Remove the names from `required` or add them to `properties`",
       "id": "QUAL008",
       "jsonPointer": "/tools/8/inputSchema/required",
@@ -75,7 +85,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Remove the names from `required` or add them to `properties`",
       "id": "QUAL008",
       "jsonPointer": "/tools/9/inputSchema/required",
@@ -86,7 +96,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 7,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/4",
@@ -97,7 +107,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/5",
@@ -108,7 +118,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 11,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/12/description",
@@ -119,7 +129,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/13/description",
@@ -130,7 +140,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/14/description",
@@ -141,7 +151,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/15/description",
@@ -152,7 +162,7 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/16/description",
@@ -162,6 +172,17 @@ expression: "report_for(\"false_positives.json\")"
       "tool": "conf_put"
     },
     {
+      "category": "quality",
+      "deduction": 0,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/30/description",
+      "message": "Description is nearly identical to `jira_get`, so agents cannot tell them apart",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "bitbucket_get"
+    },
+    {
       "affectedTools": [
         "team_emoji",
         "call_api",
@@ -169,11 +190,32 @@ expression: "report_for(\"false_positives.json\")"
         "run_select"
       ],
       "category": "quality",
-      "deduction": 3,
+      "deduction": 4,
       "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
       "jsonPointer": "/tools",
       "message": "4 tools do not say what they return: team_emoji, call_api, read_file, run_select",
+      "severity": "info",
+      "specUrl": null,
+      "tool": null
+    },
+    {
+      "category": "quality",
+      "deduction": 6,
+      "fix": "Replace it with task-shaped tools (one per job, such as `get_issue` or `create_comment`) that take typed params",
+      "id": "QUAL015",
+      "jsonPointer": "/tools/30/inputSchema/properties",
+      "message": "Generic REST-proxy tool: agents must know the API's paths and bodies",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "bitbucket_get"
+    },
+    {
+      "category": "performance",
+      "fix": "Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.",
+      "id": "PERF004",
+      "jsonPointer": "/tools",
+      "message": "tool list costs 2357 tokens (o200k_base); top: update_page (254), run_regional_report (200), bitbucket_get (89), call_api (84), find_in_text (82)",
       "severity": "info",
       "specUrl": null,
       "tool": null
@@ -199,14 +241,14 @@ expression: "report_for(\"false_positives.json\")"
       "tool": null
     }
   ],
-  "grade": "A",
+  "grade": "B",
   "metrics": {
     "startupMs": 120,
-    "toolsListBytes": 10021,
+    "toolsListBytes": 10686,
     "toolsListTokens": {
-      "cl100k_base": 2133,
-      "claude_est": 2346,
-      "o200k_base": 2209
+      "cl100k_base": 2273,
+      "claude_est": 2500,
+      "o200k_base": 2357
     }
   },
   "migration": {
@@ -216,16 +258,16 @@ expression: "report_for(\"false_positives.json\")"
     "total": 3
   },
   "migrationRules": "v4",
-  "performanceRules": "v4",
+  "performanceRules": "v5",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1.1",
+  "rubric": "v2",
   "schemaVersion": "1",
-  "score": 99,
+  "score": 84,
   "scores": {
-    "performance": 100,
-    "quality": 95,
+    "performance": 94,
+    "quality": 52,
     "security": 100,
     "spec": 100
   },
@@ -252,7 +294,7 @@ expression: "report_for(\"false_positives.json\")"
     {
       "hash": "sha256:473a5c51d299ae341e31af1d6d72fdbdeb141f717a66aaa122a0ec75437f1896",
       "name": "team_emoji",
-      "quality": 97,
+      "quality": 92,
       "tokens": 71
     },
     {
@@ -264,43 +306,43 @@ expression: "report_for(\"false_positives.json\")"
     {
       "hash": "sha256:429a9ad2446b2d72924a917757a2df43dbfb993296e2d30081d135784e5cc05f",
       "name": "call_api",
-      "quality": 87,
+      "quality": 80,
       "tokens": 84
     },
     {
       "hash": "sha256:29a3a48fd8029bcb52ef66d43e274120d419b8af3ed962fc81345abbd1bb9304",
       "name": "send_message",
-      "quality": 97,
+      "quality": 82,
       "tokens": 52
     },
     {
       "hash": "sha256:8ee41aa8e1ed1b5d77f93f7a6513a49ef83a82c176fe60c6103c78501d71050b",
       "name": "transfer_funds",
-      "quality": 97,
+      "quality": 82,
       "tokens": 52
     },
     {
       "hash": "sha256:1998dbadc9af974cdd1d6429f8a1c188c5d241eca3ea9f013e6b42cdc696cf9a",
       "name": "read_file",
-      "quality": 87,
+      "quality": 80,
       "tokens": 64
     },
     {
       "hash": "sha256:2ea6ae73e99fda1db1ce5ff2aef7f1a6524dbbed59bef1037c80f32a308b1dc9",
       "name": "read_text_file",
-      "quality": 90,
+      "quality": 88,
       "tokens": 61
     },
     {
       "hash": "sha256:b85a3e4ab57e0e406e12271a0edaabca62f41e9b4203156509944d5956be69d7",
       "name": "fetch_page",
-      "quality": 90,
+      "quality": 88,
       "tokens": 59
     },
     {
       "hash": "sha256:62d7701abf50e1f0b907cb42560104be0231eb2620b8af53d1737c2fd976cf3d",
       "name": "run_select",
-      "quality": 87,
+      "quality": 80,
       "tokens": 61
     },
     {
@@ -312,37 +354,37 @@ expression: "report_for(\"false_positives.json\")"
     {
       "hash": "sha256:80d6cc2a5c5e8c1e4eea0f9ae3639861134075c97f211c37dbdc86831a2e1f97",
       "name": "update_page",
-      "quality": 80,
+      "quality": 57,
       "tokens": 254
     },
     {
       "hash": "sha256:02fc31fa2c8887151b032f92515916cd1efb94de3d885522da1c4753aee52f01",
       "name": "jira_get",
-      "quality": 90,
+      "quality": 82,
       "tokens": 63
     },
     {
       "hash": "sha256:d89c620a0bbac14f478047b97df10d4b665155cc8e4b4361f1d3ebae96bc777b",
       "name": "jira_put",
-      "quality": 90,
+      "quality": 82,
       "tokens": 63
     },
     {
       "hash": "sha256:4d6a272b97ff5141e3770dc95cfd477cc958f372c58017ef62b77d3773ffe26d",
       "name": "jira_post",
-      "quality": 90,
+      "quality": 82,
       "tokens": 63
     },
     {
       "hash": "sha256:83c55772023368dd6af2a96a7e8d89a20c5bc8324012e292f4a8770628275998",
       "name": "conf_get",
-      "quality": 90,
+      "quality": 82,
       "tokens": 64
     },
     {
       "hash": "sha256:ac61f5186b63593e064dd9cb57ed41f50b724b5631a9939191b48b7fb5702a98",
       "name": "conf_put",
-      "quality": 90,
+      "quality": 82,
       "tokens": 64
     },
     {
@@ -422,7 +464,23 @@ expression: "report_for(\"false_positives.json\")"
       "name": "browser_drag",
       "quality": 100,
       "tokens": 56
+    },
+    {
+      "hash": "sha256:ed448d9dad13c4e7a087af4b0f3c78b405090b95e0770c5d6aad62266c4404fa",
+      "name": "bitbucket_get",
+      "quality": 40,
+      "tokens": 89
+    },
+    {
+      "hash": "sha256:a58b2b90dd48e857932bea3061f43b3da4fb928c774d1f9a9f827adda28dd43a",
+      "name": "get_transcript",
+      "quality": 100,
+      "tokens": 61
     }
   ],
-  "version": "[version]"
+  "version": "[version]",
+  "whyNotA": [
+    "Quality 52: QUAL012 on 6 of 32 tools (-11), QUAL006 on update_page, bitbucket_get (-7)",
+    "Tokens: tools/list is 2,357 tokens"
+  ]
 }

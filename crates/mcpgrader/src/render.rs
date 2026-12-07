@@ -266,6 +266,7 @@ fn write_finding(out: &mut String, finding: &Finding, dim: Style) {
         .unwrap_or_default();
     let cost = finding
         .points_lost()
+        .filter(|points| *points > 0)
         .map(|points| paint(dim, format!("  (-{points})")))
         .unwrap_or_default();
     let _ = writeln!(
@@ -623,6 +624,15 @@ pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
         let _ = writeln!(out, "{}", score_line(label, score, &detail, dim, glyphs));
     }
 
+    if !report.why_not_a.is_empty() {
+        let _ = writeln!(out);
+        let _ = writeln!(out, "  {}", paint(bold, "Why not A"));
+        for reason in &report.why_not_a {
+            let _ = writeln!(out, "  - {}", clean(reason));
+        }
+        let _ = writeln!(out);
+    }
+
     if let Some(summary) = report.override_summary() {
         let file = report.config_file.as_deref().unwrap_or("the config");
         let _ = writeln!(
@@ -655,6 +665,14 @@ pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
                 "Migration readiness for {}: {}/{}",
                 report.migration.target, report.migration.passed, report.migration.total
             )
+        )
+    );
+    let _ = writeln!(
+        out,
+        "  {}",
+        paint(
+            dim,
+            "Migration readiness is tracked separately and does not affect the grade."
         )
     );
 
@@ -824,12 +842,12 @@ mod tests {
             "../../../fixtures/snapshots/sloppy.json"
         ))));
         assert!(text.starts_with("mcpgrader "), "{text}");
-        assert!(text.contains("rubric v1.1 · stdio · era: legacy (2025-11-25)"));
+        assert!(text.contains("rubric v2 · stdio · era: legacy (2025-11-25)"));
         assert!(text.contains("Quality "));
         assert!(text.contains("Spec "));
         assert!(text.contains("Security "));
         assert!(text.contains("Performance "));
-        assert!(text.contains("Grade  B  (83)"), "{text}");
+        assert!(text.contains("Grade  D  (68)"), "{text}");
         assert!(text.contains("ERROR  QUAL001"));
         assert!(text.contains("fix: "));
         assert!(text.contains("Tool quality (worst first)"));
@@ -949,9 +967,9 @@ mod tests {
         let text = plain(&terminal(&report(include_str!(
             "../../../fixtures/snapshots/malicious.json"
         ))));
-        assert!(text.contains("Grade  C  (75)"), "{text}");
+        assert!(text.contains("Grade  F  (70)"), "{text}");
         assert!(
-            text.contains("capped at C: SEC001 (suspicious hidden instructions)"),
+            text.contains("capped at F: SEC001 (suspicious hidden instructions)"),
             "{text}"
         );
         assert!(
@@ -960,7 +978,7 @@ mod tests {
         );
         // Caps come after the bars and before the findings.
         let bars = text.find("Performance").unwrap();
-        let cap = text.find("capped at C").unwrap();
+        let cap = text.find("capped at F").unwrap();
         let finding = text.find("ERROR  SEC001").unwrap();
         assert!(bars < cap && cap < finding);
     }
@@ -1119,10 +1137,15 @@ mod tests {
             .collect();
         assert_eq!(top.len(), TOP_FINDINGS, "{top:?}");
         assert!(top[0].contains("ERROR  QUAL001"), "{top:?}");
-        assert!(
-            top[1..].iter().all(|line| line.contains("(-20)")),
-            "{top:?}"
-        );
+        // Then the warnings with the biggest rule penalties first.
+        let costs: Vec<u32> = top[1..]
+            .iter()
+            .map(|line| {
+                let at = line.rfind("(-").unwrap();
+                line[at + 2..line.len() - 1].parse().unwrap()
+            })
+            .collect();
+        assert!(costs.windows(2).all(|pair| pair[0] >= pair[1]), "{top:?}");
     }
 
     #[test]

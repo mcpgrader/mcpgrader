@@ -1,0 +1,1526 @@
+{
+  "mcpgraderVersion": "0.2.0-alpha.5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "npx",
+      "-y",
+      "hyperbrowser-mcp"
+    ]
+  },
+  "server": {
+    "name": "hyperbrowser",
+    "version": "1.0.24",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "resources": {
+      "listChanged": true
+    },
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "description": "Scrape a webpage and extract its content in various formats. This tool allows fetching content from a single URL with configurable browser behavior options. Use this for extracting text content, HTML structure, collecting links, or capturing screenshots of webpages.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "outputFormat": {
+            "description": "The format of the output",
+            "items": {
+              "enum": [
+                "markdown",
+                "html",
+                "links",
+                "screenshot"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "url": {
+            "description": "The URL of the webpage to scrape",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "outputFormat"
+        ],
+        "type": "object"
+      },
+      "name": "scrape_webpage"
+    },
+    {
+      "description": "Crawl a website starting from a URL and explore linked pages. This tool allows systematic collection of content from multiple pages within a domain. Use this for larger data collection tasks, content indexing, or site mapping.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "followLinks": {
+            "description": "Whether to follow links on the crawled webpages",
+            "type": "boolean"
+          },
+          "ignoreSitemap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "maxPages": {
+            "default": 10,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "outputFormat": {
+            "description": "The format of the output",
+            "items": {
+              "enum": [
+                "markdown",
+                "html",
+                "links",
+                "screenshot"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "url": {
+            "description": "The URL of the webpage to crawl.",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "outputFormat",
+          "followLinks"
+        ],
+        "type": "object"
+      },
+      "name": "crawl_webpages"
+    },
+    {
+      "description": "Extract structured data from a webpage. This tool allows you to extract structured data from a webpage using a schema.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "description": "The prompt to use for the extraction",
+            "type": "string"
+          },
+          "schema": {
+            "description": "The json schema to use for the extraction. Must provide an object describing a spec compliant json schema, any other types are invalid."
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "urls": {
+            "description": "The list of URLs of the webpages to extract structured information from. Can include wildcards (e.g. https://example.com/*)",
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "urls",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "name": "extract_structured_data"
+    },
+    {
+      "description": "This tool employs an open-source browser automation agent optimized specifically for fast, efficient, and cost-effective browser tasks using a cloud browser. It requires explicit, detailed instructions to perform highly specific interactions quickly.\n\nOptimal for tasks requiring:\n- Precise, explicitly defined interactions and actions\n- Speed and efficiency with clear, unambiguous instructions\n- Cost-effective automation at scale with straightforward workflows\n\nBest suited use cases include:\n- Explicitly defined registration and login processes\n- Clearly guided navigation through web apps\n- Structured, step-by-step web scraping with detailed guidance\n- Extracting data via explicitly specified browser interactions\n\nYou must provide extremely detailed step-by-step instructions, including exact elements, actions, and explicit context. Clearly define the desired outcome for optimal results. Returns the completed result or an error message if issues arise.\n\nNote: This agent trades off flexibility for significantly faster performance and lower costs compared to Claude and OpenAI agents.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxSteps": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "returnStepInfo": {
+            "default": false,
+            "description": "Whether to return step-by-step information about the task.Should be false by default. May contain excessive information, so we strongly recommend setting this to false.",
+            "type": "boolean"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "task": {
+            "description": "The task to perform inside the browser",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "name": "browser_use_agent"
+    },
+    {
+      "description": "This tool utilizes OpenAI's model to autonomously execute general-purpose browser-based tasks with balanced performance and reliability using a cloud browser. It handles complex interactions effectively with practical reasoning and clear execution.\n\nOptimal for tasks requiring:\n- Reliable, general-purpose browser automation\n- Clear, structured interactions with moderate complexity\n- Efficient handling of common web tasks and workflows\n\nBest suited use cases include:\n- Standard multi-step registration or form submissions\n- Navigating typical web applications requiring multiple interactions\n- Conducting structured web research tasks\n- Extracting data through interactive web processes\n\nProvide a clear step-by-step description, necessary context, and expected outcomes. Returns the completed result or an error message if issues arise.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxSteps": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "returnStepInfo": {
+            "default": false,
+            "description": "Whether to return step-by-step information about the task.Should be false by default. May contain excessive information, so we strongly recommend setting this to false.",
+            "type": "boolean"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "task": {
+            "description": "The task to perform inside the browser",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "name": "openai_computer_use_agent"
+    },
+    {
+      "description": "This tool leverages Anthropic's Claude model to autonomously execute complex browser tasks with sophisticated reasoning capabilities using a cloud browser. It specializes in handling intricate, nuanced, or highly context-sensitive web interactions.\n\nOptimal for tasks requiring:\n- Complex reasoning over multiple web pages\n- Nuanced interpretation and flexible decision-making\n- Human-like interaction with detailed context awareness\n\nBest suited use cases include:\n- Multi-step processes requiring reasoning (e.g., detailed registrations or onboarding)\n- Interacting intelligently with advanced web apps\n- Conducting in-depth research with complex conditions\n- Extracting information from dynamic or interactive websites\n\nProvide detailed task instructions, relevant context, and clearly specify the desired outcome for best results. Returns the completed result or an error message if issues arise.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxSteps": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "returnStepInfo": {
+            "default": false,
+            "description": "Whether to return step-by-step information about the task.Should be false by default. May contain excessive information, so we strongly recommend setting this to false.",
+            "type": "boolean"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "task": {
+            "description": "The task to perform inside the browser",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "name": "claude_computer_use_agent"
+    },
+    {
+      "description": "Search the web using Bing. This tool allows you to search the web using bing.com",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "numResults": {
+            "default": 10,
+            "description": "Number of search results to return",
+            "exclusiveMinimum": 0,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "description": "The search query to submit to Bing",
+            "type": "string"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_with_bing"
+    },
+    {
+      "description": "Creates a new persistent Hyperbrowser profile.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "create_profile"
+    },
+    {
+      "description": "Deletes an existing persistent Hyperbrowser profile.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "profileId": {
+            "description": "ID of the profile to delete",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profileId"
+        ],
+        "type": "object"
+      },
+      "name": "delete_profile"
+    },
+    {
+      "description": "Lists existing persistent Hyperbrowser profiles, with optional pagination.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "Number of profiles per page (optional)",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "Page number for pagination (optional)",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_profiles"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "description": "Scrape a webpage and extract its content in various formats. This tool allows fetching content from a single URL with configurable browser behavior options. Use this for extracting text content, HTML structure, collecting links, or capturing screenshots of webpages.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "outputFormat": {
+            "description": "The format of the output",
+            "items": {
+              "enum": [
+                "markdown",
+                "html",
+                "links",
+                "screenshot"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "url": {
+            "description": "The URL of the webpage to scrape",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "outputFormat"
+        ],
+        "type": "object"
+      },
+      "name": "scrape_webpage"
+    },
+    {
+      "description": "Crawl a website starting from a URL and explore linked pages. This tool allows systematic collection of content from multiple pages within a domain. Use this for larger data collection tasks, content indexing, or site mapping.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "followLinks": {
+            "description": "Whether to follow links on the crawled webpages",
+            "type": "boolean"
+          },
+          "ignoreSitemap": {
+            "default": false,
+            "type": "boolean"
+          },
+          "maxPages": {
+            "default": 10,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "outputFormat": {
+            "description": "The format of the output",
+            "items": {
+              "enum": [
+                "markdown",
+                "html",
+                "links",
+                "screenshot"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "url": {
+            "description": "The URL of the webpage to crawl.",
+            "format": "uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "outputFormat",
+          "followLinks"
+        ],
+        "type": "object"
+      },
+      "name": "crawl_webpages"
+    },
+    {
+      "description": "Extract structured data from a webpage. This tool allows you to extract structured data from a webpage using a schema.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "prompt": {
+            "description": "The prompt to use for the extraction",
+            "type": "string"
+          },
+          "schema": {
+            "description": "The json schema to use for the extraction. Must provide an object describing a spec compliant json schema, any other types are invalid."
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "urls": {
+            "description": "The list of URLs of the webpages to extract structured information from. Can include wildcards (e.g. https://example.com/*)",
+            "items": {
+              "format": "uri",
+              "type": "string"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "urls",
+          "prompt"
+        ],
+        "type": "object"
+      },
+      "name": "extract_structured_data"
+    },
+    {
+      "description": "This tool employs an open-source browser automation agent optimized specifically for fast, efficient, and cost-effective browser tasks using a cloud browser. It requires explicit, detailed instructions to perform highly specific interactions quickly.\n\nOptimal for tasks requiring:\n- Precise, explicitly defined interactions and actions\n- Speed and efficiency with clear, unambiguous instructions\n- Cost-effective automation at scale with straightforward workflows\n\nBest suited use cases include:\n- Explicitly defined registration and login processes\n- Clearly guided navigation through web apps\n- Structured, step-by-step web scraping with detailed guidance\n- Extracting data via explicitly specified browser interactions\n\nYou must provide extremely detailed step-by-step instructions, including exact elements, actions, and explicit context. Clearly define the desired outcome for optimal results. Returns the completed result or an error message if issues arise.\n\nNote: This agent trades off flexibility for significantly faster performance and lower costs compared to Claude and OpenAI agents.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxSteps": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "returnStepInfo": {
+            "default": false,
+            "description": "Whether to return step-by-step information about the task.Should be false by default. May contain excessive information, so we strongly recommend setting this to false.",
+            "type": "boolean"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "task": {
+            "description": "The task to perform inside the browser",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "name": "browser_use_agent"
+    },
+    {
+      "description": "This tool utilizes OpenAI's model to autonomously execute general-purpose browser-based tasks with balanced performance and reliability using a cloud browser. It handles complex interactions effectively with practical reasoning and clear execution.\n\nOptimal for tasks requiring:\n- Reliable, general-purpose browser automation\n- Clear, structured interactions with moderate complexity\n- Efficient handling of common web tasks and workflows\n\nBest suited use cases include:\n- Standard multi-step registration or form submissions\n- Navigating typical web applications requiring multiple interactions\n- Conducting structured web research tasks\n- Extracting data through interactive web processes\n\nProvide a clear step-by-step description, necessary context, and expected outcomes. Returns the completed result or an error message if issues arise.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxSteps": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "returnStepInfo": {
+            "default": false,
+            "description": "Whether to return step-by-step information about the task.Should be false by default. May contain excessive information, so we strongly recommend setting this to false.",
+            "type": "boolean"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "task": {
+            "description": "The task to perform inside the browser",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "name": "openai_computer_use_agent"
+    },
+    {
+      "description": "This tool leverages Anthropic's Claude model to autonomously execute complex browser tasks with sophisticated reasoning capabilities using a cloud browser. It specializes in handling intricate, nuanced, or highly context-sensitive web interactions.\n\nOptimal for tasks requiring:\n- Complex reasoning over multiple web pages\n- Nuanced interpretation and flexible decision-making\n- Human-like interaction with detailed context awareness\n\nBest suited use cases include:\n- Multi-step processes requiring reasoning (e.g., detailed registrations or onboarding)\n- Interacting intelligently with advanced web apps\n- Conducting in-depth research with complex conditions\n- Extracting information from dynamic or interactive websites\n\nProvide detailed task instructions, relevant context, and clearly specify the desired outcome for best results. Returns the completed result or an error message if issues arise.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "maxSteps": {
+            "default": 25,
+            "exclusiveMinimum": 0,
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "returnStepInfo": {
+            "default": false,
+            "description": "Whether to return step-by-step information about the task.Should be false by default. May contain excessive information, so we strongly recommend setting this to false.",
+            "type": "boolean"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          },
+          "task": {
+            "description": "The task to perform inside the browser",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task"
+        ],
+        "type": "object"
+      },
+      "name": "claude_computer_use_agent"
+    },
+    {
+      "description": "Search the web using Bing. This tool allows you to search the web using bing.com",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "numResults": {
+            "default": 10,
+            "description": "Number of search results to return",
+            "exclusiveMinimum": 0,
+            "maximum": 50,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "description": "The search query to submit to Bing",
+            "type": "string"
+          },
+          "sessionOptions": {
+            "additionalProperties": false,
+            "description": "Options for the browser session. Avoid setting these if not mentioned explicitly",
+            "properties": {
+              "acceptCookies": {
+                "default": false,
+                "description": "Whether to automatically close the accept cookies popup. Recommended false.",
+                "type": "boolean"
+              },
+              "profile": {
+                "additionalProperties": false,
+                "description": "Options for using a persistent Hyperbrowser profile",
+                "properties": {
+                  "id": {
+                    "description": "ID of the persistent profile to use for the session",
+                    "type": "string"
+                  },
+                  "persistChanges": {
+                    "default": true,
+                    "description": "Whether changes made during the session should be saved to the profile. Recommended true.",
+                    "type": "boolean"
+                  }
+                },
+                "type": "object"
+              },
+              "solveCaptchas": {
+                "default": false,
+                "description": "Whether to solve captchas. Recommended false.",
+                "type": "boolean"
+              },
+              "useProxy": {
+                "default": false,
+                "description": "Whether to use a proxy. Recommended false.",
+                "type": "boolean"
+              },
+              "useStealth": {
+                "default": false,
+                "description": "Whether to use stealth mode. Recommended false.",
+                "type": "boolean"
+              }
+            },
+            "type": "object"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_with_bing"
+    },
+    {
+      "description": "Creates a new persistent Hyperbrowser profile.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {},
+        "type": "object"
+      },
+      "name": "create_profile"
+    },
+    {
+      "description": "Deletes an existing persistent Hyperbrowser profile.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "profileId": {
+            "description": "ID of the profile to delete",
+            "type": "string"
+          }
+        },
+        "required": [
+          "profileId"
+        ],
+        "type": "object"
+      },
+      "name": "delete_profile"
+    },
+    {
+      "description": "Lists existing persistent Hyperbrowser profiles, with optional pagination.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "additionalProperties": false,
+        "properties": {
+          "limit": {
+            "description": "Number of profiles per page (optional)",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          },
+          "page": {
+            "description": "Page number for pagination (optional)",
+            "exclusiveMinimum": 0,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_profiles"
+    }
+  ],
+  "prompts": [],
+  "resources": [
+    {
+      "description": "Hyperbrowser documentation provides an introduction to web scraping and automation using the Hyperbrowser tool.",
+      "mimeType": "text/markdown",
+      "name": "Welcome to Hyperbrowser | Hyperbrowser",
+      "uri": "hyperbrowser:///"
+    },
+    {
+      "description": "The page explains headless browsers and their role in Hyperbrowser for web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "What are Headless browsers ? | Hyperbrowser",
+      "uri": "hyperbrowser:///what-are-headless-browsers"
+    },
+    {
+      "description": "The \"Scraping\" page in Hyperbrowser details how to extract data from websites using the tool's functionalities.",
+      "mimeType": "text/markdown",
+      "name": "Scraping | Hyperbrowser",
+      "uri": "hyperbrowser:///get-started/quickstart/scraping"
+    },
+    {
+      "description": "The \"Crawling\" page of Hyperbrowser covers the tool's web scraping capabilities and how to implement them.",
+      "mimeType": "text/markdown",
+      "name": "Crawling | Hyperbrowser",
+      "uri": "hyperbrowser:///get-started/quickstart/crawling"
+    },
+    {
+      "description": "Quickstart guide for Hyperbrowser provides initial setup and functionality instructions for effective web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "Quickstart | Hyperbrowser",
+      "uri": "hyperbrowser:///get-started/quickstart"
+    },
+    {
+      "description": "Puppeteer integration with Hyperbrowser enables web scraping and automation through headless browser control.",
+      "mimeType": "text/markdown",
+      "name": "Puppeteer | Hyperbrowser",
+      "uri": "hyperbrowser:///get-started/quickstart/puppeteer"
+    },
+    {
+      "description": "The page discusses using Playwright with Hyperbrowser for web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "Playwright | Hyperbrowser",
+      "uri": "hyperbrowser:///get-started/quickstart/playwright"
+    },
+    {
+      "description": "Selenium integration with Hyperbrowser allows for enhanced web scraping and automation capabilities.",
+      "mimeType": "text/markdown",
+      "name": "Selenium | Hyperbrowser",
+      "uri": "hyperbrowser:///get-started/quickstart/selenium"
+    },
+    {
+      "description": "Overview of Hyperbrowser, a tool for web scraping and automation, detailing its features and functionalities.",
+      "mimeType": "text/markdown",
+      "name": "Overview | Hyperbrowser",
+      "uri": "hyperbrowser:///sessions/overview"
+    },
+    {
+      "description": "This page details session parameters for configuring Hyperbrowser's web scraping and automation features.",
+      "mimeType": "text/markdown",
+      "name": "Session Parameters | Hyperbrowser",
+      "uri": "hyperbrowser:///sessions/overview/session-parameters"
+    },
+    {
+      "description": "This page discusses Hyperbrowser's advanced privacy features and anti-detection capabilities for web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "Advanced Privacy & Anti-Detection | Hyperbrowser",
+      "uri": "hyperbrowser:///sessions/advanced-privacy-and-anti-detection"
+    },
+    {
+      "description": "The \"Profiles\" page in Hyperbrowser outlines how to manage user profiles for data scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "Profiles | Hyperbrowser",
+      "uri": "hyperbrowser:///sessions/profiles"
+    },
+    {
+      "description": "The page covers Hyperbrowser's recording feature for efficient web scraping and automation processes.",
+      "mimeType": "text/markdown",
+      "name": "Recordings | Hyperbrowser",
+      "uri": "hyperbrowser:///sessions/recordings"
+    },
+    {
+      "description": "The Live View feature in Hyperbrowser allows real-time monitoring and interaction with web scraping tasks.",
+      "mimeType": "text/markdown",
+      "name": "Live View | Hyperbrowser",
+      "uri": "hyperbrowser:///sessions/live-view"
+    },
+    {
+      "description": "The page discusses extensions for Hyperbrowser, enhancing its web scraping and automation capabilities.",
+      "mimeType": "text/markdown",
+      "name": "Extensions | Hyperbrowser",
+      "uri": "hyperbrowser:///sessions/extensions"
+    },
+    {
+      "description": "\"Scrape\" page in Hyperbrowser documentation focuses on scraping data from web pages using the tool's features.",
+      "mimeType": "text/markdown",
+      "name": "Scrape | Hyperbrowser",
+      "uri": "hyperbrowser:///web-scraping/scrape"
+    },
+    {
+      "description": "The page discusses how to utilize Hyperbrowser for effective web crawling.",
+      "mimeType": "text/markdown",
+      "name": "Crawl | Hyperbrowser",
+      "uri": "hyperbrowser:///web-scraping/crawl"
+    },
+    {
+      "description": "The Extract page of Hyperbrowser provides guidelines for web scraping and data extraction techniques using the tool.",
+      "mimeType": "text/markdown",
+      "name": "Extract | Hyperbrowser",
+      "uri": "hyperbrowser:///web-scraping/extract"
+    },
+    {
+      "description": "The page discusses using Hyperbrowser for web scraping and automation tasks via browser interactions.",
+      "mimeType": "text/markdown",
+      "name": "Browser Use | Hyperbrowser",
+      "uri": "hyperbrowser:///agents/browser-use"
+    },
+    {
+      "description": "The page provides guidelines on using Claude with Hyperbrowser for effective web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "Claude Computer Use | Hyperbrowser",
+      "uri": "hyperbrowser:///agents/claude-computer-use"
+    },
+    {
+      "description": "The page discusses the integration of OpenAI's CUA with Hyperbrowser for enhanced web scraping and automation capabilities.",
+      "mimeType": "text/markdown",
+      "name": "OpenAI CUA | Hyperbrowser",
+      "uri": "hyperbrowser:///agents/openai-cua"
+    },
+    {
+      "description": "The page discusses AI function calling features within Hyperbrowser for enhanced web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "AI Function Calling | Hyperbrowser",
+      "uri": "hyperbrowser:///guides/ai-function-calling"
+    },
+    {
+      "description": "The page covers web scraping techniques and documentation for using Hyperbrowser effectively.",
+      "mimeType": "text/markdown",
+      "name": "Scraping | Hyperbrowser",
+      "uri": "hyperbrowser:///guides/scraping"
+    },
+    {
+      "description": "Learn how to extract information using a Large Language Model with Hyperbrowser.",
+      "mimeType": "text/markdown",
+      "name": "Extract Information with an LLM | Hyperbrowser",
+      "uri": "hyperbrowser:///guides/extract-information-with-an-llm"
+    },
+    {
+      "description": "The page describes how to use sessions in Hyperbrowser for efficient web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "Using Hyperbrowser Session | Hyperbrowser",
+      "uri": "hyperbrowser:///guides/using-hyperbrowser-session"
+    },
+    {
+      "description": "Hyperbrowser provides tools and guidance for CAPTCHA solving in web scraping and automation processes.",
+      "mimeType": "text/markdown",
+      "name": "CAPTCHA Solving | Hyperbrowser",
+      "uri": "hyperbrowser:///guides/captcha-solving"
+    },
+    {
+      "description": "The page covers the Model Context Protocol used in Hyperbrowser for web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "Model Context Protocol | Hyperbrowser",
+      "uri": "hyperbrowser:///guides/model-context-protocol"
+    },
+    {
+      "description": "The page discusses Hyperbrowser SDKs for web scraping and automation, including features and usage details.",
+      "mimeType": "text/markdown",
+      "name": "SDKs | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks"
+    },
+    {
+      "description": "Overview of the Node module in Hyperbrowser for web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "Node | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/node"
+    },
+    {
+      "description": "The page discusses sessions in Hyperbrowser, detailing how to manage and utilize them effectively for web scraping tasks.",
+      "mimeType": "text/markdown",
+      "name": "Sessions | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/node/sessions"
+    },
+    {
+      "description": "The \"Profiles\" page of Hyperbrowser covers user profiles and their management within the tool.",
+      "mimeType": "text/markdown",
+      "name": "Profiles | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/node/profiles"
+    },
+    {
+      "description": "The \"Scrape\" page of Hyperbrowser outlines techniques and tools for web scraping and automation.",
+      "mimeType": "text/markdown",
+      "name": "Scrape | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/node/scrape"
+    },
+    {
+      "description": "The \"Crawl\" page of Hyperbrowser details how to use the tool for web scraping and automated data extraction.",
+      "mimeType": "text/markdown",
+      "name": "Crawl | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/node/crawl"
+    },
+    {
+      "description": "The Extensions page for Hyperbrowser details available extensions that enhance web scraping and automation functionalities.",
+      "mimeType": "text/markdown",
+      "name": "Extensions | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/node/extensions"
+    },
+    {
+      "description": "The page provides documentation on using Hyperbrowser with Python for web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "Python | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/python"
+    },
+    {
+      "description": "The page discusses managing sessions in Hyperbrowser for effective web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "Sessions | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/python/sessions"
+    },
+    {
+      "description": "The \"Profiles\" page in Hyperbrowser documentation explains how to manage and use user profiles for web scraping tasks.",
+      "mimeType": "text/markdown",
+      "name": "Profiles | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/python/profiles"
+    },
+    {
+      "description": "The page explains how to use Hyperbrowser for web scraping tasks.",
+      "mimeType": "text/markdown",
+      "name": "Scrape | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/python/scrape"
+    },
+    {
+      "description": "The Crawl section of Hyperbrowser’s documentation explains web scraping techniques and automation processes.",
+      "mimeType": "text/markdown",
+      "name": "Crawl | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/python/crawl"
+    },
+    {
+      "description": "Explore Hyperbrowser extensions for enhanced web scraping and automation capabilities in your projects.",
+      "mimeType": "text/markdown",
+      "name": "Extensions | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/sdks/python/extensions"
+    },
+    {
+      "description": "API Reference for Hyperbrowser provides detailed information on using its web scraping and automation features.",
+      "mimeType": "text/markdown",
+      "name": "API Reference | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference"
+    },
+    {
+      "description": "The \"Sessions\" page in Hyperbrowser covers managing and utilizing sessions for web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "Sessions | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/sessions"
+    },
+    {
+      "description": "The \"Crawl\" section of Hyperbrowser documentation explains how to use the tool for web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "Crawl | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/crawl"
+    },
+    {
+      "description": "The \"Scrape\" section of Hyperbrowser documentation explains web scraping techniques and automation features of the tool.",
+      "mimeType": "text/markdown",
+      "name": "Scrape | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/scrape"
+    },
+    {
+      "description": "The Extract page of Hyperbrowser provides guidelines on data extraction methods and tools for web scraping.",
+      "mimeType": "text/markdown",
+      "name": "Extract | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/extract"
+    },
+    {
+      "description": "The \"Agents\" page in Hyperbrowser documentation discusses automated entities for web scraping and task execution.",
+      "mimeType": "text/markdown",
+      "name": "Agents | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/agents"
+    },
+    {
+      "description": "The page explains how to effectively utilize browser features in Hyperbrowser for web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "Browser Use | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/agents/browser-use"
+    },
+    {
+      "description": "The page discusses using Claude for web scraping and automation with Hyperbrowser tools.",
+      "mimeType": "text/markdown",
+      "name": "Claude Computer Use | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/agents/claude-computer-use"
+    },
+    {
+      "description": "OpenAI CUA for Hyperbrowser details integration and automation features for effective web scraping.",
+      "mimeType": "text/markdown",
+      "name": "OpenAI CUA | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/agents/openai-cua"
+    },
+    {
+      "description": "The \"Profiles\" page in Hyperbrowser documentation explains how to manage and configure user profiles for scraping tasks.",
+      "mimeType": "text/markdown",
+      "name": "Profiles | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/profiles"
+    },
+    {
+      "description": "The page discusses extensions for Hyperbrowser that enhance its web scraping and automation capabilities.",
+      "mimeType": "text/markdown",
+      "name": "Extensions | Hyperbrowser",
+      "uri": "hyperbrowser:///reference/api-reference/extensions"
+    },
+    {
+      "description": "LangChain integrates with Hyperbrowser for enhanced web scraping and automation capabilities.",
+      "mimeType": "text/markdown",
+      "name": "LangChain | Hyperbrowser",
+      "uri": "hyperbrowser:///integrations/langchain"
+    },
+    {
+      "description": "LlamaIndex documentation for integrating with Hyperbrowser for web scraping and automation tasks.",
+      "mimeType": "text/markdown",
+      "name": "LlamaIndex | Hyperbrowser",
+      "uri": "hyperbrowser:///integrations/llamaindex"
+    },
+    {
+      "description": "Hyperbrowser is a web scraping and automation tool, offering extensive documentation for users.",
+      "mimeType": "text/markdown",
+      "name": "Hyperbrowser",
+      "uri": "hyperbrowser:///~gitbook/pdf"
+    }
+  ],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 3688,
+    "listMs": {
+      "resources/list": 0,
+      "resources/templates/list": 0,
+      "tools/list": 4
+    }
+  },
+  "stderrTail": "",
+  "errors": []
+}

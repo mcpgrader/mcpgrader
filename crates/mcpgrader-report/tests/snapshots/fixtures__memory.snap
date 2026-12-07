@@ -1,6 +1,5 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
-assertion_line: 48
 expression: "report_for(\"memory.json\")"
 ---
 {
@@ -9,7 +8,7 @@ expression: "report_for(\"memory.json\")"
   "findings": [
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 24,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/0/inputSchema/properties",
@@ -20,7 +19,7 @@ expression: "report_for(\"memory.json\")"
     },
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 0,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/1/inputSchema/properties",
@@ -31,7 +30,7 @@ expression: "report_for(\"memory.json\")"
     },
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 0,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/2/inputSchema/properties",
@@ -42,7 +41,7 @@ expression: "report_for(\"memory.json\")"
     },
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 0,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/4/inputSchema/properties",
@@ -53,7 +52,7 @@ expression: "report_for(\"memory.json\")"
     },
     {
       "category": "quality",
-      "deduction": 2,
+      "deduction": 1,
       "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
       "id": "QUAL009",
       "jsonPointer": "/tools/6/inputSchema",
@@ -69,11 +68,21 @@ expression: "report_for(\"memory.json\")"
         "open_nodes"
       ],
       "category": "quality",
-      "deduction": 3,
+      "deduction": 7,
       "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
       "jsonPointer": "/tools",
       "message": "3 tools do not say what they return: read_graph, search_nodes, open_nodes",
+      "severity": "info",
+      "specUrl": null,
+      "tool": null
+    },
+    {
+      "category": "performance",
+      "fix": "Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.",
+      "id": "PERF004",
+      "jsonPointer": "/tools",
+      "message": "tool list costs 2392 tokens (o200k_base); top: create_entities (354), search_nodes (324), open_nodes (317), create_relations (289), read_graph (285)",
       "severity": "info",
       "specUrl": null,
       "tool": null
@@ -99,7 +108,7 @@ expression: "report_for(\"memory.json\")"
       "tool": null
     }
   ],
-  "grade": "A",
+  "grade": "B",
   "metrics": {
     "startupMs": 439,
     "toolsListBytes": 10705,
@@ -116,16 +125,16 @@ expression: "report_for(\"memory.json\")"
     "total": 2
   },
   "migrationRules": "v4",
-  "performanceRules": "v4",
+  "performanceRules": "v5",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1.1",
+  "rubric": "v2",
   "schemaVersion": "1",
-  "score": 99,
+  "score": 89,
   "scores": {
-    "performance": 100,
-    "quality": 97,
+    "performance": 94,
+    "quality": 68,
     "security": 100,
     "spec": 100
   },
@@ -147,19 +156,19 @@ expression: "report_for(\"memory.json\")"
     {
       "hash": "sha256:c57da122107fff432fef5cb928677ecd7d68e5d8114d1b7aa8663cb06692d7ea",
       "name": "create_entities",
-      "quality": 95,
+      "quality": 75,
       "tokens": 354
     },
     {
       "hash": "sha256:15f9c618be8251e3142afe6c4e5c33ffe9cadb84420e1bebab530eded0fa7b72",
       "name": "create_relations",
-      "quality": 95,
+      "quality": 75,
       "tokens": 289
     },
     {
       "hash": "sha256:a4fc811fa5f7b42519682bfb3afa670e50e0ee45ea9ecdf2249c278759d5a8a6",
       "name": "add_observations",
-      "quality": 95,
+      "quality": 75,
       "tokens": 245
     },
     {
@@ -171,7 +180,7 @@ expression: "report_for(\"memory.json\")"
     {
       "hash": "sha256:aa57c47f3df2bdaffbbb23314d63bb88e649c8092fa053586dc3b663da1b7f91",
       "name": "delete_observations",
-      "quality": 95,
+      "quality": 75,
       "tokens": 206
     },
     {
@@ -183,21 +192,25 @@ expression: "report_for(\"memory.json\")"
     {
       "hash": "sha256:e580e453937d94add3638e826755084aab716667d4dab13069cef8bab3ebc858",
       "name": "read_graph",
-      "quality": 95,
+      "quality": 89,
       "tokens": 285
     },
     {
       "hash": "sha256:78ea6b3e91e8e438d6b3d702eee28b845da6d59b02ac378e741351e22838d2e3",
       "name": "search_nodes",
-      "quality": 97,
+      "quality": 92,
       "tokens": 324
     },
     {
       "hash": "sha256:69e1e6b4fed52caa10d483bac03d059147a46550a6d4546f24fa34b58bc5c571",
       "name": "open_nodes",
-      "quality": 97,
+      "quality": 92,
       "tokens": 317
     }
   ],
-  "version": "[version]"
+  "version": "[version]",
+  "whyNotA": [
+    "Quality 68: QUAL005 on 4 of 9 tools (-24), QUAL013 on read_graph, search_nodes, open_nodes (-7)",
+    "Tokens: tools/list is 2,392 tokens"
+  ]
 }

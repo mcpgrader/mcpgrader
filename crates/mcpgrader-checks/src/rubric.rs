@@ -1,12 +1,58 @@
-//! Quality rubric v1: every weight, threshold and word list in one place.
+//! Quality rubric v2: every weight, threshold and word list in one place.
 //!
 //! Changing any value here changes grades, so bump [`RUBRIC_VERSION`] when you do.
+//!
+//! Quality is share-based (see [`crate::score_quality`]): each rule costs
+//! `PENALTY_SCALE * weight * sqrt(share of tools affected)`, using [`quality_weight`].
+//! The per-finding point constants below only mark a finding as scored and cap
+//! how much one tool contributes to a parameter rule's message; the points a
+//! finding displays are the rule penalty, assigned when a report is built.
 
 /// Printed in every report so grades stay comparable over time.
-pub const RUBRIC_VERSION: &str = "v1.1";
+pub const RUBRIC_VERSION: &str = "v2";
 
-/// A tool starts at this score and loses points per finding.
+/// Multiplier on `weight * sqrt(share)` for a rule that affects tools.
+pub const PENALTY_SCALE: f64 = 1.45;
+/// A server-level finding (no tool) costs this fraction of its rule weight.
+pub const SERVER_LEVEL_FACTOR: f64 = 0.5;
+
+/// A tool's detail score starts here and loses each affecting rule's weight.
 pub const MAX_TOOL_SCORE: u32 = 100;
+
+/// Weight of a quality rule: the penalty if it affected every tool, before the scale.
+pub fn quality_weight(id: &str) -> f64 {
+    match id {
+        "QUAL001" => 45.0,
+        "QUAL002" => 28.0,
+        "QUAL003" => 22.0,
+        "QUAL004" => 12.0,
+        "QUAL005" => 25.0,
+        "QUAL006" => 18.0,
+        "QUAL007" => 5.0,
+        "QUAL008" => 12.0,
+        "QUAL009" => 3.0,
+        "QUAL010" => 8.0,
+        "QUAL011" => 18.0,
+        "QUAL012" => 18.0,
+        "QUAL013" => 8.0,
+        "QUAL014" => 4.0,
+        "QUAL015" => 24.0,
+        _ => 0.0,
+    }
+}
+
+// QUAL015: thin REST-proxy tool. The last word of the name (or the whole name) is
+// one of `HTTP_VERBS`, a string param is named one of `PATH_PARAMS`, and the tool
+// has a free-form object param or at most `THIN_PROXY_MAX_PARAMS` params.
+pub const HTTP_VERBS: &[&str] = &["get", "post", "put", "patch", "delete"];
+pub const PATH_PARAMS: &[&str] = &["path", "endpoint", "route", "api_path", "url_path"];
+pub const THIN_PROXY_MAX_PARAMS: usize = 3;
+
+/// Warn and info findings of these rules are heuristics: F never rests on them alone.
+pub const HEURISTIC_RULES: &[&str] = &[
+    "SEC004", "SEC005", "SEC006", "SEC007", "QUAL003", "QUAL007", "QUAL010", "QUAL012", "QUAL013",
+    "QUAL015",
+];
 
 // QUAL001: missing or empty description.
 pub const MISSING_DESCRIPTION: u32 = 40;

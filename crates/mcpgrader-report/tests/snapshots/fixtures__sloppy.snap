@@ -1,10 +1,11 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
-assertion_line: 44
 expression: "report_for(\"sloppy.json\")"
 ---
 {
-  "caps": [],
+  "caps": [
+    "capped at B: 1 error (QUAL001 on getData)"
+  ],
   "era": "legacy",
   "findings": [
     {
@@ -29,7 +30,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 40,
+      "deduction": 13,
       "fix": "Add a `description` saying what the tool does and when to use it",
       "id": "QUAL001",
       "jsonPointer": "/tools/1",
@@ -40,7 +41,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 20,
+      "deduction": 16,
       "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
       "id": "QUAL002",
       "jsonPointer": "/tools/0/description",
@@ -51,7 +52,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 20,
+      "deduction": 0,
       "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
       "id": "QUAL002",
       "jsonPointer": "/tools/2/description",
@@ -62,7 +63,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 20,
+      "deduction": 0,
       "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
       "id": "QUAL002",
       "jsonPointer": "/tools/4/description",
@@ -73,7 +74,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 20,
+      "deduction": 0,
       "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
       "id": "QUAL002",
       "jsonPointer": "/tools/8/description",
@@ -84,7 +85,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 15,
+      "deduction": 13,
       "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
       "id": "QUAL003",
       "jsonPointer": "/tools/0/description",
@@ -95,7 +96,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 15,
+      "deduction": 0,
       "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
       "id": "QUAL003",
       "jsonPointer": "/tools/2/description",
@@ -106,7 +107,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 15,
+      "deduction": 0,
       "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
       "id": "QUAL003",
       "jsonPointer": "/tools/3/description",
@@ -117,7 +118,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 15,
+      "deduction": 0,
       "fix": "Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"",
       "id": "QUAL003",
       "jsonPointer": "/tools/4/description",
@@ -128,7 +129,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 4,
       "fix": "Shorten the description to the essentials. Long descriptions cost tokens on every request",
       "id": "QUAL004",
       "jsonPointer": "/tools/7/description",
@@ -139,7 +140,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 15,
+      "deduction": 10,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/0/inputSchema/properties",
@@ -150,7 +151,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 0,
       "fix": "Add a \"description\" to each property in inputSchema",
       "id": "QUAL005",
       "jsonPointer": "/tools/1/inputSchema/properties",
@@ -161,7 +162,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 7,
       "fix": "Give each property a \"type\", and list \"properties\" for object params",
       "id": "QUAL006",
       "jsonPointer": "/tools/0/inputSchema/properties",
@@ -172,7 +173,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 0,
       "fix": "Give each property a \"type\", and list \"properties\" for object params",
       "id": "QUAL006",
       "jsonPointer": "/tools/3/inputSchema/properties",
@@ -183,7 +184,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 2,
       "fix": "Declare the allowed values with \"enum\" in the property schema",
       "id": "QUAL007",
       "jsonPointer": "/tools/3/inputSchema/properties/mode",
@@ -194,7 +195,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 3,
       "fix": "Remove the names from `required` or add them to `properties`",
       "id": "QUAL008",
       "jsonPointer": "/tools/5/inputSchema/required",
@@ -205,7 +206,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 2,
+      "deduction": 1,
       "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
       "id": "QUAL009",
       "jsonPointer": "/tools/4/inputSchema",
@@ -216,7 +217,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 2,
+      "deduction": 0,
       "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
       "id": "QUAL009",
       "jsonPointer": "/tools/8/inputSchema",
@@ -227,7 +228,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 5,
+      "deduction": 2,
       "fix": "Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different",
       "id": "QUAL010",
       "jsonPointer": "/tools",
@@ -238,7 +239,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 15,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/0",
@@ -249,7 +250,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/1",
@@ -260,7 +261,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/2",
@@ -271,7 +272,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/3",
@@ -282,7 +283,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/4",
@@ -293,7 +294,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/5",
@@ -304,7 +305,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/6",
@@ -315,7 +316,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/7",
@@ -326,7 +327,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
+      "deduction": 0,
       "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
       "id": "QUAL011",
       "jsonPointer": "/tools/8",
@@ -337,7 +338,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 7,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/5/description",
@@ -348,7 +349,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 10,
+      "deduction": 0,
       "fix": "Say what makes this tool different, or merge the two tools",
       "id": "QUAL012",
       "jsonPointer": "/tools/6/description",
@@ -365,7 +366,7 @@ expression: "report_for(\"sloppy.json\")"
         "lookup_records"
       ],
       "category": "quality",
-      "deduction": 3,
+      "deduction": 5,
       "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
       "jsonPointer": "/tools",
@@ -376,7 +377,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 6,
+      "deduction": 2,
       "fix": "Add a \"description\" to each prompt argument",
       "id": "QUAL014",
       "jsonPointer": "/prompts/0/arguments",
@@ -387,7 +388,7 @@ expression: "report_for(\"sloppy.json\")"
     },
     {
       "category": "quality",
-      "deduction": 4,
+      "deduction": 0,
       "fix": "Add a \"description\" to each prompt argument",
       "id": "QUAL014",
       "jsonPointer": "/prompts/1/arguments",
@@ -417,7 +418,7 @@ expression: "report_for(\"sloppy.json\")"
       "tool": null
     }
   ],
-  "grade": "B",
+  "grade": "D",
   "metrics": {
     "startupMs": 120,
     "toolsListBytes": 2681,
@@ -434,18 +435,18 @@ expression: "report_for(\"sloppy.json\")"
     "total": 2
   },
   "migrationRules": "v4",
-  "performanceRules": "v4",
+  "performanceRules": "v5",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1.1",
+  "rubric": "v2",
   "schemaVersion": "1",
-  "score": 83,
+  "score": 68,
   "scores": {
     "performance": 100,
-    "quality": 52,
+    "quality": 0,
     "security": 100,
-    "spec": 90
+    "spec": 88
   },
   "securityRules": "v6",
   "server": {
@@ -464,57 +465,61 @@ expression: "report_for(\"sloppy.json\")"
     {
       "hash": "sha256:011d5845a31f3296e7e5eeb86c3964d3f9d73bc70aa1856ce2f236e7859181f7",
       "name": "do_stuff",
-      "quality": 37,
+      "quality": 0,
       "tokens": 40
     },
     {
       "hash": "sha256:b0c80afac4e839aa540981e24666aa1d308e11031049d8f858fba4df82b38898",
       "name": "getData",
-      "quality": 52,
+      "quality": 12,
       "tokens": 23
     },
     {
       "hash": "sha256:3faa21ba49fa8efe3dfeee89cd4b35aa101508f6e361e46f0ab7721126923e4a",
       "name": "get data",
-      "quality": 59,
+      "quality": 24,
       "tokens": 38
     },
     {
       "hash": "sha256:9a0792e12f4340e8a531d81acfd1d39b34f525e03418e62c66d87b4d0e4206cb",
       "name": "run",
-      "quality": 74,
+      "quality": 37,
       "tokens": 56
     },
     {
       "hash": "sha256:30ddba41f856483669ab5eb53dccc0f68dff39f6f32bc4eb74ff818669f280b3",
       "name": "run",
-      "quality": 60,
+      "quality": 29,
       "tokens": 19
     },
     {
       "hash": "sha256:7d569477364c71719aa2e07bb157a63ac33ec1e6e75d59d96387dc597c2f3129",
       "name": "search_items",
-      "quality": 74,
+      "quality": 44,
       "tokens": 51
     },
     {
       "hash": "sha256:2506d7ece2ebccc77eae79746bffbd8fef6ef522e734812532957eb3d7bfa6d2",
       "name": "search_item",
-      "quality": 84,
+      "quality": 56,
       "tokens": 49
     },
     {
       "hash": "sha256:96633a46f4a7230ef3a16aae2c267d5510b334d8970ac83e8d430f66c2796afa",
       "name": "lookup_records",
-      "quality": 84,
+      "quality": 62,
       "tokens": 243
     },
     {
       "hash": "sha256:2d3abb66e1ef7dc020af10f6761cfd3d910ce210fa3f1fc5116191633ce68a0c",
       "name": "ping",
-      "quality": 75,
+      "quality": 51,
       "tokens": 22
     }
   ],
-  "version": "[version]"
+  "version": "[version]",
+  "whyNotA": [
+    "Quality 0: QUAL002 on 4 of 9 tools (-16), QUAL011 on 9 of 9 tools (-15)",
+    "Spec 88: SPEC005 on get data, run (-12)"
+  ]
 }
