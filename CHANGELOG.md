@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Homebrew tap
+- Stable releases update `Formula/mcpgrader.rb` in `mcpgrader/homebrew-tap` (`brew install mcpgrader/tap/mcpgrader`), using a `HOMEBREW_TAP_TOKEN` secret in the `release` environment.
+
 ### Leaderboard workflow
 - New manual workflow `leaderboard.yml` builds the leaderboard site from `demo` (the hand-written fixture snapshots, offline, via `scripts/leaderboard-demo.sh`) or `live` (the calibration servers) and uploads it as an artifact. With `publish` on it also deploys to GitHub Pages. See `docs/leaderboard.md`.
 
