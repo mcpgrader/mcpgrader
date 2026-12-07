@@ -618,7 +618,7 @@ What the listing shows:
 
 With `--grade`, two entries that have the same transport and target (the same command,
 arguments and env, or the same URL and headers) count as one server. It is graded once,
-and its summary row and `index.json` row (`sources`) list every place it is configured:
+and its summary row lists where it is configured (when the places do not fit, the first one and `+N more`); `index.json` has the full list in `sources`. When the entries have different names, the place shows the alias, such as `cursor (as b)`:
 
 ```
 + medusa: claude-code (local kensingtongifts), cursor   A (100)  3 tools  357 tokens

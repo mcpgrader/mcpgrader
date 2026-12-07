@@ -26,7 +26,10 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 
-use crate::batch::{Finished, Job, conclude, run_jobs, skipped_entry};
+use crate::batch::{
+    Finished, Job, NAME_WIDTH, conclude, display_width, run_jobs, skipped_entry, truncate,
+    truncate_start,
+};
 use crate::config::ServerSpec;
 use crate::{CallPolicy, DEFAULT_TIMEOUT, EXIT_OK, EXIT_USAGE, ProbeRequest, loggable_url};
 
@@ -222,28 +225,13 @@ impl Server {
         }
     }
 
-    /// The command line as it may be shown: secrets redacted, and an absolute path
-    /// shortened to `~/…` below the home directory or to its file name elsewhere, so
-    /// the home directory and the user name stay out of every output.
+    /// The command line as it may be shown: secrets redacted, and every absolute path
+    /// (also one after `=` or `:`) shortened to `~/…` below the home directory or to its
+    /// file name elsewhere, so the home directory and the user name stay out of every output.
     fn shown_command(&self) -> Vec<String> {
-        let home = &self.origin.home;
         redact_args(&self.command)
             .iter()
-            .map(|word| {
-                let path = Path::new(word);
-                if path.is_absolute() {
-                    return home_relative(path, home).unwrap_or_else(|| {
-                        path.file_name()
-                            .map_or_else(|| "…".into(), |name| name.to_string_lossy().into_owned())
-                    });
-                }
-                let home = home.to_string_lossy();
-                if home.is_empty() {
-                    word.clone()
-                } else {
-                    word.replace(home.as_ref(), "~")
-                }
-            })
+            .map(|word| shown_arg(word, &self.origin.home))
             .collect()
     }
 
@@ -355,24 +343,6 @@ fn has_sse_path(url: &Url) -> bool {
     url.path().trim_end_matches('/').ends_with("/sse")
 }
 
-fn truncate(text: &str, max: usize) -> String {
-    if text.chars().count() <= max {
-        return text.to_string();
-    }
-    let head: String = text.chars().take(max.saturating_sub(1)).collect();
-    format!("{head}…")
-}
-
-/// Like `truncate`, but keeps the end, where a path says most.
-fn truncate_start(text: &str, max: usize) -> String {
-    let count = text.chars().count();
-    if count <= max {
-        return text.to_string();
-    }
-    let tail: String = text.chars().skip(count - max.saturating_sub(1)).collect();
-    format!("…{tail}")
-}
-
 /// Lower case `[a-z0-9-]`, runs of anything else becoming one `-`.
 fn slug(text: &str) -> String {
     let mut out = String::new();
@@ -455,18 +425,37 @@ fn group_servers(servers: &mut [Server]) -> Vec<usize> {
             .copied()
             .find(|&i| servers[i].origin.level != Level::Project)
             .unwrap_or(members[0]);
+        let name = clean(&servers[rep].name);
         let mut places: Vec<String> = Vec::new();
         for &i in &members {
-            let place = clean(&servers[i].origin.place());
+            let mut place = clean(&servers[i].origin.place());
+            if servers[i].name != servers[rep].name {
+                place = format!("{place} (as {})", clean(&servers[i].name));
+            }
             if !places.contains(&place) {
                 places.push(place);
             }
         }
-        servers[rep].label = format!("{}: {}", clean(&servers[rep].name), places.join(", "));
+        servers[rep].label = summary_label(&name, &places);
         servers[rep].places = places;
         reps.push(rep);
     }
     reps
+}
+
+/// `name: place, place`, or `name: first place, +N more` when that would not fit a
+/// summary row, so the count is always visible.
+fn summary_label(name: &str, places: &[String]) -> String {
+    let full = format!("{name}: {}", places.join(", "));
+    if places.len() < 2 || display_width(&full) <= NAME_WIDTH {
+        return full;
+    }
+    let more = format!(", +{} more", places.len() - 1);
+    let head = truncate(
+        &format!("{name}: {}", places[0]),
+        NAME_WIDTH.saturating_sub(display_width(&more)),
+    );
+    format!("{head}{more}")
 }
 
 #[derive(Deserialize, Default)]
@@ -747,22 +736,119 @@ fn canonical(path: &Path) -> PathBuf {
     std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// `path` below `home`, as `~/rest`. Nothing outside the home directory is shown with its folders.
-fn home_relative(path: &Path, home: &Path) -> Option<String> {
-    if home.as_os_str().is_empty() {
+/// A path that is Windows-style on any host: `C:\x`, `C:/x` or `\\server\share`.
+fn is_windows_path(text: &str) -> bool {
+    let bytes = text.as_bytes();
+    text.starts_with("\\\\")
+        || (bytes.len() >= 3
+            && bytes[0].is_ascii_alphabetic()
+            && bytes[1] == b':'
+            && matches!(bytes[2], b'\\' | b'/'))
+}
+
+/// `path` below `home`, compared one whole component at a time (ignoring case for
+/// Windows-style paths), as `~/rest`.
+fn below_home(path: &str, home: &str) -> Option<String> {
+    let windows = is_windows_path(path) || is_windows_path(home);
+    let parts = |text: &str| -> Vec<String> {
+        let split = |c: char| c == '/' || (windows && c == '\\');
+        text.split(split)
+            .filter(|part| !part.is_empty())
+            .map(|part| {
+                if windows {
+                    part.to_lowercase()
+                } else {
+                    part.to_string()
+                }
+            })
+            .collect()
+    };
+    let home_parts = parts(home);
+    let path_parts = parts(path);
+    if home_parts.is_empty() || !path_parts.starts_with(&home_parts) {
         return None;
     }
-    let rest = path
-        .strip_prefix(home)
+    let split = |c: char| c == '/' || (windows && c == '\\');
+    let rest: Vec<&str> = path
+        .split(split)
+        .filter(|part| !part.is_empty())
+        .skip(home_parts.len())
+        .collect();
+    Some(if rest.is_empty() {
+        "~".into()
+    } else {
+        format!("~/{}", rest.join("/"))
+    })
+}
+
+/// `path` below `home`, as `~/rest`. Nothing outside the home directory is shown with its folders.
+fn home_relative(path: &Path, home: &Path) -> Option<String> {
+    let home_text = home.to_string_lossy();
+    if home_text.is_empty() || home_text == "/" {
+        return None;
+    }
+    if let Some(shown) = below_home(&path.to_string_lossy(), &home_text) {
+        return Some(shown);
+    }
+    let rest = canonical(path)
+        .strip_prefix(canonical(home))
         .map(Path::to_path_buf)
-        .or_else(|_| {
-            canonical(path)
-                .strip_prefix(canonical(home))
-                .map(Path::to_path_buf)
-        })
         .ok()?;
     let rest: Vec<_> = rest.iter().map(|part| part.to_string_lossy()).collect();
-    Some(format!("~/{}", rest.join("/")))
+    Some(if rest.is_empty() {
+        "~".into()
+    } else {
+        format!("~/{}", rest.join("/"))
+    })
+}
+
+/// The last component of a path of either style, `…` when there is none.
+fn base_name(path: &str) -> String {
+    path.rsplit(['/', '\\'])
+        .find(|part| !part.is_empty())
+        .unwrap_or("…")
+        .to_string()
+}
+
+/// One piece of an argument, when it is an absolute path: `~/…` below home, else its file name.
+fn shown_piece(piece: &str, home: &Path) -> String {
+    let path = piece.strip_prefix("file://").unwrap_or(piece);
+    let absolute = path.starts_with('/')
+        || piece.starts_with("file://")
+        || path.starts_with("\\\\")
+        || is_windows_path(path);
+    if !absolute {
+        return piece.to_string();
+    }
+    home_relative(Path::new(path), home).unwrap_or_else(|| base_name(path))
+}
+
+/// An argument with every path in it shortened. It is split on `=` and on `:`, except
+/// the `:` of a URL scheme (`https://`) or a drive letter (`C:\`).
+fn shown_arg(word: &str, home: &Path) -> String {
+    let bytes = word.as_bytes();
+    let mut out = String::new();
+    let mut start = 0;
+    for (i, &byte) in bytes.iter().enumerate() {
+        let cut = match byte {
+            b'=' => true,
+            b':' => {
+                let scheme = bytes[i + 1..].starts_with(b"//");
+                let drive = i == start + 1
+                    && bytes[start].is_ascii_alphabetic()
+                    && matches!(bytes.get(i + 1), Some(b'\\' | b'/'));
+                !scheme && !drive
+            }
+            _ => false,
+        };
+        if cut {
+            out.push_str(&shown_piece(&word[start..i], home));
+            out.push(char::from(byte));
+            start = i + 1;
+        }
+    }
+    out.push_str(&shown_piece(&word[start..], home));
+    out
 }
 
 /// The last folder of a project path, or `~` for the home directory itself (its
@@ -883,7 +969,7 @@ fn sources(args: &ScanArgs) -> Result<Vec<Source>, String> {
     Ok(list)
 }
 
-fn print_table(servers: &[Server]) {
+fn table_lines(servers: &[Server]) -> Vec<String> {
     let headers = ["source", "level", "name", "transport", "target", "keys"];
     let mut rows: Vec<[String; 6]> = servers
         .iter()
@@ -900,8 +986,8 @@ fn print_table(servers: &[Server]) {
         .collect();
     let width = |rows: &[[String; 6]], i: usize| {
         rows.iter()
-            .map(|row| row[i].chars().count())
-            .chain([headers[i].len()])
+            .map(|row| display_width(&row[i]))
+            .chain([display_width(headers[i])])
             .max()
             .unwrap_or(0)
     };
@@ -917,13 +1003,24 @@ fn print_table(servers: &[Server]) {
         let padded: Vec<String> = cells
             .iter()
             .enumerate()
-            .map(|(i, cell)| format!("{cell:<width$}", width = widths[i]))
+            .map(|(i, cell)| {
+                let pad = " ".repeat(widths[i].saturating_sub(display_width(cell)));
+                format!("{cell}{pad}")
+            })
             .collect();
-        println!("{}", padded.join("  ").trim_end());
+        padded.join("  ").trim_end().to_string()
     };
-    line(headers);
-    for row in &rows {
-        line(row.each_ref().map(String::as_str));
+    let mut lines = vec![line(headers)];
+    lines.extend(
+        rows.iter()
+            .map(|row| line(row.each_ref().map(String::as_str))),
+    );
+    lines
+}
+
+fn print_table(servers: &[Server]) {
+    for line in table_lines(servers) {
+        println!("{line}");
     }
 }
 
@@ -957,7 +1054,10 @@ pub async fn run(args: ScanArgs, verbose: bool) -> anyhow::Result<u8> {
         }
     };
     if let Some(missing) = args.source.iter().find(|path| !path.is_file()) {
-        eprintln!("error: cannot read {}", missing.display());
+        let name = missing
+            .file_name()
+            .map_or_else(|| "source".into(), |name| name.to_string_lossy());
+        eprintln!("error: cannot read {}", clean(&name));
         return Ok(EXIT_USAGE);
     }
     let mut servers = Vec::new();
@@ -1101,7 +1201,81 @@ mod tests {
         );
         let reps = group_servers(&mut servers);
         assert_eq!(reps, [0, 2]);
-        assert_eq!(servers[0].label, "a: t");
+        assert_eq!(servers[0].label, "a: t, t (as b)");
+        assert_eq!(servers[0].places, ["t", "t (as b)"]);
+    }
+
+    #[test]
+    fn a_long_list_of_places_keeps_its_count() {
+        let places: Vec<String> = ["claude-code (local proj)", "cursor", "vscode"]
+            .map(String::from)
+            .into();
+        let label = summary_label("a-rather-long-server-name", &places);
+        assert_eq!(
+            label,
+            "a-rather-long-server-name: claude-code (local proj), +2 more"
+        );
+        assert!(display_width(&label) <= NAME_WIDTH);
+        let label = summary_label(&"n".repeat(80), &places);
+        assert!(label.ends_with(", +2 more"), "{label}");
+        assert!(display_width(&label) <= NAME_WIDTH);
+        assert_eq!(summary_label("a", &places[1..]), "a: cursor, vscode");
+    }
+
+    fn shown(home: &str, args: &[&str]) -> Vec<String> {
+        let (mut servers, _) = read(r#"{"mcpServers":{"s":{"command":"x"}}}"#);
+        servers[0].command = args.iter().map(|a| a.to_string()).collect();
+        servers[0].origin.home = PathBuf::from(home);
+        servers[0].shown_command()
+    }
+
+    #[test]
+    fn embedded_paths_never_show_the_user_name() {
+        let one = |home: &str, arg: &str| shown(home, &[arg]).remove(0);
+        let home = "/home/me";
+        assert_eq!(one(home, "--cfg=/Users/other/x.json"), "--cfg=x.json");
+        assert_eq!(one(home, "--x=/home/bob/y"), "--x=y");
+        assert_eq!(one(home, r"C:\Users\bob\x.js"), "x.js");
+        assert_eq!(one(home, "--root=/home/me/proj"), "--root=~/proj");
+        assert_eq!(one(home, "/home/me/a/b.js"), "~/a/b.js");
+        assert_eq!(one(home, "ab:/home/me/p:/etc/q"), "ab:~/p:q");
+        assert_eq!(one(home, "file:///Users/bob/f.json"), "f.json");
+        assert_eq!(one(home, r"\\srv\share\f.txt"), "f.txt");
+        assert_eq!(one(home, "--n=plain"), "--n=plain");
+        assert_eq!(one("/x/h", "/x/hl/q"), "q");
+        assert_eq!(one("/x/h", "/x/h/q"), "~/q");
+        assert_eq!(one(r"C:\Users\Me", r"c:\users\me\p\x.js"), "~/p/x.js");
+        assert_eq!(one("", "/x/h/q"), "q");
+        assert_eq!(one("/", "/x/h/q"), "q");
+    }
+
+    #[test]
+    fn url_arguments_are_still_redacted() {
+        let url = shown("/home/me", &["https://h/x?token=SENTINELSECRET"]).remove(0);
+        assert!(!url.contains("SENTINELSECRET"), "{url}");
+        assert!(url.starts_with("https://h/x"), "{url}");
+    }
+
+    #[test]
+    fn emoji_and_cjk_rows_stay_within_the_table() {
+        let json = r#"{"mcpServers":{"#.to_string()
+            + &format!(
+                r#""{}":{{"command":"{}"}},"{}":{{"command":"x"}}}}}}"#,
+                "\u{1F980}".repeat(40),
+                "\u{65E5}\u{672C}".repeat(80),
+                "\u{65E5}\u{672C}\u{8A9E}".repeat(40),
+            );
+        let (servers, warnings) = read(&json);
+        assert!(warnings.is_empty(), "{warnings:?}");
+        let lines = table_lines(&servers);
+        assert_eq!(lines.len(), 3);
+        for line in &lines {
+            assert!(
+                display_width(line) <= 120,
+                "{} wide: {line}",
+                display_width(line)
+            );
+        }
     }
 
     #[test]

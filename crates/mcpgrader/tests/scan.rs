@@ -423,6 +423,9 @@ fn usage_mistakes() {
         )),
         3
     );
+    let missing = cwd.join("missing.json");
+    let output = scan(&cwd, &["--source", missing.to_str().unwrap()]);
+    assert_eq!(err(&output).trim(), "error: cannot read missing.json");
     let output = scan(&cwd, &["--home", cwd.to_str().unwrap()]);
     assert_eq!(code(&output), 0);
     assert_eq!(out(&output).lines().count(), 1);
