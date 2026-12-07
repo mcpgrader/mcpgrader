@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Fix: the curl install path picked the oldest release instead of the newest.
+
 ### Call fixtures
 - Opt-in tool calls to measure latency and check results. Fixtures are `[[probe.fixture]]` entries (`tool`, `args`, optional `calls`, default 20, max 50) in a config file. Only an explicit `--config` may carry them, and they run only against that config's `[server]`: a target on the command line together with fixtures is a usage error, and so is an implicit `./mcpgrader.toml` whose fixtures would run. `check` ignores fixtures. No flag adds a fixture.
 - A fixture is called only when the tool is listed once, has an `inputSchema` that compiles and accepts the args, and passes two gates. Destructive gate: read-only, or `destructiveHint: false`, or `--allow-destructive` (a tool annotated both read-only and destructive also needs it). Side-effect gate: read-only, or idempotent with `destructiveHint: false`, or `--allow-side-effects`. Skipped fixtures print a reason naming every missing flag. Annotations are claims by the server: they protect against honest, unannotated tools, and listing a fixture is your authorization.

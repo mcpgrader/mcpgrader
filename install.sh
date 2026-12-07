@@ -58,8 +58,10 @@ else
   command -v curl >/dev/null 2>&1 || err "need gh (logged in) or curl"
   if [ "$VERSION" = "latest" ]; then
     # /releases/latest skips pre-releases, so ask the API for the newest published one.
+    # The API lists releases newest first (drafts are never shown to anonymous
+    # callers); take the first tag_name, pre-releases included.
     VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=20" \
-      | tr -d ' \n' | sed -n 's/.*\"tag_name\":\"\([^\"]*\)\",.*/\1/p' | head -n 1)" || true
+      | tr -d ' \n' | grep -o '"tag_name":"[^"]*"' | head -n 1 | sed 's/.*:"\(.*\)"/\1/')" || true
     [ -n "$VERSION" ] || err "could not find a release of $REPO"
   fi
   base="https://github.com/$REPO/releases/download/$VERSION"
