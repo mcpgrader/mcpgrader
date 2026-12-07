@@ -2,13 +2,28 @@
 
 ## Unreleased
 
+### Fixes
+- `--out` and `--report` create missing parent directories instead of failing with "No such file or directory" (exit 4) after the probe.
+
 ### Homebrew tap
 - Stable releases update `Formula/mcpgrader.rb` in `mcpgrader/homebrew-tap` (`brew install mcpgrader/tap/mcpgrader`), using a `HOMEBREW_TAP_TOKEN` secret in the `release` environment.
+
+### Agent skill
+- New `mcpgrader` agent skill (`skills/mcpgrader/SKILL.md`): an agent grades your MCP server with the CLI, fixes the findings in your source with small edits, and re-runs to your target grade. It checks the CLI version and report schema first, never calls tools, never renames tools without asking, and treats server text as untrusted data. Own release stream: tags `skill-vX.Y.Z`, version in `skills/mcpgrader/package.json`, notes in `skills/mcpgrader/CHANGELOG.md`.
+- Install it as a Claude Code plugin (`/plugin marketplace add mcpgrader/mcpgrader`, `/plugin install mcpgrader@mcpgrader`, with a `/mcpgrader [grade]` command), with `npx @mcpgrader/skill`, from a zip for the Claude app, or by copying the file. README: "Fix your server with an agent".
+- `scripts/sync-skill.sh` copies the skill into the plugin and stamps the plugin version. CI fails when they drift.
+- `fixtures/agent-demo/`: a deliberately sloppy working MCP server (graded D) for trying the skill.
+- `install.sh` and the Action's `latest` ignore `skill-v*` releases.
 
 ### Leaderboard workflow
 - New manual workflow `leaderboard.yml` builds the leaderboard site from `demo` (the hand-written fixture snapshots, offline, via `scripts/leaderboard-demo.sh`) or `live` (the calibration servers) and uploads it as an artifact. With `publish` on it also deploys to GitHub Pages. See `docs/leaderboard.md`.
 
-
+### Interactive view
+- In a terminal, a single-server report (`mcpgrader -- cmd`, a URL, `check --snapshot`) opens as a collapsible view built with `ratatui` and `crossterm`: a header with the server, grade, score bars, caps, "Why not A" and migration readiness, and a tree of categories, rules (`id × N tools (-points)`) and findings with their fix. Everything starts collapsed. Keys: arrows or `hjkl`, Enter, `e`/`c` to expand or collapse all, `f` to filter to errors and warnings, `/` to search, `?` for help, `q` or Esc to quit.
+- `scan --grade` and `batch` show a live list that fills in as servers finish, with a `3/12 graded` counter. Enter opens a graded server's tree or a failed server's error detail (cleaned, about 1,000 characters), and `f` filters to failures. `q` and Ctrl-C stop the grading like Ctrl-C does elsewhere: process groups are killed and the exit code is 130. `mcpgrader-probe` gains `request_shutdown()` for this, since raw mode turns Ctrl-C into a key press.
+- It opens by itself only when stdout and stdin are terminals, `CI` is unset, `TERM` is not `dumb`, `-v` is not given, and the output is the terminal format without `--out`. New global flags `--interactive` (forces it on, exit 3 without a terminal) and `--no-interactive`. Report files, exit codes and the printed summary after the view closes are unchanged.
+- The terminal is restored on quit, error, panic and Ctrl-C. Server text in the view goes through `clean` and is length-capped.
+- `docs/tui.md` has text renderings of the view, kept current by a test.
 
 ### `scan` usability
 - A project file that is the same file as a user-level one (running `scan` from `~`) is listed once, as the user-level entry. Paths are canonicalised first.

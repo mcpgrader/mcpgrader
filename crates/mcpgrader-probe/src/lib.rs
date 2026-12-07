@@ -23,6 +23,7 @@ mod stdio;
 
 pub use error::{DETAIL_CHARS, Failure, FailureKind, ProbeError};
 pub use options::{CallFixture, ProbeOptions};
+pub use signals::request_shutdown;
 pub use stderr::{STDERR_TAIL_BYTES, TailBuffer};
 
 use std::time::{Duration, Instant};

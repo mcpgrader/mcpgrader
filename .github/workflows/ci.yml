@@ -92,3 +92,25 @@ jobs:
         run: node --test
       - name: Version helper tests
         run: node --test scripts/semver.test.js
+
+  # The agent skill: the installer, and the plugin copy of SKILL.md that must not drift from skills/mcpgrader.
+  skill:
+    name: skill (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer tests
+        working-directory: npm/skill
+        run: node --test
+      - name: Agent demo server still works
+        run: node --test fixtures/agent-demo/server.test.js
+      - name: Plugin copy is in sync with the skill
+        if: runner.os != 'Windows'
+        run: scripts/sync-skill.sh --check

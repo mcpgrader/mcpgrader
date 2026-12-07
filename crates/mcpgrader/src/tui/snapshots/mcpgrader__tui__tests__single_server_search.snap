@@ -1,0 +1,34 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: frame
+---
+  sloppy-server 0.3.1   Grade  D  (68)
+
+  Spec           88  ██████████████████░░  2 findings: 2 warn
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
+  Security      100  ████████████████████  no findings
+  Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
+
+  Why not A
+  - Quality 0: QUAL002 on 4 of 9 tools (-16), QUAL011 on 9 of 9 tools (-15)
+  - Spec 88: SPEC005 on get data, run (-12)
+  Caps
+  capped at B: 1 error (QUAL001 on getData)
+  Migration readiness for 2026-07-28: 0/2
+  Migration readiness is tracked separately and does not affect the grade.
+ Findings ──────────────────────────────────────────────────────────────────────────────────────────
+> ▾ Quality       0  33 findings: 1 error, 16 warn, 16 info
+    ▾ QUAL001 × 1 tool (-13)
+        getData: Tool has no description
+          fix: Add a `description` saying what the tool does and when to use it
+    ▾ QUAL002 × 4 tools (-16)
+        do_stuff: Description is too short (10 characters, 2 words)
+          fix: Write at least a full sentence: what the tool does, on what, and what comes back
+        get data: Description is too short (9 characters, 2 words)
+          fix: Write at least a full sentence: what the tool does, on what, and what comes back
+        run: Description is too short (17 characters, 3 words)
+          fix: Write at least a full sentence: what the tool does, on what, and what comes back
+        ping: Description is too short (5 characters, 1 words)
+          fix: Write at least a full sentence: what the tool does, on what, and what comes back
+    ▾ QUAL003 × 4 findings on 3 tools (-13)
+↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit   [search: qual00]

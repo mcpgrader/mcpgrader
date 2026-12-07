@@ -1,0 +1,168 @@
+name: Release skill
+
+# Push a tag like skill-v0.1.0 to publish the mcpgrader agent skill: a GitHub release with the zip for the
+# Claude app, and the @mcpgrader/skill npm package. tag-release.yml pushes the tag after a version bump
+# merges, and starts this workflow with workflow_dispatch because a tag pushed with the default
+# GITHUB_TOKEN does not trigger the push event. See docs/releasing.md.
+# This is separate from release.yml (the CLI): the CLI workflow contains nothing about the skill.
+on:
+  push:
+    tags: ["skill-v[0-9]+.[0-9]+.[0-9]+*"]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing tag to (re)build, e.g. skill-v0.1.0"
+        required: true
+
+permissions:
+  contents: write
+
+env:
+  TAG: ${{ github.event.inputs.tag || github.ref_name }}
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+    steps:
+      - name: Check the tag
+        run: |
+          [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
+          [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the tag matches the skill version
+        id: check
+        run: |
+          version="$(node -p "require('./skills/mcpgrader/package.json').version")"
+          if [[ "${TAG#skill-v}" != "$version" ]]; then
+            echo "::error::tag $TAG does not match the version $version in skills/mcpgrader/package.json"
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Check the plugin copy is in sync
+        run: scripts/sync-skill.sh --check
+      - name: Build the zip for the Claude app
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          # The skill folder is the zip's single top-level entry, with SKILL.md inside it.
+          version="$VERSION"
+          mkdir -p dist/mcpgrader
+          cp skills/mcpgrader/SKILL.md dist/mcpgrader/
+          (cd dist && zip -r "mcpgrader-skill-$version.zip" mcpgrader)
+          unzip -l "dist/mcpgrader-skill-$version.zip"
+          [ "$(unzip -Z1 "dist/mcpgrader-skill-$version.zip" | head -n 1)" = "mcpgrader/" ] || { echo "::error::unexpected zip layout"; exit 1; }
+          unzip -Z1 "dist/mcpgrader-skill-$version.zip" | grep -qx 'mcpgrader/SKILL.md'
+      - name: Extract the changelog section
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          version="$VERSION"
+          awk -v v="$version" '
+            /^## / { if (in_section) exit; in_section = ($2 == v); next }
+            in_section { print }
+          ' skills/mcpgrader/CHANGELOG.md > notes.md
+          if ! grep -q '[^[:space:]]' notes.md; then
+            echo "::error::skills/mcpgrader/CHANGELOG.md has no notes under '## $version'"
+            exit 1
+          fi
+          cat notes.md
+      # --latest=false: the CLI install script and the Action look for the newest CLI release, and the
+      # "Latest" badge belongs to the CLI.
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          version="$VERSION"
+          zip="dist/mcpgrader-skill-$version.zip"
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --clobber
+            prerelease="--prerelease=false"
+            if [[ "$version" == *-* ]]; then prerelease="--prerelease"; fi
+            gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file notes.md --latest=false $prerelease
+          else
+            prerelease=""
+            if [[ "$version" == *-* ]]; then prerelease="--prerelease"; fi
+            gh release create "$TAG" "$zip" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+              --title "mcpgrader skill v$version" --notes-file notes.md $prerelease
+          fi
+
+  # Trusted publishing (OIDC), no stored token. The npm trusted publisher of @mcpgrader/skill must point
+  # at this workflow file (release-skill.yml) and the `release` environment, not at release.yml.
+  npm:
+    needs: release
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write   # npm trusted publishing (OIDC) and provenance
+      contents: read
+    env:
+      # Trusted publishing needs npm 11.5.1 or newer. Pinned so a release does not change with npm's latest.
+      NPM_VERSION: "11.15.0"
+    steps:
+      - name: Check the tag
+        run: |
+          [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
+          [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Install the pinned npm
+        run: npm install -g "npm@$NPM_VERSION"
+      - name: Check the tag matches the skill version
+        run: |
+          version="$(node -p "require('./skills/mcpgrader/package.json').version")"
+          [[ "${TAG#skill-v}" == "$version" ]] || { echo "::error::tag $TAG does not match the version $version in skills/mcpgrader/package.json"; exit 1; }
+      - name: Test the installer
+        run: node --test
+        working-directory: npm/skill
+      - name: Stage and pack
+        run: |
+          node npm/skill/scripts/stage.js npm-dist/skill
+          mkdir npm-tarballs
+          (cd npm-dist/skill && npm pack --pack-destination "$GITHUB_WORKSPACE/npm-tarballs" >/dev/null)
+          ls -l npm-tarballs
+      - name: Smoke test the packed tarball
+        run: |
+          version="${TAG#skill-v}"
+          smoke="$(mktemp -d)"
+          cd "$smoke"
+          # Anonymous install: setup-node's user config carries a placeholder auth token.
+          : > npmrc
+          export NPM_CONFIG_USERCONFIG="$smoke/npmrc"
+          export HOME="$smoke/home"
+          mkdir "$HOME"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-skill-$version.tgz"
+          npx --no-install mcpgrader-skill
+          test -f "$HOME/.claude/skills/mcpgrader/SKILL.md"
+          cmp "$HOME/.claude/skills/mcpgrader/SKILL.md" "$GITHUB_WORKSPACE/skills/mcpgrader/SKILL.md"
+      # Publishes the tarball that was smoke tested, not a fresh pack.
+      - name: Publish
+        run: |
+          . scripts/npm-lib.sh
+          name="$(node -p "require('./npm-dist/skill/package.json').name")"
+          version="$(node -p "require('./npm-dist/skill/package.json').version")"
+          rc=0
+          npm_view "$name@$version" version >/dev/null || rc=$?
+          case "$rc" in
+            0) echo "::notice::$name@$version is already on npm, skipping."; exit 0 ;;
+            1) ;;
+            *) echo "::error::could not check whether $name@$version is on npm"; exit 1 ;;
+          esac
+          npm_tag="$(npm_publish_tag "$name" "$version")"
+          echo "Publishing $name@$version with tag $npm_tag"
+          npm publish "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-skill-$version.tgz" --provenance --access public --tag "$npm_tag"

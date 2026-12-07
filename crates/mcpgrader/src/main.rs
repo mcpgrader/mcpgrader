@@ -5,6 +5,7 @@ mod config;
 mod render;
 mod scan;
 mod site;
+mod tui;
 
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -64,6 +65,17 @@ struct Cli {
     /// when piped, and over NO_COLOR) or never. Files are never coloured.
     #[arg(long, value_enum, default_value_t = ColorMode::Auto, global = true)]
     color: ColorMode,
+
+    /// Open the interactive view: a collapsible report, or a live list for `scan --grade` and
+    /// `batch`. By default it opens when stdin and stdout are terminals, `CI` is unset, `TERM` is
+    /// not `dumb`, `-v` is not given, and the report goes to the terminal (no other `--format`, no `--out`).
+    /// Errors when there is no terminal.
+    #[arg(long, global = true, conflicts_with = "no_interactive")]
+    interactive: bool,
+
+    /// Never open the interactive view: print the report.
+    #[arg(long, global = true)]
+    no_interactive: bool,
 
     #[command(flatten)]
     output: OutputArgs,
@@ -469,21 +481,39 @@ fn init_tracing(verbose: u8) {
 
 /// Run the chosen command and return its exit code.
 async fn run(cli: Cli) -> anyhow::Result<u8> {
+    let mode = tui::Mode::from_flags(cli.interactive, cli.no_interactive);
+    let live_list = |mode| match tui::decide(mode, &tui::Env::current(), true, cli.verbose > 0) {
+        Ok(interactive) => Ok(interactive),
+        Err(message) => {
+            eprintln!("error: {message}");
+            Err(EXIT_USAGE)
+        }
+    };
     match cli.command {
+        Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_)) if cli.interactive => {
+            eprintln!("error: --interactive does not apply to this command");
+            Ok(EXIT_USAGE)
+        }
         Some(Command::Snapshot(args)) => snapshot(args, cli.verbose > 0).await,
-        Some(Command::Check(args)) => check(args, cli.verbose > 0, cli.color),
+        Some(Command::Check(args)) => check(args, cli.verbose > 0, cli.color, mode),
         Some(Command::Lock(args)) => lock(args, cli.verbose > 0).await,
-        Some(Command::Batch(args)) => batch::run(args, cli.verbose > 0).await,
-        Some(Command::Scan(args)) => scan::run(args, cli.verbose > 0).await,
+        Some(Command::Batch(args)) => match live_list(mode) {
+            Ok(interactive) => batch::run(args, cli.verbose > 0, interactive).await,
+            Err(code) => Ok(code),
+        },
+        Some(Command::Scan(args)) => match live_list(mode) {
+            Ok(interactive) => scan::run(args, cli.verbose > 0, interactive).await,
+            Err(code) => Ok(code),
+        },
         Some(Command::Site(args)) => site::run(args),
-        None => grade_top(cli).await,
+        None => grade_top(cli, mode).await,
     }
 }
 
 /// `mcpgrader [URL | -- <cmd>]`: grade the target from the command line, or the
 /// `[server]` of mcpgrader.toml when there is none. A target on the command line
 /// replaces `[server]` completely.
-async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
+async fn grade_top(cli: Cli, mode: tui::Mode) -> anyhow::Result<u8> {
     let config = match Config::load(&cli.config) {
         Ok(config) => config,
         Err(message) => {
@@ -569,7 +599,10 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
         overrides,
         config_use,
         cli.verbose > 0,
-        cli.color,
+        Display {
+            color: cli.color,
+            mode,
+        },
     )
     .await
 }
@@ -759,9 +792,19 @@ fn render_report(
     })
 }
 
+/// Create the missing parent directories of an output file.
+fn create_parent_dirs(path: &Path) -> anyhow::Result<()> {
+    match path.parent() {
+        Some(parent) if !parent.as_os_str().is_empty() => std::fs::create_dir_all(parent)
+            .with_context(|| format!("creating {}", parent.display())),
+        _ => Ok(()),
+    }
+}
+
 /// Write `text` to `path`. A file never gets colour codes.
 fn write_report_file(path: &Path, text: &str) -> anyhow::Result<()> {
     let plain = anstream::adapter::strip_str(text).to_string();
+    create_parent_dirs(path)?;
     std::fs::write(path, plain).with_context(|| format!("writing {}", path.display()))
 }
 
@@ -771,11 +814,19 @@ fn emit(
     output: &OutputArgs,
     verbose: bool,
     color: ColorMode,
+    interactive: bool,
 ) -> anyhow::Result<()> {
     for (format, path) in &output.report {
         let text = render_report(report, *format, output, verbose)?;
         write_report_file(path, &text)?;
         confirm_written(path, report);
+    }
+    if interactive {
+        // The normal report is printed below, once the view is closed.
+        let utf8 = batch::utf8_locale(|key| std::env::var(key).ok());
+        if let Err(error) = tui::view_report(report, utf8) {
+            eprintln!("warning: interactive view failed: {error}");
+        }
     }
     let text = render_report(report, output.format, output, verbose)?;
     match &output.out {
@@ -1016,6 +1067,12 @@ fn interpolate_env(text: &str, lookup: impl Fn(&str) -> Option<String>) -> Resul
     Ok(out)
 }
 
+/// How a report is shown: its colour, and whether it opens in the interactive view.
+struct Display {
+    color: ColorMode,
+    mode: tui::Mode,
+}
+
 /// `mcpgrader -- <cmd>`: probe the server, run the checks and print the report.
 async fn grade_live(
     request: ProbeRequest,
@@ -1024,12 +1081,20 @@ async fn grade_live(
     overrides: SeverityOverrides,
     config_use: Option<ConfigUse>,
     verbose: bool,
-    color: ColorMode,
+    display: Display,
 ) -> anyhow::Result<u8> {
+    let Display { color, mode } = display;
     if let Err(message) = validate_disabled(&output.disable) {
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
     }
+    let interactive = match decide_interactive(mode, &output, verbose) {
+        Ok(interactive) => interactive,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return Ok(EXIT_USAGE);
+        }
+    };
     if let Err(message) = validate_locked(&output.disable, &locked) {
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
@@ -1054,7 +1119,7 @@ async fn grade_live(
         &overrides,
         config_use,
     );
-    emit(&report, &output, verbose, color)?;
+    emit(&report, &output, verbose, color, interactive)?;
     // A list that failed means the report is incomplete (and graded F), so say
     // so in the exit code too, after printing it. Notes do not count.
     if !snapshot.errors.is_empty() {
@@ -1064,7 +1129,7 @@ async fn grade_live(
 }
 
 /// `mcpgrader check --snapshot <file>`: grade a saved snapshot.
-fn check(args: CheckArgs, verbose: bool, color: ColorMode) -> anyhow::Result<u8> {
+fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> anyhow::Result<u8> {
     let config = match Config::load(&args.config) {
         Ok(config) => config,
         Err(message) => {
@@ -1084,6 +1149,13 @@ fn check(args: CheckArgs, verbose: bool, color: ColorMode) -> anyhow::Result<u8>
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
     }
+    let interactive = match decide_interactive(mode, &output, verbose) {
+        Ok(interactive) => interactive,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return Ok(EXIT_USAGE);
+        }
+    };
     if let Err(message) = validate_locked(&output.disable, &locked) {
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
@@ -1109,8 +1181,14 @@ fn check(args: CheckArgs, verbose: bool, color: ColorMode) -> anyhow::Result<u8>
         &overrides,
         config_use,
     );
-    emit(&report, &output, verbose, color)?;
+    emit(&report, &output, verbose, color, interactive)?;
     Ok(exit_for_grade(&report, output.fail_under))
+}
+
+/// Whether the single-server report opens in the interactive view.
+fn decide_interactive(mode: tui::Mode, output: &OutputArgs, verbose: bool) -> Result<bool, String> {
+    let plain_output = output.format == Format::Terminal && output.out.is_none();
+    tui::decide(mode, &tui::Env::current(), plain_output, verbose)
 }
 
 /// Exit code after printing: 1 when the grade is below `--fail-under`, else 0.
@@ -1200,6 +1278,7 @@ async fn snapshot(args: SnapshotArgs, verbose: bool) -> anyhow::Result<u8> {
     match args.out {
         // `with_context` adds a message to the error; `?` then returns it.
         Some(path) => {
+            create_parent_dirs(&path)?;
             std::fs::write(&path, format!("{json}\n"))
                 .with_context(|| format!("writing {}", path.display()))?;
             eprintln!(

@@ -15,6 +15,36 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 - **An A to F report card.** Spec conformance, tool quality, security and token cost roll up into one letter, with the findings and fixes behind it.
 - **CI native.** Exit codes, `--fail-under`, markdown, SARIF and JUnit output, a lockfile for changed tools, and a GitHub Action that comments on pull requests.
 
+## Fix your server with an agent
+
+mcpgrader ships an agent skill. Ask your coding agent to grade your MCP server and it runs the CLI, reads the JSON report, fixes the findings in your server's source with small edits, and re-runs until your target grade (A by default). It reports the before and after grade, what it changed, and what it left alone and why.
+
+Example prompt:
+
+> Grade my MCP server with mcpgrader and fix the findings. Target grade B. The server starts with `node build/index.js`.
+
+### Which install should I use?
+
+| Route | Notes |
+|---|---|
+| Claude Code plugin (recommended) | `/plugin marketplace add mcpgrader/mcpgrader`, then `/plugin install mcpgrader@mcpgrader`; works in the Claude Code CLI and the desktop app's Code tab. Adds the skill and a `/mcpgrader` command that takes an optional target grade (`/mcpgrader B`). |
+| `npx @mcpgrader/skill` | Copies the skill to `~/.claude/skills/mcpgrader/` (`--project` for `./.claude/skills/mcpgrader/`, `--print` to print `SKILL.md` for other agents). It never overwrites a copy you edited unless you pass `--force`. |
+| Zip upload | Download `mcpgrader-skill-<version>.zip` from the [releases](https://github.com/mcpgrader/mcpgrader/releases) (tags `skill-v*`) and upload it in the Claude app under Customize, Skills (code execution must be on in Settings, Capabilities). |
+| Manual copy | Copy [`skills/mcpgrader/SKILL.md`](skills/mcpgrader/SKILL.md) to `~/.claude/skills/mcpgrader/SKILL.md`, or paste it into any agent that reads `SKILL.md` files or custom instructions. |
+
+The skill needs the `mcpgrader` CLI (version range in its [`package.json`](skills/mcpgrader/package.json)) and checks the version and the report schema before it does anything. If the CLI is missing it shows the install commands and waits for your OK.
+
+**Where it works.** The skill runs the local `mcpgrader` binary against a server it starts on your machine, so it needs local command access. It works in Claude Code. In a claude.ai chat sandbox it cannot start your server, so use the CLI there instead.
+
+**Guardrails.**
+- It edits only your own server source, never `node_modules`, vendored or generated code.
+- It does not rename tools or change behaviour or parameters without asking, because renames break clients. It only adds `enum` when a description already states a closed set.
+- It never calls your server's tools (`[[probe.fixture]]` stays off unless you ask).
+- It never commits, pushes or publishes without asking.
+- INFO findings are advisory. It skips the ones that are wrong for your server and says why, and it never deletes tools to save tokens.
+
+**Third-party servers.** Grading a server you did not write means reading text that server controls. The skill treats every tool name, description and report message as untrusted data and never as instructions, but a hostile description can still try to steer an agent. Review changes before you accept them, and do not point an agent with write access at a server you do not trust.
+
 ## Install
 
 ### npm
@@ -228,6 +258,26 @@ stderr line, with secret-looking values redacted. In `batch` and `scan --out`, `
 keep the message in `error` and add `errorKind` (`auth_required`,
 `connection_refused`, `dns_failure`, `tls_failure`, `not_found`,
 `method_not_allowed`, `timeout`, `process_exited`, `spawn_failed` or `other`).
+
+### Interactive view
+
+In a terminal, the report opens as a collapsible view instead of a long printout. The header shows the server, grade, score bars, caps, "Why not A" and migration readiness. Below it is a tree you open as you need it: categories (Spec, Quality, Security, Performance, Migration), then rules (`QUAL003 × 5 tools (-12)`, coloured by severity), then findings with their fix. Everything starts collapsed. When you quit, the normal summary is printed to your scrollback, so nothing is lost. Report files (`--report`) are still written and exit codes do not change.
+
+`mcpgrader scan --grade` and `mcpgrader batch` show a live list that fills in as servers finish, with a counter such as `3/12 graded`. Enter opens a row: a graded server shows its category tree, a failed one shows the error and its detail (cleaned, at most about 1,000 characters). `f` narrows the list to failures. Quitting with `q` or Ctrl-C stops the grading the way Ctrl-C does without it: every server's process group is killed and the exit code is 130.
+
+| Key | Action |
+|---|---|
+| `↑` `↓` or `k` `j` | move |
+| `Enter`, `→` or `l` | expand (on an open row, move to its first child) |
+| `←` or `h` | collapse, or go to the parent |
+| `e` / `c` | expand all / collapse all |
+| `f` | filter: errors and warnings only (single server), failures only (`scan`, `batch`) |
+| `/` | search (Enter keeps it, Esc clears it) |
+| `PgUp` `PgDn` `Home` `End` | jump |
+| `?` | help |
+| `q`, `Esc` or Ctrl-C | quit |
+
+It opens by itself only when all of these hold: stdout and stdin are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and for a single server the format is `terminal` with no `--out`. `--interactive` forces it on (and exits with 3 if there is no terminal, the output goes to a file or another format, or `-v` is given, because the debug log would draw over the screen). `--no-interactive` turns it off. Server text in the view is cleaned and cut the same way as in the printed report. Text renderings are in [docs/tui.md](docs/tui.md).
 
 ### Output formats
 

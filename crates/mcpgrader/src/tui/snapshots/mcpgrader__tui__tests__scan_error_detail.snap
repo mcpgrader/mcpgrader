@@ -1,0 +1,18 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: "scan_frame(&mut view, \"jjl\", 100, 14)"
+---
+  mcpgrader   4/6 graded  (1 failed)   ⠋ grading
+ Servers ───────────────────────────────────────────────────────────────────────────────────────────
+  ▸ ✓ good-server          A (100)  3 tools  357 tokens
+  ▸ ✓ claude-code: sloppy  D (68)  9 tools  535 tokens
+> ▾ ✗ remote-wiki          The server asked for a login (HTTP 401). Pass a token with --header.
+        error: The server asked for a login (HTTP 401). Pass a token with --header.
+        detail: HTTP status client error (401 Unauthorized) for url (https://wiki.example/mcp)
+  ▸ - project-server       project-level server from the current directory, not started; add --proj…
+
+
+
+
+
+↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit

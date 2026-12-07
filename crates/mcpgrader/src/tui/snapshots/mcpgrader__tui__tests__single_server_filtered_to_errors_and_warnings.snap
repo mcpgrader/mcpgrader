@@ -1,0 +1,34 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: "report_frame(&report(SLOPPY), \"ef\", 100, 30)"
+---
+  sloppy-server 0.3.1   Grade  D  (68)
+
+  Spec           88  ██████████████████░░  2 findings: 2 warn
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
+  Security      100  ████████████████████  no findings
+  Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
+
+  Why not A
+  - Quality 0: QUAL002 on 4 of 9 tools (-16), QUAL011 on 9 of 9 tools (-15)
+  - Spec 88: SPEC005 on get data, run (-12)
+  Caps
+  capped at B: 1 error (QUAL001 on getData)
+  Migration readiness for 2026-07-28: 0/2
+  Migration readiness is tracked separately and does not affect the grade.
+ Findings ──────────────────────────────────────────────────────────────────────────────────────────
+> ▾ Spec         88  2 findings: 2 warn
+    ▾ SPEC005 × 2 tools
+        get data: Tool name `get data` has characters outside A-Z a-z 0-9 _ . -
+          fix: Remove spaces, commas and other special characters from the name
+        run: Tool name `run` is also used by tools[3]
+          fix: Give every tool a unique name
+  ▾ Quality       0  33 findings: 1 error, 16 warn, 16 info
+    ▾ QUAL001 × 1 tool (-13)
+        getData: Tool has no description
+          fix: Add a `description` saying what the tool does and when to use it
+    ▾ QUAL002 × 4 tools (-16)
+        do_stuff: Description is too short (10 characters, 2 words)
+          fix: Write at least a full sentence: what the tool does, on what, and what comes back
+
+↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit   [filter: errors+warnings]
