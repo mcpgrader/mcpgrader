@@ -132,7 +132,7 @@ fn vague_description(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
             }
             Some(
                 tool.finding(rule, "Description is vague: it restates the name or says little")
-                    .with_fix("Say what the tool does with a verb and an object, e.g. \"Creates an issue in a repository\"")
+                    .with_fix("Say what the tool does with a verb and an object: what it acts on and what changes")
                     .with_pointer(tool.pointer("/description"))
                     .with_deduction(rubric::VAGUE),
             )

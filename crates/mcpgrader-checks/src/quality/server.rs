@@ -146,7 +146,7 @@ fn naming(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
         findings.insert(
             0,
             rule.finding(format!("Naming: {}", problems.join("; ")))
-                .with_fix("Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different")
+                .with_fix("Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different")
                 .with_pointer("/tools")
                 .with_deduction(rubric::NAMING),
         );

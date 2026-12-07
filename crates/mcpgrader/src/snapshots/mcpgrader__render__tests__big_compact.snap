@@ -7,9 +7,9 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
   big-server 1.0.0                                    Grade  D  (63)
 
   Spec          100  ████████████████████  no findings
-  Quality         0  ░░░░░░░░░░░░░░░░░░░░  316 findings across 98 tools
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  316 findings: 20 error, 98 warn, 198 info
   Security      100  ████████████████████  no findings
-  Performance    72  ██████████████░░░░░░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
+  Performance    72  ██████████████░░░░░░  tools/list = 6,073 tokens (o200k), 2 findings: 1 warn, 1 info
 
   Why not A
   - Quality 0: QUAL005 on 98 of 98 tools (-32), QUAL001 on 20 of 98 tools (-26)
@@ -31,18 +31,18 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
                   fix: Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.
   INFO   QUAL011  Tool is missing a `title` or `annotations`  (-23 across 98 tools)
                   fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
-  INFO   QUAL013  78 tools do not say what they return: tool-01, tool-02, tool-03, tool-04, tool-06, tool-07, tool-08, tool-09, tool-11, tool-12, +68 more  (-9)
+  INFO   QUAL013  Description does not say what the tool returns  (-9 across 78 tools)
                   fix: Say what the tool returns, e.g. the fields or the shape of the result
 
   Findings by rule (run with -v for every finding)
-  ERROR  QUAL001 × 20 tools      Tool has a missing or empty description
-  WARN   QUAL005 × 98 tools      Parameter has no description
-  WARN   PERF004 × 1 finding     tools/list costs over 1,500 tokens (info), 5,000 (warn) or 20,000 (er…
-  INFO   QUAL007 × 98 tools      Parameter lists its options in text instead of using `enum`
-  INFO   QUAL011 × 98 tools      Tool is missing a `title` or `annotations`
-  INFO   QUAL010 × 1 finding     Mixed naming conventions, generic names or near-duplicate names acros…
-  INFO   QUAL013 × 1 finding     Description does not say what the tool returns
-  INFO   PERF005 × 1 finding     tools/list payload is over 20 KB: shows the description and schema sh…
+  ERROR  QUAL001 × 20 tools              (-26)   Tool has a missing or empty description
+  WARN   QUAL005 × 98 tools              (-32)   Parameter has no description
+  WARN   PERF004 × 1 finding                     tools/list costs over 1,500 tokens (info), 5,000 (warn) or 20,000 (er…
+  INFO   QUAL007 × 98 tools              (-6)    Parameter lists its options in text instead of using `enum`
+  INFO   QUAL011 × 98 tools              (-23)   Tool is missing a `title` or `annotations`
+  INFO   QUAL010 × 1 finding             (-4)    Mixed naming conventions, generic names or near-duplicate names acros…
+  INFO   QUAL013 × 1 finding (78 tools)  (-9)    Description does not say what the tool returns
+  INFO   PERF005 × 1 finding                     tools/list payload is over 20 KB: shows the description and schema sh…
 
   Tool quality (worst first)
     7  █░░░░░░░░░  tool-00
@@ -57,4 +57,4 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
     7  █░░░░░░░░░  tool-45
   +88 more (run with -v to list every tool)
 
-  98 tools · 318 findings · 2 migration findings folded (run with -v)
+  98 tools · 318 findings (316 quality, 2 performance) · 2 migration findings folded (run with -v)

@@ -1,0 +1,59 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "redact_version(report_struct(\"everything.json\").to_markdown())"
+---
+<!-- mcpgrader-report -->
+## mcpgrader: grade A (93/100)
+
+mcp-servers/everything 1.0.0 · protocol 2025-11-25
+
+| Category | Score | Findings |
+|---|---|---|
+| Spec | 100 | no findings |
+| Quality | 80 | 7 findings: 1 warn, 6 info |
+| Security | 100 | no findings |
+| Performance | 94 | 1 finding: 1 info |
+| Migration | n/a | 4 findings: 4 info |
+
+Migration readiness for 2026-07-28: 0/4. Migration readiness is tracked separately and does not affect the grade.
+
+tools/list = 1603 tokens (o200k), 1552 (cl100k), about 1707 (Claude, approximate), 7134 bytes
+
+### Top findings
+
+| Severity | Id | Tool | Message | Fix |
+|---|---|---|---|---|
+| warn | QUAL005 | get-resource-reference | 1 param(s) without description (resourceType) | Add a "description" to each property in inputSchema |
+| info | QUAL009 | get-env | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL009 | get-tiny-image | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL009 | toggle-simulated-logging | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL009 | toggle-subscriber-updates | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL013 | × 3 tools | 3 tools do not say what they return: echo, get-annotated-message, trigger-long-running-operation | Say what the tool returns, e.g. the fields or the shape of the result |
+| info | QUAL014 | args-prompt | Prompt `args-prompt` has 1 argument(s) without description (state) | Add a "description" to each prompt argument |
+| info | PERF004 |  | tool list costs 1603 tokens (o200k\_base); top: gzip-file-as-resource (240), get-structured-content (188), simulate-research-query (168), get-annotated-message (140), get-resource-reference (121) | Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server. |
+
+<details>
+<summary>All 12 findings (7 quality, 1 performance, 4 migration)</summary>
+
+| Severity | Id | Tool | Message | Fix |
+|---|---|---|---|---|
+| warn | QUAL005 | get-resource-reference | 1 param(s) without description (resourceType) | Add a "description" to each property in inputSchema |
+| info | QUAL009 | get-env | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL009 | get-tiny-image | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL009 | toggle-simulated-logging | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL009 | toggle-subscriber-updates | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
+| info | QUAL013 | × 3 tools | 3 tools do not say what they return: echo, get-annotated-message, trigger-long-running-operation | Say what the tool returns, e.g. the fields or the shape of the result |
+| info | QUAL014 | args-prompt | Prompt `args-prompt` has 1 argument(s) without description (state) | Add a "description" to each prompt argument |
+| info | PERF004 |  | tool list costs 1603 tokens (o200k\_base); top: gzip-file-as-resource (240), get-structured-content (188), simulate-research-query (168), get-annotated-message (140), get-resource-reference (121) | Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server. |
+| info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement `server/discover`, which 2026-07-28 requires of every server |
+| info | MIG002 |  | Server needs the \`initialize\` handshake, which 2026-07-28 removes | Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta` |
+| info | MIG009 |  | Server advertises \`logging\`, which is deprecated in 2026-07-28 but not removed | Plan to move off protocol logging eventually; write logs to stderr or your own telemetry |
+| info | MIG011 |  | Server advertises a top-level \`tasks\` capability. Tasks moved to an extension | Advertise tasks under `capabilities.extensions["io.modelcontextprotocol/tasks"]` |
+
+**Affected tools**
+
+- QUAL013 (3 tools): echo, get-annotated-message, trigger-long-running-operation
+
+</details>
+
+<sub>mcpgrader [version] · rubric v2 · security rules v6 · migration rules v4 · performance rules v5</sub>

@@ -398,7 +398,7 @@ fn thin_rest_proxy(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
                     rule,
                     "Generic REST-proxy tool: agents must know the API's paths and bodies",
                 )
-                .with_fix("Replace it with task-shaped tools (one per job, such as `get_issue` or `create_comment`) that take typed params")
+                .with_fix("Replace it with task-shaped tools, one per job, that take typed params")
                 .with_spec_url(TOOLS_SPEC_URL)
                 .with_pointer(tool.pointer("/inputSchema/properties"))
                 .with_deduction(0)

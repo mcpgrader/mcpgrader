@@ -22,7 +22,7 @@ mod view;
 #[cfg(test)]
 mod testutil;
 
-pub use grading::{CategoryScores, Grade, Grading, grade};
+pub use grading::{CategoryScores, Grade, Grading, Line, Part, grade, plain, tools_noun};
 pub use lockfile::{
     HASH_INPUT, LOCKFILE_VERSION, LockServer, LockTool, Lockfile, canonical_json,
     lockfile_findings, tool_hash,

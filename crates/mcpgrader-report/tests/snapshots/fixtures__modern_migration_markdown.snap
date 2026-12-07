@@ -1,0 +1,43 @@
+---
+source: crates/mcpgrader-report/tests/fixtures.rs
+expression: "redact_version(report_struct(\"modern_migration.json\").to_markdown())"
+---
+<!-- mcpgrader-report -->
+## mcpgrader: grade B (97/100)
+
+good-server 1.0.0 · protocol 2026-07-28
+
+| Category | Score | Findings |
+|---|---|---|
+| Spec | 80 | 1 finding: 1 error (incl. 1 migration) |
+| Quality | 100 | no findings |
+| Security | 100 | no findings |
+| Performance | 100 | no findings |
+
+- capped at B: 1 error (MIG001)
+
+**Why not A**
+
+- capped at B (see Caps)
+- Spec 80: MIG001: \`server/discover\` was rejected as method not found (-20)
+
+Migration readiness for 2026-07-28: 7/8. Migration findings count under Spec for a server that claims 2026-07-28, so they affect the grade.
+
+tools/list = 357 tokens (o200k), 341 (cl100k), about 375 (Claude, approximate), 1604 bytes
+
+### Top findings
+
+| Severity | Id | Tool | Message | Fix |
+|---|---|---|---|---|
+| error | MIG001 |  | \`server/discover\` was rejected as method not found | Implement `server/discover`, which 2026-07-28 requires of every server |
+
+<details>
+<summary>All 1 finding (1 spec incl. 1 migration)</summary>
+
+| Severity | Id | Tool | Message | Fix |
+|---|---|---|---|---|
+| error | MIG001 |  | \`server/discover\` was rejected as method not found | Implement `server/discover`, which 2026-07-28 requires of every server |
+
+</details>
+
+<sub>mcpgrader [version] · rubric v2 · security rules v6 · migration rules v4 · performance rules v5</sub>

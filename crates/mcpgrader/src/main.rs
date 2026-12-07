@@ -1174,9 +1174,9 @@ async fn lock(args: LockArgs, verbose: bool) -> anyhow::Result<u8> {
     let json = lockfile.to_json().context("serializing lockfile")?;
     write_atomically(&args.lockfile, &json)?;
     println!(
-        "wrote {} ({} tools)",
+        "wrote {} ({})",
         args.lockfile.display(),
-        lockfile.tools.len()
+        mcpgrader_report::tools_noun(lockfile.tools.len())
     );
     Ok(EXIT_OK)
 }
@@ -1203,10 +1203,10 @@ async fn snapshot(args: SnapshotArgs, verbose: bool) -> anyhow::Result<u8> {
             std::fs::write(&path, format!("{json}\n"))
                 .with_context(|| format!("writing {}", path.display()))?;
             eprintln!(
-                "wrote {} {} {} tools",
+                "wrote {} {} {}",
                 clean(&path.display().to_string()),
                 separator(),
-                snapshot.tools.len()
+                mcpgrader_report::tools_noun(snapshot.tools.len())
             );
         }
         None => println!("{json}"),

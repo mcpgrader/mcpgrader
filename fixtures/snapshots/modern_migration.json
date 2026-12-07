@@ -1,0 +1,196 @@
+{
+  "mcpgraderVersion": "0.1.0",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "good-server.js"
+    ]
+  },
+  "server": {
+    "name": "good-server",
+    "version": "1.0.0",
+    "title": null
+  },
+  "era": "modern",
+  "protocolVersion": "2026-07-28",
+  "capabilities": {
+    "tools": {},
+    "prompts": {}
+  },
+  "tools": [
+    {
+      "name": "search_issues",
+      "title": "Search issues",
+      "description": "Searches the issue tracker by keyword and returns a list of matching issues with their ids and titles.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Keywords to look for in issue titles and bodies."
+          },
+          "state": {
+            "type": "string",
+            "description": "Only return issues in this state.",
+            "enum": [
+              "open",
+              "closed",
+              "all"
+            ]
+          },
+          "limit": {
+            "type": "integer",
+            "description": "Maximum number of issues to return, from 1 to 100."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "issues": {
+            "type": "array",
+            "items": {
+              "type": "object"
+            }
+          }
+        },
+        "required": [
+          "issues"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_issue",
+      "title": "Create issue",
+      "description": "Creates a new issue in a repository and returns its id and URL.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "repository": {
+            "type": "string",
+            "description": "Repository in owner/name form."
+          },
+          "title": {
+            "type": "string",
+            "description": "Short summary of the issue."
+          },
+          "body": {
+            "type": "string",
+            "description": "Longer description, in Markdown."
+          }
+        },
+        "required": [
+          "repository",
+          "title"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_server_status",
+      "title": "Server status",
+      "description": "Reads the current server health and returns its version and uptime in seconds.",
+      "inputSchema": {
+        "type": "object",
+        "additionalProperties": false
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false
+      }
+    }
+  ],
+  "prompts": [
+    {
+      "name": "triage_issue",
+      "description": "Guides triage of one issue.",
+      "arguments": [
+        {
+          "name": "issue_id",
+          "description": "Id of the issue to triage.",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 120,
+    "listMs": {
+      "tools/list": 5
+    }
+  },
+  "stderrTail": "",
+  "errors": [],
+  "raw": {
+    "discover": {
+      "error": {
+        "code": -32601,
+        "message": "Method not found"
+      }
+    },
+    "toolsLists": [
+      {
+        "names": [
+          "search_issues",
+          "create_issue",
+          "get_server_status"
+        ],
+        "fields": {
+          "resultType": "complete",
+          "ttlMs": 0,
+          "cacheScope": "public"
+        }
+      },
+      {
+        "names": [
+          "search_issues",
+          "create_issue",
+          "get_server_status"
+        ],
+        "fields": {
+          "resultType": "complete",
+          "ttlMs": 0,
+          "cacheScope": "public"
+        }
+      },
+      {
+        "names": [
+          "search_issues",
+          "create_issue",
+          "get_server_status"
+        ],
+        "fields": {
+          "resultType": "complete"
+        }
+      }
+    ],
+    "noMeta": {
+      "error": {
+        "code": -32602,
+        "message": "m"
+      }
+    },
+    "errorCodes": [
+      -32602
+    ]
+  }
+}

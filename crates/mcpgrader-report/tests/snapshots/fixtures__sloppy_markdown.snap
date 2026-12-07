@@ -9,17 +9,18 @@ sloppy-server 0.3.1 · protocol 2025-11-25
 
 | Category | Score | Findings |
 |---|---|---|
-| Spec | 88 | 2 warn |
-| Quality | 0 | 1 error, 16 warn, 16 info |
-| Security | 100 | none |
-| Performance | 100 | none |
+| Spec | 88 | 2 findings: 2 warn |
+| Quality | 0 | 33 findings: 1 error, 16 warn, 16 info |
+| Security | 100 | no findings |
+| Performance | 100 | no findings |
+| Migration | n/a | 2 findings: 2 info |
 
-- capped at B: 1 error (QUAL001 on getData)
+- capped at B: 1 error (QUAL001 on `getData`)
 
 **Why not A**
 
 - Quality 0: QUAL002 on 4 of 9 tools (-16), QUAL011 on 9 of 9 tools (-15)
-- Spec 88: SPEC005 on get data, run (-12)
+- Spec 88: SPEC005 on `get data`, `run` (-12)
 
 Migration readiness for 2026-07-28: 0/2. Migration readiness is tracked separately and does not affect the grade.
 
@@ -29,59 +30,59 @@ tools/list = 535 tokens (o200k), 518 (cl100k), about 570 (Claude, approximate), 
 
 | Severity | Id | Tool | Message | Fix |
 |---|---|---|---|---|
-| error | QUAL001 | getData | Tool has no description | Add a \`description\` saying what the tool does and when to use it |
-| warn | SPEC005 | get data | Tool name \`get data\` has characters outside A-Z a-z 0-9 \_ . - | Remove spaces, commas and other special characters from the name |
-| warn | SPEC005 | run | Tool name \`run\` is also used by tools\[3\] | Give every tool a unique name |
+| error | QUAL001 | getData | Tool has no description | Add a `description` saying what the tool does and when to use it |
+| warn | SPEC005 | get data | Tool name `get data` has characters outside A-Z a-z 0-9 \_ . - | Remove spaces, commas and other special characters from the name |
+| warn | SPEC005 | run | Tool name `run` is also used by tools\[3\] | Give every tool a unique name |
 | warn | QUAL002 | do\_stuff | Description is too short (10 characters, 2 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
 | warn | QUAL002 | get data | Description is too short (9 characters, 2 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
 | warn | QUAL002 | run | Description is too short (17 characters, 3 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
 | warn | QUAL002 | ping | Description is too short (5 characters, 1 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
-| warn | QUAL003 | do\_stuff | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
-| warn | QUAL003 | get data | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
-| warn | QUAL003 | run | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
+| warn | QUAL003 | do\_stuff | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object: what it acts on and what changes |
+| warn | QUAL003 | get data | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object: what it acts on and what changes |
+| warn | QUAL003 | run | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object: what it acts on and what changes |
 
 <details>
-<summary>All 37 findings</summary>
+<summary>All 37 findings (2 spec, 33 quality, 2 migration)</summary>
 
 | Severity | Id | Tool | Message | Fix |
 |---|---|---|---|---|
-| error | QUAL001 | getData | Tool has no description | Add a \`description\` saying what the tool does and when to use it |
-| warn | SPEC005 | get data | Tool name \`get data\` has characters outside A-Z a-z 0-9 \_ . - | Remove spaces, commas and other special characters from the name |
-| warn | SPEC005 | run | Tool name \`run\` is also used by tools\[3\] | Give every tool a unique name |
+| error | QUAL001 | getData | Tool has no description | Add a `description` saying what the tool does and when to use it |
+| warn | SPEC005 | get data | Tool name `get data` has characters outside A-Z a-z 0-9 \_ . - | Remove spaces, commas and other special characters from the name |
+| warn | SPEC005 | run | Tool name `run` is also used by tools\[3\] | Give every tool a unique name |
 | warn | QUAL002 | do\_stuff | Description is too short (10 characters, 2 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
 | warn | QUAL002 | get data | Description is too short (9 characters, 2 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
 | warn | QUAL002 | run | Description is too short (17 characters, 3 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
 | warn | QUAL002 | ping | Description is too short (5 characters, 1 words) | Write at least a full sentence: what the tool does, on what, and what comes back |
-| warn | QUAL003 | do\_stuff | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
-| warn | QUAL003 | get data | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
-| warn | QUAL003 | run | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
-| warn | QUAL003 | run | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object, e.g. "Creates an issue in a repository" |
+| warn | QUAL003 | do\_stuff | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object: what it acts on and what changes |
+| warn | QUAL003 | get data | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object: what it acts on and what changes |
+| warn | QUAL003 | run | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object: what it acts on and what changes |
+| warn | QUAL003 | run | Description is vague: it restates the name or says little | Say what the tool does with a verb and an object: what it acts on and what changes |
 | warn | QUAL004 | lookup\_records | Description is 1252 characters long | Shorten the description to the essentials. Long descriptions cost tokens on every request |
 | warn | QUAL005 | do\_stuff | 3 param(s) without description (input, mode, opts) | Add a "description" to each property in inputSchema |
 | warn | QUAL005 | getData | 1 param(s) without description (id) | Add a "description" to each property in inputSchema |
 | warn | QUAL006 | do\_stuff | 2 param(s) without a usable type (input, opts) | Give each property a "type", and list "properties" for object params |
 | warn | QUAL006 | run | 1 param(s) without a usable type (config) | Give each property a "type", and list "properties" for object params |
-| warn | QUAL008 | search\_items | \`required\` lists unknown properties (page) | Remove the names from \`required\` or add them to \`properties\` |
+| warn | QUAL008 | search\_items | \`required\` lists unknown properties (page) | Remove the names from `required` or add them to `properties` |
 | warn | QUAL012 | search\_items | Description is nearly identical to \`search\_item\`, so agents cannot tell them apart | Say what makes this tool different, or merge the two tools |
 | warn | QUAL012 | search\_item | Description is nearly identical to \`search\_items\`, so agents cannot tell them apart | Say what makes this tool different, or merge the two tools |
-| info | QUAL007 | run | Param \`mode\` lists its options in text | Declare the allowed values with "enum" in the property schema |
+| info | QUAL007 | run | Param `mode` lists its options in text | Declare the allowed values with "enum" in the property schema |
 | info | QUAL009 | run | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
 | info | QUAL009 | ping | Tool takes no params but its schema allows any | Use {"type": "object", "additionalProperties": false} as inputSchema |
-| info | QUAL010 |  | Naming: mixed conventions (snake\_case, camelCase); generic names (run, run); near-duplicate names (getData / get data) | Pick one naming convention, namespace generic names (e.g. \`github\_query\`), and make similar names clearly different |
-| info | QUAL011 | do\_stuff | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | getData | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | get data | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | run | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | run | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | search\_items | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | search\_item | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | lookup\_records | Tool is missing title and annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
-| info | QUAL011 | ping | Tool is missing annotations | Add a \`title\` and \`annotations\` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL010 |  | Naming: mixed conventions (snake\_case, camelCase); generic names (run, run); near-duplicate names (getData / get data) | Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different |
+| info | QUAL011 | do\_stuff | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | getData | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | get data | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | run | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | run | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | search\_items | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | search\_item | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | lookup\_records | Tool is missing title and annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
+| info | QUAL011 | ping | Tool is missing annotations | Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) |
 | info | QUAL013 | × 4 tools | 4 tools do not say what they return: get data, search\_items, search\_item, lookup\_records | Say what the tool returns, e.g. the fields or the shape of the result |
-| info | QUAL014 | summarize | Prompt \`summarize\` has 3 argument(s) without description (text, style, length) | Add a "description" to each prompt argument |
-| info | QUAL014 | translate | Prompt \`translate\` has 5 argument(s) without description (text, language, tone, audience, glossary) | Add a "description" to each prompt argument |
-| info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement \`server/discover\`, which 2026-07-28 requires of every server |
-| info | MIG002 |  | Server needs the \`initialize\` handshake, which 2026-07-28 removes | Answer requests statelessly: read the protocol version and client capabilities from each request's \`\_meta\` |
+| info | QUAL014 | summarize | Prompt `summarize` has 3 argument(s) without description (text, style, length) | Add a "description" to each prompt argument |
+| info | QUAL014 | translate | Prompt `translate` has 5 argument(s) without description (text, language, tone, audience, glossary) | Add a "description" to each prompt argument |
+| info | MIG001 |  | No working \`server/discover\` (method not found or not answered) | Implement `server/discover`, which 2026-07-28 requires of every server |
+| info | MIG002 |  | Server needs the \`initialize\` handshake, which 2026-07-28 removes | Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta` |
 
 **Affected tools**
 

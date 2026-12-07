@@ -240,3 +240,17 @@ fn qual015_flags_a_thin_rest_proxy() {
         .collect();
     assert_eq!(tools, ["bitbucket_get"]);
 }
+
+#[test]
+fn everything_markdown() {
+    insta::assert_snapshot!(redact_version(
+        report_struct("everything.json").to_markdown()
+    ));
+}
+
+#[test]
+fn modern_migration_markdown() {
+    insta::assert_snapshot!(redact_version(
+        report_struct("modern_migration.json").to_markdown()
+    ));
+}

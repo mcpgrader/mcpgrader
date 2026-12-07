@@ -3,12 +3,30 @@
 //! Every string that comes from a server goes through [`escape`] first, so a
 //! hostile tool name cannot add formatting, HTML, links or `@` notifications to
 //! the comment.
+//!
+//! The caps and the "Why not A" reasons come as parts: our words, and the names
+//! (tools, parameters) that came from the server. Our words are escaped and each
+//! name is written as a code span, or escaped as plain text when it holds a backtick.
+//!
+//! A fix keeps its Markdown code spans, so `` `inputSchema` `` stays code. A string
+//! is only a mix of our words and server words in a few places, and a string cannot
+//! say which is which, so two rules keep this safe whatever the text holds:
+//!
+//! - Outside a code span everything still goes through [`escape_inline`].
+//! - A span is only written when its backticks are single and in pairs, and its
+//!   content never contains a backtick. Inside a code span GitHub shows text as
+//!   it is: no HTML, links, mentions or formatting. Only `|` is escaped, for tables.
+//!
+//! Messages quote server text, so they stay escaped as before. The one exception
+//! is a span whose content is exactly a name this finding already carries (its
+//! tool, an affected tool or the parameter in its pointer): that is shown as an
+//! escaped code span, the way a name should read.
 
 use std::fmt::Write as _;
 
 use mcpgrader_core::{Category, Era, Finding, Severity, clean};
 
-use crate::{Report, severity_word};
+use crate::{Bucket, Part, Report, findings_noun, severity_word, tools_noun};
 
 /// First line of the comment. The GitHub Action looks for it to find and update its own comment.
 ///
@@ -64,8 +82,17 @@ pub fn escape(text: &str) -> String {
 /// - commit hashes, a whole word of 7 to 40 hex characters with at least one digit: after the sixth.
 /// - `:emoji:` codes: after the first `:`.
 fn escape_inline(text: &str) -> String {
-    let cleaned = clean(text);
-    let chars: Vec<char> = cleaned.trim_start().chars().collect();
+    escape_run(clean(text).trim_start())
+}
+
+/// [`escape_inline`] for a piece of a line that follows other text: nothing is trimmed.
+fn escape_continued(text: &str) -> String {
+    escape_run(&clean(text))
+}
+
+/// The escaping of [`escape_inline`] for text that is already cleaned.
+fn escape_run(cleaned: &str) -> String {
+    let chars: Vec<char> = cleaned.chars().collect();
     let at = |i: usize, expected: &str| {
         expected
             .chars()
@@ -156,6 +183,109 @@ fn is_emoji_code(chars: &[char]) -> bool {
 /// Longest a message, fix or name may be in the report, in characters.
 const MAX_CELL_CHARS: usize = 300;
 
+/// `text` as an inline code span, for text of any kind: the fence is longer than any
+/// backtick run inside, and `|` is escaped so a table cell cannot end early.
+fn code_span(text: &str) -> String {
+    let content = clean(text).replace('|', "\\|");
+    let longest = content
+        .split(|c| c != '`')
+        .map(str::len)
+        .max()
+        .unwrap_or_default();
+    let fence = "`".repeat(longest + 1);
+    let pad = if content.starts_with('`') || content.ends_with('`') {
+        " "
+    } else {
+        ""
+    };
+    format!("{fence}{pad}{content}{pad}{fence}")
+}
+
+/// `text` with every pair of single backticks turned into whatever `span` makes of what
+/// is between them (`None` keeps the backticks, escaped, as plain text). Everything else is
+/// escaped. A lone backtick, or a double one, is plain text.
+fn render_spans(text: &str, span: impl Fn(&str) -> Option<String>) -> String {
+    if text.contains("``") {
+        return escape(text);
+    }
+    let parts: Vec<&str> = text.split('`').collect();
+    let mut out = String::new();
+    let mut i = 0;
+    while i < parts.len() {
+        out.push_str(&if i == 0 {
+            escape(parts[i])
+        } else {
+            escape_continued(parts[i])
+        });
+        i += 1;
+        if i >= parts.len() {
+            break;
+        }
+        if i + 1 < parts.len() {
+            match span(parts[i]) {
+                Some(rendered) => out.push_str(&rendered),
+                None => {
+                    out.push_str("\\`");
+                    out.push_str(&escape_continued(parts[i]));
+                    out.push_str("\\`");
+                }
+            }
+            i += 1;
+        } else {
+            out.push_str("\\`");
+        }
+    }
+    out
+}
+
+/// Text mcpgrader wrote (a fix, a cap, a reason), cut to [`MAX_CELL_CHARS`], with its code spans kept.
+fn rich(text: &str) -> String {
+    render_spans(&cut(text), |inner| {
+        (!inner.is_empty()).then(|| code_span(inner))
+    })
+}
+
+/// A cap or reason made of parts: our words escaped, each server name a code span.
+/// A name with a backtick in it is escaped as plain text instead of wrapped.
+fn parts_line(line: &[Part]) -> String {
+    let mut out = String::new();
+    for part in line {
+        match part {
+            Part::Text(text) if out.is_empty() => out.push_str(&escape(text)),
+            Part::Text(text) => out.push_str(&escape_continued(text)),
+            Part::Name(name) if name.is_empty() => {}
+            Part::Name(name) if name.contains('`') => out.push_str(&if out.is_empty() {
+                escape(name)
+            } else {
+                escape_continued(name)
+            }),
+            Part::Name(name) => out.push_str(&code_span(name)),
+        }
+    }
+    out
+}
+
+/// The parameter a finding's JSON pointer points into, e.g. `query` for `/tools/0/inputSchema/properties/query`.
+fn pointer_param(pointer: &str) -> Option<String> {
+    let mut segments = pointer.split('/');
+    segments.find(|segment| *segment == "properties")?;
+    let name = segments.next()?;
+    Some(name.replace("~1", "/").replace("~0", "~"))
+}
+
+/// A message, escaped. A span whose content is a name the finding carries is a code span.
+fn message_cell(finding: &Finding) -> String {
+    let mut names: Vec<String> = finding.tool.iter().cloned().collect();
+    names.extend(finding.affected_tool_names.iter().cloned());
+    names.extend(finding.json_pointer.as_deref().and_then(pointer_param));
+    render_spans(&cut(&finding.message), |inner| {
+        names
+            .iter()
+            .any(|name| name == inner)
+            .then(|| code_span(inner))
+    })
+}
+
 /// `text` cut to [`MAX_CELL_CHARS`] characters, with an ellipsis if anything was cut.
 /// Cutting comes before escaping so an escape sequence is never split in half.
 fn cut(text: &str) -> String {
@@ -187,43 +317,35 @@ fn severity_cell(finding: &Finding) -> String {
     }
 }
 
-fn category_name(category: Category) -> &'static str {
-    match category {
-        Category::Spec => "Spec",
-        Category::Quality => "Quality",
-        Category::Security => "Security",
-        Category::Performance => "Performance",
-        Category::Migration => "Migration",
-    }
-}
-
-/// `1 error, 2 warn` for the findings of `category`, or `none`.
-fn counts(findings: &[Finding], category: Category) -> String {
-    let parts: Vec<String> = [Severity::Error, Severity::Warn, Severity::Info]
-        .into_iter()
-        .filter_map(|severity| {
-            let n = findings
-                .iter()
-                .filter(|f| f.category == category && f.severity == severity)
-                .count();
-            (n > 0).then(|| format!("{n} {}", severity_word(severity)))
-        })
-        .collect();
-    if parts.is_empty() {
-        "none".to_string()
-    } else {
-        parts.join(", ")
+fn category_name(bucket: Bucket) -> &'static str {
+    match bucket {
+        Bucket::Spec => "Spec",
+        Bucket::Quality => "Quality",
+        Bucket::Security => "Security",
+        Bucket::Performance => "Performance",
+        Bucket::Migration => "Migration",
     }
 }
 
 /// How many tool names of one grouped finding the details list, at most.
 const LISTED_TOOLS: usize = 100;
 
+/// `names` without repeats, in the order they first appear.
+fn distinct(names: &[String]) -> Vec<&str> {
+    let mut seen: Vec<&str> = Vec::new();
+    for name in names {
+        if !seen.contains(&name.as_str()) {
+            seen.push(name);
+        }
+    }
+    seen
+}
+
 /// The Tool cell: the tool's name, or `× N tools` for a grouped finding.
 fn tool_cell(finding: &Finding) -> String {
-    match finding.affected_tool_names.len() {
+    match distinct(&finding.affected_tool_names).len() {
         0 => finding.tool.as_deref().map(short).unwrap_or_default(),
-        n => format!("\u{d7} {n} tools"),
+        n => format!("\u{d7} {}", tools_noun(n)),
     }
 }
 
@@ -234,7 +356,7 @@ fn grouped_details(findings: &[&Finding]) -> String {
         .iter()
         .filter(|f| !f.affected_tool_names.is_empty())
     {
-        let names = &finding.affected_tool_names;
+        let names = distinct(&finding.affected_tool_names);
         let listed = names
             .iter()
             .take(LISTED_TOOLS)
@@ -247,9 +369,9 @@ fn grouped_details(findings: &[&Finding]) -> String {
         };
         let _ = writeln!(
             out,
-            "- {} ({} tools): {listed}{more}",
+            "- {} ({}): {listed}{more}",
             escape(&finding.id),
-            names.len()
+            tools_noun(names.len())
         );
     }
     if out.is_empty() {
@@ -265,8 +387,8 @@ fn finding_row(finding: &Finding) -> String {
         severity_cell(finding),
         escape(&finding.id),
         tool_cell(finding),
-        short(&finding.message),
-        finding.fix.as_deref().map(short).unwrap_or_default(),
+        message_cell(finding),
+        finding.fix.as_deref().map(rich).unwrap_or_default(),
     )
 }
 
@@ -306,18 +428,23 @@ pub fn render(report: &Report, max_chars: usize) -> String {
     let _ = writeln!(out, "| Category | Score | Findings |");
     let _ = writeln!(out, "|---|---|---|");
     let rows = [
-        (Category::Spec, Some(report.scores.spec)),
-        (Category::Quality, report.scores.quality),
-        (Category::Security, Some(report.scores.security)),
-        (Category::Performance, Some(report.scores.performance)),
+        (Bucket::Spec, Some(report.scores.spec)),
+        (Bucket::Quality, report.scores.quality),
+        (Bucket::Security, Some(report.scores.security)),
+        (Bucket::Performance, Some(report.scores.performance)),
+        (Bucket::Migration, None),
     ];
-    for (category, score) in rows {
+    for (bucket, score) in rows {
+        // Migration findings only get a row of their own when no score counts them.
+        if bucket == Bucket::Migration && report.era != Era::Legacy {
+            continue;
+        }
         let score = score.map_or_else(|| "n/a".to_string(), |s| s.to_string());
         let _ = writeln!(
             out,
             "| {} | {score} | {} |",
-            category_name(category),
-            counts(&report.findings, category)
+            category_name(bucket),
+            report.bucket_summary(bucket)
         );
     }
     let _ = writeln!(out);
@@ -337,24 +464,27 @@ pub fn render(report: &Report, max_chars: usize) -> String {
         let _ = writeln!(out);
     }
 
-    for cap in &report.caps {
-        let _ = writeln!(out, "- {}", short(cap));
+    for cap in &report.caps_parts {
+        let _ = writeln!(out, "- {}", parts_line(cap));
     }
-    if !report.caps.is_empty() {
+    if !report.caps_parts.is_empty() {
         let _ = writeln!(out);
     }
-    if !report.why_not_a.is_empty() {
+    if !report.why_not_a_parts.is_empty() {
         let _ = writeln!(out, "**Why not A**");
         let _ = writeln!(out);
-        for reason in &report.why_not_a {
-            let _ = writeln!(out, "- {}", short(reason));
+        for reason in &report.why_not_a_parts {
+            let _ = writeln!(out, "- {}", parts_line(reason));
         }
         let _ = writeln!(out);
     }
     let _ = writeln!(
         out,
-        "Migration readiness for {}: {}/{}. Migration readiness is tracked separately and does not affect the grade.",
-        report.migration.target, report.migration.passed, report.migration.total
+        "Migration readiness for {}: {}/{}. {}",
+        report.migration.target,
+        report.migration.passed,
+        report.migration.total,
+        report.migration_note(),
     );
     let _ = writeln!(out);
     let _ = writeln!(
@@ -415,8 +545,9 @@ pub fn render(report: &Report, max_chars: usize) -> String {
         let _ = writeln!(out, "<details>");
         let _ = writeln!(
             out,
-            "<summary>All {} findings</summary>",
-            report.findings.len()
+            "<summary>All {} ({})</summary>",
+            findings_noun(report.findings.len()),
+            report.breakdown(&ranked)
         );
         let _ = writeln!(out);
         out.push_str(TABLE_HEADER);
@@ -656,5 +787,181 @@ mod tests {
         // With room for everything nothing is omitted.
         let full = big_report(5).to_markdown();
         assert!(!full.contains("omitted"));
+    }
+
+    #[test]
+    fn our_own_fix_text_keeps_its_code_spans() {
+        let finding = Finding::new("QUAL001", Severity::Warn, Category::Quality, "m")
+            .with_fix("Add a `description` | and `x|y` to `inputSchema` @everyone");
+        let row = finding_row(&finding);
+        assert!(
+            row.contains("Add a `description` \\| and `x\\|y` to `inputSchema`"),
+            "{row}"
+        );
+        assert!(!row.contains("@everyone"), "{row}");
+        // An odd number of backticks, or a double one, is plain text.
+        assert_eq!(rich("a ` b"), "a \\` b");
+        assert_eq!(rich("a `` b"), "a \\`\\` b");
+        assert_eq!(rich("<b>`<i>`"), "&lt;b&gt;`<i>`");
+    }
+
+    fn names(lead: &str, names: &[&str], tail: &str) -> Vec<Part> {
+        let mut line = vec![Part::Text(format!("{lead} "))];
+        for (i, name) in names.iter().enumerate() {
+            if i > 0 {
+                line.push(Part::Text(", ".into()));
+            }
+            line.push(Part::Name((*name).into()));
+        }
+        line.push(Part::Text(tail.into()));
+        line
+    }
+
+    #[test]
+    fn why_not_a_and_caps_wrap_server_names_in_code_spans_and_escape_the_rest() {
+        let mut report = crate::tests::report_for(crate::tests::GOOD);
+        report.why_not_a_parts = vec![names(
+            "Quality 0: QUAL002 on @everyone",
+            &["getData", "[x](https://evil.example)"],
+            "",
+        )];
+        report.caps_parts = vec![names("capped at B: 1 error (QUAL001 on", &["a|b"], ")")];
+        let text = report.to_markdown();
+        assert!(
+            text.contains(
+                "- Quality 0: QUAL002 on @\u{200d}everyone `getData`, `[x](https://evil.example)`"
+            ),
+            "{text}"
+        );
+        assert!(
+            text.contains("- capped at B: 1 error (QUAL001 on `a\\|b`)"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_backtick_in_a_name_is_escaped_not_wrapped_and_leaves_its_neighbours_alone() {
+        let mut report = crate::tests::report_for(crate::tests::GOOD);
+        report.why_not_a_parts = vec![
+            names("Spec 40: SPEC005 on", &["a`b", "`", "ok", "x``y"], ""),
+            names("Quality 0: QUAL002 on", &["`", "a`b", "ok"], ""),
+        ];
+        let text = report.to_markdown();
+        assert!(
+            text.contains("- Spec 40: SPEC005 on a\\`b, \\`, `ok`, x\\`\\`y"),
+            "{text}"
+        );
+        assert!(
+            text.contains("- Quality 0: QUAL002 on \\`, a\\`b, `ok`"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_tool_or_param_name_in_a_message_is_an_escaped_code_span() {
+        let finding = Finding::new(
+            "QUAL014",
+            Severity::Info,
+            Category::Quality,
+            "Prompt `ar|gs` has `@everyone` without description (`state`)",
+        )
+        .with_tool("ar|gs")
+        .with_pointer("/tools/0/inputSchema/properties/state");
+        let cell = message_cell(&finding);
+        assert!(cell.starts_with("Prompt `ar\\|gs` has "), "{cell}");
+        // A quoted span that is not a name of this finding is server text, so it stays escaped.
+        assert!(cell.contains("\\`@\u{200d}everyone\\`"), "{cell}");
+        assert!(cell.contains("(`state`)"), "{cell}");
+        // A name with a backtick in it can never match a span, so it is never made into one.
+        let hostile = Finding::new(
+            "QUAL001",
+            Severity::Warn,
+            Category::Quality,
+            "bad `a`b` name",
+        )
+        .with_tool("a`b");
+        let cell = message_cell(&hostile);
+        assert!(cell.contains("\\`a\\`") && cell.contains("b\\`"), "{cell}");
+        assert_eq!(cell.matches("\\`").count(), 3, "{cell}");
+    }
+
+    #[test]
+    fn code_spans_fence_around_backticks_and_hide_a_pipe() {
+        assert_eq!(code_span("a|b"), "`a\\|b`");
+        assert_eq!(code_span("a`b"), "``a`b``");
+        assert_eq!(code_span("`a"), "`` `a ``");
+    }
+
+    #[test]
+    fn counts_in_the_table_the_summary_and_the_details_agree() {
+        for text in [
+            crate::tests::EVERYTHING,
+            crate::tests::MODERN_MIGRATION,
+            crate::tests::GOOD,
+        ] {
+            let report = crate::tests::report_for(text);
+            let markdown = report.to_markdown();
+            let in_table: usize = markdown
+                .lines()
+                .skip_while(|line| !line.starts_with("| Category"))
+                .skip(2)
+                .take_while(|line| line.starts_with('|'))
+                .map(|line| {
+                    let cell = line.split('|').nth(3).unwrap().trim();
+                    cell.split_whitespace()
+                        .next()
+                        .and_then(|n| n.parse().ok())
+                        .unwrap_or(0)
+                })
+                .sum();
+            assert_eq!(in_table, report.findings.len(), "{markdown}");
+            let summary = format!("<summary>All {} (", findings_noun(report.findings.len()));
+            assert!(markdown.contains(&summary), "{markdown}");
+            let rows = markdown
+                .lines()
+                .skip_while(|line| !line.starts_with("<details>"))
+                .filter(|line| line.starts_with("| ") && !line.starts_with("| Severity"))
+                .count();
+            assert_eq!(rows, report.findings.len(), "{markdown}");
+        }
+    }
+
+    #[test]
+    fn migration_findings_have_their_own_row_for_a_legacy_server_and_count_as_spec_for_a_modern_one()
+     {
+        let legacy = crate::tests::report_for(crate::tests::EVERYTHING).to_markdown();
+        assert!(
+            legacy.contains("| Migration | n/a | 4 findings: 4 info |"),
+            "{legacy}"
+        );
+        assert!(legacy.contains("| Spec | 100 | no findings |"), "{legacy}");
+        assert!(
+            legacy.contains(
+                "Migration readiness is tracked separately and does not affect the grade."
+            ),
+            "{legacy}"
+        );
+        assert!(
+            legacy.contains("(7 quality, 1 performance, 4 migration)</summary>"),
+            "{legacy}"
+        );
+        let modern = crate::tests::report_for(crate::tests::MODERN_MIGRATION).to_markdown();
+        assert!(!modern.contains("| Migration |"), "{modern}");
+        assert!(
+            modern.contains("| Spec | 80 | 1 finding: 1 error (incl. 1 migration) |"),
+            "{modern}"
+        );
+        assert!(
+            modern.contains("(1 spec incl. 1 migration)</summary>"),
+            "{modern}"
+        );
+        assert!(!modern.contains("does not affect the grade"), "{modern}");
+        assert!(modern.contains("so they affect the grade"), "{modern}");
+        // The grouped finding is listed per rule with its tools, not once per tool.
+        assert!(legacy.contains("| \u{d7} 3 tools |"), "{legacy}");
+        assert!(
+            legacy.contains("- QUAL013 (3 tools): echo, get-annotated-message,"),
+            "{legacy}"
+        );
     }
 }

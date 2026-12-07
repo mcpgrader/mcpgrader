@@ -8,7 +8,10 @@ use mcpgrader_checks::{
     SeverityOverrides, allocate_quality_deductions, grade, readiness, rubric::RUBRIC_VERSION,
     security_rules::SECURITY_RULES_VERSION, tool_hash, tools_list_metrics,
 };
-use mcpgrader_core::{EXCERPT_CHARS, Era, Finding, Severity, Snapshot, Target, clean, excerpt};
+pub use mcpgrader_checks::{Line, Part, tools_noun};
+use mcpgrader_core::{
+    Category, EXCERPT_CHARS, Era, Finding, Severity, Snapshot, Target, clean, excerpt,
+};
 use serde::Serialize;
 
 mod junit;
@@ -55,6 +58,12 @@ pub struct Report {
     /// The biggest reasons the grade is below A, biggest first, at most three. Left out for an A.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub why_not_a: Vec<String>,
+    /// `caps` as parts, so a renderer can keep server names apart from our words. Not in the JSON.
+    #[serde(skip)]
+    pub caps_parts: Vec<Line>,
+    /// `why_not_a` as parts. Not in the JSON.
+    #[serde(skip)]
+    pub why_not_a_parts: Vec<Line>,
     pub scores: Scores,
     /// Readiness for 2026-07-28. Informational for a legacy server: it does not change the grade.
     pub migration: Readiness,
@@ -197,6 +206,16 @@ impl Report {
             score: grading.score,
             caps: grading.caps.iter().map(|cap| clean(cap)).collect(),
             why_not_a: grading.why_not_a.iter().map(|text| clean(text)).collect(),
+            caps_parts: grading
+                .caps_parts
+                .iter()
+                .map(|line| clean_line(line))
+                .collect(),
+            why_not_a_parts: grading
+                .why_not_a_parts
+                .iter()
+                .map(|line| clean_line(line))
+                .collect(),
             scores: Scores {
                 spec: grading.scores.spec,
                 quality: grading.scores.quality,
@@ -297,6 +316,86 @@ impl Report {
         }
     }
 
+    /// The count a finding is part of in the score bars. A migration finding counts under
+    /// Spec when the server claims 2026-07-28 (the grade uses it there) and is counted on
+    /// its own, as `migration`, for a legacy server, where it is readiness information only.
+    pub fn bucket(&self, finding: &Finding) -> Bucket {
+        match finding.category {
+            Category::Spec => Bucket::Spec,
+            Category::Quality => Bucket::Quality,
+            Category::Security => Bucket::Security,
+            Category::Performance => Bucket::Performance,
+            Category::Migration if self.era == Era::Legacy => Bucket::Migration,
+            Category::Migration => Bucket::Spec,
+        }
+    }
+
+    /// `3 findings: 1 error, 2 warn` for the findings counted under `bucket`, or `no findings`.
+    /// Spec adds `(incl. 1 migration)` when migration findings are part of it.
+    pub fn bucket_summary(&self, bucket: Bucket) -> String {
+        let of_bucket: Vec<&Finding> = self
+            .findings
+            .iter()
+            .filter(|finding| self.bucket(finding) == bucket)
+            .collect();
+        if of_bucket.is_empty() {
+            return "no findings".to_string();
+        }
+        let severities: Vec<String> = [Severity::Error, Severity::Warn, Severity::Info]
+            .into_iter()
+            .filter_map(|severity| {
+                let n = of_bucket.iter().filter(|f| f.severity == severity).count();
+                (n > 0).then(|| format!("{n} {}", severity_word(severity)))
+            })
+            .collect();
+        let mut text = format!(
+            "{}: {}",
+            findings_noun(of_bucket.len()),
+            severities.join(", ")
+        );
+        let migration = of_bucket
+            .iter()
+            .filter(|f| f.category == Category::Migration)
+            .count();
+        if migration > 0 && bucket == Bucket::Spec {
+            text.push_str(&format!(" (incl. {migration} migration)"));
+        }
+        text
+    }
+
+    /// How `findings` split over the bars, e.g. `7 quality, 1 performance, 4 migration`.
+    /// Migration findings that count under Spec read `2 spec incl. 1 migration`.
+    pub fn breakdown(&self, findings: &[&Finding]) -> String {
+        let parts: Vec<String> = Bucket::ALL
+            .into_iter()
+            .filter_map(|bucket| {
+                let of_bucket: Vec<&&Finding> = findings
+                    .iter()
+                    .filter(|finding| self.bucket(finding) == bucket)
+                    .collect();
+                let n = of_bucket.len();
+                let migration = of_bucket
+                    .iter()
+                    .filter(|f| f.category == Category::Migration)
+                    .count();
+                (n > 0).then(|| match (bucket, migration) {
+                    (Bucket::Spec, 1..) => format!("{n} spec incl. {migration} migration"),
+                    _ => format!("{n} {}", bucket.name()),
+                })
+            })
+            .collect();
+        parts.join(", ")
+    }
+
+    /// The sentence that says whether migration findings change the grade.
+    pub fn migration_note(&self) -> &'static str {
+        if self.era == Era::Legacy {
+            "Migration readiness is tracked separately and does not affect the grade."
+        } else {
+            "Migration findings count under Spec for a server that claims 2026-07-28, so they affect the grade."
+        }
+    }
+
     /// Pretty-printed JSON with a trailing newline.
     pub fn to_json(&self) -> serde_json::Result<String> {
         let mut text = serde_json::to_string_pretty(self)?;
@@ -330,6 +429,54 @@ impl Report {
     }
 }
 
+/// A group of findings the score bars count together.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Bucket {
+    Spec,
+    Quality,
+    Security,
+    Performance,
+    /// Migration findings of a legacy server, which no score counts.
+    Migration,
+}
+
+impl Bucket {
+    /// Every bucket, in the order of the score bars.
+    pub const ALL: [Self; 5] = [
+        Self::Spec,
+        Self::Quality,
+        Self::Security,
+        Self::Performance,
+        Self::Migration,
+    ];
+
+    /// Lower case label: `spec`, `quality`, `security`, `performance` or `migration`.
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Spec => "spec",
+            Self::Quality => "quality",
+            Self::Security => "security",
+            Self::Performance => "performance",
+            Self::Migration => "migration",
+        }
+    }
+}
+
+/// `1 finding` or `3 findings`.
+pub fn findings_noun(n: usize) -> String {
+    format!("{n} finding{}", if n == 1 { "" } else { "s" })
+}
+
+/// `line` with every part cleaned.
+fn clean_line(line: &[Part]) -> Line {
+    line.iter()
+        .map(|part| match part {
+            Part::Text(text) => Part::Text(clean(text)),
+            Part::Name(name) => Part::Name(clean(name)),
+        })
+        .collect()
+}
+
 /// The name of the tool at `index`, or `tools[index]` when it has none.
 fn tool_label(snapshot: &Snapshot, index: usize) -> String {
     snapshot
@@ -357,6 +504,9 @@ mod tests {
     use super::*;
 
     pub(crate) const GOOD: &str = include_str!("../../../fixtures/snapshots/good.json");
+    pub(crate) const EVERYTHING: &str = include_str!("../../../fixtures/snapshots/everything.json");
+    pub(crate) const MODERN_MIGRATION: &str =
+        include_str!("../../../fixtures/snapshots/modern_migration.json");
 
     pub(crate) fn report_for(text: &str) -> Report {
         let snapshot: Snapshot = serde_json::from_str(text).unwrap();
