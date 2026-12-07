@@ -1,0 +1,128 @@
+name: Leaderboard
+
+# Builds the leaderboard site (`mcpgrader site`) and, only when asked, publishes it to GitHub Pages.
+# Started by hand: there is no push or schedule trigger. See docs/leaderboard.md.
+#
+#   source=demo  Offline. Grades the hand-written snapshots in fixtures/snapshots (not real servers).
+#   source=live  Probes the real third-party servers in fixtures/calibration/servers.toml. Only publish
+#                this after the maintainers of those servers have been contacted and had a chance to
+#                see their results.
+#   publish=true Also deploys the site to GitHub Pages. Without it the site is only a run artifact.
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: "Where the grades come from"
+        type: choice
+        options: [demo, live]
+        default: demo
+      publish:
+        description: "Deploy the site to GitHub Pages"
+        type: boolean
+        default: false
+      date:
+        description: "Date shown as generated, YYYY-MM-DD (default: today, UTC)"
+        type: string
+        required: false
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    env:
+      SOURCE: ${{ inputs.source }}
+      PUBLISH: ${{ inputs.publish }}
+      SITE_DATE: ${{ inputs.date }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Build
+        run: cargo build --release -p mcpgrader
+
+      - name: Demo data (offline)
+        if: inputs.source == 'demo'
+        run: |
+          BASE_URL="/${GITHUB_REPOSITORY#*/}/" \
+          ISSUES_URL="https://github.com/$GITHUB_REPOSITORY/issues/new" \
+          MCPGRADER="$PWD/target/release/mcpgrader" \
+            scripts/leaderboard-demo.sh out
+          echo "INDEX=out/batch/index.json" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        if: inputs.source == 'live'
+        with:
+          node-version: 22
+      - uses: astral-sh/setup-uv@v5
+        if: inputs.source == 'live'
+      - name: Live data (real third-party servers)
+        if: inputs.source == 'live'
+        run: |
+          # What the header of fixtures/calibration/servers.toml asks for.
+          mkdir -p /tmp/example/fs /tmp/example/repo
+          git -C /tmp/example/repo init -q
+          git -C /tmp/example/repo -c user.name=example -c user.email=example@example.com commit -q --allow-empty -m "initial commit"
+
+          mcpgrader=target/release/mcpgrader
+          # Exit 2 means a probe failed for some servers; they stay in the table as failures.
+          status=0
+          "$mcpgrader" batch fixtures/calibration/servers.toml --out results || status=$?
+          if [ "$status" -ne 0 ] && [ "$status" -ne 2 ]; then
+            echo "::error::batch exited with $status"
+            exit "$status"
+          fi
+
+          site_args=(--out out/site --title "mcpgrader leaderboard" --base-url "/${GITHUB_REPOSITORY#*/}/" --issues-url "https://github.com/$GITHUB_REPOSITORY/issues/new")
+          [ -z "$SITE_DATE" ] || site_args+=(--date "$SITE_DATE")
+          "$mcpgrader" site results "${site_args[@]}"
+          echo "INDEX=results/index.json" >> "$GITHUB_ENV"
+
+      - name: Job summary
+        run: |
+          {
+            echo "## Leaderboard"
+            echo
+            echo "- Source: \`$SOURCE\`"
+            echo "- Published: \`$PUBLISH\`"
+            echo "- Servers: $(jq 'length' "$INDEX")"
+            echo
+            echo "| Grade | Servers |"
+            echo "|---|---|"
+            jq -r 'group_by(.grade // "none") | map("| \(.[0].grade // "not graded") | \(length) |") | .[]' "$INDEX"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: leaderboard-site
+          path: out/site
+          retention-days: 7
+          if-no-files-found: error
+      - uses: actions/upload-pages-artifact@v3
+        if: inputs.publish
+        with:
+          path: out/site
+
+  deploy:
+    if: inputs.publish
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
