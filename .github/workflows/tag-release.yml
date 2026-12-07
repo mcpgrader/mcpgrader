@@ -1,0 +1,109 @@
+name: Tag release
+
+# After CI passes on a push to main, tags each release stream whose version is ahead of its latest tag
+# (for example after merging a "chore: release X.Y.Z" PR) and starts that stream's release workflow:
+#
+#   stream  version source                      tag             release workflow
+#   cli     [workspace.package] in Cargo.toml   vX.Y.Z[-pre]    release.yml
+#   skill   skills/mcpgrader/package.json       skill-vX.Y.Z    release-skill.yml
+#
+# A stream whose version file does not exist yet is skipped. Waiting for CI means the required checks
+# have passed before anything is tagged. See docs/releasing.md.
+#
+# A tag pushed with the default GITHUB_TOKEN does not trigger the release workflow's push event, so this
+# starts it with workflow_dispatch on the tag. Nothing is published here: the release workflows publish
+# only after a maintainer approves the `release` environment.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write   # push the tag
+  actions: write    # start the release workflow
+
+concurrency:
+  group: tag-release
+
+jobs:
+  tag:
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0   # needs the existing tags
+          persist-credentials: false
+
+      - name: Tag new versions and start their releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # release_stream <name> <tag prefix> <version> <release workflow file>
+          release_stream() {
+            local name="$1" prefix="$2" new="$3" workflow="$4"
+            if ! node scripts/semver.js valid "$new"; then
+              echo "::error::$name version '$new' is not a semver version"
+              return 1
+            fi
+            local last
+            last="$(git tag --list "${prefix}[0-9]*" | sed "s/^${prefix}//" | node scripts/semver.js max)"
+            local latest="${last:+$prefix$last}"
+            echo "$name: latest tag ${latest:-none}, version file $new" | tee -a "$GITHUB_STEP_SUMMARY"
+
+            local manual="gh workflow run $workflow --ref $prefix$new -f tag=$prefix$new"
+            if git rev-parse -q --verify "refs/tags/$prefix$new" >/dev/null; then
+              # The tag may exist because an earlier run pushed it and then failed before starting the
+              # release. Start the release only when no run exists for it, so a rerun cannot double up.
+              local runs
+              runs="$(gh run list --repo "$GITHUB_REPOSITORY" --workflow "$workflow" --limit 200 --json headBranch,event \
+                --jq "[.[] | select(.headBranch == \"$prefix$new\")] | length")" || return 1
+              if [ "$runs" = 0 ]; then
+                echo "::notice::$name: tag $prefix$new exists but $workflow never ran for it, starting it."
+                gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$prefix$new" -f "tag=$prefix$new" || return 1
+                echo "$name: tag $prefix$new existed with no release run, started $workflow" | tee -a "$GITHUB_STEP_SUMMARY"
+              else
+                echo "::notice::$name: tag $prefix$new already exists and $workflow has run for it, nothing to release."
+                echo "$name: $prefix$new already released. To rebuild it by hand: \`$manual\`" | tee -a "$GITHUB_STEP_SUMMARY"
+              fi
+              return 0
+            fi
+            # Only a version that goes up releases, by semver order (pre-releases included).
+            if [ -n "$last" ] && ! node scripts/semver.js gt "$new" "$last"; then
+              echo "::notice::$name: $new is not higher than the latest tag $prefix$last, not releasing."
+              return 0
+            fi
+
+            # set -e does not apply inside a function that is called with ||, so check each step.
+            git tag -a "$prefix$new" -m "$name $new" "$HEAD_SHA" || return 1
+            # The checkout keeps no credentials, so the token is given to this one push.
+            local auth
+            auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
+            git -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push origin "refs/tags/$prefix$new" || return 1
+            gh workflow run "$workflow" --repo "$GITHUB_REPOSITORY" --ref "$prefix$new" -f "tag=$prefix$new" || return 1
+            echo "$name: tagged $prefix$new and started $workflow. To start it again by hand: \`$manual\`" | tee -a "$GITHUB_STEP_SUMMARY"
+          }
+
+          status=0
+
+          cli="$(awk '/^\[workspace.package\]/ {in_pkg=1; next} /^\[/ {in_pkg=0} in_pkg && /^version *=/ {gsub(/"/, "", $3); print $3; exit}' Cargo.toml)"
+          release_stream cli v "$cli" release.yml || status=1
+
+          if [ -f skills/mcpgrader/package.json ]; then
+            skill="$(node -p "require('./skills/mcpgrader/package.json').version")"
+            release_stream skill skill-v "$skill" release-skill.yml || status=1
+          else
+            echo "::notice::skill: skills/mcpgrader/package.json does not exist, skipping the skill stream."
+          fi
+
+          exit "$status"

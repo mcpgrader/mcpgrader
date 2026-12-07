@@ -5,3 +5,4 @@
 .env.*
 /results/
 mcpgrader-report.*
+/npm-dist/
