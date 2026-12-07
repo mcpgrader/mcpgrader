@@ -195,7 +195,7 @@ expression: "report_for(\"everything.json\")"
     "target": "2026-07-28",
     "total": 4
   },
-  "migrationRules": "v2",
+  "migrationRules": "v4",
   "performanceRules": "v3",
   "probeErrors": [],
   "probeNotes": [],
@@ -209,7 +209,7 @@ expression: "report_for(\"everything.json\")"
     "security": 100,
     "spec": 100
   },
-  "securityRules": "v4",
+  "securityRules": "v6",
   "server": {
     "name": "mcp-servers/everything",
     "version": "1.0.0"

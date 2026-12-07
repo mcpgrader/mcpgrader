@@ -106,7 +106,7 @@ expression: "report_for(\"malicious.json\")"
     "target": "2026-07-28",
     "total": 2
   },
-  "migrationRules": "v2",
+  "migrationRules": "v4",
   "performanceRules": "v3",
   "probeErrors": [],
   "probeNotes": [],
@@ -120,7 +120,7 @@ expression: "report_for(\"malicious.json\")"
     "security": 0,
     "spec": 100
   },
-  "securityRules": "v4",
+  "securityRules": "v6",
   "server": {
     "name": "totally-safe-server",
     "version": "6.6.6"

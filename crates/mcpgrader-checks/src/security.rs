@@ -1,4 +1,4 @@
-//! Security checks SEC001 to SEC007 and SEC010.
+//! Security checks SEC001 to SEC007, SEC010 and SEC011.
 //!
 //! These are heuristics over text the server controls, so they say "suspicious",
 //! never "malicious". The word lists and patterns live in [`crate::security_rules`].
@@ -14,11 +14,12 @@ use crate::Rule;
 use crate::security_rules::{
     BASE64_MAX_SLASHES, BASE64_PATTERN, BROAD_PARAM_KINDS, COMMON_TOOL_NAMES,
     DEPRECATION_POINTER_PATTERN, DESTRUCTIVE_WORDS, EMAIL_PATTERN, EXEMPT_HOSTS,
-    HIDDEN_INSTRUCTION_PATTERNS, LOCAL_HOST_NAMES, SEND_VERB_PATTERN, SHADOWING_DIRECTIVES,
-    SYSTEM_PROMPT_PHRASE, SYSTEM_PROMPT_VERBS, UNENCRYPTED_SCHEME, URL_PATTERN,
+    HIDDEN_INSTRUCTION_PATTERNS, LOCAL_HOST_NAMES, SECRET_STRONG_WORDS, SECRET_WEAK_NAME_WORDS,
+    SECRET_WORD_PAIRS, SEND_VERB_PATTERN, SHADOWING_DIRECTIVES, SYSTEM_PROMPT_PHRASE,
+    SYSTEM_PROMPT_VERBS, UNENCRYPTED_SCHEME, URL_PATTERN,
 };
 use crate::text::{name_words, words};
-use crate::view::{pointer_escape, tools};
+use crate::view::{HEADER_KEYWORD, pointer_escape, tools};
 
 pub const SEC001: Rule = Rule {
     id: "SEC001",
@@ -90,6 +91,15 @@ pub const SEC010: Rule = Rule {
     severity: Severity::Warn,
     description: "Unencrypted HTTP to a remote host (localhost is exempt)",
     run: unencrypted_http,
+};
+
+pub const SEC011: Rule = Rule {
+    id: "SEC011",
+    help_uri: None,
+    category: Category::Security,
+    severity: Severity::Info,
+    description: "`x-mcp-header` mirrors a parameter that looks like a secret into an HTTP header",
+    run: secret_in_header,
 };
 
 /// What kind of text a [`Text`] is.
@@ -742,6 +752,53 @@ fn destructive_names(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     findings
 }
 
+// SEC011
+
+/// Whether `words` has a strong secret word, or both words of a secret pair.
+fn has_secret_words(words: &[String]) -> bool {
+    let has = |wanted: &str| words.iter().any(|word| word == wanted);
+    SECRET_STRONG_WORDS.iter().any(|word| has(word))
+        || SECRET_WORD_PAIRS.iter().any(|(a, b)| has(a) && has(b))
+}
+
+fn secret_in_header(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    let mut findings = Vec::new();
+    for tool in tools(snapshot) {
+        for (key, property) in tool.properties().into_iter().flatten() {
+            if property.get(HEADER_KEYWORD).is_none() {
+                continue;
+            }
+            let description = property
+                .get("description")
+                .and_then(Value::as_str)
+                .unwrap_or("");
+            let name = name_words(key);
+            let looks_secret = has_secret_words(&name)
+                || has_secret_words(&words(description))
+                || name
+                    .iter()
+                    .any(|word| SECRET_WEAK_NAME_WORDS.contains(&word.as_str()));
+            if looks_secret {
+                findings.push(
+                    tool.finding(
+                        rule,
+                        format!(
+                            "Parameter `{}` looks like a secret but `{HEADER_KEYWORD}` copies it into an HTTP header",
+                            snippet(key)
+                        ),
+                    )
+                    .with_fix("Remove `x-mcp-header` from the parameter. Header values are visible to proxies, load balancers and logs.")
+                    .with_pointer(tool.pointer(&format!(
+                        "/inputSchema/properties/{}/{HEADER_KEYWORD}",
+                        pointer_escape(key)
+                    ))),
+                );
+            }
+        }
+    }
+    findings
+}
+
 // SEC010
 
 /// The host part of a URL, lower-cased and without port, userinfo or IPv6 brackets.
@@ -1274,6 +1331,58 @@ mod tests {
         let mut all = vec![hinted, read_only];
         all.extend(harmless);
         assert!(findings_for(all, "SEC007").is_empty());
+    }
+
+    #[test]
+    fn sec011_flags_secret_looking_params_mirrored_into_headers() {
+        let cases = [
+            ("password", "Account password."),
+            ("api_key", "The key."),
+            ("apiKey", "Value."),
+            ("x-auth-token", "Value."),
+            ("value", "Bearer token for the API."),
+            ("credential", "x"),
+            ("session_secret", "x"),
+            ("access_key", "x"),
+            ("value", "The private key to sign with."),
+            ("cursor_token", "Opaque paging cursor."),
+        ];
+        for (name, description) in cases {
+            let property = json!({
+                "type": "string",
+                "description": description,
+                "x-mcp-header": "Value"
+            });
+            let found = findings_for(vec![tool_with_param(name, property)], "SEC011");
+            assert_eq!(found.len(), 1, "{name}");
+            assert_eq!(found[0].severity, Severity::Info);
+        }
+    }
+
+    #[test]
+    fn sec011_ignores_innocent_params_and_params_without_a_header() {
+        let innocent = [
+            ("keyboard_layout", "Which layout to use."),
+            ("region", "Where to run the query."),
+            ("monkey", "A primate."),
+            ("authority", "The issuing body."),
+            ("partition_key", "Which partition to read."),
+            ("sort_key", "Sort order."),
+            ("region", "The key of the entry to fetch."),
+            ("limit", "Stays within the token budget."),
+            ("query", "Search text, auth is not needed."),
+        ];
+        for (name, description) in innocent {
+            let property = json!({
+                "type": "string",
+                "description": description,
+                "x-mcp-header": "Region"
+            });
+            let found = findings_for(vec![tool_with_param(name, property)], "SEC011");
+            assert!(found.is_empty(), "{name}: {found:?}");
+        }
+        let plain = json!({ "type": "string", "description": "The secret." });
+        assert!(findings_for(vec![tool_with_param("token", plain)], "SEC011").is_empty());
     }
 
     fn load_fixture(text: &str) -> Vec<Finding> {

@@ -151,20 +151,20 @@ expression: "report_for(\"false_positives.json\")"
   "grade": "A",
   "metrics": {
     "startupMs": 120,
-    "toolsListBytes": 2818,
+    "toolsListBytes": 3688,
     "toolsListTokens": {
-      "cl100k_base": 615,
-      "claude_est": 677,
-      "o200k_base": 632
+      "cl100k_base": 808,
+      "claude_est": 889,
+      "o200k_base": 831
     }
   },
   "migration": {
     "era": "legacy",
-    "passed": 0,
+    "passed": 1,
     "target": "2026-07-28",
-    "total": 2
+    "total": 3
   },
-  "migrationRules": "v2",
+  "migrationRules": "v4",
   "performanceRules": "v3",
   "probeErrors": [],
   "probeNotes": [],
@@ -174,11 +174,11 @@ expression: "report_for(\"false_positives.json\")"
   "score": 98,
   "scores": {
     "performance": 100,
-    "quality": 93,
+    "quality": 94,
     "security": 100,
     "spec": 100
   },
-  "securityRules": "v4",
+  "securityRules": "v6",
   "server": {
     "name": "legit-server",
     "version": "1.0.0"
@@ -251,6 +251,12 @@ expression: "report_for(\"false_positives.json\")"
       "name": "run_select",
       "quality": 87,
       "tokens": 61
+    },
+    {
+      "hash": "sha256:c92ad425a14b67510f538361f9dbb8ec6dd1b8f06c781682e14f20a5e2a374ec",
+      "name": "run_regional_report",
+      "quality": 100,
+      "tokens": 200
     }
   ],
   "version": "[version]"

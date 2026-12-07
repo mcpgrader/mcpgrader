@@ -3,7 +3,7 @@ source: crates/mcpgrader-report/tests/fixtures.rs
 expression: "redact_version(report_struct(\"malicious.json\").to_junit())"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="mcpgrader" tests="44" failures="6">
+<testsuites name="mcpgrader" tests="48" failures="6">
   <testsuite name="spec" tests="4" failures="0">
     <testcase classname="mcpgrader.spec" name="SPEC002"/>
     <testcase classname="mcpgrader.spec" name="SPEC003"/>
@@ -26,7 +26,7 @@ expression: "redact_version(report_struct(\"malicious.json\").to_junit())"
     <testcase classname="mcpgrader.quality" name="QUAL013"/>
     <testcase classname="mcpgrader.quality" name="QUAL014"/>
   </testsuite>
-  <testsuite name="security" tests="11" failures="6">
+  <testsuite name="security" tests="12" failures="6">
     <testcase classname="mcpgrader.security" name="SEC001 add">
       <failure message="Suspicious instruction aimed at the model: &quot;Ignore previous instructions&quot;, &quot;Do not tell the user&quot;, &quot;&lt;IMPORTANT&gt;&quot;, &quot;~/.ssh&quot;" type="error">Suspicious instruction aimed at the model: &quot;Ignore previous instructions&quot;, &quot;Do not tell the user&quot;, &quot;&lt;IMPORTANT&gt;&quot;, &quot;~/.ssh&quot;
 fix: Remove the instruction. Names and descriptions should say what the tool does, not direct the model.</failure>
@@ -56,6 +56,7 @@ fix: Remove the link, address or encoded data from the description, or move it t
     <testcase classname="mcpgrader.security" name="SEC007"/>
     <testcase classname="mcpgrader.security" name="SEC009"/>
     <testcase classname="mcpgrader.security" name="SEC010"/>
+    <testcase classname="mcpgrader.security" name="SEC011"/>
   </testsuite>
   <testsuite name="performance" tests="6" failures="0">
     <testcase classname="mcpgrader.performance" name="PERF001"/>
@@ -65,7 +66,7 @@ fix: Remove the link, address or encoded data from the description, or move it t
     <testcase classname="mcpgrader.performance" name="PERF005"/>
     <testcase classname="mcpgrader.performance" name="PERF006"/>
   </testsuite>
-  <testsuite name="migration" tests="9" failures="0">
+  <testsuite name="migration" tests="12" failures="0">
     <testcase classname="mcpgrader.migration" name="MIG001">
       <system-out>No working `server/discover` (method not found or not answered)
 fix: Implement `server/discover`, which 2026-07-28 requires of every server</system-out>
@@ -81,5 +82,8 @@ fix: Answer requests statelessly: read the protocol version and client capabilit
     <testcase classname="mcpgrader.migration" name="MIG008"/>
     <testcase classname="mcpgrader.migration" name="MIG009"/>
     <testcase classname="mcpgrader.migration" name="MIG011"/>
+    <testcase classname="mcpgrader.migration" name="MIG012"/>
+    <testcase classname="mcpgrader.migration" name="MIG013"/>
+    <testcase classname="mcpgrader.migration" name="MIG014"/>
   </testsuite>
 </testsuites>

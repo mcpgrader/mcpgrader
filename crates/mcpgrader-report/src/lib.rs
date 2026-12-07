@@ -371,8 +371,8 @@ mod tests {
         let hash = value["tools"][0]["hash"].as_str().unwrap();
         assert!(hash.starts_with("sha256:") && hash.len() == 71);
         assert_eq!(value["schemaVersion"], "1");
-        assert_eq!(value["securityRules"], "v4");
-        assert_eq!(value["migrationRules"], "v2");
+        assert_eq!(value["securityRules"], "v6");
+        assert_eq!(value["migrationRules"], "v4");
         assert_eq!(
             value["migration"],
             serde_json::json!({ "target": "2026-07-28", "passed": 0, "total": 2, "era": "legacy" })

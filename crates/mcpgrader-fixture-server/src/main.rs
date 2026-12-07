@@ -29,7 +29,13 @@
 //! `initialize` reply carries an `Mcp-Session-Id`, and GET gets 405 (no server
 //! push). Port 0 picks a free port. The first line on stdout is
 //! `listening 127.0.0.1:<port>`. Received header names (never values) are
-//! logged to stderr as `header <name>`.
+//! logged to stderr as `header <name>`. A modern HTTP server rejects a request whose
+//! `Mcp-Method` header is missing or differs from the body with HTTP 400 and `-32020`,
+//! unless `--accept-mismatched-method-header` is given.
+//! `--emit-log-notifications` sends a `notifications/message` before every `tools/list`
+//! reply, whether or not the request asked for logs (an SSE stream over HTTP).
+//! `--startup-log` writes one `notifications/message` to stdout as soon as a stdio server starts.
+//! `--startup-delay-ms <n>` makes a stdio server sleep that long before the startup log and before reading stdin.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -40,6 +46,7 @@ use serde_json::{Value, json};
 
 const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
+const HEADER_MISMATCH: i64 = -32020;
 /// The pre-2026-07-28 resource-not-found code, which a modern server must not emit.
 const OLD_RESOURCE_NOT_FOUND: i64 = -32002;
 const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
@@ -91,6 +98,22 @@ struct Args {
     #[arg(long, requires = "callable")]
     bad_output: bool,
 
+    /// With `--http`: accept a missing or mismatched `Mcp-Method` header, as a faulty modern server does.
+    #[arg(long, requires = "http")]
+    accept_mismatched_method_header: bool,
+
+    /// Send a `notifications/message` before each `tools/list` reply, even without a log level in `_meta`.
+    #[arg(long)]
+    emit_log_notifications: bool,
+
+    /// Over stdio, write a `notifications/message` as soon as the server starts.
+    #[arg(long, conflicts_with = "http")]
+    startup_log: bool,
+
+    /// Over stdio, sleep this many milliseconds before the startup log and before reading stdin.
+    #[arg(long, conflicts_with = "http")]
+    startup_delay_ms: Option<u64>,
+
     /// With `--http`: accept requests but never answer them.
     #[arg(long, requires = "http")]
     hang: bool,
@@ -129,6 +152,7 @@ struct Fixture {
     call_delay_ms: u64,
     call_hang: bool,
     bad_output: bool,
+    emit_log_notifications: bool,
     /// `tools/list` calls answered so far, for the sloppy order flip.
     tools_lists: usize,
 }
@@ -145,6 +169,7 @@ impl Fixture {
             call_delay_ms: args.call_delay_ms,
             call_hang: args.call_hang,
             bad_output: args.bad_output,
+            emit_log_notifications: args.emit_log_notifications,
             tools_lists: 0,
         }
     }
@@ -173,6 +198,20 @@ impl Fixture {
         meta.and_then(|meta| meta.get(META_PROTOCOL_VERSION))
             .is_some()
             && meta.and_then(|meta| meta.get(META_CAPABILITIES)).is_some()
+    }
+
+    /// Notifications sent before the reply to `message`.
+    fn notifications_before(&self, message: &Value) -> Vec<Value> {
+        let is_list = message.get("method").and_then(Value::as_str) == Some("tools/list");
+        if self.emit_log_notifications && is_list && message.get("id").is_some() {
+            vec![json!({
+                "jsonrpc": "2.0",
+                "method": "notifications/message",
+                "params": { "level": "info", "logger": "fixture", "data": "listing tools" }
+            })]
+        } else {
+            Vec::new()
+        }
     }
 
     /// The reply to one incoming message, or `None` for notifications and noise.
@@ -295,7 +334,12 @@ impl Fixture {
 }
 
 /// Serve `Fixture::handle` over Streamable HTTP until the process is killed.
-fn serve_http(port: u16, mut fixture: Fixture, hang: bool) -> ExitCode {
+fn serve_http(
+    port: u16,
+    mut fixture: Fixture,
+    hang: bool,
+    accept_mismatched_method_header: bool,
+) -> ExitCode {
     use tiny_http::{Header, Method, Response, Server};
 
     let server = match Server::http(("127.0.0.1", port)) {
@@ -333,7 +377,39 @@ fn serve_http(port: u16, mut fixture: Fixture, hang: bool) -> ExitCode {
                 if let Some(method) = message.get("method").and_then(Value::as_str) {
                     eprintln!("fixture-server: received {method}");
                 }
+                let method_header = request
+                    .headers()
+                    .iter()
+                    .find(|header| header.field.equiv("Mcp-Method"))
+                    .map(|header| header.value.as_str().to_string());
+                let body_method = message.get("method").and_then(Value::as_str);
+                let header_mismatch = fixture.modern
+                    && !accept_mismatched_method_header
+                    && message.get("id").is_some()
+                    && method_header.as_deref() != body_method;
+                if header_mismatch {
+                    let reply = error(
+                        &message["id"],
+                        HEADER_MISMATCH,
+                        "Header mismatch: Mcp-Method is missing or does not match the request body",
+                    );
+                    let response = Response::from_string(reply.to_string())
+                        .with_header(json())
+                        .with_status_code(400);
+                    let _ = request.respond(response);
+                    continue;
+                }
+                let notifications = fixture.notifications_before(&message);
                 match fixture.handle(&message) {
+                    Some(reply) if !notifications.is_empty() => {
+                        let mut stream = String::new();
+                        for frame in notifications.iter().chain(std::iter::once(&reply)) {
+                            stream.push_str(&format!("event: message\ndata: {frame}\n\n"));
+                        }
+                        let event_stream = Header::from_bytes("Content-Type", "text/event-stream")
+                            .expect("valid header");
+                        request.respond(Response::from_string(stream).with_header(event_stream))
+                    }
                     Some(reply) => {
                         // A modern server answers an invalid request with HTTP 400.
                         let status = if fixture.modern
@@ -376,11 +452,32 @@ fn main() -> ExitCode {
     };
 
     if let Some(port) = args.http {
-        return serve_http(port, Fixture::new(tools, &args), args.hang);
+        return serve_http(
+            port,
+            Fixture::new(tools, &args),
+            args.hang,
+            args.accept_mismatched_method_header,
+        );
     }
 
     let mut fixture = Fixture::new(tools, &args);
     let mut stdout = std::io::stdout().lock();
+    if let Some(ms) = args.startup_delay_ms {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+    if args.startup_log {
+        let startup = json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/message",
+            "params": { "level": "info", "logger": "fixture", "data": "starting up" }
+        });
+        if writeln!(stdout, "{startup}")
+            .and_then(|()| stdout.flush())
+            .is_err()
+        {
+            return ExitCode::FAILURE;
+        }
+    }
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let Ok(message) = serde_json::from_str::<Value>(&line) else {
@@ -390,12 +487,14 @@ fn main() -> ExitCode {
         if let Some(method) = message.get("method").and_then(Value::as_str) {
             eprintln!("fixture-server: received {method}");
         }
+        let notifications = fixture.notifications_before(&message);
         if let Some(reply) = fixture.handle(&message) {
+            let mut frames = notifications.iter().chain(std::iter::once(&reply));
             // One JSON document per line, flushed so the client sees it immediately.
-            if writeln!(stdout, "{reply}")
-                .and_then(|()| stdout.flush())
-                .is_err()
-            {
+            let written = frames
+                .try_for_each(|frame| writeln!(stdout, "{frame}"))
+                .and_then(|()| stdout.flush());
+            if written.is_err() {
                 break;
             }
         }
@@ -508,6 +607,24 @@ mod tests {
             .handle(&call)
             .unwrap();
         assert_eq!(bad["result"]["structuredContent"], "not an object");
+    }
+
+    #[test]
+    fn log_notifications_come_only_before_tools_list_replies_when_asked() {
+        let list = request(1, "tools/list", true);
+        assert!(
+            fixture(&["--modern"])
+                .notifications_before(&list)
+                .is_empty()
+        );
+        let loud = fixture(&["--modern", "--emit-log-notifications"]);
+        let sent = loud.notifications_before(&list);
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["method"], "notifications/message");
+        assert!(
+            loud.notifications_before(&request(2, "server/discover", true))
+                .is_empty()
+        );
     }
 
     #[test]

@@ -158,6 +158,9 @@ fn migration_label(id: &str) -> &'static str {
         "MIG008" => "resultType",
         "MIG009" => "logging",
         "MIG011" => "tasks capability",
+        "MIG012" => "Mcp-Method header",
+        "MIG013" => "x-mcp-header",
+        "MIG014" => "log notifications",
         _ => "",
     }
 }

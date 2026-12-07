@@ -139,6 +139,7 @@ static RULES: &[&Rule] = &[
     &lockfile::SEC008,
     &lockfile::SEC009,
     &security::SEC010,
+    &security::SEC011,
     &performance::PERF001,
     &performance::PERF002,
     &performance::PERF003,
@@ -154,6 +155,9 @@ static RULES: &[&Rule] = &[
     &migration::MIG008,
     &migration::MIG009,
     &migration::MIG011,
+    &migration::MIG012,
+    &migration::MIG013,
+    &migration::MIG014,
 ];
 
 /// All checks mcpgrader knows about.
@@ -211,11 +215,11 @@ mod tests {
     #[test]
     fn registry_ids_are_unique_and_known() {
         let checks = registry();
-        assert_eq!(checks.len(), 43);
+        assert_eq!(checks.len(), 47);
         let mut ids: Vec<_> = checks.iter().map(|check| check.id()).collect();
         ids.sort_unstable();
         ids.dedup();
-        assert_eq!(ids.len(), 43);
+        assert_eq!(ids.len(), 47);
         assert!(is_known_rule("qual001"));
         assert!(!is_known_rule("NOPE"));
     }

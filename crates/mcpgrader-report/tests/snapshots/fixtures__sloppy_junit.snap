@@ -3,7 +3,7 @@ source: crates/mcpgrader-report/tests/fixtures.rs
 expression: "redact_version(report_struct(\"sloppy.json\").to_junit())"
 ---
 <?xml version="1.0" encoding="UTF-8"?>
-<testsuites name="mcpgrader" tests="69" failures="19">
+<testsuites name="mcpgrader" tests="73" failures="19">
   <testsuite name="spec" tests="5" failures="2">
     <testcase classname="mcpgrader.spec" name="SPEC002"/>
     <testcase classname="mcpgrader.spec" name="SPEC003"/>
@@ -179,7 +179,7 @@ fix: Add a &quot;description&quot; to each prompt argument</system-out>
 fix: Add a &quot;description&quot; to each prompt argument</system-out>
     </testcase>
   </testsuite>
-  <testsuite name="security" tests="9" failures="0">
+  <testsuite name="security" tests="10" failures="0">
     <testcase classname="mcpgrader.security" name="SEC001"/>
     <testcase classname="mcpgrader.security" name="SEC002"/>
     <testcase classname="mcpgrader.security" name="SEC003"/>
@@ -189,6 +189,7 @@ fix: Add a &quot;description&quot; to each prompt argument</system-out>
     <testcase classname="mcpgrader.security" name="SEC007"/>
     <testcase classname="mcpgrader.security" name="SEC009"/>
     <testcase classname="mcpgrader.security" name="SEC010"/>
+    <testcase classname="mcpgrader.security" name="SEC011"/>
   </testsuite>
   <testsuite name="performance" tests="6" failures="0">
     <testcase classname="mcpgrader.performance" name="PERF001"/>
@@ -198,7 +199,7 @@ fix: Add a &quot;description&quot; to each prompt argument</system-out>
     <testcase classname="mcpgrader.performance" name="PERF005"/>
     <testcase classname="mcpgrader.performance" name="PERF006"/>
   </testsuite>
-  <testsuite name="migration" tests="9" failures="0">
+  <testsuite name="migration" tests="12" failures="0">
     <testcase classname="mcpgrader.migration" name="MIG001">
       <system-out>No working `server/discover` (method not found or not answered)
 fix: Implement `server/discover`, which 2026-07-28 requires of every server</system-out>
@@ -214,5 +215,8 @@ fix: Answer requests statelessly: read the protocol version and client capabilit
     <testcase classname="mcpgrader.migration" name="MIG008"/>
     <testcase classname="mcpgrader.migration" name="MIG009"/>
     <testcase classname="mcpgrader.migration" name="MIG011"/>
+    <testcase classname="mcpgrader.migration" name="MIG012"/>
+    <testcase classname="mcpgrader.migration" name="MIG013"/>
+    <testcase classname="mcpgrader.migration" name="MIG014"/>
   </testsuite>
 </testsuites>

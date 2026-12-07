@@ -3,8 +3,9 @@
 //! rmcp hides what a server really does (error codes, result fields, behaviour
 //! without `_meta`), so these frames are written by hand. Only safe, read-only
 //! methods are ever sent: `initialize` and `notifications/initialized` for
-//! legacy servers, `server/discover`, `tools/list`, and `resources/read` for a
-//! URI that does not exist. Never `tools/call`, never `ping`.
+//! legacy servers, `server/discover`, `tools/list` (also with a wrong or missing
+//! `Mcp-Method` header over HTTP), and `resources/read` for a URI that does not
+//! exist. Never `tools/call`, never `ping`.
 //!
 //! A failure here becomes a note and leaves the rest of the snapshot alone.
 
@@ -27,6 +28,20 @@ const LEGACY_VERSION: &str = "2025-11-25";
 const MISSING_URI: &str = "mcpgrader-nonexistent://probe";
 /// How many `tools/list` calls are compared for a stable order.
 const TOOLS_LIST_CALLS: usize = 3;
+/// A method other than `tools/list`, sent in `Mcp-Method` to see whether a server notices.
+const WRONG_METHOD: &str = "prompts/list";
+const MESSAGE_NOTIFICATION: &str = "notifications/message";
+
+/// What a raw HTTP request sends in its `Mcp-Method` header.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum MethodHeader {
+    /// The request's own method, as a conforming client sends it.
+    Matching,
+    /// A different method.
+    Other(&'static str),
+    /// No header at all.
+    Omitted,
+}
 
 /// A raw JSON-RPC connection, over a child's pipes or HTTP POSTs.
 pub struct Session {
@@ -37,6 +52,12 @@ pub struct Session {
     first_timeout: Option<Duration>,
     /// Set by the first request that times out. The session is over after that.
     timed_out: Option<Duration>,
+    method_header: MethodHeader,
+    /// The method in flight for each `notifications/message` seen.
+    message_notifications: Vec<String>,
+    /// Whether a reply has arrived on stdio. Log notifications before the first reply
+    /// are start-up logs and are not counted.
+    seen_reply: bool,
 }
 
 enum Transport {
@@ -70,6 +91,9 @@ impl Session {
             request_timeout,
             first_timeout: Some(first_timeout),
             timed_out: None,
+            method_header: MethodHeader::Matching,
+            message_notifications: Vec::new(),
+            seen_reply: false,
         }
     }
 
@@ -86,7 +110,14 @@ impl Session {
             request_timeout,
             first_timeout: None,
             timed_out: None,
+            method_header: MethodHeader::Matching,
+            message_notifications: Vec::new(),
+            seen_reply: true,
         }
+    }
+
+    fn is_http(&self) -> bool {
+        matches!(self.transport, Transport::Http { .. })
     }
 
     /// Whether a request has timed out, which ends the session.
@@ -182,14 +213,22 @@ impl Session {
                 if read == 0 {
                     return Err("server closed its output".into());
                 }
-                if let Ok(message) = serde_json::from_str::<Value>(line.trim())
-                    && (is_reply_to(&message, id) || is_null_id_error(&message))
-                {
-                    return Ok(to_reply(&message, None));
+                if let Ok(message) = serde_json::from_str::<Value>(line.trim()) {
+                    if is_message_notification(&message) {
+                        if self.seen_reply {
+                            self.message_notifications.push(method.to_string());
+                        }
+                    } else if is_reply_to(&message, id) || is_null_id_error(&message) {
+                        self.seen_reply = true;
+                        return Ok(to_reply(&message, None));
+                    }
                 }
             }
         }
         let (status, bytes, sse) = self.http_post(method, frame).await?;
+        let count = count_message_notifications(&bytes, sse);
+        self.message_notifications
+            .extend(std::iter::repeat_n(method.to_string(), count));
         match parse_http_reply(&bytes, sse, id) {
             Some(message) => Ok(to_reply(&message, Some(status))),
             None if !(200..300).contains(&status) => Ok(RawReply {
@@ -207,6 +246,7 @@ impl Session {
         method: &str,
         frame: &Value,
     ) -> Result<(u16, Vec<u8>, bool), String> {
+        let method_header = self.method_header;
         let Transport::Http {
             client,
             url,
@@ -229,7 +269,11 @@ impl Session {
             request = request.header("MCP-Protocol-Version", version);
         }
         if *modern {
-            request = request.header("Mcp-Method", method);
+            match method_header {
+                MethodHeader::Matching => request = request.header("Mcp-Method", method),
+                MethodHeader::Other(other) => request = request.header("Mcp-Method", other),
+                MethodHeader::Omitted => {}
+            }
             if let Some(uri) = frame.pointer("/params/uri").and_then(Value::as_str) {
                 request = request.header("Mcp-Name", uri);
             }
@@ -288,6 +332,35 @@ async fn write_line(stdin: &mut ChildStdin, frame: &Value) -> Result<(), String>
         .await
         .map_err(|e| e.to_string())?;
     stdin.flush().await.map_err(|e| e.to_string())
+}
+
+fn is_message_notification(message: &Value) -> bool {
+    message.get("id").is_none()
+        && message.get("method").and_then(Value::as_str) == Some(MESSAGE_NOTIFICATION)
+}
+
+/// How many `notifications/message` an HTTP response body carries: in an SSE stream,
+/// or in a plain JSON array.
+fn count_message_notifications(body: &[u8], sse: bool) -> usize {
+    let text = String::from_utf8_lossy(body);
+    if !sse {
+        return match serde_json::from_str::<Value>(text.trim()) {
+            Ok(Value::Array(items)) => items.iter().filter(|m| is_message_notification(m)).count(),
+            _ => 0,
+        };
+    }
+    let text = text.replace("\r\n", "\n");
+    text.split("\n\n")
+        .filter(|event| {
+            let data: Vec<&str> = event
+                .lines()
+                .filter_map(|line| line.strip_prefix("data:"))
+                .map(|data| data.strip_prefix(' ').unwrap_or(data))
+                .collect();
+            serde_json::from_str::<Value>(&data.join("\n"))
+                .is_ok_and(|message| is_message_notification(&message))
+        })
+        .count()
 }
 
 fn is_reply_to(message: &Value, id: u64) -> bool {
@@ -407,13 +480,20 @@ pub async fn run(
         if modern {
             probe.no_meta = call(session, probe, notes, "tools/list", json!({}))
                 .await
-                .map(|mut reply| {
-                    // Keep the snapshot small: the tool list itself is already recorded.
-                    if let Some(Value::Object(result)) = reply.result.as_mut() {
-                        result.remove("tools");
-                    }
-                    reply
-                });
+                .map(without_tools);
+        }
+        if modern && session.is_http() {
+            let mismatched = MethodHeader::Other(WRONG_METHOD);
+            probe.method_header_mismatch =
+                header_probe(session, probe, notes, mismatched, with_meta(json!({}))).await;
+            probe.method_header_missing = header_probe(
+                session,
+                probe,
+                notes,
+                MethodHeader::Omitted,
+                with_meta(json!({})),
+            )
+            .await;
         }
     }
 
@@ -423,6 +503,28 @@ pub async fn run(
             probe.resource_read_error = reply.error;
         }
     }
+}
+
+/// A `tools/list` whose `Mcp-Method` header is `header`. Over HTTP only.
+async fn header_probe(
+    session: &mut Session,
+    probe: &mut RawProbe,
+    notes: &mut Vec<String>,
+    header: MethodHeader,
+    params: Value,
+) -> Option<RawReply> {
+    session.method_header = header;
+    let reply = call(session, probe, notes, "tools/list", params).await;
+    session.method_header = MethodHeader::Matching;
+    reply.map(without_tools)
+}
+
+/// Keep the snapshot small: the tool list itself is already recorded.
+fn without_tools(mut reply: RawReply) -> RawReply {
+    if let Some(Value::Object(result)) = reply.result.as_mut() {
+        result.remove("tools");
+    }
+    reply
 }
 
 /// Send one request, recording its error code (if any) and turning a failure into a note.
@@ -436,7 +538,11 @@ async fn call(
     if session.is_stopped() {
         return None;
     }
-    match session.request(method, params).await {
+    let sent = session.request(method, params).await;
+    probe
+        .notifications_message
+        .clone_from(&session.message_notifications);
+    match sent {
         Ok(reply) => {
             if let Some(code) = reply.error_code()
                 && !probe.error_codes.contains(&code)
@@ -496,6 +602,18 @@ mod tests {
         assert!(is_null_id_error(&error));
         assert!(!is_null_id_error(&json!({ "id": null, "result": {} })));
         assert!(!is_null_id_error(&json!({ "id": 1, "error": {} })));
+    }
+
+    #[test]
+    fn counts_log_notifications_in_sse_and_json_array_bodies() {
+        let log = r#"{"jsonrpc":"2.0","method":"notifications/message","params":{}}"#;
+        let reply = r#"{"jsonrpc":"2.0","id":1,"result":{}}"#;
+        let sse = format!("data: {log}\n\ndata: {reply}\n\n");
+        assert_eq!(count_message_notifications(sse.as_bytes(), true), 1);
+        let array = format!("[{log},{log},{reply}]");
+        assert_eq!(count_message_notifications(array.as_bytes(), false), 2);
+        assert_eq!(count_message_notifications(reply.as_bytes(), false), 0);
+        assert_eq!(count_message_notifications(b"not json", false), 0);
     }
 
     #[test]

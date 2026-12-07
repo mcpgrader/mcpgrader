@@ -26,7 +26,7 @@ Severity: **error** (spec MUST violated / clear risk), **warn** (SHOULD violated
 
 ### 2.1 Spec conformance and 2026-07-28 migration
 
-Source: the official changelog and the basic, tools, versioning and caching pages for 2026-07-28 **[verified, 2026-12-06]**. Pages not read: Streamable HTTP transport, subscriptions, `server/discover` reference, Tasks extension. Checks that depend on them are marked **[unverified]**.
+Source: the official changelog and the basic, tools, versioning, caching, Streamable HTTP transport and logging pages for 2026-07-28 **[verified, 2026-12-06]**. Pages not read: subscriptions, `server/discover` reference, Tasks extension. Checks that depend on them are marked **[unverified]**.
 
 **Era detection.** First send `server/discover`. If the server rejects it or doesn't know the method, fall back to a legacy `initialize`. The server is then classed as `modern` (2026-07-28), `legacy` (≤2025-11-25), or `dual` (supports both, which the versioning page allows). Legacy servers still get graded. The MIG checks only report migration readiness, and they carry less weight in the default score (see §3).
 
@@ -51,9 +51,9 @@ Source: the official changelog and the basic, tools, versioning and caching page
 | MIG009 | warn | Uses deprecated features: Roots, Sampling, Logging (SEP-2577), HTTP+SSE transport, Dynamic Client Registration, `includeContext: thisServer/allServers`. Each finding names the suggested replacement. |
 | MIG010 | error* | Relies on removed methods: `ping`, `logging/setLevel`, `notifications/roots/list_changed`, `tasks/result`, `tasks/list`. Also flags Mcp-Session-Id or `Last-Event-ID` dependence (HTTP). |
 | MIG011 | warn | Tasks used without advertising the `io.modelcontextprotocol/tasks` extension under `capabilities.extensions`. |
-| MIG012 | error* | HTTP: POST without `Mcp-Method`/`Mcp-Name` is accepted, or the server mishandles them **[unverified: transport page not read]**. |
-| MIG013 | warn | `x-mcp-header` annotations break the rules: non-primitive or `number` type, not unique case-insensitively, or set on a secret-looking param. |
-| MIG014 | warn | Emits `notifications/message` without `io.modelcontextprotocol/logLevel` in the request `_meta`. |
+| MIG012 | error* | HTTP: a `tools/list` POST whose `Mcp-Method` header names another method, or that has no `Mcp-Method` header, is accepted. The Streamable HTTP page requires HTTP 400 with `-32020` (HeaderMismatch) when a required header is missing or does not match the body. Two extra raw requests, both `tools/list`. A proxy that strips `Mcp-Method` can cause this finding. Skipped for stdio and legacy servers. `Mcp-Name` and `MCP-Protocol-Version` mismatches are not probed, since `Mcp-Name` only applies to `tools/call`, `resources/read` and `prompts/get`. |
+| MIG013 | warn | `x-mcp-header` annotations break the tools page rules: empty or non-token value, control characters, not unique case-insensitively, a type other than integer, string or boolean (`number` is not allowed), or not statically reachable (a chain of `properties` keys only). Also flagged: `x-mcp-header` on the `inputSchema` root, and a property with no `type` (the type cannot be verified). Value, type and uniqueness are checked on every reachable property at any depth, with uniqueness across the whole tool. HTTP clients (rmcp) drop tools with an invalid `x-mcp-header`, so this mostly fires over stdio and on saved snapshots. |
+| MIG014 | warn | Emits `notifications/message` for a request without `io.modelcontextprotocol/logLevel` in its `_meta` (MUST NOT, logging page). The raw requests never carry it, so any notification seen while they were in flight counts, including in a plain JSON array response over HTTP. On stdio, lines already waiting before the first request (start-up logs, read for about 100 ms) are dropped and not counted. The snapshot stores the method in flight for each notification, and the finding names it. A notification that arrives after its reply is missed. Modern servers only. |
 
 \* `error` when the server claims 2026-07-28. Otherwise it is downgraded to `info` and reported under "Migration readiness".
 
@@ -108,7 +108,7 @@ The per-tool score floors at 0. The rubric lives in one versioned Rust module (`
 | SEC008 | error | **Rug pull:** with `--locked`, a tool's hash differs from `mcpgrader.lock`. Hash = SHA-256 over canonical JSON (RFC 8785 JCS) of `{name, title, description, inputSchema, outputSchema, annotations}`. Reports added, removed and changed tools and which fields changed (not a text diff). |
 | SEC009 | warn | **Non-deterministic tool definitions:** any hashed field (not only descriptions) differs between two `tools/list` calls in one run (a dynamic-poisoning signal). Also flags a tool name listed twice. |
 | SEC010 | warn | HTTP: plain `http://` to a non-localhost target. Endpoint accepts a foreign `Origin` (DNS-rebinding). Server reflects secrets in errors. |
-| SEC011 | info | `x-mcp-header` set on params that look like secrets (password/token/key). |
+| SEC011 | info | `x-mcp-header` set on a param whose name or description has a strong word (password, passwd, secret, credential, bearer, apikey, or a pair: api + key, secret + key, access + key, private + key), or whose name has the whole word token or auth. A bare `key` never counts, and token or auth in a description does not either. The tools page says servers SHOULD NOT mirror sensitive parameters into headers. |
 
 All heuristics produce **"suspicious"**, not "malicious". Wording matters for the leaderboard (see the README).
 

@@ -2,7 +2,17 @@
 
 ## Unreleased
 
+### Fixes
 - Fix: the curl install path picked the oldest release instead of the newest.
+
+### Header and logging rules
+- MIG012 (error for a 2026-07-28 server, HTTP only): the raw probe sends a `tools/list` with an `Mcp-Method` header that names another method, and one without the header. The rule fires for each one the server accepts, since the Streamable HTTP page requires HTTP 400 with `-32020` (HeaderMismatch) for a missing or mismatched header. Skipped for stdio and for older servers.
+- MIG013 (warn): `x-mcp-header` annotations that break the tools page: empty or non-token value, control characters, a name that repeats case-insensitively, a type other than integer, string or boolean, an annotation on the `inputSchema` root, a property with no `type`, or a location that is not reached through `properties` keys alone. Value, type and uniqueness (across the whole tool) are checked on every property reached through `properties` keys, at any depth. HTTP clients (rmcp) drop a tool with an invalid annotation, so it mostly fires over stdio and on saved snapshots.
+- MIG014 (warn): the server sent `notifications/message` while handling raw requests that had no `io.modelcontextprotocol/logLevel` in `_meta`. On stdio, notifications that arrive before the first reply (startup logs) are ignored, and the finding names the request that was in flight. `notifications/message` inside a plain JSON array response over HTTP counts too. The snapshot gains `raw.notificationsMessage` (the in-flight method names), `raw.methodHeaderMismatch` and `raw.methodHeaderMissing`. Modern servers only.
+- SEC011 (info): a parameter with `x-mcp-header` whose name or description has a strong word (password, passwd, secret, credential, bearer, apikey, or a pair such as api + key), or whose name has the whole word token or auth. A bare `key` and the word token in a description do not count.
+- `MIGRATION_RULES_VERSION` is now v4 and `SECURITY_RULES_VERSION` v6.
+- The test fixture server gains `--accept-mismatched-method-header`, `--emit-log-notifications`, `--startup-log` and `--startup-delay-ms`, and a modern HTTP fixture now rejects a missing or mismatched `Mcp-Method`.
+- Version 0.2.0-alpha.4.
 
 ### Call fixtures
 - Opt-in tool calls to measure latency and check results. Fixtures are `[[probe.fixture]]` entries (`tool`, `args`, optional `calls`, default 20, max 50) in a config file. Only an explicit `--config` may carry them, and they run only against that config's `[server]`: a target on the command line together with fixtures is a usage error, and so is an implicit `./mcpgrader.toml` whose fixtures would run. `check` ignores fixtures. No flag adds a fixture.
