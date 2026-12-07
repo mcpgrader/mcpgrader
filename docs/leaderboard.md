@@ -38,7 +38,7 @@ For live data, run `mcpgrader batch fixtures/calibration/servers.toml --out resu
 ## Publishing
 
 1. In the repository settings, under Pages, set the source to "GitHub Actions".
-2. Review the `github-pages` environment (created on the first deploy): protection rules and who may deploy.
+2. Review the `github-pages` environment (created on the first deploy). Add required reviewers there: the workflow itself does not stop a `source=live` publish, so the environment's protection rules are the gate.
 3. Run the workflow once with `source=live` and `publish=true`.
 
 The live leaderboard names real servers and their grades. Publish it only after the maintainers of those servers have had a chance to see their results. Until then, `source=demo` with `publish=true` shows the site layout without naming anyone.
