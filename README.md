@@ -31,7 +31,7 @@ curl -fsSL https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/install.sh
 # Homebrew: stable releases only, so not available before the first stable release
 brew install mcpgrader/tap/mcpgrader
 
-# Rust (add --version <x.y.z-alpha.n> for a pre-release)
+# Rust (add --version <x.y.z-alpha.n> for a pre-release; see crates.io for published versions)
 cargo install mcpgrader --locked
 ```
 
@@ -130,7 +130,7 @@ cargo install mcpgrader --locked
 ```
 
 Pre-releases are skipped by `cargo install` unless you pass an explicit
-version, e.g. `cargo install mcpgrader --version <version> --locked` with a version from Releases
+version, e.g. `cargo install mcpgrader --version <version> --locked` with a version listed on [crates.io](https://crates.io/crates/mcpgrader/versions) (crates.io can lag behind Releases)
 (see [releases](https://github.com/mcpgrader/mcpgrader/releases) for the latest). The `--git` form still works:
 
 ```bash
