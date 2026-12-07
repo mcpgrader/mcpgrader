@@ -17,6 +17,15 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 
 ## Install
 
+### npm
+
+```bash
+npx mcpgrader --help
+npm i -g mcpgrader
+```
+
+The package downloads nothing and runs no install script. It depends on a prebuilt binary package for your platform (macOS arm64 and x64, Linux arm64 and x64 with glibc, Windows x64), so `--omit=optional` breaks it. On Alpine or other musl systems, use `cargo install`.
+
 ### Install script
 
 macOS and Linux (x86_64 and arm64):
@@ -43,6 +52,14 @@ version, e.g. `cargo install mcpgrader --version 0.2.0-alpha.5 --locked`
 cargo install --git https://github.com/mcpgrader/mcpgrader mcpgrader --locked
 ```
 
+### In CI
+
+```yaml
+- uses: mcpgrader/mcpgrader@v0
+```
+
+See [GitHub Action](#github-action) for the inputs.
+
 ### Release download
 
 Download the archive for your platform from the
@@ -51,7 +68,7 @@ against the `.sha256` file next to it, and put `mcpgrader` on your `PATH`.
 
 ### Homebrew
 
-A formula is attached to each release; a tap is coming.
+A formula is attached to each release (`mcpgrader.rb` on the [Releases](https://github.com/mcpgrader/mcpgrader/releases) page); a tap is coming.
 
 ### Build from source
 

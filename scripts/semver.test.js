@@ -1,0 +1,53 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { compare, max, bump, parse } = require('./semver.js');
+
+test('orders the semver 2.0.0 spec example chain', () => {
+  const chain = [
+    '1.0.0-alpha',
+    '1.0.0-alpha.1',
+    '1.0.0-alpha.beta',
+    '1.0.0-beta',
+    '1.0.0-beta.2',
+    '1.0.0-beta.11',
+    '1.0.0-rc.1',
+    '1.0.0',
+  ];
+  for (let i = 0; i < chain.length - 1; i++) {
+    assert.equal(compare(chain[i], chain[i + 1]), -1, `${chain[i]} < ${chain[i + 1]}`);
+    assert.equal(compare(chain[i + 1], chain[i]), 1);
+  }
+});
+
+test('compares numbers numerically, not as text', () => {
+  assert.equal(compare('0.2.0-alpha.10', '0.2.0-alpha.9'), 1);
+  assert.equal(compare('0.10.0', '0.9.0'), 1);
+  assert.equal(compare('0.2.0', '0.2.0-alpha.7'), 1);
+  assert.equal(compare('1.0.0+build.1', '1.0.0+build.2'), 0);
+});
+
+test('max ignores tags that are not versions', () => {
+  assert.equal(max(['0', '0.2.0-alpha.6', '0.2.0-alpha.10', 'latest', '', '0.2.0-alpha.9']), '0.2.0-alpha.10');
+  assert.equal(max(['0.2.0-rc.1', '0.2.0']), '0.2.0');
+  assert.equal(max([]), '');
+});
+
+test('rejects invalid versions', () => {
+  assert.equal(parse('01.0.0'), null);
+  assert.equal(parse('1.0'), null);
+  assert.throws(() => compare('1.0', '1.0.0'));
+});
+
+test('bump follows npm semantics', () => {
+  assert.equal(bump('0.2.0-alpha.7', 'patch'), '0.2.0');
+  assert.equal(bump('0.2.0', 'patch'), '0.2.1');
+  assert.equal(bump('0.2.0-alpha.7', 'minor'), '0.2.0');
+  assert.equal(bump('0.2.3', 'minor'), '0.3.0');
+  assert.equal(bump('0.2.0', 'major'), '1.0.0');
+  assert.equal(bump('1.0.0-rc.1', 'major'), '1.0.0');
+  assert.equal(bump('0.2.0-alpha.7', 'pre'), '0.2.0-alpha.8');
+  assert.equal(bump('0.2.0-rc', 'pre'), '0.2.0-rc.1');
+  assert.equal(bump('0.2.0', 'pre'), '0.2.1-alpha.1');
+});

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### npm distribution and automated releases
+- `npx mcpgrader` and `npm i -g mcpgrader`: a small launcher plus one prebuilt binary package per platform (`@mcpgrader/darwin-arm64`, `darwin-x64`, `linux-x64`, `linux-arm64`, `win32-x64`), no install script and no download. The Linux packages are glibc only.
+- Releases are automated: `scripts/bump.sh` opens the release PR, `tag-release.yml` tags the merged version once CI passes, and `release.yml` publishes the npm packages (with provenance) and the crates through trusted publishing, after one approval of the `release` environment. See `docs/releasing.md`.
+
 ### Rubric v2
 - Grades spread out: the rubric is tuned against real servers (`fixtures/calibration`, `docs/calibration.md`), and `docs/rubric.md` documents every weight, band, cap and how to propose a change. A calibration test asserts the anchors (`server-everything` A or B, `mcp-atlassian` C or D, `good.json` A, `malicious.json` F) and that at most 25% grade A and at least 30% grade C, D or F.
 - Quality is share-based: each rule costs `1.45 × weight × sqrt(share of tools affected)`, a finding about no tool costs half its weight, and Quality is 100 minus the sum. A finding's `deduction` is now its rule's penalty (on the first finding of the rule, 0 on the rest), so the numbers add up to `100 - Quality`.

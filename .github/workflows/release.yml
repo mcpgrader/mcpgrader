@@ -1,6 +1,9 @@
 name: Release
 
-# Push a tag like v0.1.0 (or v0.1.0-alpha.1) to build binaries and publish a GitHub release.
+# Push a tag like v0.1.0 (or v0.1.0-alpha.1) to build binaries and publish a GitHub release,
+# then publish the npm packages and the crates. tag-release.yml pushes the tag after a version bump
+# merges, and starts this workflow with workflow_dispatch because a tag pushed with the default
+# GITHUB_TOKEN does not trigger the push event. See docs/releasing.md.
 # Only full versions match, so the moving major tag (v0) does not start a run.
 on:
   push:
@@ -148,3 +151,106 @@ jobs:
           scripts/homebrew-formula.sh "$TAG" "$shas" mcpgrader.rb
           ruby -c mcpgrader.rb
           gh release upload "$TAG" mcpgrader.rb --clobber
+
+  # Trusted publishing (OIDC), no stored token. The `release` environment holds one required reviewer,
+  # so this job and `crates` wait together for a single approval. Both run after the GitHub release is
+  # published, because the npm packages are built from its assets.
+  npm:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write   # npm trusted publishing (OIDC) and provenance
+      contents: read
+    env:
+      # Trusted publishing needs npm 11.5.1 or newer. Pinned so a release does not change with npm's latest.
+      NPM_VERSION: "11.15.0"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+      - name: Install the pinned npm
+        run: npm install -g "npm@$NPM_VERSION"
+      - name: Download the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --pattern 'mcpgrader-*' --dir assets
+      - name: Stage the packages
+        run: scripts/npm-stage.sh "${TAG#v}" assets
+      - name: Pack
+        run: |
+          mkdir npm-tarballs
+          for dir in npm-dist/*/; do
+            (cd "$dir" && npm pack --pack-destination "$GITHUB_WORKSPACE/npm-tarballs" >/dev/null)
+          done
+          ls -l npm-tarballs
+      - name: Smoke test the packed tarballs
+        run: |
+          version="${TAG#v}"
+          smoke="$(mktemp -d)"
+          cd "$smoke"
+          # Anonymous install: setup-node's user config carries a placeholder auth token.
+          : > npmrc
+          export NPM_CONFIG_USERCONFIG="$smoke/npmrc"
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund \
+            "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-$version.tgz" \
+            "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-linux-x64-$version.tgz"
+          out="$(npx --no-install mcpgrader --version)"
+          echo "$out"
+          case "$out" in
+            *"$version"*) ;;
+            *) echo "::error::expected the version output to contain $version"; exit 1 ;;
+          esac
+      - name: Publish
+        run: |
+          tag_args=()
+          if [[ "$TAG" == *-* ]]; then tag_args=(--tag next); fi
+          # Platform packages first, so the main package never points at a version that is not there yet.
+          for dir in darwin-arm64 darwin-x64 linux-x64 linux-arm64 win32-x64 mcpgrader; do
+            name="$(node -p "require('./npm-dist/$dir/package.json').name")"
+            version="$(node -p "require('./npm-dist/$dir/package.json').version")"
+            if npm view "$name@$version" version >/dev/null 2>&1; then
+              echo "::notice::$name@$version is already on npm, skipping."
+              continue
+            fi
+            (cd "npm-dist/$dir" && npm publish --provenance --access public "${tag_args[@]}")
+          done
+
+  crates:
+    needs: [build, publish]
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      id-token: write   # crates.io trusted publishing (OIDC)
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ env.TAG }}
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: rust-lang/crates-io-auth-action@v1
+        id: auth
+      - name: Publish
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}
+        run: |
+          version="${TAG#v}"
+          # Dependency order. mcpgrader-probe has a dev-dependency on mcpgrader-checks, so checks goes first.
+          for crate in mcpgrader-core mcpgrader-tokens mcpgrader-checks mcpgrader-probe mcpgrader-report mcpgrader; do
+            code="$(curl -s -o /dev/null -w '%{http_code}' -A "mcpgrader-release (https://github.com/$GITHUB_REPOSITORY)" "https://crates.io/api/v1/crates/$crate/$version")"
+            if [ "$code" = "200" ]; then
+              echo "::notice::$crate $version is already on crates.io, skipping."
+              continue
+            fi
+            if [ "$code" != "404" ]; then
+              echo "::error::crates.io answered HTTP $code for $crate $version"
+              exit 1
+            fi
+            cargo publish --locked -p "$crate"
+          done
