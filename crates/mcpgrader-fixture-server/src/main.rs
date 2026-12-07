@@ -36,6 +36,8 @@
 //! reply, whether or not the request asked for logs (an SSE stream over HTTP).
 //! `--startup-log` writes one `notifications/message` to stdout as soon as a stdio server starts.
 //! `--startup-delay-ms <n>` makes a stdio server sleep that long before the startup log and before reading stdin.
+//! `--response-delay-ms <n>` makes an HTTP server wait that long before answering every request.
+//! `--hang-options` makes an HTTP server accept `OPTIONS` requests and never answer them.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -114,9 +116,17 @@ struct Args {
     #[arg(long, conflicts_with = "http")]
     startup_delay_ms: Option<u64>,
 
+    /// With `--http`: wait this many milliseconds before answering every request, like a distant server.
+    #[arg(long, value_name = "MS", requires = "http")]
+    response_delay_ms: Option<u64>,
+
     /// With `--http`: accept requests but never answer them.
     #[arg(long, requires = "http")]
     hang: bool,
+
+    /// With `--http`: accept `OPTIONS` requests but never answer them.
+    #[arg(long, requires = "http")]
+    hang_options: bool,
 }
 
 fn load_tools(path: &PathBuf) -> Result<Vec<Value>, String> {
@@ -338,7 +348,9 @@ fn serve_http(
     port: u16,
     mut fixture: Fixture,
     hang: bool,
+    hang_options: bool,
     accept_mismatched_method_header: bool,
+    response_delay: Option<std::time::Duration>,
 ) -> ExitCode {
     use tiny_http::{Header, Method, Response, Server};
 
@@ -365,9 +377,12 @@ fn serve_http(
                 header.field.as_str().as_str().to_ascii_lowercase()
             );
         }
-        if hang {
+        if hang || (hang_options && *request.method() == Method::Options) {
             held.push(request);
             continue;
+        }
+        if let Some(delay) = response_delay {
+            std::thread::sleep(delay);
         }
         let _ = match request.method() {
             Method::Post => {
@@ -456,7 +471,9 @@ fn main() -> ExitCode {
             port,
             Fixture::new(tools, &args),
             args.hang,
+            args.hang_options,
             args.accept_mismatched_method_header,
+            args.response_delay_ms.map(std::time::Duration::from_millis),
         );
     }
 

@@ -23,7 +23,8 @@ pub struct QualityScores {
 
 /// Score `snapshot` from the quality `findings` produced for it.
 ///
-/// A finding belongs to a tool when its pointer starts with `/tools/<index>/`.
+/// A finding belongs to a tool when its pointer starts with `/tools/<index>/`, or when
+/// it lists the tool in `affected_tools` (one finding for a group, such as QUAL013).
 /// Quality findings with a deduction that belong to no tool (QUAL010, QUAL014)
 /// are server-level and come off the mean.
 pub fn score_quality(snapshot: &Snapshot, findings: &[Finding]) -> QualityScores {
@@ -36,7 +37,10 @@ pub fn score_quality(snapshot: &Snapshot, findings: &[Finding]) -> QualityScores
         .map(|tool| {
             let lost: u32 = quality
                 .iter()
-                .filter(|f| f.json_pointer.as_deref().and_then(tool_index) == Some(tool.index))
+                .filter(|f| {
+                    f.json_pointer.as_deref().and_then(tool_index) == Some(tool.index)
+                        || f.affected_tools.contains(&tool.index)
+                })
                 .filter_map(|f| f.deduction)
                 .sum();
             ToolScore {
@@ -48,7 +52,9 @@ pub fn score_quality(snapshot: &Snapshot, findings: &[Finding]) -> QualityScores
 
     let server_deduction: u32 = quality
         .iter()
-        .filter(|f| f.json_pointer.as_deref().and_then(tool_index).is_none())
+        .filter(|f| {
+            f.json_pointer.as_deref().and_then(tool_index).is_none() && f.affected_tools.is_empty()
+        })
         .filter_map(|f| f.deduction)
         .sum();
 
@@ -105,6 +111,27 @@ mod tests {
         assert_eq!(scores.tools[0].quality, 55);
         assert_eq!(scores.tools[1].quality, 100);
         assert_eq!(scores.overall, Some(78));
+    }
+
+    #[test]
+    fn a_grouped_finding_costs_each_affected_tool_its_deduction() {
+        let snapshot = snapshot_with_tools(vec![good_tool("get_a"), good_tool("get_b")]);
+        let findings = vec![
+            Finding::new(
+                "QUAL013",
+                mcpgrader_core::Severity::Info,
+                Category::Quality,
+                "grouped",
+            )
+            .with_pointer("/tools")
+            .with_deduction(3)
+            .with_affected_tools(vec![1]),
+        ];
+        let scores = score_quality(&snapshot, &findings);
+        assert_eq!(scores.tools[0].quality, 100);
+        assert_eq!(scores.tools[1].quality, 97);
+        // Mean 98.5 with nothing taken off for the server.
+        assert_eq!(scores.overall, Some(99));
     }
 
     #[test]

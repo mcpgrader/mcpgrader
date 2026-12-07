@@ -1,15 +1,15 @@
 ---
-source: crates/mcpgrader-cli/src/render.rs
-expression: "stable(&super::terminal(&report, true))"
+source: crates/mcpgrader/src/render.rs
+expression: "stable(&super::terminal(&report, true, true))"
 ---
-mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
 
   big-server 1.0.0                                    Grade  A  (91)
 
   Spec          100  ████████████████████  no findings
-  Quality        73  ███████████████░░░░░  393 findings across 98 tools
+  Quality        73  ███████████████░░░░░  316 findings across 98 tools
   Security      100  ████████████████████  no findings
-  Performance    93  ███████████████████░  tools/list = 5,289 tokens (o200k), 1 warn, 1 info
+  Performance    93  ███████████████████░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
   Migration readiness for 2026-07-28: 0/2
 
   ERROR  QUAL001 × 20 tools (-800): tool-00, tool-05, tool-10, tool-15, tool-20, tool-25,
@@ -32,7 +32,7 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
                   tool-96, tool-97
                   1 param(s) without description (id)
                   fix: Add a "description" to each property in inputSchema
-  WARN   PERF004  tool list costs 5289 tokens (o200k_base); top: tool-01 (58), tool-02 (58), tool-03 (58), tool-04 (58), tool-06 (58)
+  WARN   PERF004  tool list costs 6073 tokens (o200k_base); top: tool-01 (66), tool-02 (66), tool-03 (66), tool-04 (66), tool-06 (66)
                   fix: Shorten descriptions, drop unused parameters and trim schema boilerplate, or split rarely used tools into a separate server.
 
   INFO   QUAL007 × 98 tools (-294): tool-00, tool-01, tool-02, tool-03, tool-04, tool-05,
@@ -63,20 +63,11 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
                   tool-78, tool-79, tool-80, tool-81, tool-82, tool-83, tool-84, tool-85, tool-86,
                   tool-87, tool-88, tool-89, tool-90, tool-91, tool-92, tool-93, tool-94, tool-95,
                   tool-96, tool-97
-                  Tool is missing title and annotations
+                  Tool is missing title
                   fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
-  INFO   QUAL013 × 78 tools (-234): tool-01, tool-02, tool-03, tool-04, tool-06, tool-07,
-                  tool-08, tool-09, tool-11, tool-12, tool-13, tool-14, tool-16, tool-17, tool-18,
-                  tool-19, tool-21, tool-22, tool-23, tool-24, tool-26, tool-27, tool-28, tool-29,
-                  tool-31, tool-32, tool-33, tool-34, tool-36, tool-37, tool-38, tool-39, tool-41,
-                  tool-42, tool-43, tool-44, tool-46, tool-47, tool-48, tool-49, tool-51, tool-52,
-                  tool-53, tool-54, tool-56, tool-57, tool-58, tool-59, tool-61, tool-62, tool-63,
-                  tool-64, tool-66, tool-67, tool-68, tool-69, tool-71, tool-72, tool-73, tool-74,
-                  tool-76, tool-77, tool-78, tool-79, tool-81, tool-82, tool-83, tool-84, tool-86,
-                  tool-87, tool-88, tool-89, tool-91, tool-92, tool-93, tool-94, tool-96, tool-97
-                  Description does not say what the tool returns
-                  fix: Mention the result, e.g. "Returns a list of matching issues"
-  INFO   PERF005  tool list is 21505 bytes: descriptions 4360 bytes (20%), schemas 12642 bytes (58%)
+  INFO   QUAL013  78 tools do not say what they return: tool-01, tool-02, tool-03, tool-04, tool-06, tool-07, tool-08, tool-09, tool-11, tool-12, +68 more  (-234)
+                  fix: Say what the tool returns, e.g. the fields or the shape of the result
+  INFO   PERF005  tool list is 25033 bytes: descriptions 4360 bytes (17%), schemas 12642 bytes (50%)
   INFO   MIG001  No working `server/discover` (method not found or not answered)
                   fix: Implement `server/discover`, which 2026-07-28 requires of every server
   INFO   MIG002  Server needs the `initialize` handshake, which 2026-07-28 removes
@@ -182,4 +173,4 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
    86  █████████░  tool-96
    86  █████████░  tool-97
 
-  98 tools · 397 findings
+  98 tools · 320 findings

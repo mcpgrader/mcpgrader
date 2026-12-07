@@ -223,3 +223,90 @@ async fn an_invalid_header_is_rejected_without_echoing_its_value() {
     assert!(matches!(error, ProbeError::InvalidHeader(_)), "{error:?}");
     assert!(!error.to_string().contains("secret"));
 }
+
+#[tokio::test]
+async fn a_constant_network_delay_does_not_trigger_perf002() {
+    // Every request, including the baseline one, waits 700 ms, like a distant server.
+    let server = HttpFixture::start(&["--response-delay-ms", "700"]);
+    let opts = ProbeOptions {
+        raw: false,
+        ..ProbeOptions::default()
+    };
+
+    let snapshot = probe_http(&server.url, opts)
+        .await
+        .expect("probe should succeed");
+
+    let timings = &snapshot.timings;
+    assert_eq!(timings.list_samples, Some(5));
+    let list_ms = timings.list_ms["tools/list"];
+    let baseline = timings.list_baseline_ms.expect("a baseline was measured");
+    assert!(list_ms >= 700, "{list_ms} ms");
+    assert!(baseline >= 700, "{baseline} ms");
+    let findings = mcpgrader_checks::run_checks(&snapshot, &[]);
+    assert!(
+        findings.iter().all(|f| f.id != "PERF002"),
+        "list {list_ms} ms, baseline {baseline} ms: {findings:#?}"
+    );
+}
+
+#[tokio::test]
+async fn http_timings_record_the_median_samples_and_baseline() {
+    let server = HttpFixture::start(&[]);
+    let opts = ProbeOptions {
+        raw: false,
+        ..ProbeOptions::default()
+    };
+
+    let snapshot = probe_http(&server.url, opts)
+        .await
+        .expect("probe should succeed");
+
+    assert_eq!(snapshot.timings.list_samples, Some(5));
+    assert!(snapshot.timings.list_baseline_ms.is_some());
+    assert!(!snapshot.timings.startup_warm);
+}
+
+#[tokio::test]
+async fn an_options_request_that_hangs_does_not_stall_the_probe() {
+    let server = HttpFixture::start(&["--hang-options"]);
+    let opts = ProbeOptions {
+        raw: false,
+        raw_request_timeout: Duration::from_secs(10),
+        ..ProbeOptions::default()
+    };
+
+    let began = Instant::now();
+    let snapshot = probe_http(&server.url, opts)
+        .await
+        .expect("probe should succeed");
+
+    assert_eq!(snapshot.timings.list_baseline_ms, None);
+    assert!(
+        began.elapsed() < Duration::from_secs(8),
+        "{:?}",
+        began.elapsed()
+    );
+}
+
+#[tokio::test]
+async fn a_slow_options_answer_is_capped_so_perf002_still_fires() {
+    // Every request, OPTIONS included, takes 1.6 s: the baseline is capped at 1 s.
+    let server = HttpFixture::start(&["--response-delay-ms", "1600"]);
+    let opts = ProbeOptions {
+        raw: false,
+        ..ProbeOptions::default()
+    };
+
+    let snapshot = probe_http(&server.url, opts)
+        .await
+        .expect("probe should succeed");
+
+    let timings = &snapshot.timings;
+    assert_eq!(timings.list_baseline_ms, Some(1_000));
+    assert!(timings.list_ms["tools/list"] >= 1_600);
+    let findings = mcpgrader_checks::run_checks(&snapshot, &[]);
+    let perf002: Vec<_> = findings.iter().filter(|f| f.id == "PERF002").collect();
+    assert_eq!(perf002.len(), 1, "{findings:#?}");
+    assert!(perf002[0].message.contains("capped at 1000 ms"));
+}

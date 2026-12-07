@@ -1,11 +1,34 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 49
 expression: "report_for(\"false_positives.json\")"
 ---
 {
   "caps": [],
   "era": "legacy",
   "findings": [
+    {
+      "category": "quality",
+      "deduction": 5,
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "id": "QUAL005",
+      "jsonPointer": "/tools/11/inputSchema/properties",
+      "message": "1 param(s) without description (request_field_values)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "update_page"
+    },
+    {
+      "category": "quality",
+      "deduction": 15,
+      "fix": "Give each property a \"type\", and list \"properties\" for object params",
+      "id": "QUAL006",
+      "jsonPointer": "/tools/11/inputSchema/properties",
+      "message": "4 param(s) without a usable type (additional_fields, body, queryParams, request_field_values)",
+      "severity": "warn",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "update_page"
+    },
     {
       "category": "quality",
       "deduction": 10,
@@ -85,47 +108,75 @@ expression: "report_for(\"false_positives.json\")"
     },
     {
       "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/1/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
+      "deduction": 10,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/12/description",
+      "message": "Description is nearly identical to `jira_put`, so agents cannot tell them apart",
+      "severity": "warn",
       "specUrl": null,
-      "tool": "team_emoji"
+      "tool": "jira_get"
     },
     {
       "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/3/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
+      "deduction": 10,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/13/description",
+      "message": "Description is nearly identical to `jira_get`, so agents cannot tell them apart",
+      "severity": "warn",
       "specUrl": null,
-      "tool": "call_api"
+      "tool": "jira_put"
     },
     {
       "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/6/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
+      "deduction": 10,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/14/description",
+      "message": "Description is nearly identical to `jira_get`, so agents cannot tell them apart",
+      "severity": "warn",
       "specUrl": null,
-      "tool": "read_file"
+      "tool": "jira_post"
     },
     {
       "category": "quality",
+      "deduction": 10,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/15/description",
+      "message": "Description is nearly identical to `jira_get`, so agents cannot tell them apart",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "conf_get"
+    },
+    {
+      "category": "quality",
+      "deduction": 10,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/16/description",
+      "message": "Description is nearly identical to `jira_put`, so agents cannot tell them apart",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "conf_put"
+    },
+    {
+      "affectedTools": [
+        "team_emoji",
+        "call_api",
+        "read_file",
+        "run_select"
+      ],
+      "category": "quality",
       "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
-      "jsonPointer": "/tools/9/description",
-      "message": "Description does not say what the tool returns",
+      "jsonPointer": "/tools",
+      "message": "4 tools do not say what they return: team_emoji, call_api, read_file, run_select",
       "severity": "info",
       "specUrl": null,
-      "tool": "run_select"
+      "tool": null
     },
     {
       "category": "migration",
@@ -151,11 +202,11 @@ expression: "report_for(\"false_positives.json\")"
   "grade": "A",
   "metrics": {
     "startupMs": 120,
-    "toolsListBytes": 3688,
+    "toolsListBytes": 10021,
     "toolsListTokens": {
-      "cl100k_base": 808,
-      "claude_est": 889,
-      "o200k_base": 831
+      "cl100k_base": 2133,
+      "claude_est": 2346,
+      "o200k_base": 2209
     }
   },
   "migration": {
@@ -165,16 +216,16 @@ expression: "report_for(\"false_positives.json\")"
     "total": 3
   },
   "migrationRules": "v4",
-  "performanceRules": "v3",
+  "performanceRules": "v4",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1",
+  "rubric": "v1.1",
   "schemaVersion": "1",
-  "score": 98,
+  "score": 99,
   "scores": {
     "performance": 100,
-    "quality": 94,
+    "quality": 95,
     "security": 100,
     "spec": 100
   },
@@ -257,6 +308,120 @@ expression: "report_for(\"false_positives.json\")"
       "name": "run_regional_report",
       "quality": 100,
       "tokens": 200
+    },
+    {
+      "hash": "sha256:80d6cc2a5c5e8c1e4eea0f9ae3639861134075c97f211c37dbdc86831a2e1f97",
+      "name": "update_page",
+      "quality": 80,
+      "tokens": 254
+    },
+    {
+      "hash": "sha256:02fc31fa2c8887151b032f92515916cd1efb94de3d885522da1c4753aee52f01",
+      "name": "jira_get",
+      "quality": 90,
+      "tokens": 63
+    },
+    {
+      "hash": "sha256:d89c620a0bbac14f478047b97df10d4b665155cc8e4b4361f1d3ebae96bc777b",
+      "name": "jira_put",
+      "quality": 90,
+      "tokens": 63
+    },
+    {
+      "hash": "sha256:4d6a272b97ff5141e3770dc95cfd477cc958f372c58017ef62b77d3773ffe26d",
+      "name": "jira_post",
+      "quality": 90,
+      "tokens": 63
+    },
+    {
+      "hash": "sha256:83c55772023368dd6af2a96a7e8d89a20c5bc8324012e292f4a8770628275998",
+      "name": "conf_get",
+      "quality": 90,
+      "tokens": 64
+    },
+    {
+      "hash": "sha256:ac61f5186b63593e064dd9cb57ed41f50b724b5631a9939191b48b7fb5702a98",
+      "name": "conf_put",
+      "quality": 90,
+      "tokens": 64
+    },
+    {
+      "hash": "sha256:39b3f1e2b0b21052c4a7d2468805615dd10b2ab5edb6f219e48d379a5fe25d36",
+      "name": "get_issue",
+      "quality": 100,
+      "tokens": 56
+    },
+    {
+      "hash": "sha256:74bddf662e578383cef8b4b80862eb1ba41e6accba160d69fc523b5982cce46b",
+      "name": "get_issues",
+      "quality": 100,
+      "tokens": 58
+    },
+    {
+      "hash": "sha256:672cd0d49cd7b77975ada1caeb80638c65570e9b699e6541e139b60f02e36b3f",
+      "name": "add_watcher",
+      "quality": 100,
+      "tokens": 63
+    },
+    {
+      "hash": "sha256:da90aa5e079376fc720edeb2a72428d1dff34daa0adf42abb0614e1826e8166f",
+      "name": "write_document",
+      "quality": 100,
+      "tokens": 81
+    },
+    {
+      "hash": "sha256:0af97af079adda616b9df6d6d9c3e55f63eb8c9dfdc7c3b1944218876023df50",
+      "name": "find_in_text",
+      "quality": 100,
+      "tokens": 82
+    },
+    {
+      "hash": "sha256:300b8f953d44f707d31dbec3b0fb26d896cb032245dd15e2c30ce1907f33fead",
+      "name": "set_mode",
+      "quality": 100,
+      "tokens": 67
+    },
+    {
+      "hash": "sha256:a049ad70004f8c0e73266a8453048691fae42cd9653bc91f7b110a8698a40c73",
+      "name": "post_payload",
+      "quality": 100,
+      "tokens": 73
+    },
+    {
+      "hash": "sha256:6a59a7be1844a62c4b3f61c90e875c2d898d978173ef3bbc2eb7663d4385e9c3",
+      "name": "jira_get_issue_development_info",
+      "quality": 100,
+      "tokens": 63
+    },
+    {
+      "hash": "sha256:864dfee2b88fd65b034e91e86aea52fc355fceee36b4db7b0349b86df57260ce",
+      "name": "jira_get_issues_development_info",
+      "quality": 100,
+      "tokens": 65
+    },
+    {
+      "hash": "sha256:a41b1d26573d57ef23ee2761dec86a85f1c49d4e50bed524a115ef3ea4776228",
+      "name": "maintenance_on",
+      "quality": 100,
+      "tokens": 53
+    },
+    {
+      "hash": "sha256:bab00a8ee0d417a20ed5c981418e9dd8faa89c48d732370d92ed02eae84bc618",
+      "name": "maintenance_off",
+      "quality": 100,
+      "tokens": 53
+    },
+    {
+      "hash": "sha256:e5b962b653fb2b007a086ef50922d4b537a1e057184a4589e73d04ff04898c89",
+      "name": "browser_drop",
+      "quality": 100,
+      "tokens": 56
+    },
+    {
+      "hash": "sha256:c45f3d5ee9f455195203aab87e0347fabf0b163a814adf2e6c105ccc747df7ff",
+      "name": "browser_drag",
+      "quality": 100,
+      "tokens": 56
     }
   ],
   "version": "[version]"

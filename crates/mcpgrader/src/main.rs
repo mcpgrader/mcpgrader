@@ -94,6 +94,14 @@ struct Cli {
     #[arg(long)]
     no_raw: bool,
 
+    /// Do not start package-manager commands (npx, uvx, pipx run, bunx, pnpm dlx, yarn dlx)
+    /// once before measuring. By default they are started twice, a warm-up and then the
+    /// measured start, so PERF001 leaves out download time but startup side effects happen
+    /// twice. Commands with an `mcp-remote` argument and other commands are never warmed up.
+    /// `lock` never warms up. The warm-up counts toward `--timeout`.
+    #[arg(long)]
+    no_warmup: bool,
+
     /// Let `[[probe.fixture]]` calls reach tools that may be destructive: `destructiveHint` is not
     /// `false` (the MCP default) and not `readOnlyHint: true`, or both hints are `true`.
     /// Annotations are claims by the server. Only with fixtures in --config.
@@ -303,6 +311,14 @@ struct SnapshotArgs {
     #[arg(long)]
     no_raw: bool,
 
+    /// Do not start package-manager commands (npx, uvx, pipx run, bunx, pnpm dlx, yarn dlx)
+    /// once before measuring. By default they are started twice, a warm-up and then the
+    /// measured start, so PERF001 leaves out download time but startup side effects happen
+    /// twice. Commands with an `mcp-remote` argument and other commands are never warmed up.
+    /// `lock` never warms up. The warm-up counts toward `--timeout`.
+    #[arg(long)]
+    no_warmup: bool,
+
     /// Write the snapshot to this file instead of stdout.
     #[arg(long, value_name = "FILE")]
     out: Option<PathBuf>,
@@ -481,6 +497,7 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
         None => None,
     };
     let raw = !cli.no_raw;
+    let warmup = !cli.no_warmup;
     // Fixtures come only from the `[server]` of a config file named with --config,
     // never from a flag and never against a target from the command line.
     let fixtures = match config
@@ -506,6 +523,7 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
             headers: cli.header,
             timeout: cli.timeout.unwrap_or(DEFAULT_TIMEOUT),
             raw,
+            warmup,
             calls,
         },
         (None, Some(spec)) => {
@@ -525,6 +543,7 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
                 headers: merge_headers(spec.header_lines(), cli.header),
                 timeout: cli.timeout.or(spec.timeout).unwrap_or(DEFAULT_TIMEOUT),
                 raw,
+                warmup,
                 calls,
             }
         }
@@ -837,6 +856,7 @@ struct ProbeRequest {
     headers: Vec<String>,
     timeout: u64,
     raw: bool,
+    warmup: bool,
     calls: CallPolicy,
 }
 
@@ -900,6 +920,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
         headers,
         timeout,
         raw,
+        warmup,
         calls,
     } = request;
     let usage = ProbeFailure::Usage;
@@ -916,6 +937,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 env,
                 total_timeout,
                 raw,
+                warmup,
                 fixtures: calls.fixtures,
                 allow_destructive: calls.allow_destructive,
                 allow_side_effects: calls.allow_side_effects,
@@ -936,6 +958,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 headers,
                 total_timeout,
                 raw,
+                warmup,
                 fixtures: calls.fixtures,
                 allow_destructive: calls.allow_destructive,
                 allow_side_effects: calls.allow_side_effects,
@@ -1124,6 +1147,7 @@ async fn lock(args: LockArgs, verbose: bool) -> anyhow::Result<u8> {
                 headers: args.header,
                 timeout: args.timeout,
                 raw: args.raw,
+                warmup: false,
                 calls: CallPolicy::default(),
             };
             match probe(request, verbose).await {
@@ -1164,6 +1188,7 @@ async fn snapshot(args: SnapshotArgs, verbose: bool) -> anyhow::Result<u8> {
         headers: args.header,
         timeout: args.timeout,
         raw: !args.no_raw,
+        warmup: !args.no_warmup,
         calls: CallPolicy::default(),
     };
     let snapshot = match probe(request, verbose).await {

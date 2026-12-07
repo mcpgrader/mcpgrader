@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 47
 expression: "report_for(\"filesystem.json\")"
 ---
 {
@@ -172,48 +173,18 @@ expression: "report_for(\"filesystem.json\")"
       "tool": "list_directory_with_sizes"
     },
     {
+      "affectedTools": [
+        "read_file"
+      ],
       "category": "quality",
       "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
-      "jsonPointer": "/tools/0/description",
-      "message": "Description does not say what the tool returns",
+      "jsonPointer": "/tools",
+      "message": "1 tools do not say what they return: read_file",
       "severity": "info",
       "specUrl": null,
-      "tool": "read_file"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/4/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "write_file"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/6/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "create_directory"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/10/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "move_file"
+      "tool": null
     },
     {
       "category": "migration",
@@ -253,16 +224,16 @@ expression: "report_for(\"filesystem.json\")"
     "total": 2
   },
   "migrationRules": "v4",
-  "performanceRules": "v3",
+  "performanceRules": "v4",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1",
+  "rubric": "v1.1",
   "schemaVersion": "1",
-  "score": 97,
+  "score": 98,
   "scores": {
     "performance": 100,
-    "quality": 91,
+    "quality": 92,
     "security": 100,
     "spec": 100
   },
@@ -309,7 +280,7 @@ expression: "report_for(\"filesystem.json\")"
     {
       "hash": "sha256:af64d19ac275a8ad0b1970fea63aa8ff3184204aded496dff25ece095b7f074a",
       "name": "write_file",
-      "quality": 87,
+      "quality": 90,
       "tokens": 171
     },
     {
@@ -321,7 +292,7 @@ expression: "report_for(\"filesystem.json\")"
     {
       "hash": "sha256:c736eae545b29a0748ef3a9309e7bcba05f9b152cd3213c71bce5f80ff9c9f01",
       "name": "create_directory",
-      "quality": 92,
+      "quality": 95,
       "tokens": 174
     },
     {
@@ -345,7 +316,7 @@ expression: "report_for(\"filesystem.json\")"
     {
       "hash": "sha256:df5d8cc5da5acaed5d26bfc65aac40cd1d8cc1848e8cf4a66f2d3ce25ee4e325",
       "name": "move_file",
-      "quality": 87,
+      "quality": 90,
       "tokens": 189
     },
     {

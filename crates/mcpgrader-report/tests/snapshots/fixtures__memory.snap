@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/fixtures.rs
+assertion_line: 48
 expression: "report_for(\"memory.json\")"
 ---
 {
@@ -62,92 +63,20 @@ expression: "report_for(\"memory.json\")"
       "tool": "read_graph"
     },
     {
+      "affectedTools": [
+        "read_graph",
+        "search_nodes",
+        "open_nodes"
+      ],
       "category": "quality",
       "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
+      "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
       "id": "QUAL013",
-      "jsonPointer": "/tools/1/description",
-      "message": "Description does not say what the tool returns",
+      "jsonPointer": "/tools",
+      "message": "3 tools do not say what they return: read_graph, search_nodes, open_nodes",
       "severity": "info",
       "specUrl": null,
-      "tool": "create_relations"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/2/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "add_observations"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/3/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "delete_entities"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/4/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "delete_observations"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/5/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "delete_relations"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/6/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "read_graph"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/7/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "search_nodes"
-    },
-    {
-      "category": "quality",
-      "deduction": 3,
-      "fix": "Mention the result, e.g. \"Returns a list of matching issues\"",
-      "id": "QUAL013",
-      "jsonPointer": "/tools/8/description",
-      "message": "Description does not say what the tool returns",
-      "severity": "info",
-      "specUrl": null,
-      "tool": "open_nodes"
+      "tool": null
     },
     {
       "category": "migration",
@@ -187,16 +116,16 @@ expression: "report_for(\"memory.json\")"
     "total": 2
   },
   "migrationRules": "v4",
-  "performanceRules": "v3",
+  "performanceRules": "v4",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1",
+  "rubric": "v1.1",
   "schemaVersion": "1",
   "score": 99,
   "scores": {
     "performance": 100,
-    "quality": 95,
+    "quality": 97,
     "security": 100,
     "spec": 100
   },
@@ -224,31 +153,31 @@ expression: "report_for(\"memory.json\")"
     {
       "hash": "sha256:15f9c618be8251e3142afe6c4e5c33ffe9cadb84420e1bebab530eded0fa7b72",
       "name": "create_relations",
-      "quality": 92,
+      "quality": 95,
       "tokens": 289
     },
     {
       "hash": "sha256:a4fc811fa5f7b42519682bfb3afa670e50e0ee45ea9ecdf2249c278759d5a8a6",
       "name": "add_observations",
-      "quality": 92,
+      "quality": 95,
       "tokens": 245
     },
     {
       "hash": "sha256:3770af47ff5b5376b71440e770e42dd503a57b861b010ff5d7c0f052598e120f",
       "name": "delete_entities",
-      "quality": 97,
+      "quality": 100,
       "tokens": 159
     },
     {
       "hash": "sha256:aa57c47f3df2bdaffbbb23314d63bb88e649c8092fa053586dc3b663da1b7f91",
       "name": "delete_observations",
-      "quality": 92,
+      "quality": 95,
       "tokens": 206
     },
     {
       "hash": "sha256:dfa68df4c53607c005dbfdf6ea72141425576bccf98ee989232ed6fec2419905",
       "name": "delete_relations",
-      "quality": 97,
+      "quality": 100,
       "tokens": 219
     },
     {

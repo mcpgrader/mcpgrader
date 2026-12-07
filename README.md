@@ -83,6 +83,14 @@ mcpgrader --fail-under B -- node build/index.js
 | PERF | Response time, tool call latency (opt-in) and the token cost of `tools/list` | PERF001, PERF002, PERF003, PERF004, PERF005, PERF006 |
 | MIG | Readiness for MCP 2026-07-28 | MIG001 to MIG005, MIG007, MIG008, MIG009, MIG011 to MIG014 |
 
+Notes on a few rules:
+
+- QUAL007 only looks at string, integer and number params whose description states a closed set ("one of: a, b", "options: x | y", "allowed values: ...", "either X or Y"). Examples ("e.g.", "such as"), "not exhaustive", "common values", "provide either", an "either X or Y" that names other params of the same tool, quoted pairs inside text with a `{` (JSON), and anything past the first 2,000 characters never count.
+- QUAL010 does not flag names that differ only in a verb (`jira_get` / `jira_put`) in singular/plural of a word (`get_issue` / `get_issues`, `get_issue_x` / `get_issues_x`), or in opposite verbs (`on` / `off`, `open` / `close`, `show` / `hide`, `lock` / `unlock`, `attach` / `detach`, `drop` / `drag`).
+- QUAL013 only checks read-style tools (`readOnlyHint: true`, or a name starting with get, list, search, find, fetch, read, query, describe, show, lookup, count or check) and reports them in one finding per server.
+- PERF001 starts `npx`, `uvx`, `pipx run`, `bunx`, `pnpm dlx` and `yarn dlx` commands once before measuring, so download time is left out. That is a warm-up: the server is started twice, so any startup side effects happen twice. Other commands (including `docker run`) and any command with an `mcp-remote` argument (its startup opens OAuth flows) are never warmed up. `lock` never warms up. `scan --grade` and `batch` warm up unless you pass `--no-warmup` (`scan`) or set `args = { no_warmup = true }` (`batch`). With `--no-warmup` the finding says "includes package-manager time". The warm-up counts toward `--timeout`.
+- PERF002 uses the median of 5 `tools/list` runs and, for HTTP targets, subtracts the network round trip so the grade does not depend on where you run mcpgrader. The round trip is the fastest of up to 5 `OPTIONS` requests (sent with your headers), capped at 1000 ms (the message says so when the cap applies), within a 5 second limit that counts toward `--timeout`.
+
 Security heuristics say "suspicious", never "malicious". `--disable <ID>` skips a
 rule, and `mcpgrader.toml` can change a rule's severity.
 
@@ -139,7 +147,7 @@ then gets:
   Findings by rule (run with -v for every finding)
   ERROR  QUAL001 × 20 tools      Tool has a missing or empty description
   WARN   QUAL005 × 98 tools      Parameter has no description
-  INFO   QUAL013 × 78 tools      Description does not say what the tool returns
+  INFO   QUAL011 × 98 tools      Tool is missing a `title` or `annotations`
 
   Tool quality (worst first)
    49  █████░░░░░  tool-00
@@ -150,7 +158,7 @@ then gets:
 The five top findings are the ones with the most impact: errors first, then the
 largest deductions. With `-v` every finding is listed, grouped by rule: each rule
 shows its fix once, then the tools it applies to
-(`INFO   QUAL013 × 78 tools: tool-00, tool-01, ...`), and the tool table is
+(`INFO   QUAL011 × 98 tools: tool-00, tool-01, ...`), and the tool table is
 complete. A server with 15 findings or fewer gets all of them, grouped, by
 default. JSON, markdown, SARIF and JUnit output are not affected by `-v`.
 
@@ -200,22 +208,27 @@ sarif=results.sarif --report json=report.json`. The files are written even when
 the grade is below `--fail-under`. An unknown format or a value that is not
 `FORMAT=PATH` is a usage error (exit 3).
 
+- `json` has every finding with `id`, `severity`, `category`, `message`, `tool`, `fix` and
+  `jsonPointer`. A grouped finding (QUAL013 is one per server) has `jsonPointer: "/tools"`, no
+  `tool`, and `affectedTools`: the names of the tools it is about (cleaned, in tool order).
+  Each of them loses the finding's `deduction` from its quality score.
 - `markdown` is meant for pull request comments. It starts with the hidden marker
   `<!-- mcpgrader-report -->` so a CI job can find and update its own comment, then the
   grade, a category table, the top 10 findings and the full list in `<details>`.
   Text from the server is escaped, and `@` mentions are broken with a zero width
   joiner so a tool name cannot notify anyone. Text that GitHub would turn into a
   link (`#12`, `GH-12`, `www.`, `http`, commit hashes, `:emoji:`) is broken the same
-  way. The comment is cut to about 60,000 characters: the summary is always complete,
+  way. A grouped finding shows `× N tools` in the Tool column and lists the tools under
+  "Affected tools" in the details. The comment is cut to about 60,000 characters: the summary is always complete,
   and rows of the full list are dropped (with a count) when they do not fit.
 - `sarif` (2.1.0) is for GitHub code scanning. A server has no source file, so each
   result has a logical location (`tool/<name>` or `server`) and a physical location
   at line 1 of a repo-relative file: `--sarif-file <path>`, else the first of
   `mcpgrader.toml`, `mcpgrader.lock` and `README.md` in the current directory, else
-  `mcpgrader.toml`. Results carry `partialFingerprints` so alerts stay stable between runs.
+  `mcpgrader.toml`. Results carry `partialFingerprints` so alerts stay stable between runs. A grouped finding has `affectedTools` (names) and `pointsLost` in its `properties`.
 - `junit` has one `<testsuite>` per category and one `<testcase>` per finding. Errors
   and warnings are `<failure>` elements, infos are `<system-out>`, and each check that ran without findings is a
-  passing test case.
+  passing test case. A grouped finding's failure text ends with an `affected tools:` line.
 
 ### Token cost
 
@@ -440,7 +453,7 @@ to feed a leaderboard. See [`examples/servers.toml`](https://github.com/mcpgrade
 [[server]]
 name = "everything"        # unique id for the file names: a-z, 0-9 and -
 command = ["npx", "-y", "@modelcontextprotocol/server-everything"]
-# or url = "https://host/mcp"; optional: env, headers, timeout, args = { no_raw = true }
+# or url = "https://host/mcp"; optional: env, headers, timeout, args = { no_raw = true, no_warmup = true }
 ```
 
 ```bash

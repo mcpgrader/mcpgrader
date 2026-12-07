@@ -3,7 +3,7 @@ resolver = "3"
 members = ["crates/*"]
 
 [workspace.package]
-version = "0.2.0-alpha.5"
+version = "0.2.0-alpha.6"
 edition = "2024"
 rust-version = "1.88"
 license = "MIT OR Apache-2.0"
@@ -39,11 +39,11 @@ tracing = "0.1"
 tracing-subscriber = "0.3"
 url = "2"
 
-mcpgrader-checks = { path = "crates/mcpgrader-checks", version = "=0.2.0-alpha.5" }
-mcpgrader-core = { path = "crates/mcpgrader-core", version = "=0.2.0-alpha.5" }
-mcpgrader-probe = { path = "crates/mcpgrader-probe", version = "=0.2.0-alpha.5" }
-mcpgrader-tokens = { path = "crates/mcpgrader-tokens", version = "=0.2.0-alpha.5" }
-mcpgrader-report = { path = "crates/mcpgrader-report", version = "=0.2.0-alpha.5" }
+mcpgrader-checks = { path = "crates/mcpgrader-checks", version = "=0.2.0-alpha.6" }
+mcpgrader-core = { path = "crates/mcpgrader-core", version = "=0.2.0-alpha.6" }
+mcpgrader-probe = { path = "crates/mcpgrader-probe", version = "=0.2.0-alpha.6" }
+mcpgrader-tokens = { path = "crates/mcpgrader-tokens", version = "=0.2.0-alpha.6" }
+mcpgrader-report = { path = "crates/mcpgrader-report", version = "=0.2.0-alpha.6" }
 
 [workspace.lints.rust]
 unsafe_code = "forbid"

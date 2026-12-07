@@ -79,7 +79,7 @@ fn check_grades_a_good_snapshot_without_findings() {
         "--format",
         "json",
     ]);
-    assert_eq!(report["rubric"], "v1");
+    assert_eq!(report["rubric"], "v1.1");
     assert!(report["scores"]["quality"].as_u64().unwrap() >= 95);
     // A legacy server only gets the migration readiness notes.
     assert_eq!(finding_ids(&report), ["MIG001", "MIG002"]);
@@ -463,7 +463,7 @@ fn flags_before_a_subcommand_are_rejected_instead_of_ignored() {
         "--disable",
         "QUAL001",
     ]);
-    assert_eq!(report["rubric"], "v1");
+    assert_eq!(report["rubric"], "v1.1");
 }
 
 #[test]

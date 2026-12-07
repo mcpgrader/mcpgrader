@@ -265,7 +265,7 @@ fn write_finding(out: &mut String, finding: &Finding, dim: Style) {
         .map(|tool| format!("{}: ", excerpt(tool, TOOL_NAME_CHARS)))
         .unwrap_or_default();
     let cost = finding
-        .deduction
+        .points_lost()
         .map(|points| paint(dim, format!("  (-{points})")))
         .unwrap_or_default();
     let _ = writeln!(
@@ -376,7 +376,10 @@ fn write_grouped_findings(out: &mut String, findings: &[&Finding], dim: Style, g
             continue;
         }
         let first = group[0];
-        let cost: u32 = group.iter().filter_map(|finding| finding.deduction).sum();
+        let cost: u32 = group
+            .iter()
+            .filter_map(|finding| finding.points_lost())
+            .sum();
         let cost = if cost > 0 {
             format!(" (-{cost})")
         } else {
@@ -452,7 +455,7 @@ fn write_compact_findings(
     top.sort_by_key(|finding| {
         (
             severity_rank(finding.severity),
-            std::cmp::Reverse(finding.deduction.unwrap_or(0)),
+            std::cmp::Reverse(finding.points_lost().unwrap_or(0)),
         )
     });
     let _ = writeln!(out);
@@ -821,12 +824,12 @@ mod tests {
             "../../../fixtures/snapshots/sloppy.json"
         ))));
         assert!(text.starts_with("mcpgrader "), "{text}");
-        assert!(text.contains("rubric v1 · stdio · era: legacy (2025-11-25)"));
+        assert!(text.contains("rubric v1.1 · stdio · era: legacy (2025-11-25)"));
         assert!(text.contains("Quality "));
         assert!(text.contains("Spec "));
         assert!(text.contains("Security "));
         assert!(text.contains("Performance "));
-        assert!(text.contains("Grade  B  (82)"), "{text}");
+        assert!(text.contains("Grade  B  (83)"), "{text}");
         assert!(text.contains("ERROR  QUAL001"));
         assert!(text.contains("fix: "));
         assert!(text.contains("Tool quality (worst first)"));
@@ -985,6 +988,7 @@ mod tests {
             .map(|i| {
                 let mut tool = serde_json::json!({
                     "name": format!("tool-{i:02}"),
+                    "annotations": { "readOnlyHint": true },
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -1050,7 +1054,7 @@ mod tests {
             text.find("Grade").unwrap() < top && top < rules && rules < tools,
             "{text}"
         );
-        assert!(text.contains("QUAL013 \u{d7} 78 tools"), "{text}");
+        assert!(text.contains("QUAL013 \u{d7} 1 finding"), "{text}");
         assert!(text.contains("+88 more"), "{text}");
         // Errors lead the top findings.
         let first = text[top..].lines().nth(1).unwrap();
@@ -1066,10 +1070,17 @@ mod tests {
                 .filter(|line| line.contains(&format!("{id} \u{d7}")))
                 .count()
         };
-        assert_eq!(rule_lines("QUAL013"), 1, "{text}");
+        assert_eq!(text.matches("QUAL013").count(), 1, "{text}");
         assert_eq!(rule_lines("QUAL011"), 1, "{text}");
-        assert_eq!(text.matches("Mention the result").count(), 1, "{text}");
-        assert!(text.contains("QUAL013 \u{d7} 78 tools"), "{text}");
+        assert_eq!(
+            text.matches("Say what the tool returns").count(),
+            1,
+            "{text}"
+        );
+        assert!(
+            text.contains("78 tools do not say what they return: tool-01"),
+            "{text}"
+        );
         // Every tool is still named, and the tool table is complete.
         assert!(text.contains("tool-97"), "{text}");
         assert!(!text.contains("more (run with -v"), "{text}");

@@ -44,11 +44,11 @@ expression: "report_for(\"good.json\")"
     "total": 2
   },
   "migrationRules": "v4",
-  "performanceRules": "v3",
+  "performanceRules": "v4",
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v1",
+  "rubric": "v1.1",
   "schemaVersion": "1",
   "score": 100,
   "scores": {

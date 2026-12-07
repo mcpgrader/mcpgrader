@@ -410,6 +410,17 @@ fn parse_http_reply(body: &[u8], sse: bool, id: u64) -> Option<Value> {
     }
 }
 
+/// Send one legacy `initialize` and report whether any reply came back in time.
+/// Used to warm up a package-manager command; the session is not used afterwards.
+pub async fn first_reply(session: &mut Session) -> bool {
+    let params = json!({
+        "protocolVersion": LEGACY_VERSION,
+        "capabilities": {},
+        "clientInfo": { "name": "mcpgrader", "version": env!("CARGO_PKG_VERSION") },
+    });
+    session.request("initialize", params).await.is_ok()
+}
+
 /// Send the probe sequence for a server of `era` that advertised `capabilities`.
 ///
 /// `probe` and `notes` are filled in as it goes, so whatever was gathered

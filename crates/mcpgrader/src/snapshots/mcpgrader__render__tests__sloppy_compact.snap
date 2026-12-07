@@ -2,12 +2,12 @@
 source: crates/mcpgrader/src/render.rs
 expression: "stable(&super::terminal(&report, false, true))"
 ---
-mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
 
-  sloppy-server 0.3.1                                 Grade  B  (82)
+  sloppy-server 0.3.1                                 Grade  B  (83)
 
   Spec           90  ██████████████████░░  2 warn
-  Quality        50  ██████████░░░░░░░░░░  40 findings across 9 tools
+  Quality        52  ██████████░░░░░░░░░░  33 findings across 9 tools
   Security      100  ████████████████████  no findings
   Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
   Migration readiness for 2026-07-28: 0/2
@@ -36,21 +36,21 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
   WARN   QUAL004 × 1 tool        Description is longer than 1,024 characters
   WARN   QUAL008 × 1 tool        `required` names unknown properties, or is missing though a descripti…
   INFO   QUAL011 × 9 tools       Tool is missing a `title` or `annotations`
-  INFO   QUAL013 × 8 tools       Description does not say what the tool returns
   INFO   QUAL009 × 2 tools       Tool with no parameters does not use `additionalProperties: false`
   INFO   QUAL014 × 2 tools       Prompt argument has no description
   INFO   QUAL007 × 1 tool        Parameter lists its options in text instead of using `enum`
   INFO   QUAL010 × 1 finding     Mixed naming conventions, generic names or near-duplicate names acros…
+  INFO   QUAL013 × 1 finding     Description does not say what the tool returns
 
   Tool quality (worst first)
-   34  ███░░░░░░░  do_stuff
+   37  ████░░░░░░  do_stuff
    52  █████░░░░░  getData
-   57  ██████░░░░  run
    59  ██████░░░░  get data
-   71  ███████░░░  run
-   72  ███████░░░  ping
+   60  ██████░░░░  run
+   74  ███████░░░  run
    74  ███████░░░  search_items
+   75  ████████░░  ping
    84  ████████░░  lookup_records
    84  ████████░░  search_item
 
-  9 tools · 42 findings · 2 migration findings folded (run with -v)
+  9 tools · 35 findings · 2 migration findings folded (run with -v)

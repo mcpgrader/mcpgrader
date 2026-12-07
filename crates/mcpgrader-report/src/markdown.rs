@@ -216,12 +216,55 @@ fn counts(findings: &[Finding], category: Category) -> String {
     }
 }
 
+/// How many tool names of one grouped finding the details list, at most.
+const LISTED_TOOLS: usize = 100;
+
+/// The Tool cell: the tool's name, or `× N tools` for a grouped finding.
+fn tool_cell(finding: &Finding) -> String {
+    match finding.affected_tool_names.len() {
+        0 => finding.tool.as_deref().map(short).unwrap_or_default(),
+        n => format!("\u{d7} {n} tools"),
+    }
+}
+
+/// A list of the tools of every grouped finding, for the details. Empty when there are none.
+fn grouped_details(findings: &[&Finding]) -> String {
+    let mut out = String::new();
+    for finding in findings
+        .iter()
+        .filter(|f| !f.affected_tool_names.is_empty())
+    {
+        let names = &finding.affected_tool_names;
+        let listed = names
+            .iter()
+            .take(LISTED_TOOLS)
+            .map(|name| short(name))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let more = match names.len().saturating_sub(LISTED_TOOLS) {
+            0 => String::new(),
+            n => format!(", +{n} more"),
+        };
+        let _ = writeln!(
+            out,
+            "- {} ({} tools): {listed}{more}",
+            escape(&finding.id),
+            names.len()
+        );
+    }
+    if out.is_empty() {
+        out
+    } else {
+        format!("\n**Affected tools**\n\n{out}")
+    }
+}
+
 fn finding_row(finding: &Finding) -> String {
     format!(
         "| {} | {} | {} | {} | {} |\n",
         severity_cell(finding),
         escape(&finding.id),
-        finding.tool.as_deref().map(short).unwrap_or_default(),
+        tool_cell(finding),
         short(&finding.message),
         finding.fix.as_deref().map(short).unwrap_or_default(),
     )
@@ -374,7 +417,9 @@ pub fn render(report: &Report, max_chars: usize) -> String {
         let omitted =
             |n: usize| format!("\n… {n} more findings omitted; see the JSON or SARIF output\n");
         let closing = "\n</details>\n\n";
+        let grouped = grouped_details(&ranked);
         let reserved = omitted(ranked.len()).chars().count()
+            + grouped.chars().count()
             + closing.chars().count()
             + footer.chars().count();
         let mut used = out.chars().count();
@@ -392,6 +437,7 @@ pub fn render(report: &Report, max_chars: usize) -> String {
         if written < ranked.len() {
             out.push_str(&omitted(ranked.len() - written));
         }
+        out.push_str(&grouped);
         out.push_str(closing);
     }
 
@@ -418,6 +464,30 @@ mod tests {
             !plain.contains("overrides") && !plain.contains("was "),
             "{plain}"
         );
+    }
+
+    #[test]
+    fn a_grouped_finding_shows_a_count_and_lists_its_tools_in_the_details() {
+        let mut grouped = Finding::new(
+            "QUAL013",
+            Severity::Warn,
+            Category::Quality,
+            "2 tools do not say what they return: a, b",
+        );
+        grouped.affected_tool_names = vec!["alpha".into(), "be|ta @all".into()];
+        let mut report = crate::tests::report_for(crate::tests::GOOD);
+        report.findings = vec![grouped];
+        let text = report.to_markdown();
+        assert!(
+            text.contains("| warn | QUAL013 | \u{d7} 2 tools |"),
+            "{text}"
+        );
+        let details = text.split("**Affected tools**").nth(1).expect("details");
+        assert!(
+            details.contains("QUAL013 (2 tools): alpha, be\\|ta @\u{200d}all"),
+            "{details}"
+        );
+        assert!(!details.contains("@all"), "{details}");
     }
 
     #[test]

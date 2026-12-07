@@ -59,6 +59,22 @@ impl Collected {
         self.timings.startup_ms
     }
 
+    /// Record how the stdio startup was measured: after a warm-up start, or from a cold
+    /// package-manager start.
+    pub fn set_startup_context(&mut self, warm: bool, includes_package_manager: bool) {
+        self.timings.startup_warm = warm;
+        self.timings.startup_includes_package_manager = includes_package_manager;
+    }
+
+    /// Whether `tools/list` was timed, so a network baseline is worth measuring.
+    pub fn has_list_timing(&self) -> bool {
+        self.timings.list_samples.is_some()
+    }
+
+    pub fn set_list_baseline(&mut self, ms: u64) {
+        self.timings.list_baseline_ms = Some(ms);
+    }
+
     pub fn capabilities(&self) -> &Value {
         &self.capabilities
     }
@@ -116,10 +132,12 @@ fn scrub_strings(value: &mut Value, scrub: &impl Fn(&str) -> String) {
 
 /// Connect over `transport`, detect the era, and list everything the server offers.
 /// `started` is when the server was spawned (or the request sent), for the startup timing.
+/// `tools/list` is timed up to `list_samples` times (reusing the session) and the median kept.
 pub async fn collect<T, E, A>(
     transport: T,
     opts: &ProbeOptions,
     started: Instant,
+    list_samples: usize,
 ) -> Result<Collected, ProbeError>
 where
     T: IntoTransport<RoleClient, E, A>,
@@ -181,27 +199,41 @@ where
     let mut resources = Vec::new();
     let mut resource_templates = Vec::new();
 
+    let list_tools = |cursor: Option<String>| async move {
+        let page = peer.list_tools(page_params(cursor)).await;
+        let page = page.map_err(|e| describe_service_error(&e))?;
+        Ok((to_values(&page.tools)?, page.next_cursor))
+    };
+
     // Only list what the server advertises.
+    let mut tools_samples = Vec::new();
     if info.capabilities.tools.is_some() {
-        tools = run
-            .list("tools/list", |cursor| async move {
-                let page = peer.list_tools(page_params(cursor)).await;
-                let page = page.map_err(|e| describe_service_error(&e))?;
-                Ok((to_values(&page.tools)?, page.next_cursor))
-            })
-            .await;
+        tools = run.list("tools/list", list_tools).await;
+        if !run.failed_methods.contains("tools/list") {
+            tools_samples.push(run.list_ms["tools/list"]);
+        }
     }
     // A second full pass, to spot servers whose tool definitions change between
     // calls. Only tried when the first pass fully succeeded, and only kept when
     // the second does too; otherwise a note (not an error) says why it is missing.
     if info.capabilities.tools.is_some() && !run.failed_methods.contains("tools/list") {
-        tools_second_list = run
-            .relist("tools/list", |cursor| async move {
-                let page = peer.list_tools(page_params(cursor)).await;
-                let page = page.map_err(|e| describe_service_error(&e))?;
-                Ok((to_values(&page.tools)?, page.next_cursor))
-            })
-            .await;
+        let pass = Instant::now();
+        tools_second_list = run.relist("tools/list", list_tools).await;
+        if tools_second_list.is_some() && list_samples > 1 {
+            tools_samples.push(millis(pass.elapsed()));
+        }
+        // More timing passes, never kept: only the first two are compared.
+        while tools_samples.len() < list_samples && tools_second_list.is_some() {
+            let pass = Instant::now();
+            if run.walk(list_tools).await.1.is_some() {
+                break;
+            }
+            tools_samples.push(millis(pass.elapsed()));
+        }
+    }
+    let list_sample_count = tools_samples.len();
+    if let Some(median) = median(&mut tools_samples) {
+        run.list_ms.insert("tools/list".to_string(), median);
     }
     if info.capabilities.prompts.is_some() {
         prompts = run
@@ -257,6 +289,10 @@ where
         timings: Timings {
             startup_ms,
             list_ms: run.list_ms,
+            list_samples: u32::try_from(list_sample_count)
+                .ok()
+                .filter(|&count| count > 0),
+            ..Timings::default()
         },
         errors: run.errors,
         notes: run.notes,
@@ -373,6 +409,17 @@ fn to_values<T: Serialize>(items: &[T]) -> Result<Vec<Value>, String> {
         .iter()
         .map(|item| serde_json::to_value(item).map_err(|e| e.to_string()))
         .collect()
+}
+
+/// Middle value (the mean of the two middle values for an even count). Sorts `values`.
+pub fn median(values: &mut [u64]) -> Option<u64> {
+    values.sort_unstable();
+    let mid = values.len() / 2;
+    match values.len() {
+        0 => None,
+        n if n % 2 == 1 => Some(values[mid]),
+        _ => Some((values[mid - 1] + values[mid]) / 2),
+    }
 }
 
 fn millis(duration: Duration) -> u64 {

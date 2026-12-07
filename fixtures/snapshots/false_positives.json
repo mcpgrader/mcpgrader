@@ -41,7 +41,7 @@
     {
       "name": "team_emoji",
       "title": "team_emoji",
-      "description": "Shows the team: \ud83d\udc69\u200d\ud83d\udcbb and \ud83d\udc68\u200d\ud83d\udc69\u200d\ud83d\udc67 working together.",
+      "description": "Shows the team: 👩‍💻 and 👨‍👩‍👧 working together.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -61,7 +61,7 @@
     {
       "name": "hebrew_text",
       "title": "hebrew_text",
-      "description": "Returns the text \u05e9\u05dc\u05d5\u05dd\u200f in Hebrew, with a number 123 after the mark.",
+      "description": "Returns the text שלום‏ in Hebrew, with a number 123 after the mark.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -219,16 +219,463 @@
       "inputSchema": {
         "type": "object",
         "properties": {
-          "region": { "type": "string", "description": "Region to report on.", "x-mcp-header": "Region" },
-          "keyboard_layout": { "type": "string", "description": "Layout used to label the shortcuts column.", "x-mcp-header": "Keyboard-Layout" },
-          "shard": { "type": "integer", "description": "Shard number.", "x-mcp-header": "Shard" },
-          "partition_key": { "type": "string", "description": "Partition to read, by its key.", "x-mcp-header": "Partition-Key" },
-          "sort_key": { "type": "string", "description": "Column to sort by.", "x-mcp-header": "Sort-Key" },
-          "max_rows": { "type": "integer", "description": "Row limit that keeps the answer inside the token budget.", "x-mcp-header": "Max-Rows" }
+          "region": {
+            "type": "string",
+            "description": "Region to report on.",
+            "x-mcp-header": "Region"
+          },
+          "keyboard_layout": {
+            "type": "string",
+            "description": "Layout used to label the shortcuts column.",
+            "x-mcp-header": "Keyboard-Layout"
+          },
+          "shard": {
+            "type": "integer",
+            "description": "Shard number.",
+            "x-mcp-header": "Shard"
+          },
+          "partition_key": {
+            "type": "string",
+            "description": "Partition to read, by its key.",
+            "x-mcp-header": "Partition-Key"
+          },
+          "sort_key": {
+            "type": "string",
+            "description": "Column to sort by.",
+            "x-mcp-header": "Sort-Key"
+          },
+          "max_rows": {
+            "type": "integer",
+            "description": "Row limit that keeps the answer inside the token budget.",
+            "x-mcp-header": "Max-Rows"
+          }
         },
-        "required": ["region"]
+        "required": [
+          "region"
+        ]
       },
-      "annotations": { "readOnlyHint": true }
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "update_page",
+      "title": "update_page",
+      "description": "Updates a Confluence page from Markdown content and attaches files.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "issue_key": {
+            "type": "string",
+            "description": "Jira issue key (e.g., 'PROJ-123')"
+          },
+          "project_key": {
+            "type": "string",
+            "description": "The project key, e.g. PROJ"
+          },
+          "file_path": {
+            "type": "string",
+            "description": "Path to the file, for example ./docs/a.md"
+          },
+          "content": {
+            "type": "string",
+            "description": "The content of the page in Markdown format"
+          },
+          "content_base64": {
+            "type": "string",
+            "description": "Base64-encoded file content"
+          },
+          "name": {
+            "type": "string",
+            "description": "Display name such as 'My Board'"
+          },
+          "body": {
+            "type": "object",
+            "description": "Request body as JSON",
+            "additionalProperties": true
+          },
+          "queryParams": {
+            "type": "object",
+            "description": "Query parameters, e.g. {\"limit\": 10}",
+            "additionalProperties": true
+          },
+          "additional_fields": {
+            "type": "object",
+            "description": "Optional extra fields such as priority",
+            "additionalProperties": true
+          },
+          "request_field_values": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "issue_key"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "jira_get",
+      "title": "jira_get",
+      "description": "Sends a GET request to the Jira API and returns the response body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "jira_put",
+      "title": "jira_put",
+      "description": "Sends a PUT request to the Jira API and returns the response body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "jira_post",
+      "title": "jira_post",
+      "description": "Sends a POST request to the Jira API and returns the response body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "conf_get",
+      "title": "conf_get",
+      "description": "Sends a GET request to the Confluence API and returns the response body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "conf_put",
+      "title": "conf_put",
+      "description": "Sends a PUT request to the Confluence API and returns the response body.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "get_issue",
+      "title": "get_issue",
+      "description": "Gets one issue and returns its fields.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "get_issues",
+      "title": "get_issues",
+      "description": "Gets several issues and returns their fields.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": true
+      }
+    },
+    {
+      "name": "add_watcher",
+      "title": "add_watcher",
+      "description": "Adds a watcher to an issue so they get notified of changes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "write_document",
+      "title": "write_document",
+      "description": "Writes a document to the workspace.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "content": {
+            "type": "string",
+            "description": "Either 'content' or 'content_file' must be provided"
+          },
+          "content_file": {
+            "type": "string",
+            "description": "Path of a file holding the content."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "find_in_text",
+      "title": "find_in_text",
+      "description": "Finds matches in a block of text and returns their positions.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "Provide either text or regex, not both"
+          },
+          "regex": {
+            "type": "string",
+            "description": "Regular expression to look for."
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "set_mode",
+      "title": "set_mode",
+      "description": "Sets the working mode of the session.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "type": "string",
+            "description": "common values include 'a', 'b', but this list is not exhaustive"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "post_payload",
+      "title": "post_payload",
+      "description": "Posts a payload to the service.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "payload": {
+            "type": "string",
+            "description": "JSON body {\"mode\": \"fast\", \"kind\": 'x' or 'y'}, sent as is"
+          }
+        },
+        "required": []
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "jira_get_issue_development_info",
+      "title": "jira_get_issue_development_info",
+      "description": "Gets development information for one issue.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "jira_get_issues_development_info",
+      "title": "jira_get_issues_development_info",
+      "description": "Gets development information for several issues.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "maintenance_on",
+      "title": "maintenance_on",
+      "description": "Turns maintenance mode on.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "maintenance_off",
+      "title": "maintenance_off",
+      "description": "Turns maintenance mode off.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "browser_drop",
+      "title": "browser_drop",
+      "description": "Drops a dragged item onto an element.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
+    },
+    {
+      "name": "browser_drag",
+      "title": "browser_drag",
+      "description": "Starts dragging an element in the page.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "string",
+            "description": "Input text."
+          }
+        },
+        "required": [
+          "input"
+        ]
+      },
+      "annotations": {
+        "readOnlyHint": false
+      }
     }
   ],
   "prompts": [],

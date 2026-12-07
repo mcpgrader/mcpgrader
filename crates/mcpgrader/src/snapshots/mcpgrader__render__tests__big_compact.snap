@@ -2,14 +2,14 @@
 source: crates/mcpgrader/src/render.rs
 expression: "stable(&super::terminal(&report, false, true))"
 ---
-mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
 
   big-server 1.0.0                                    Grade  A  (91)
 
   Spec          100  ████████████████████  no findings
-  Quality        73  ███████████████░░░░░  393 findings across 98 tools
+  Quality        73  ███████████████░░░░░  316 findings across 98 tools
   Security      100  ████████████████████  no findings
-  Performance    93  ███████████████████░  tools/list = 5,289 tokens (o200k), 1 warn, 1 info
+  Performance    93  ███████████████████░  tools/list = 6,073 tokens (o200k), 1 warn, 1 info
   Migration readiness for 2026-07-28: 0/2
   not yet migrated: MIG001 server/discover, MIG002 initialize handshake (run with -v for details)
 
@@ -31,8 +31,8 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
   WARN   PERF004 × 1 finding     tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in…
   INFO   QUAL007 × 98 tools      Parameter lists its options in text instead of using `enum`
   INFO   QUAL011 × 98 tools      Tool is missing a `title` or `annotations`
-  INFO   QUAL013 × 78 tools      Description does not say what the tool returns
   INFO   QUAL010 × 1 finding     Mixed naming conventions, generic names or near-duplicate names acros…
+  INFO   QUAL013 × 1 finding     Description does not say what the tool returns
   INFO   PERF005 × 1 finding     tools/list payload is over 20 KB: shows the description and schema sh…
 
   Tool quality (worst first)
@@ -48,4 +48,4 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
    49  █████░░░░░  tool-45
   +88 more (run with -v to list every tool)
 
-  98 tools · 395 findings · 2 migration findings folded (run with -v)
+  98 tools · 318 findings · 2 migration findings folded (run with -v)

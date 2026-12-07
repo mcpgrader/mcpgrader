@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Fewer false positives
+- QUAL007 only considers string, integer and number params with no `enum`, `const`, `oneOf` or `anyOf`, and fires only when the description states a closed set ("one of: a, b", "options: x | y", "possible, allowed or valid values", "either X or Y", "must be 'X' or 'Y'", two or more quoted values joined by "or" or "|"). Descriptions that only give examples ("e.g.", "for example", "such as", "like", "example:") or a single quoted value no longer fire. It fired about 60 times on `mcp-atlassian`.
+- QUAL010 no longer flags pairs that differ only in one verb from a fixed set (`jira_get` / `jira_put`) or in singular/plural (`get_issue` / `get_issues`). Real typos still fire.
+- QUAL013 only checks read-style tools and gives one finding per server listing the first 10 tools. Each listed tool still costs 3 points, applied as a server-level deduction. The fix text is neutral.
+- PERF001 starts package-manager commands (`npx`, `uvx`, `pipx run`, `bunx`, `pnpm dlx`, `yarn dlx`, `docker run`) once before measuring, so download time is not counted (`timings.startupWarm`). If the warm-up fails, or with the new `--no-warmup`, the message says "includes package-manager time". Other commands are never started twice for this.
+- PERF002 takes the median of 5 `tools/list` runs for HTTP targets and subtracts a baseline round trip (median of 5 `OPTIONS` requests), floored at 0. The snapshot records `listMs` (median), `listBaselineMs` and `listSamples`. A constant network delay no longer changes the grade.
+- `RUBRIC_VERSION` is now v1.1 and `PERF_RULES_VERSION` v4. Weights and caps are unchanged.
+- The test fixture server gains `--response-delay-ms`.
+- Version 0.2.0-alpha.6.
+
 ### Readable errors and compact output
 - Server text is cleaned, put on one line and cut to about 200 characters (`excerpt` in `mcpgrader-core`) wherever it enters an error, note, probe error, finding message, `index.json`, `error.txt`, markdown, SARIF, JUnit or the terminal. A server that answered with a 130 KB HTML page no longer prints it.
 - Probe failures are classified and described in plain English: login needed, connection refused, DNS failure, TLS failure, HTTP 404, HTTP 405, timeout, process exit (with the last stderr line) and a command that cannot start. Typed errors (reqwest, rmcp, `io::ErrorKind`) are matched first; substrings only where the type is erased. The raw cause, cleaned and cut to about 1,000 characters, shows with `-v`. `index.json` rows gain `errorKind`.

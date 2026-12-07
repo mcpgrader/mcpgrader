@@ -2,12 +2,12 @@
 source: crates/mcpgrader/src/render.rs
 expression: "stable(&super::terminal(&report, true, true))"
 ---
-mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v1.1 · stdio · era: legacy (2025-11-25)
 
-  sloppy-server 0.3.1                                 Grade  B  (82)
+  sloppy-server 0.3.1                                 Grade  B  (83)
 
   Spec           90  ██████████████████░░  2 warn
-  Quality        50  ██████████░░░░░░░░░░  40 findings across 9 tools
+  Quality        52  ██████████░░░░░░░░░░  33 findings across 9 tools
   Security      100  ████████████████████  no findings
   Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
   Migration readiness for 2026-07-28: 0/2
@@ -56,7 +56,7 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
   INFO   QUAL009 × 2 tools (-4): run, ping
                   Tool takes no params but its schema allows any
                   fix: Use {"type": "object", "additionalProperties": false} as inputSchema
-  INFO   QUAL010  Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data; search_items / search_item)  (-5)
+  INFO   QUAL010  Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data)  (-5)
                   fix: Pick one naming convention, namespace generic names (e.g. `github_query`), and make similar names clearly different
   INFO   QUAL011 × 9 tools (-27): do_stuff, getData, get data, run, run, search_items,
                   search_item, lookup_records, ping
@@ -71,10 +71,8 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
                   - lookup_records: Tool is missing title and annotations
                   - ping: Tool is missing annotations
                   fix: Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)
-  INFO   QUAL013 × 8 tools (-24): do_stuff, get data, run, run, search_items, search_item,
-                  lookup_records, ping
-                  Description does not say what the tool returns
-                  fix: Mention the result, e.g. "Returns a list of matching issues"
+  INFO   QUAL013  4 tools do not say what they return: get data, search_items, search_item, lookup_records  (-12)
+                  fix: Say what the tool returns, e.g. the fields or the shape of the result
   INFO   QUAL014 × 2 tools (-10): summarize, translate
                   Prompt argument has no description
                   - summarize: Prompt `summarize` has 3 argument(s) without description (text, style, length)
@@ -86,14 +84,14 @@ mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
                   fix: Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`
 
   Tool quality (worst first)
-   34  ███░░░░░░░  do_stuff
+   37  ████░░░░░░  do_stuff
    52  █████░░░░░  getData
-   57  ██████░░░░  run
    59  ██████░░░░  get data
-   71  ███████░░░  run
-   72  ███████░░░  ping
+   60  ██████░░░░  run
+   74  ███████░░░  run
    74  ███████░░░  search_items
+   75  ████████░░  ping
    84  ████████░░  lookup_records
    84  ████████░░  search_item
 
-  9 tools · 44 findings
+  9 tools · 37 findings

@@ -567,7 +567,7 @@ expression: value
               },
               "id": "PERF002",
               "shortDescription": {
-                "text": "tools/list takes over 500 ms"
+                "text": "tools/list takes over 500 ms beyond the network round trip"
               }
             },
             {

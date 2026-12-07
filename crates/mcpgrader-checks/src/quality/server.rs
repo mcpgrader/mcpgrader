@@ -7,7 +7,7 @@ use mcpgrader_core::{Category, Finding, Severity, Snapshot};
 use serde_json::Value;
 
 use crate::rubric;
-use crate::text::{jaccard, within_distance, words};
+use crate::text::{jaccard, name_words, within_distance, words};
 use crate::view::tools;
 use crate::{Rule, quality::TOOLS_SPEC_URL};
 
@@ -127,7 +127,11 @@ fn naming(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
                 if too_long || too_different || too_short || a == b {
                     continue;
                 }
-                if within_distance(a, b, rubric::NEAR_DUPLICATE_DISTANCE) {
+                if within_distance(a, b, rubric::NEAR_DUPLICATE_DISTANCE)
+                    && !is_verb_variant(a, b)
+                    && !is_plural_pair(a, b)
+                    && !is_distinct_word_pair(a, b)
+                {
                     near.push(format!("{a} / {b}"));
                 }
             }
@@ -148,6 +152,58 @@ fn naming(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
         );
     }
     findings
+}
+
+/// Same name apart from one verb from [`rubric::NAME_VERBS`]: `jira_get` and `jira_put`.
+fn is_verb_variant(a: &str, b: &str) -> bool {
+    let (a, b) = (name_words(a), name_words(b));
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut differing = a.iter().zip(&b).filter(|(x, y)| x != y);
+    match (differing.next(), differing.next()) {
+        (Some((x, y)), None) => {
+            rubric::NAME_VERBS.contains(&x.as_str()) && rubric::NAME_VERBS.contains(&y.as_str())
+        }
+        _ => false,
+    }
+}
+
+/// Names whose words match one for one, where every differing word is the singular and
+/// plural of the same word: `get_issue_x` and `get_issues_x`.
+fn is_plural_pair(a: &str, b: &str) -> bool {
+    let (a, b) = (name_words(a), name_words(b));
+    if a.len() != b.len() {
+        return false;
+    }
+    let plural = |short: &str, long: &str| {
+        long.strip_prefix(short)
+            .is_some_and(|rest| rest == "s" || rest == "es")
+    };
+    let mut differing = a.iter().zip(&b).filter(|(x, y)| x != y).peekable();
+    differing.peek().is_some() && differing.all(|(x, y)| plural(x, y) || plural(y, x))
+}
+
+/// Names that differ in one whole word that is clearly a different word rather than a
+/// typo: the words start with different letters (`search_logs` / `search_docs`), or one is
+/// the other with an `un`/`re` prefix (`link_issue` / `unlink_issue`, `git_diff_staged` /
+/// `git_diff_unstaged`, `tavily_search` / `tavily_research`). A typo such as `get_isue`
+/// keeps its first letter, so it is still flagged.
+fn is_distinct_word_pair(a: &str, b: &str) -> bool {
+    let (a, b) = (name_words(a), name_words(b));
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut differing = a.iter().zip(&b).filter(|(x, y)| x != y);
+    let (Some((x, y)), None) = (differing.next(), differing.next()) else {
+        return false;
+    };
+    let prefixed = |short: &str, long: &str| {
+        ["un", "re"]
+            .iter()
+            .any(|p| long.strip_prefix(p) == Some(short))
+    };
+    x.chars().next() != y.chars().next() || prefixed(x, y) || prefixed(y, x)
 }
 
 /// An info note (no deduction) saying a pairwise check was skipped for a large server.
@@ -307,7 +363,7 @@ mod tests {
             "list-users",
             "run",
             "fetch_order",
-            "fetch_orders",
+            "fetch_ordre",
         ]));
         assert_eq!(findings.len(), 1);
         let message = &findings[0].message;
@@ -316,7 +372,7 @@ mod tests {
             "{message}"
         );
         assert!(message.contains("generic names (run)"), "{message}");
-        assert!(message.contains("fetch_order / fetch_orders"), "{message}");
+        assert!(message.contains("fetch_order / fetch_ordre"), "{message}");
         assert_eq!(findings[0].deduction, Some(5));
         assert!(findings[0].tool.is_none());
     }
@@ -473,5 +529,79 @@ mod tests {
                 .is_empty()
         );
         assert!(QUAL010.run(&named(&[&long, &longer])).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod naming_tests {
+    use serde_json::json;
+
+    use super::*;
+    use crate::Check;
+    use crate::testutil::snapshot_with_tools;
+
+    fn near_duplicates(names: &[&str]) -> bool {
+        let tools = names.iter().map(|name| json!({ "name": name })).collect();
+        QUAL010
+            .run(&snapshot_with_tools(tools))
+            .iter()
+            .any(|finding| finding.message.contains("near-duplicate"))
+    }
+
+    #[test]
+    fn qual010_ignores_verb_families_and_plurals() {
+        assert!(!near_duplicates(&["jira_get", "jira_put", "jira_post"]));
+        assert!(!near_duplicates(&["conf_get", "conf_put"]));
+        assert!(!near_duplicates(&["get_issue", "get_issues"]));
+        assert!(!near_duplicates(&["add_label", "add_labels"]));
+        assert!(!near_duplicates(&["getIssue", "putIssue"]));
+    }
+
+    #[test]
+    fn qual010_ignores_distinct_words_but_keeps_typos() {
+        assert!(!near_duplicates(&["search_logs", "search_docs"]));
+        assert!(!near_duplicates(&["tavily_search", "tavily_research"]));
+        assert!(!near_duplicates(&["link_issue", "unlink_issue"]));
+        assert!(!near_duplicates(&["git_diff_staged", "git_diff_unstaged"]));
+        assert!(near_duplicates(&["get_issue", "get_isue"]));
+        assert!(near_duplicates(&["search_items", "serach_items"]));
+    }
+
+    #[test]
+    fn qual010_compares_names_word_by_word() {
+        assert!(!near_duplicates(&[
+            "jira_get_issue_development_info",
+            "jira_get_issues_development_info"
+        ]));
+        assert!(!near_duplicates(&["getIssueInfo", "getIssuesInfo"]));
+        assert!(!near_duplicates(&["list_user_groups", "list_users_groups"]));
+        // A plural pair next to another change is still a typo.
+        assert!(near_duplicates(&["get_issue_info", "get_issues_inf"]));
+    }
+
+    #[test]
+    fn qual010_ignores_opposite_verbs() {
+        for pair in [
+            ["maintenance_on", "maintenance_off"],
+            ["browser_open", "browser_close"],
+            ["browser_drop", "browser_drag"],
+            ["window_show", "window_hide"],
+            ["screen_lock", "screen_unlock"],
+            ["volume_attach", "volume_detach"],
+            ["job_start", "job_stop"],
+            ["feature_enable", "feature_disable"],
+        ] {
+            assert!(!near_duplicates(&pair), "{pair:?}");
+        }
+    }
+
+    #[test]
+    fn qual010_still_flags_typos() {
+        assert!(near_duplicates(&["get_issue", "get_isue"]));
+        assert!(near_duplicates(&["search_items", "serach_items"]));
+        assert!(
+            near_duplicates(&["search", "serach", "searchh"])
+                || near_duplicates(&["searchx", "serachx"])
+        );
     }
 }

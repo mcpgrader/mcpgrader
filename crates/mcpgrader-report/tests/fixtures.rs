@@ -182,6 +182,32 @@ fn false_positives_fixture_has_no_security_findings() {
 }
 
 #[test]
+fn false_positives_fixture_has_no_quality_heuristic_findings() {
+    let report = report_for("false_positives.json");
+    let findings = report["findings"].as_array().unwrap();
+    let hits: Vec<_> = findings
+        .iter()
+        .filter(|f| matches!(f["id"].as_str().unwrap(), "QUAL007" | "QUAL010"))
+        .collect();
+    assert!(hits.is_empty(), "{hits:#?}");
+    // QUAL013 is one finding per server, and never names an action tool.
+    let message = findings
+        .iter()
+        .find(|f| f["id"] == "QUAL013")
+        .map(|f| f["message"].as_str().unwrap().to_string())
+        .unwrap_or_default();
+    for action in [
+        "add_watcher",
+        "update_page",
+        "jira_put",
+        "jira_post",
+        "conf_put",
+    ] {
+        assert!(!message.contains(action), "{message}");
+    }
+}
+
+#[test]
 fn good_fixture_is_clean() {
     let report = report_for("good.json");
     assert!(report["scores"]["quality"].as_u64().unwrap() >= 95);

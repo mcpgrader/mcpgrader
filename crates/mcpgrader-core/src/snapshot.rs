@@ -201,14 +201,35 @@ pub enum Era {
     Dual,
 }
 
+/// The most the HTTP network baseline can be, in milliseconds. A slower `OPTIONS` answer may
+/// be a server that is slow on every request, so it is not all taken as network distance.
+pub const LIST_BASELINE_CAP_MS: u64 = 1_000;
+
 /// How long things took, in milliseconds.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Timings {
-    /// From spawning the server to its first successful response.
+    /// From spawning the server to its first successful response. After a warm-up start
+    /// when `startup_warm` is set.
     pub startup_ms: u64,
     /// Total time per list method (all pages), keyed by method, e.g. `tools/list`.
+    /// For `tools/list` it is the median of `list_samples` runs.
     pub list_ms: BTreeMap<String, u64>,
+    /// A warm-up start ran first, so `startup_ms` leaves out package-manager download time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub startup_warm: bool,
+    /// The command is run through a package manager and `startup_ms` was not measured warm,
+    /// so it includes the package-manager time.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub startup_includes_package_manager: bool,
+    /// HTTP only: fastest round trip of a request that costs the server nothing, in
+    /// milliseconds, capped at `LIST_BASELINE_CAP_MS`. It is network distance, subtracted
+    /// before PERF002 judges `tools/list`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_baseline_ms: Option<u64>,
+    /// How many `tools/list` runs `list_ms["tools/list"]` is the median of.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub list_samples: Option<u32>,
 }
 
 #[cfg(test)]
@@ -239,6 +260,7 @@ mod tests {
             timings: Timings {
                 startup_ms: 120,
                 list_ms: BTreeMap::from([("tools/list".to_string(), 8)]),
+                ..Timings::default()
             },
             stderr_tail: "hello\n".into(),
             errors: vec!["prompts/list failed: boom".into()],
