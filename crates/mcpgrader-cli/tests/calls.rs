@@ -1,5 +1,5 @@
 //! End-to-end tests of the opt-in tool-call fixtures: config rules, PERF003,
-//! PERF006, SPEC004, secrecy of the arguments and Ctrl-C.
+//! PERF006, SPEC004, secrecy of the arguments and responses, and Ctrl-C.
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
@@ -8,6 +8,8 @@ use std::sync::OnceLock;
 use serde_json::{Value, json};
 
 const SENTINEL: &str = "SENTINEL-77ab31";
+/// Put into a response (an object key) to prove SPEC004 never prints response data.
+const RESPONSE_SENTINEL: &str = "RESPONSE-KEY-5e0c42";
 
 fn fixture_server() -> PathBuf {
     static BUILT: OnceLock<PathBuf> = OnceLock::new();
@@ -128,6 +130,64 @@ fn an_implicit_config_with_fixtures_is_a_usage_error() {
 }
 
 #[test]
+fn fixtures_never_run_against_a_target_from_the_command_line() {
+    let dir = scratch("cli-target");
+    let tools = write_tools(&dir, false);
+    write_config(&dir, &tools, &[], 2);
+    let command = fixture_server();
+    let target = [
+        "--",
+        command.to_str().unwrap(),
+        "--tools",
+        tools.to_str().unwrap(),
+        "--callable",
+    ];
+
+    for (config_args, path) in [
+        (&["--config", "mcpgrader.toml"][..], "mcpgrader.toml"),
+        (&[][..], "./mcpgrader.toml"),
+    ] {
+        let mut args = config_args.to_vec();
+        args.extend(["--format", "json"]);
+        args.extend(target);
+        let output = run_in(&dir, &args);
+
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(
+            stderr.contains(&format!(
+                "fixtures in {path} only run against its [server]; remove the target or use --no-config"
+            )),
+            "{stderr}"
+        );
+        assert!(!stderr.contains("calling search"), "{stderr}");
+        assert!(!stderr.contains(SENTINEL), "{stderr}");
+    }
+}
+
+#[test]
+fn check_ignores_fixtures_in_an_implicit_config() {
+    let dir = scratch("check-implicit");
+    let tools = write_tools(&dir, false);
+    write_config(&dir, &tools, &[], 2);
+    let snapshot = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/snapshots/good.json");
+
+    let output = run_in(
+        &dir,
+        &[
+            "check",
+            "--snapshot",
+            snapshot.to_str().unwrap(),
+            "--format",
+            "json",
+        ],
+    );
+
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(!String::from_utf8_lossy(&output.stderr).contains("calling"));
+}
+
+#[test]
 fn bad_fixtures_are_usage_errors_that_never_echo_arguments() {
     let dir = scratch("bad-config");
     let cases = [
@@ -174,7 +234,9 @@ fn fixtures_are_called_announced_and_never_leaked() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let stderr = String::from_utf8_lossy(&output.stderr);
     assert!(
-        stderr.contains("mcpgrader: calling search 3 times with the configured arguments"),
+        stderr.contains(
+            "mcpgrader: calling search 4 times (1 warm-up) with the configured arguments"
+        ),
         "{stderr}"
     );
     let ids = finding_ids(&output);
@@ -197,7 +259,7 @@ fn fixtures_are_called_announced_and_never_leaked() {
 fn a_slow_tool_gets_perf003() {
     let dir = scratch("slow");
     let tools = write_tools(&dir, false);
-    write_config(&dir, &tools, &["--call-delay-ms", "1100"], 2);
+    write_config(&dir, &tools, &["--call-delay-ms", "1010"], 10);
 
     let output = grade_json(&dir, &[]);
 
@@ -236,6 +298,75 @@ fn bad_structured_content_gets_spec004_and_good_content_does_not() {
 }
 
 #[test]
+fn spec004_and_the_reports_never_print_response_data() {
+    let dir = scratch("response-secret");
+    let tools = json!([{
+        "name": "search",
+        "description": "Searches the issue tracker and returns matching issue titles.",
+        "inputSchema": {
+            "type": "object",
+            "properties": { "limit": { "type": "integer" } },
+            "required": ["limit"]
+        },
+        "outputSchema": { "type": "object", "additionalProperties": false },
+        "annotations": { "readOnlyHint": true },
+        "fixtureStructuredContent": { RESPONSE_SENTINEL: { "nested": RESPONSE_SENTINEL } }
+    }]);
+    let tools_path = dir.join("tools.json");
+    std::fs::write(&tools_path, tools.to_string()).unwrap();
+    write_config(&dir, &tools_path, &[], 1);
+
+    let output = grade_json(
+        &dir,
+        &[
+            "--report",
+            "markdown=report.md",
+            "--report",
+            "sarif=report.sarif",
+            "--report",
+            "junit=report.xml",
+            "-vv",
+        ],
+    );
+    let terminal = run_in(&dir, &["--config", "mcpgrader.toml", "-vv"]);
+
+    assert!(
+        finding_ids(&output).contains(&"SPEC004".to_string()),
+        "{output:?}"
+    );
+    let report: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let message = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "SPEC004")
+        .unwrap()["message"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    assert!(
+        message.contains("at #/additionalProperties (additionalProperties)"),
+        "{message}"
+    );
+    assert!(String::from_utf8_lossy(&terminal.stdout).contains("SPEC004"));
+
+    let mut everything = String::new();
+    for text in [
+        &output.stdout,
+        &output.stderr,
+        &terminal.stdout,
+        &terminal.stderr,
+    ] {
+        everything.push_str(&String::from_utf8_lossy(text));
+    }
+    for file in ["report.md", "report.sarif", "report.xml"] {
+        everything.push_str(&std::fs::read_to_string(dir.join(file)).unwrap());
+    }
+    assert!(!everything.contains(RESPONSE_SENTINEL), "{everything}");
+    assert!(!everything.contains(SENTINEL));
+}
+
+#[test]
 fn calls_that_always_return_is_error_get_the_info_finding() {
     let dir = scratch("iserror");
     let tools = write_tools(&dir, true);
@@ -251,6 +382,13 @@ fn calls_that_always_return_is_error_get_the_info_finding() {
         .find(|f| f["id"] == "PERF006")
         .expect("PERF006");
     assert_eq!(perf006["severity"], "info");
+    let message = perf006["message"].as_str().unwrap();
+    assert!(
+        message.contains(
+            "all 2 fixture calls failed (2 returned isError: true, 0 returned a JSON-RPC error)"
+        ),
+        "{message}"
+    );
 }
 
 #[test]

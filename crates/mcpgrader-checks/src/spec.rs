@@ -175,9 +175,10 @@ impl Dialect {
 }
 
 impl Dialect {
-    /// Where `instance` first fails `schema` under this dialect: the instance path,
-    /// never the value. `Ok(None)` when it conforms, `Err` when the schema cannot be
-    /// compiled (SPEC003 reports that).
+    /// Where `instance` first fails `schema` under this dialect, as the schema path
+    /// and the failing keyword, e.g. `#/properties/items/type (type)`. It never holds
+    /// an instance path or value, because the instance is response data. `Ok(None)`
+    /// when it conforms, `Err` when the schema cannot be compiled (SPEC003 reports that).
     fn first_violation(self, schema: &Value, instance: &Value) -> Result<Option<String>, ()> {
         let validator = match self {
             Dialect::Draft4 => jsonschema::draft4::new(schema),
@@ -187,14 +188,10 @@ impl Dialect {
             Dialect::Draft202012 => jsonschema::draft202012::new(schema),
         }
         .map_err(|_| ())?;
-        Ok(validator.iter_errors(instance).next().map(|error| {
-            let path = error.instance_path().to_string();
-            if path.is_empty() {
-                "/".to_string()
-            } else {
-                path
-            }
-        }))
+        Ok(validator
+            .iter_errors(instance)
+            .next()
+            .map(|error| format!("#{} ({})", error.schema_path(), error.kind().keyword())))
     }
 }
 
@@ -338,18 +335,18 @@ fn output_conformance(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
                 None => continue,
             },
         };
-        if let Ok(Some(path)) = dialect.first_violation(schema, content) {
+        if let Ok(Some(location)) = dialect.first_violation(schema, content) {
             findings.push(
                 tool.finding(
                     rule,
                     format!(
-                        "structuredContent from a fixture call does not match outputSchema (JSON Schema {}), first error at {path}",
+                        "structuredContent from a fixture call fails outputSchema (JSON Schema {}) at {location}",
                         dialect.label()
                     ),
                 )
                 .with_fix("Make the tool's structuredContent conform to its outputSchema, or correct the schema")
                 .with_spec_url(TOOLS_SPEC_URL)
-                .with_pointer(format!("/calls/{index}/structuredContent")),
+                .with_pointer(format!("/calls/{index}")),
             );
         }
     }
@@ -446,14 +443,38 @@ mod tests {
         let found = SPEC004.run(&bad);
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].severity, Severity::Error);
-        assert!(found[0].message.contains("/count"));
+        assert!(
+            found[0]
+                .message
+                .contains("at #/properties/count/type (type)"),
+            "{}",
+            found[0].message
+        );
         assert!(!found[0].message.contains("SENTINEL"));
+        assert!(!found[0].message.contains("/count)"));
         assert!(
             SPEC004
                 .run(&with_call(schema.clone(), Some(json!({ "count": 3 }))))
                 .is_empty()
         );
         assert!(SPEC004.run(&with_call(schema, None)).is_empty());
+    }
+
+    #[test]
+    fn spec004_never_prints_object_keys_from_the_response() {
+        let schema = json!({ "type": "object", "additionalProperties": false });
+        let bad = with_call(
+            schema,
+            Some(json!({ "SENTINEL-KEY": { "SENTINEL-VALUE": 1 } })),
+        );
+        let found = SPEC004.run(&bad);
+        assert_eq!(found.len(), 1);
+        assert!(
+            found[0]
+                .message
+                .contains("#/additionalProperties (additionalProperties)")
+        );
+        assert!(!found[0].message.contains("SENTINEL"));
     }
 
     #[test]

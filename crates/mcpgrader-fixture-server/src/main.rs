@@ -21,7 +21,8 @@
 //! `{"ok": true}`) as `structuredContent`, an `isError` result when the tool
 //! has `"fixtureIsError": true`, and the arguments echoed as text content (so
 //! tests can prove the probe never stores it). `--call-delay-ms` sleeps before
-//! each answer and `--bad-output` returns content that breaks any object `outputSchema`.
+//! each answer, `--call-hang` never answers a call (the `notifications/cancelled` the client
+//! sends is still logged) and `--bad-output` returns content that breaks any object `outputSchema`.
 //!
 //! With `--http <port>` it serves the same JSON-RPC over Streamable HTTP on
 //! 127.0.0.1 instead: each POST gets a plain JSON response (no SSE), the legacy
@@ -82,6 +83,10 @@ struct Args {
     #[arg(long, value_name = "MS", default_value_t = 0, requires = "callable")]
     call_delay_ms: u64,
 
+    /// With `--callable`: never answer a `tools/call`.
+    #[arg(long, requires = "callable")]
+    call_hang: bool,
+
     /// With `--callable`: return structuredContent that violates an object `outputSchema`.
     #[arg(long, requires = "callable")]
     bad_output: bool,
@@ -122,6 +127,7 @@ struct Fixture {
     ignore_discover: bool,
     callable: bool,
     call_delay_ms: u64,
+    call_hang: bool,
     bad_output: bool,
     /// `tools/list` calls answered so far, for the sloppy order flip.
     tools_lists: usize,
@@ -137,6 +143,7 @@ impl Fixture {
             ignore_discover: args.ignore_discover,
             callable: args.callable,
             call_delay_ms: args.call_delay_ms,
+            call_hang: args.call_hang,
             bad_output: args.bad_output,
             tools_lists: 0,
         }
@@ -237,6 +244,7 @@ impl Fixture {
                 };
                 error(id, code, "Resource not found")
             }
+            "tools/call" if self.callable && self.call_hang => return None,
             "tools/call" if self.callable => self.call(id, message),
             "ping" => result(id, json!({})),
             _ => error(id, METHOD_NOT_FOUND, "Method not found"),

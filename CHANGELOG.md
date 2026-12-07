@@ -3,11 +3,12 @@
 ## Unreleased
 
 ### Call fixtures
-- Opt-in tool calls to measure latency and check results. Fixtures are `[[probe.fixture]]` entries (`tool`, `args`, optional `calls`, default 10, max 50) in a config file, and only an explicit `--config` may carry them: an implicit `./mcpgrader.toml` with fixtures is a usage error. No flag adds a fixture.
-- A fixture is called only when the tool is listed, its args validate against `inputSchema`, it is not annotated `destructiveHint: true` (unless `--allow-destructive`), and it is annotated `readOnlyHint: true` or `idempotentHint: true` (unless `--allow-unannotated`). Skipped fixtures print a reason.
-- One stderr line announces each fixture without the argument values. Args and text content are never stored; the snapshot gets `calls` with durations, the `isError` count, error codes and the first `structuredContent` (at most 64 KiB).
-- New rules: PERF003 (warn, p95 call duration over 1000 ms), SPEC004 (error, `structuredContent` does not match `outputSchema`) and PERF006 (info, every call returned `isError`). `PERF_RULES_VERSION` is now v3.
-- The test fixture server answers `tools/call` only with `--callable` (plus `--call-delay-ms` and `--bad-output`).
+- Opt-in tool calls to measure latency and check results. Fixtures are `[[probe.fixture]]` entries (`tool`, `args`, optional `calls`, default 20, max 50) in a config file. Only an explicit `--config` may carry them, and they run only against that config's `[server]`: a target on the command line together with fixtures is a usage error, and so is an implicit `./mcpgrader.toml` whose fixtures would run. `check` ignores fixtures. No flag adds a fixture.
+- A fixture is called only when the tool is listed once, has an `inputSchema` that compiles and accepts the args, and passes two gates. Destructive gate: read-only, or `destructiveHint: false`, or `--allow-destructive` (a tool annotated both read-only and destructive also needs it). Side-effect gate: read-only, or idempotent with `destructiveHint: false`, or `--allow-side-effects`. Skipped fixtures print a reason naming every missing flag. Annotations are claims by the server: they protect against honest, unannotated tools, and listing a fixture is your authorization.
+- One stderr line announces each fixture without the argument values, e.g. `calling search 21 times (1 warm-up)`. The warm-up call is not measured. Args and text content are never stored; the snapshot gets `calls` with durations, the `isError` and JSON-RPC error counts and error codes. `structuredContent` is used for SPEC004 in memory only and is never serialized, so `check --snapshot` cannot re-run SPEC004.
+- A call that times out is cancelled with `notifications/cancelled` and ends its fixture; reaching the overall timeout ends the phase. Calls cut short, and calls that got a JSON-RPC error, are not latency samples.
+- New rules: PERF003 (warn, p95 call duration over 1000 ms, at least 10 samples), SPEC004 (error, `structuredContent` does not match `outputSchema`; the message gives the keyword and schema path, never response data) and PERF006 (info, every call failed, counts only). `PERF_RULES_VERSION` is now v3.
+- The test fixture server answers `tools/call` only with `--callable` (plus `--call-delay-ms`, `--call-hang` and `--bad-output`).
 - Version 0.2.0-alpha.3.
 
 ### Leaderboard site

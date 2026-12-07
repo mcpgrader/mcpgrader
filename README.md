@@ -279,7 +279,7 @@ command = ["node", "build/index.js"]
 [[probe.fixture]]
 tool = "search_issues"
 args = { query = "bug", limit = 5 }
-calls = 10                # optional: default 10, at most 50
+calls = 20                # optional measured calls: default 20, at most 50
 ```
 
 ```bash
@@ -287,31 +287,57 @@ mcpgrader --config mcpgrader.toml
 ```
 
 - PERF003 (warn) fires when the p95 call duration of a tool is over 1000 ms, and
-  the message gives p50, p95 and max. SPEC004 (error) fires when a call returned
-  `structuredContent` that does not validate against the tool's `outputSchema`
-  (offline, in the declared dialect or 2020-12). PERF006 (info, no deduction) says
-  every call to a tool returned `isError: true`, which usually means the fixture
-  `args` are wrong.
-- Fixtures come only from the config file. There is no flag that adds one, so a call
-  cannot happen by accident. A fixture in an implicit `./mcpgrader.toml` is a usage
-  error (exit 3): running tools needs an explicit `--config`, the same trust model
-  as `${VAR}`. `check`, `batch` and `scan` never call tools.
+  the message gives p50, p95 and max. It needs at least 10 samples, and only calls
+  that got a result count (`isError: true` included): a JSON-RPC error, a timeout or
+  a call cut short by the overall timeout is not a sample. SPEC004 (error) fires when
+  a call returned `structuredContent` that does not validate against the tool's
+  `outputSchema` (offline, in the declared dialect or 2020-12). The message names the
+  failing keyword and the schema path, for example `fails outputSchema at
+  #/properties/items/type (type)`, and never an instance path or a value. PERF006
+  (info, no deduction) says every call to a tool failed (`isError: true` or a
+  JSON-RPC error) and gives only counts, which usually means the fixture `args` are
+  wrong.
+- Fixtures come only from the config file, and only run against that config's own
+  `[server]`. There is no flag that adds one, so a call cannot happen by accident.
+  A target on the command line (a URL, `--` or a positional command) together with a
+  config that has fixtures is a usage error (exit 3): remove the target or use
+  `--no-config`. A fixture in an implicit `./mcpgrader.toml` is also a usage error
+  when it would run: running tools needs an explicit `--config`, the same trust
+  model as `${VAR}`. `check` ignores fixtures, and `batch` and `scan` never call
+  tools.
 - A fixture is called only when all of these hold. Each skipped fixture prints a
   reason to stderr.
-  - The tool is in `tools/list`.
-  - The `args` validate against the tool's `inputSchema` (offline).
-  - The tool is not annotated `destructiveHint: true`, unless you pass
-    `--allow-destructive`.
-  - The tool is annotated `readOnlyHint: true` or `idempotentHint: true`. Any other
-    tool, including one with no annotations, needs `--allow-unannotated`.
-- Before each fixture mcpgrader prints `mcpgrader: calling <tool> N times with the
-  configured arguments` to stderr. The argument values are never printed, stored in
+  - The tool is in `tools/list`, exactly once.
+  - The tool has an `inputSchema` that compiles offline, and the `args` validate
+    against it.
+  - Two gates pass. A tool is read-only with `readOnlyHint: true`, destructive unless
+    `destructiveHint: false` (the MCP default), and idempotent with
+    `idempotentHint: true`.
+    - Destructive gate: the tool is read-only, or not destructive, or you pass
+      `--allow-destructive`. A tool annotated both read-only and
+      `destructiveHint: true` contradicts itself and also needs
+      `--allow-destructive`.
+    - Side-effect gate: the tool is read-only, or idempotent and not destructive, or
+      you pass `--allow-side-effects`.
+
+    When several gates fail, the reason names every missing flag.
+  - Annotations are claims the server makes about itself. The gates protect against
+    honest tools that are not read-only, such as a tool with no annotations. They
+    cannot stop a server that lies, so listing a fixture is your authorization to
+    call that tool.
+- Before each fixture mcpgrader prints `mcpgrader: calling <tool> N times (1
+  warm-up) with the configured arguments` to stderr. The first call is a warm-up
+  and is not measured. The argument values are never printed, stored in
   a snapshot or written to a report, and neither is the text content of a result.
-  The snapshot keeps only the durations, the `isError` count, JSON-RPC error codes
-  and the first `structuredContent` (dropped when over 64 KiB).
+  The snapshot keeps only the durations, the `isError` and JSON-RPC error counts and
+  the JSON-RPC error codes. The first `structuredContent` (dropped when over 64 KiB)
+  is held in memory for SPEC004 and never serialized, so `check --snapshot` cannot
+  re-run SPEC004.
 - Calls are sequential. Each one is bounded by the request timeout (10 s) and all of
-  them share the overall timeout. Ctrl-C stops the calls and kills the server, as
-  elsewhere.
+  them share the overall timeout. A call that times out is cancelled with
+  `notifications/cancelled`, a note records it, and the rest of that fixture is
+  skipped. When the overall timeout is reached, all remaining fixtures are skipped.
+  Ctrl-C stops the calls and kills the server, as elsewhere.
 - Even a read-only tool can cost money or hit a rate limit. Point the config at a
   test server or a sandbox account.
 

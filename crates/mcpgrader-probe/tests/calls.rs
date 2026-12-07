@@ -6,6 +6,7 @@ use std::io::{BufRead, BufReader};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::sync::{Arc, Mutex, OnceLock};
+use std::time::{Duration, Instant};
 
 use mcpgrader_probe::{CallFixture, ProbeOptions, probe_http, probe_stdio};
 use serde_json::{Value, json};
@@ -58,7 +59,10 @@ fn tools_file(name: &str) -> PathBuf {
     let path = Path::new(env!("CARGO_TARGET_TMPDIR")).join(format!("calls-{name}.json"));
     let tools = json!([
         tool("read_only", json!({ "readOnlyHint": true })),
-        tool("idempotent", json!({ "idempotentHint": true })),
+        tool(
+            "idempotent",
+            json!({ "idempotentHint": true, "destructiveHint": false }),
+        ),
         tool("destructive", json!({ "destructiveHint": true })),
         tool("unannotated", json!({})),
     ]);
@@ -94,7 +98,7 @@ fn stdio_command(name: &str, extra: &[&str]) -> Vec<String> {
 }
 
 #[tokio::test]
-async fn stdio_sends_exactly_the_configured_number_of_calls() {
+async fn stdio_sends_the_configured_number_of_calls_plus_one_warm_up() {
     let opts = ProbeOptions {
         fixtures: vec![fixture("read_only", good_args(), 4)],
         raw: false,
@@ -107,7 +111,7 @@ async fn stdio_sends_exactly_the_configured_number_of_calls() {
 
     assert_eq!(
         count_calls(&snapshot.stderr_tail),
-        4,
+        5,
         "{}",
         snapshot.stderr_tail
     );
@@ -120,6 +124,7 @@ async fn stdio_sends_exactly_the_configured_number_of_calls() {
     // The server echoes the arguments back as text content. None of it may be kept.
     let stored = serde_json::to_string(&snapshot).unwrap();
     assert!(!stored.contains(SENTINEL), "{stored}");
+    assert!(!stored.contains("tructuredContent"), "{stored}");
     assert!(!snapshot.stderr_tail.contains(SENTINEL));
 }
 
@@ -133,7 +138,7 @@ async fn idempotent_tools_are_called_too() {
     let snapshot = probe_stdio(stdio_command("stdio-idem", &[]), opts)
         .await
         .unwrap();
-    assert_eq!(count_calls(&snapshot.stderr_tail), 2);
+    assert_eq!(count_calls(&snapshot.stderr_tail), 3);
 }
 
 #[tokio::test]
@@ -162,7 +167,7 @@ async fn refused_fixtures_send_no_call_and_say_why() {
     assert!(snapshot.calls.is_empty());
     let notes = snapshot.notes.join("\n");
     assert!(notes.contains("destructiveHint"), "{notes}");
-    assert!(notes.contains("--allow-unannotated"), "{notes}");
+    assert!(notes.contains("--allow-side-effects"), "{notes}");
     assert!(notes.contains("does not list"), "{notes}");
     assert!(notes.contains("inputSchema"), "{notes}");
     assert!(!notes.contains(SENTINEL));
@@ -177,14 +182,14 @@ async fn the_allow_flags_lift_their_refusals_only() {
             fixture("missing", good_args(), 1),
         ],
         allow_destructive: true,
-        allow_unannotated: true,
+        allow_side_effects: true,
         raw: false,
         ..ProbeOptions::default()
     };
     let snapshot = probe_stdio(stdio_command("stdio-allow", &[]), opts)
         .await
         .unwrap();
-    assert_eq!(count_calls(&snapshot.stderr_tail), 2);
+    assert_eq!(count_calls(&snapshot.stderr_tail), 4);
     assert_eq!(snapshot.calls.len(), 2);
 }
 
@@ -202,6 +207,76 @@ async fn call_durations_include_the_server_delay() {
     .await
     .unwrap();
     assert!(snapshot.calls[0].durations_ms.iter().all(|&ms| ms >= 60));
+}
+
+#[tokio::test]
+async fn a_timed_out_call_is_cancelled_and_ends_only_its_fixture() {
+    let opts = ProbeOptions {
+        fixtures: vec![
+            fixture("read_only", good_args(), 5),
+            fixture("idempotent", good_args(), 5),
+        ],
+        request_timeout: Duration::from_millis(300),
+        raw: false,
+        ..ProbeOptions::default()
+    };
+    let started = Instant::now();
+    let snapshot = probe_stdio(stdio_command("stdio-hang", &["--call-hang"]), opts)
+        .await
+        .unwrap();
+
+    assert!(started.elapsed() < Duration::from_secs(8));
+    let log = &snapshot.stderr_tail;
+    // One call per fixture: the timeout skips the rest of that fixture only.
+    assert_eq!(count_calls(log), 2, "{log}");
+    assert_eq!(
+        log.matches("received notifications/cancelled").count(),
+        2,
+        "{log}"
+    );
+    assert_eq!(snapshot.calls.len(), 2);
+    assert!(
+        snapshot
+            .calls
+            .iter()
+            .all(|call| call.durations_ms.is_empty())
+    );
+    let notes = snapshot.notes.join("\n");
+    assert_eq!(notes.matches("timed out").count(), 2, "{notes}");
+    assert!(!notes.contains(SENTINEL));
+}
+
+#[tokio::test]
+async fn the_deadline_stops_every_remaining_fixture() {
+    let opts = ProbeOptions {
+        fixtures: vec![
+            fixture("read_only", good_args(), 5),
+            fixture("idempotent", good_args(), 5),
+        ],
+        total_timeout: Duration::from_secs(2),
+        raw: false,
+        ..ProbeOptions::default()
+    };
+    let started = Instant::now();
+    let snapshot = probe_stdio(stdio_command("stdio-deadline", &["--call-hang"]), opts)
+        .await
+        .unwrap();
+
+    assert!(started.elapsed() < Duration::from_secs(8));
+    assert_eq!(
+        count_calls(&snapshot.stderr_tail),
+        1,
+        "{}",
+        snapshot.stderr_tail
+    );
+    assert!(
+        snapshot
+            .calls
+            .iter()
+            .all(|call| call.durations_ms.is_empty())
+    );
+    let notes = snapshot.notes.join("\n");
+    assert!(notes.contains("overall timeout"), "{notes}");
 }
 
 #[tokio::test]
@@ -278,7 +353,7 @@ async fn http_sends_exactly_the_configured_number_of_calls() {
 
     let snapshot = probe_http(&server.url, opts).await.unwrap();
 
-    assert_eq!(count_calls(&server.log()), 5, "{}", server.log());
+    assert_eq!(count_calls(&server.log()), 6, "{}", server.log());
     assert_eq!(snapshot.calls.len(), 1);
     assert_eq!(snapshot.calls[0].durations_ms.len(), 5);
     assert!(!serde_json::to_string(&snapshot).unwrap().contains(SENTINEL));

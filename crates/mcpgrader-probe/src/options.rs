@@ -41,10 +41,10 @@ pub struct ProbeOptions {
     pub raw: bool,
     /// Tools to call, from the config file only. Empty means the probe never sends `tools/call`.
     pub fixtures: Vec<CallFixture>,
-    /// Call tools annotated `destructiveHint: true`.
+    /// Call tools that may be destructive (`destructiveHint` is not `false`) or that contradict themselves.
     pub allow_destructive: bool,
-    /// Call tools that are not annotated read-only or idempotent.
-    pub allow_unannotated: bool,
+    /// Call tools that are not read-only and not marked idempotent with `destructiveHint: false`.
+    pub allow_side_effects: bool,
 }
 
 impl ProbeOptions {
@@ -64,7 +64,7 @@ impl Default for ProbeOptions {
             raw: true,
             fixtures: Vec::new(),
             allow_destructive: false,
-            allow_unannotated: false,
+            allow_side_effects: false,
         }
     }
 }
@@ -86,7 +86,7 @@ impl std::fmt::Debug for ProbeOptions {
             .field("raw", &self.raw)
             .field("fixtures", &self.fixtures)
             .field("allow_destructive", &self.allow_destructive)
-            .field("allow_unannotated", &self.allow_unannotated)
+            .field("allow_side_effects", &self.allow_side_effects)
             .finish()
     }
 }

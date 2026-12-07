@@ -92,13 +92,17 @@ struct Cli {
     #[arg(long)]
     no_raw: bool,
 
-    /// Let `[[probe.fixture]]` calls reach tools annotated `destructiveHint: true`. Only with fixtures in --config.
+    /// Let `[[probe.fixture]]` calls reach tools that may be destructive: `destructiveHint` is not
+    /// `false` (the MCP default) and not `readOnlyHint: true`, or both hints are `true`.
+    /// Annotations are claims by the server. Only with fixtures in --config.
     #[arg(long)]
     allow_destructive: bool,
 
-    /// Let `[[probe.fixture]]` calls reach tools that are not annotated `readOnlyHint: true` or `idempotentHint: true`. Only with fixtures in --config.
+    /// Let `[[probe.fixture]]` calls reach tools that are not `readOnlyHint: true` and not
+    /// `idempotentHint: true` with `destructiveHint: false`, so calls may have side effects.
+    /// Annotations are claims by the server. Only with fixtures in --config.
     #[arg(long)]
-    allow_unannotated: bool,
+    allow_side_effects: bool,
 
     #[command(subcommand)]
     command: Option<Command>,
@@ -468,15 +472,23 @@ async fn grade_top(cli: Cli) -> anyhow::Result<u8> {
         None => None,
     };
     let raw = !cli.no_raw;
-    // Fixtures come only from a config file named with --config (an implicit one with
-    // fixtures was already refused at load), never from a flag.
+    // Fixtures come only from the `[server]` of a config file named with --config,
+    // never from a flag and never against a target from the command line.
+    let fixtures = match config
+        .as_ref()
+        .map(|config| config.fixtures_for_probe(cli_target.is_some()))
+        .transpose()
+    {
+        Ok(fixtures) => fixtures.unwrap_or_default(),
+        Err(message) => {
+            eprintln!("error: {message}");
+            return Ok(EXIT_USAGE);
+        }
+    };
     let calls = CallPolicy {
-        fixtures: config
-            .as_ref()
-            .map(|config| config.fixtures.clone())
-            .unwrap_or_default(),
+        fixtures,
         allow_destructive: cli.allow_destructive,
-        allow_unannotated: cli.allow_unannotated,
+        allow_side_effects: cli.allow_side_effects,
     };
     let request = match (cli_target, config.as_ref().and_then(|c| c.server.as_ref())) {
         (Some(target), _) => ProbeRequest {
@@ -792,7 +804,7 @@ struct ProbeRequest {
 struct CallPolicy {
     fixtures: Vec<CallFixture>,
     allow_destructive: bool,
-    allow_unannotated: bool,
+    allow_side_effects: bool,
 }
 
 /// Why a probe did not produce a snapshot.
@@ -849,7 +861,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 raw,
                 fixtures: calls.fixtures,
                 allow_destructive: calls.allow_destructive,
-                allow_unannotated: calls.allow_unannotated,
+                allow_side_effects: calls.allow_side_effects,
                 ..ProbeOptions::default()
             };
             debug!(command = ?redact_args(&command), "probing");
@@ -869,7 +881,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 raw,
                 fixtures: calls.fixtures,
                 allow_destructive: calls.allow_destructive,
-                allow_unannotated: calls.allow_unannotated,
+                allow_side_effects: calls.allow_side_effects,
                 ..ProbeOptions::default()
             };
             debug!(url = %loggable_url(&url), ?opts, "probing");

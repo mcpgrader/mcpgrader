@@ -204,9 +204,9 @@ pub struct Config {
     pub fixtures: Vec<CallFixture>,
 }
 
-/// Calls per fixture when `calls` is not set.
-pub const DEFAULT_FIXTURE_CALLS: u32 = 10;
-/// The most calls one fixture may ask for.
+/// Measured calls per fixture when `calls` is not set (one more, unmeasured, warms the tool up).
+pub const DEFAULT_FIXTURE_CALLS: u32 = 20;
+/// The most measured calls one fixture may ask for.
 pub const MAX_FIXTURE_CALLS: u32 = 50;
 
 /// An id that appears twice differing only in case, upper cased.
@@ -274,16 +274,32 @@ impl Config {
         Ok(Some(config))
     }
 
-    /// An implicit config may not read the environment, weaken a SEC rule or run tools.
-    fn check_trust(&self) -> Result<(), String> {
-        if self.source == ConfigSource::Explicit {
-            return Ok(());
+    /// The fixtures a probe run may use. They run only against this config's own
+    /// `[server]`, never against a target from the command line, and only when the
+    /// config was named with `--config`. Commands that never probe ignore them.
+    pub fn fixtures_for_probe(&self, has_cli_target: bool) -> Result<Vec<CallFixture>, String> {
+        if self.fixtures.is_empty() {
+            return Ok(Vec::new());
         }
-        if !self.fixtures.is_empty() {
+        if has_cli_target {
+            return Err(format!(
+                "fixtures in {} only run against its [server]; remove the target or use --no-config",
+                self.path
+            ));
+        }
+        if self.source != ConfigSource::Explicit {
             return Err(format!(
                 "[[probe.fixture]] in {} makes mcpgrader call tools on the server, which needs an explicit --config; pass --config mcpgrader.toml to allow it",
                 self.path
             ));
+        }
+        Ok(self.fixtures.clone())
+    }
+
+    /// An implicit config may not read the environment or weaken a SEC rule.
+    fn check_trust(&self) -> Result<(), String> {
+        if self.source == ConfigSource::Explicit {
+            return Ok(());
         }
         if let Some(server) = &self.server
             && server
@@ -488,7 +504,7 @@ mod tests {
         .unwrap();
         assert_eq!(config.fixtures.len(), 2);
         let search = &config.fixtures[0];
-        assert_eq!(search.calls, 10);
+        assert_eq!(search.calls, 20);
         assert_eq!(
             serde_json::Value::Object(search.args.clone()),
             serde_json::json!({ "query": "bug", "limit": 5, "nested": { "a": [1, 2] } })
@@ -513,12 +529,18 @@ mod tests {
     }
 
     #[test]
-    fn an_implicit_config_may_not_run_tools() {
+    fn fixtures_run_only_from_an_explicit_config_without_a_cli_target() {
         let mut config = Config::parse("[[probe.fixture]]\ntool = \"a\"\n").unwrap();
-        config.path = "./mcpgrader.toml".into();
-        assert!(config.check_trust().is_ok());
+        config.path = "mcpgrader.toml".into();
+        assert_eq!(config.fixtures_for_probe(false).unwrap().len(), 1);
+        let error = config.fixtures_for_probe(true).unwrap_err();
+        assert_eq!(
+            error,
+            "fixtures in mcpgrader.toml only run against its [server]; remove the target or use --no-config"
+        );
         config.source = ConfigSource::Implicit;
-        let error = config.check_trust().unwrap_err();
+        assert!(config.check_trust().is_ok());
+        let error = config.fixtures_for_probe(false).unwrap_err();
         assert!(error.contains("--config"), "{error}");
     }
 

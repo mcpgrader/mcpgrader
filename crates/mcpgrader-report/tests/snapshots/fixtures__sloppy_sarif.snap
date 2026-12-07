@@ -1822,7 +1822,7 @@ expression: value
               },
               "id": "PERF006",
               "shortDescription": {
-                "text": "Every fixture call to a tool returned isError: the fixture arguments are probably wrong"
+                "text": "Every fixture call to a tool failed (isError or a JSON-RPC error): the fixture arguments are probably wrong"
               }
             },
             {
