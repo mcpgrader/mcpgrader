@@ -85,7 +85,7 @@ fn check_grades_a_good_snapshot_without_findings() {
     assert_eq!(finding_ids(&report), ["MIG001", "MIG002"]);
     assert_eq!(report["migration"]["passed"], 0);
     assert_eq!(report["migration"]["total"], 2);
-    assert_eq!(report["migrationRules"], "v3");
+    assert_eq!(report["migrationRules"], "v4");
     assert_eq!(report["scores"]["spec"], 100);
 }
 

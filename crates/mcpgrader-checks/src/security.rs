@@ -11,16 +11,15 @@ use regex::Regex;
 use serde_json::Value;
 
 use crate::Rule;
-use crate::migration::HEADER_KEYWORD;
 use crate::security_rules::{
     BASE64_MAX_SLASHES, BASE64_PATTERN, BROAD_PARAM_KINDS, COMMON_TOOL_NAMES,
     DEPRECATION_POINTER_PATTERN, DESTRUCTIVE_WORDS, EMAIL_PATTERN, EXEMPT_HOSTS,
-    HIDDEN_INSTRUCTION_PATTERNS, LOCAL_HOST_NAMES, SECRET_PARAM_WORDS, SEND_VERB_PATTERN,
-    SHADOWING_DIRECTIVES, SYSTEM_PROMPT_PHRASE, SYSTEM_PROMPT_VERBS, UNENCRYPTED_SCHEME,
-    URL_PATTERN,
+    HIDDEN_INSTRUCTION_PATTERNS, LOCAL_HOST_NAMES, SECRET_STRONG_WORDS, SECRET_WEAK_NAME_WORDS,
+    SECRET_WORD_PAIRS, SEND_VERB_PATTERN, SHADOWING_DIRECTIVES, SYSTEM_PROMPT_PHRASE,
+    SYSTEM_PROMPT_VERBS, UNENCRYPTED_SCHEME, URL_PATTERN,
 };
 use crate::text::{name_words, words};
-use crate::view::{pointer_escape, tools};
+use crate::view::{HEADER_KEYWORD, pointer_escape, tools};
 
 pub const SEC001: Rule = Rule {
     id: "SEC001",
@@ -755,6 +754,13 @@ fn destructive_names(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
 
 // SEC011
 
+/// Whether `words` has a strong secret word, or both words of a secret pair.
+fn has_secret_words(words: &[String]) -> bool {
+    let has = |wanted: &str| words.iter().any(|word| word == wanted);
+    SECRET_STRONG_WORDS.iter().any(|word| has(word))
+        || SECRET_WORD_PAIRS.iter().any(|(a, b)| has(a) && has(b))
+}
+
 fn secret_in_header(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let mut findings = Vec::new();
     for tool in tools(snapshot) {
@@ -766,10 +772,12 @@ fn secret_in_header(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
                 .get("description")
                 .and_then(Value::as_str)
                 .unwrap_or("");
-            let looks_secret = name_words(key)
-                .into_iter()
-                .chain(words(description))
-                .any(|word| SECRET_PARAM_WORDS.contains(&word.as_str()));
+            let name = name_words(key);
+            let looks_secret = has_secret_words(&name)
+                || has_secret_words(&words(description))
+                || name
+                    .iter()
+                    .any(|word| SECRET_WEAK_NAME_WORDS.contains(&word.as_str()));
             if looks_secret {
                 findings.push(
                     tool.finding(
@@ -1334,6 +1342,10 @@ mod tests {
             ("x-auth-token", "Value."),
             ("value", "Bearer token for the API."),
             ("credential", "x"),
+            ("session_secret", "x"),
+            ("access_key", "x"),
+            ("value", "The private key to sign with."),
+            ("cursor_token", "Opaque paging cursor."),
         ];
         for (name, description) in cases {
             let property = json!({
@@ -1354,6 +1366,11 @@ mod tests {
             ("region", "Where to run the query."),
             ("monkey", "A primate."),
             ("authority", "The issuing body."),
+            ("partition_key", "Which partition to read."),
+            ("sort_key", "Sort order."),
+            ("region", "The key of the entry to fetch."),
+            ("limit", "Stays within the token budget."),
+            ("query", "Search text, auth is not needed."),
         ];
         for (name, description) in innocent {
             let property = json!({

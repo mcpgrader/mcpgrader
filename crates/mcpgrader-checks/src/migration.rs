@@ -14,10 +14,10 @@ use serde::Serialize;
 use serde_json::{Map, Value};
 
 use crate::Rule;
-use crate::view::{ToolView, pointer_escape, tools};
+use crate::view::{HEADER_KEYWORD, ToolView, pointer_escape, tools};
 
 /// Bump when a MIG rule's logic or severity changes.
-pub const MIGRATION_RULES_VERSION: &str = "v3";
+pub const MIGRATION_RULES_VERSION: &str = "v4";
 
 /// The protocol version the MIG rules measure readiness for.
 pub const MIGRATION_TARGET: &str = "2026-07-28";
@@ -28,9 +28,6 @@ const TRANSPORT_URL: &str =
 const TOOLS_URL: &str = "https://modelcontextprotocol.io/specification/2026-07-28/server/tools";
 const LOGGING_URL: &str =
     "https://modelcontextprotocol.io/specification/2026-07-28/server/utilities/logging";
-
-/// The schema keyword that mirrors a tool parameter into an `Mcp-Param-{name}` header.
-pub const HEADER_KEYWORD: &str = "x-mcp-header";
 
 /// Error codes the spec defines in the reserved `-32020..-32099` range.
 const DEFINED_CODES: [i64; 3] = [-32020, -32021, -32022];
@@ -278,7 +275,7 @@ fn method_header_not_enforced(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> 
                     Severity::Error,
                     format!("{what} was accepted. Servers must reject it with HTTP 400 and -32020 (HeaderMismatch)"),
                 )
-                .with_fix("Compare the `Mcp-Method` header with the method in the body before handling a request, and reject a missing or different value with HTTP 400 and JSON-RPC error -32020"),
+                .with_fix("Compare the `Mcp-Method` header with the method in the body before handling a request, and reject a missing or different value with HTTP 400 and JSON-RPC error -32020. A proxy or gateway that strips `Mcp-Method` can also cause this finding, so check that the header reaches the server"),
             );
         }
     }
@@ -297,20 +294,32 @@ fn quote(text: &str) -> String {
 
 /// Where `x-mcp-header` appears in a schema. `reachable` is true when every step
 /// from the root is a `properties` key, which is the only place the spec allows it.
-struct HeaderSite {
+struct HeaderSite<'a> {
     pointer: String,
+    /// The `properties` keys leading here, joined with `.`. Empty at the schema root.
+    label: String,
     reachable: bool,
+    /// The schema object that carries the keyword.
+    node: &'a Value,
 }
 
 /// Collect every `x-mcp-header` keyword in `schema`. Keywords that hold plain data
 /// (`default`, `const`, `enum`, `examples`) are not searched.
-fn header_sites(schema: &Value, pointer: &str, reachable: bool, out: &mut Vec<HeaderSite>) {
+fn header_sites<'a>(
+    schema: &'a Value,
+    pointer: &str,
+    label: &str,
+    reachable: bool,
+    out: &mut Vec<HeaderSite<'a>>,
+) {
     match schema {
         Value::Object(map) => {
             if map.contains_key(HEADER_KEYWORD) {
                 out.push(HeaderSite {
                     pointer: pointer.to_string(),
+                    label: label.to_string(),
                     reachable,
+                    node: schema,
                 });
             }
             for (key, value) in map {
@@ -322,19 +331,33 @@ fn header_sites(schema: &Value, pointer: &str, reachable: bool, out: &mut Vec<He
                     ("properties", Value::Object(properties)) => {
                         for (name, property) in properties {
                             let at = format!("{at}/{}", pointer_escape(name));
-                            header_sites(property, &at, reachable, out);
+                            let named = if label.is_empty() {
+                                name.clone()
+                            } else {
+                                format!("{label}.{name}")
+                            };
+                            header_sites(property, &at, &named, reachable, out);
                         }
                     }
-                    _ => header_sites(value, &at, false, out),
+                    _ => header_sites(value, &at, label, false, out),
                 }
             }
         }
         Value::Array(items) => {
             for (index, item) in items.iter().enumerate() {
-                header_sites(item, &format!("{pointer}/{index}"), false, out);
+                header_sites(item, &format!("{pointer}/{index}"), label, false, out);
             }
         }
         _ => {}
+    }
+}
+
+/// Whether a property's `type` names at least one type.
+fn has_type(property: &Value) -> bool {
+    match property.get("type") {
+        Some(Value::String(_)) => true,
+        Some(Value::Array(kinds)) => kinds.iter().any(Value::is_string),
+        _ => false,
     }
 }
 
@@ -375,87 +398,97 @@ fn header_value_problems(value: &Value) -> Vec<String> {
     problems
 }
 
-/// Only direct properties of the schema root are checked for value, type and
-/// uniqueness. A header on a nested object property is accepted as reachable but
-/// otherwise left alone. Anywhere that is not a `properties` chain is flagged.
+/// Every `x-mcp-header` reached through `properties` keys, at any depth, is checked for
+/// value, type and case-insensitive uniqueness across the whole tool. An annotation on
+/// the schema root or anywhere else that is not a `properties` chain is flagged.
 fn bad_header_annotations(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let mut findings = Vec::new();
     for tool in tools(snapshot) {
         let Some(schema) = tool.value.get("inputSchema") else {
             continue;
         };
+        let root = format!("/tools/{}/inputSchema", tool.index);
         let mut sites = Vec::new();
-        header_sites(
-            schema,
-            &format!("/tools/{}/inputSchema", tool.index),
-            true,
-            &mut sites,
-        );
+        header_sites(schema, &root, "", true, &mut sites);
         if sites.is_empty() {
             continue;
         }
 
-        let annotated: Vec<(&String, &Value, &Value)> = tool
-            .properties()
-            .into_iter()
-            .flatten()
-            .filter_map(|(key, property)| Some((key, property, property.get(HEADER_KEYWORD)?)))
-            .collect();
-        let mut by_name: BTreeMap<String, Vec<&String>> = BTreeMap::new();
-        for (key, _, value) in &annotated {
-            if let Some(name) = value.as_str() {
-                by_name
-                    .entry(name.to_ascii_lowercase())
-                    .or_default()
-                    .push(key);
+        let on_property = |site: &&HeaderSite<'_>| site.reachable && !site.label.is_empty();
+        let mut by_name: BTreeMap<String, usize> = BTreeMap::new();
+        for site in sites.iter().filter(on_property) {
+            if let Some(name) = site.node.get(HEADER_KEYWORD).and_then(Value::as_str) {
+                *by_name.entry(name.to_ascii_lowercase()).or_default() += 1;
             }
         }
 
-        for (key, property, value) in &annotated {
-            let mut problems = header_value_problems(value);
-            let kinds = disallowed_types(property);
-            if !kinds.is_empty() {
-                problems.push(format!(
-                    "the type is `{}`, and only integer, string and boolean are allowed",
-                    quote(&kinds.join(", "))
-                ));
-            }
-            if let Some(name) = value.as_str()
-                && by_name
-                    .get(&name.to_ascii_lowercase())
-                    .is_some_and(|keys| keys.len() > 1)
-            {
-                problems.push(
-                    "another parameter uses the same name (header names are case-insensitive)"
-                        .to_string(),
+        for site in &sites {
+            let Some(value) = site.node.get(HEADER_KEYWORD) else {
+                continue;
+            };
+            if site.reachable && site.label.is_empty() {
+                findings.push(
+                    finding(
+                        rule,
+                        snapshot,
+                        Severity::Warn,
+                        format!("`{HEADER_KEYWORD}` is on the `inputSchema` root, not on a property"),
+                    )
+                    .with_fix("Move `x-mcp-header` onto the integer, string or boolean property it should mirror")
+                    .with_tool(tool.display_name())
+                    .with_pointer(format!("{}/{HEADER_KEYWORD}", site.pointer)),
+                );
+            } else if site.reachable {
+                let mut problems = header_value_problems(value);
+                if !has_type(site.node) {
+                    problems.push(
+                        "has no `type`, so mcpgrader cannot verify the type is integer, string or boolean"
+                            .to_string(),
+                    );
+                }
+                let kinds = disallowed_types(site.node);
+                if !kinds.is_empty() {
+                    problems.push(format!(
+                        "the type is `{}`, and only integer, string and boolean are allowed",
+                        quote(&kinds.join(", "))
+                    ));
+                }
+                if let Some(name) = value.as_str()
+                    && by_name
+                        .get(&name.to_ascii_lowercase())
+                        .is_some_and(|count| *count > 1)
+                {
+                    problems.push(
+                        "another parameter uses the same name (header names are case-insensitive)"
+                            .to_string(),
+                    );
+                }
+                if !problems.is_empty() {
+                    findings.push(header_finding(
+                        rule,
+                        snapshot,
+                        &tool,
+                        &site.label,
+                        &site.pointer,
+                        &problems.join("; "),
+                    ));
+                }
+            } else {
+                findings.push(
+                    finding(
+                        rule,
+                        snapshot,
+                        Severity::Warn,
+                        format!(
+                            "`{HEADER_KEYWORD}` at {} is not statically reachable from the schema root",
+                            clean(&site.pointer)
+                        ),
+                    )
+                    .with_fix("Only put `x-mcp-header` on properties reached through `properties` keys alone, never through `items`, `oneOf`, `anyOf`, `allOf`, `not`, `if`/`then`/`else` or `$ref`")
+                    .with_tool(tool.display_name())
+                    .with_pointer(site.pointer.clone()),
                 );
             }
-            if !problems.is_empty() {
-                findings.push(header_finding(
-                    rule,
-                    snapshot,
-                    &tool,
-                    key,
-                    &problems.join("; "),
-                ));
-            }
-        }
-
-        for site in sites.iter().filter(|site| !site.reachable) {
-            findings.push(
-                finding(
-                    rule,
-                    snapshot,
-                    Severity::Warn,
-                    format!(
-                        "`{HEADER_KEYWORD}` at {} is not statically reachable from the schema root",
-                        clean(&site.pointer)
-                    ),
-                )
-                .with_fix("Only put `x-mcp-header` on properties reached through `properties` keys alone, never through `items`, `oneOf`, `anyOf`, `allOf`, `not`, `if`/`then`/`else` or `$ref`")
-                .with_tool(tool.display_name())
-                .with_pointer(site.pointer.clone()),
-            );
         }
     }
     findings
@@ -465,38 +498,48 @@ fn header_finding(
     rule: &Rule,
     snapshot: &Snapshot,
     tool: &ToolView<'_>,
-    key: &str,
+    label: &str,
+    pointer: &str,
     problems: &str,
 ) -> Finding {
     finding(
         rule,
         snapshot,
         Severity::Warn,
-        format!("Parameter `{}`: {problems}", quote(key)),
+        format!("Parameter `{}`: {problems}", quote(label)),
     )
     .with_fix("Give `x-mcp-header` a unique, non-empty RFC 9110 token on an integer, string or boolean parameter. HTTP clients drop a tool whose annotation breaks these rules")
     .with_tool(tool.display_name())
-    .with_pointer(tool.pointer(&format!(
-        "/inputSchema/properties/{}/{HEADER_KEYWORD}",
-        pointer_escape(key)
-    )))
+    .with_pointer(format!("{pointer}/{HEADER_KEYWORD}"))
 }
 
 fn unrequested_log_messages(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let Some(raw) = modern_raw(snapshot) else {
         return Vec::new();
     };
-    if raw.notifications_message == 0 {
+    if raw.notifications_message.is_empty() {
         return Vec::new();
     }
+    let mut during: Vec<(&str, usize)> = Vec::new();
+    for method in &raw.notifications_message {
+        match during.iter_mut().find(|(seen, _)| seen == method) {
+            Some((_, count)) => *count += 1,
+            None => during.push((method, 1)),
+        }
+    }
+    let during: Vec<String> = during
+        .into_iter()
+        .map(|(method, count)| format!("`{}` ({count})", quote(method)))
+        .collect();
     vec![
         finding(
             rule,
             snapshot,
             Severity::Warn,
             format!(
-                "Server sent {} `notifications/message` while handling requests without `io.modelcontextprotocol/logLevel`",
-                raw.notifications_message
+                "Server sent {} `notifications/message` while handling requests without `io.modelcontextprotocol/logLevel`, during {}",
+                raw.notifications_message.len(),
+                during.join(", ")
             ),
         )
         .with_fix("Send `notifications/message` only for a request whose `_meta` has `io.modelcontextprotocol/logLevel`, at or above that level, on that request's own response stream"),
@@ -749,7 +792,7 @@ fn applicable(rule: &Rule, snapshot: &Snapshot) -> bool {
         "MIG013" => tools(snapshot).any(|tool| {
             let mut sites = Vec::new();
             if let Some(schema) = tool.value.get("inputSchema") {
-                header_sites(schema, "", true, &mut sites);
+                header_sites(schema, "", "", true, &mut sites);
             }
             !sites.is_empty()
         }),
@@ -839,7 +882,7 @@ mod tests {
             no_meta: Some(error_reply(-32602)),
             method_header_mismatch: None,
             method_header_missing: None,
-            notifications_message: 0,
+            notifications_message: Vec::new(),
             resource_read_error: None,
             error_codes: vec![-32602],
         });
@@ -1140,6 +1183,37 @@ mod tests {
     }
 
     #[test]
+    fn mig012_stays_quiet_for_a_non_400_rejection_and_a_json_rpc_error_with_200() {
+        let mut snapshot = good();
+        let raw = snapshot.raw.as_mut().unwrap();
+        raw.method_header_mismatch = Some(RawReply {
+            error: Some(json!({ "code": -32020, "message": "m" })),
+            http_status: Some(403),
+            ..RawReply::default()
+        });
+        raw.method_header_missing = Some(RawReply {
+            error: Some(json!({ "code": -32020, "message": "m" })),
+            http_status: Some(200),
+            ..RawReply::default()
+        });
+        assert!(run(&MIG012, &snapshot).is_empty());
+        let raw = snapshot.raw.as_mut().unwrap();
+        raw.method_header_mismatch = Some(RawReply {
+            http_status: Some(405),
+            ..RawReply::default()
+        });
+        assert!(run(&MIG012, &snapshot).is_empty());
+    }
+
+    #[test]
+    fn mig012_fix_mentions_a_proxy_that_strips_the_header() {
+        let mut snapshot = good();
+        snapshot.raw.as_mut().unwrap().method_header_missing = accepted();
+        let findings = run(&MIG012, &snapshot);
+        assert!(findings[0].fix.as_deref().unwrap().contains("proxy"));
+    }
+
+    #[test]
     fn mig013_passes_valid_annotations() {
         let findings = header_findings(json!({
             "region": { "type": "string", "x-mcp-header": "Region" },
@@ -1215,7 +1289,7 @@ mod tests {
                 "inner": { "type": "string", "x-mcp-header": "Inner" } } },
             "defaulted": { "type": "string", "default": { "x-mcp-header": "Data" } },
         }));
-        // The nested property is reachable and its other rules are out of scope.
+        // The nested property is reachable and valid.
         assert_eq!(findings.len(), 2, "{findings:?}");
         assert!(
             findings
@@ -1239,6 +1313,76 @@ mod tests {
     }
 
     #[test]
+    fn mig013_checks_nested_properties_for_value_type_and_uniqueness() {
+        let nested = |inner: Value| json!({ "type": "object", "properties": { "inner": inner } });
+        let duplicate = header_findings(json!({
+            "top": { "type": "string", "x-mcp-header": "Region" },
+            "obj": nested(json!({ "type": "string", "x-mcp-header": "region" })),
+        }));
+        assert_eq!(duplicate.len(), 2, "{duplicate:?}");
+        assert!(duplicate.iter().all(|f| f.message.contains("same name")));
+        assert!(duplicate.iter().any(|f| f.message.contains("`obj.inner`")));
+        assert!(duplicate.iter().any(|f| {
+            f.json_pointer
+                .as_deref()
+                .is_some_and(|p| p.ends_with("/properties/obj/properties/inner/x-mcp-header"))
+        }));
+
+        let bad_value = header_findings(json!({
+            "obj": nested(json!({ "type": "string", "x-mcp-header": "Has Space" })),
+        }));
+        assert_eq!(bad_value.len(), 1);
+        assert!(bad_value[0].message.contains("not an RFC 9110 token"));
+
+        let bad_type = header_findings(json!({
+            "obj": nested(json!({ "type": "number", "x-mcp-header": "Ratio" })),
+        }));
+        assert_eq!(bad_type.len(), 1);
+        assert!(
+            bad_type[0]
+                .message
+                .contains("only integer, string and boolean")
+        );
+
+        let fine = header_findings(json!({
+            "obj": nested(json!({ "type": "integer", "x-mcp-header": "Count" })),
+        }));
+        assert!(fine.is_empty(), "{fine:?}");
+    }
+
+    #[test]
+    fn mig013_flags_an_annotation_on_the_schema_root() {
+        let mut snapshot = good();
+        snapshot.tools = vec![json!({
+            "name": "t",
+            "inputSchema": { "type": "object", "x-mcp-header": "Root", "properties": {} }
+        })];
+        let findings = run(&MIG013, &snapshot);
+        assert_eq!(findings.len(), 1, "{findings:?}");
+        assert!(findings[0].message.contains("`inputSchema` root"));
+        assert_eq!(
+            findings[0].json_pointer.as_deref(),
+            Some("/tools/0/inputSchema/x-mcp-header")
+        );
+        assert!(applicable(&MIG013, &snapshot));
+    }
+
+    #[test]
+    fn mig013_flags_a_property_without_a_type() {
+        let findings = header_findings(json!({ "p": { "x-mcp-header": "P" } }));
+        assert_eq!(findings.len(), 1);
+        assert!(
+            findings[0]
+                .message
+                .contains("cannot verify the type is integer, string or boolean")
+        );
+        let nested = header_findings(json!({
+            "obj": { "type": "object", "properties": { "p": { "x-mcp-header": "P" } } }
+        }));
+        assert_eq!(nested.len(), 1);
+    }
+
+    #[test]
     fn mig013_ignores_tools_without_annotations_and_is_info_for_legacy() {
         assert!(header_findings(json!({ "p": { "type": "number" } })).is_empty());
         let mut snapshot = good();
@@ -1254,11 +1398,19 @@ mod tests {
     #[test]
     fn mig014_flags_log_notifications_sent_without_a_log_level() {
         let mut snapshot = good();
-        snapshot.raw.as_mut().unwrap().notifications_message = 3;
+        snapshot.raw.as_mut().unwrap().notifications_message =
+            ["tools/list", "tools/list", "server/discover"]
+                .map(String::from)
+                .to_vec();
         let findings = run(&MIG014, &snapshot);
         assert_eq!(findings.len(), 1);
         assert_eq!(findings[0].severity, Severity::Warn);
-        assert!(findings[0].message.contains('3'));
+        assert!(findings[0].message.contains("sent 3"));
+        assert!(
+            findings[0]
+                .message
+                .contains("during `tools/list` (2), `server/discover` (1)")
+        );
         assert!(run(&MIG014, &good()).is_empty());
         assert!(applicable(&MIG014, &good()));
     }
@@ -1266,7 +1418,7 @@ mod tests {
     #[test]
     fn mig014_skips_legacy_servers_and_snapshots_without_raw() {
         let mut snapshot = good();
-        snapshot.raw.as_mut().unwrap().notifications_message = 1;
+        snapshot.raw.as_mut().unwrap().notifications_message = vec!["tools/list".into()];
         snapshot.era = Era::Legacy;
         assert!(run(&MIG014, &snapshot).is_empty());
         assert!(!applicable(&MIG014, &snapshot));

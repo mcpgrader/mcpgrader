@@ -6,6 +6,9 @@ use serde_json::{Map, Value};
 
 use crate::Rule;
 
+/// The schema keyword that mirrors a tool parameter into an `Mcp-Param-{name}` header.
+pub const HEADER_KEYWORD: &str = "x-mcp-header";
+
 /// Escape one JSON pointer segment (RFC 6901): `~` becomes `~0` and `/` becomes `~1`.
 pub fn pointer_escape(segment: &str) -> String {
     segment.replace('~', "~0").replace('/', "~1")

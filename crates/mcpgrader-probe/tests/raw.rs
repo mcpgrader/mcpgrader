@@ -180,7 +180,7 @@ fn assert_modern_clean(snapshot: &Snapshot, http: bool) {
     assert_eq!(raw.no_meta.as_ref().unwrap().error_code(), Some(-32602));
     assert!(raw.discover.as_ref().unwrap().result.is_some());
     assert_method_header_rejected(raw, http);
-    assert_eq!(raw.notifications_message, 0);
+    assert!(raw.notifications_message.is_empty());
     let codes: &[i64] = if http { &[-32602, -32020] } else { &[-32602] };
     assert_eq!(raw.error_codes, codes);
     assert_eq!(migration(snapshot), []);
@@ -401,10 +401,40 @@ async fn stdio_server_that_logs_without_a_log_level_gets_mig014() {
     let snapshot = stdio_snapshot(&["--modern", "--emit-log-notifications"]).await;
     assert_eq!(snapshot.era, Era::Modern);
     // Three `tools/list` calls, plus the one without `_meta`.
-    assert_eq!(snapshot.raw.as_ref().unwrap().notifications_message, 4);
+    assert_eq!(
+        snapshot.raw.as_ref().unwrap().notifications_message,
+        ["tools/list"; 4]
+    );
     assert_eq!(
         migration(&snapshot),
         [("MIG014".to_string(), Severity::Warn)]
+    );
+}
+
+#[tokio::test]
+async fn a_start_up_log_notification_on_stdio_does_not_fire_mig014() {
+    let snapshot = stdio_snapshot(&["--modern", "--startup-log"]).await;
+    assert_eq!(snapshot.era, Era::Modern);
+    let raw = snapshot.raw.as_ref().unwrap();
+    assert!(raw.notifications_message.is_empty(), "{raw:?}");
+    assert!(
+        migration(&snapshot).is_empty(),
+        "{:?}",
+        migration(&snapshot)
+    );
+}
+
+#[tokio::test]
+async fn a_slow_start_up_log_notification_on_stdio_does_not_fire_mig014() {
+    let snapshot =
+        stdio_snapshot(&["--modern", "--startup-log", "--startup-delay-ms", "500"]).await;
+    assert_eq!(snapshot.era, Era::Modern);
+    let raw = snapshot.raw.as_ref().unwrap();
+    assert!(raw.notifications_message.is_empty(), "{raw:?}");
+    assert!(
+        migration(&snapshot).is_empty(),
+        "{:?}",
+        migration(&snapshot)
     );
 }
 
@@ -416,10 +446,11 @@ async fn http_server_that_logs_without_a_log_level_gets_mig014() {
     // The `tools/list` without `_meta` is rejected before it can log.
     let raw = snapshot.raw.as_ref().unwrap();
     assert!(
-        raw.notifications_message >= 3,
-        "{}",
+        raw.notifications_message.len() >= 3,
+        "{:?}",
         raw.notifications_message
     );
+    assert!(raw.notifications_message.iter().all(|m| m == "tools/list"));
     assert_eq!(ids(&migration(&snapshot)), [("MIG014", Severity::Warn)]);
 }
 

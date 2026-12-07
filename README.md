@@ -180,15 +180,18 @@ target, the first one also allows for server start-up. The raw session stops at
 the first one that times out.
 
 MIG012 (HTTP only) fires when the server accepts a wrong or missing `Mcp-Method`
-header instead of answering HTTP 400 with `-32020`. MIG013 checks `x-mcp-header`
-annotations on the tool schemas. Value, type and uniqueness rules are checked on
-direct properties of `inputSchema` only, and a header anywhere that is not a
-chain of `properties` keys is reported as unreachable. Nested properties are not
-checked further. Over HTTP some clients drop a tool with invalid annotations
-before mcpgrader sees it, so MIG013 is most useful over stdio and on saved
-snapshots. MIG014 fires when a server sends `notifications/message` while
-handling the raw requests, none of which carry `io.modelcontextprotocol/logLevel`.
-SEC011 (info) notes a parameter that looks like a secret and has `x-mcp-header`.
+header instead of answering HTTP 400 with `-32020`. A proxy that strips
+`Mcp-Method` can cause it too. MIG013 checks `x-mcp-header` annotations on the
+tool schemas. Value, type and uniqueness (across the whole tool) are checked on
+every property reached through `properties` keys, at any depth. An annotation on
+the `inputSchema` root, on a property with no `type`, or anywhere that is not a
+chain of `properties` keys is reported. HTTP clients (rmcp) drop a tool with an
+invalid `x-mcp-header` before mcpgrader sees it, so MIG013 mostly fires over
+stdio and on saved snapshots. MIG014 fires when a server sends
+`notifications/message` while handling the raw requests, none of which carry
+`io.modelcontextprotocol/logLevel`. Lines a stdio server sends before the first
+raw request (start-up logs) are read and ignored. SEC011 (info) notes a parameter
+with `x-mcp-header` that looks like a secret.
 
 For a command (stdio) target the raw probes start the server a second time, so
 any startup side effects happen twice. `--no-raw` avoids this and skips the raw

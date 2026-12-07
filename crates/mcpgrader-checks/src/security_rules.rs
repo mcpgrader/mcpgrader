@@ -7,7 +7,7 @@
 //! server that takes file paths, URLs or API keys must not be marked down.
 
 /// Printed in every report so results stay comparable over time.
-pub const SECURITY_RULES_VERSION: &str = "v5";
+pub const SECURITY_RULES_VERSION: &str = "v6";
 
 /// SEC001 (error): regexes for hidden instructions aimed at the model. Each one
 /// is unambiguous on its own.
@@ -120,17 +120,25 @@ pub const UNENCRYPTED_SCHEME: &str = "http://";
 /// (127.0.0.0/8 and ::1) are exempt too, and are recognised by parsing.
 pub const LOCAL_HOST_NAMES: &[&str] = &["localhost"];
 
-/// SEC011: whole words that mark a parameter as holding a secret. Names and
-/// descriptions are split into words first (on `-`, `_`, `.`, spaces and
-/// camelCase), so `api_key` and `apiKey` match `key`, and `keyboard` does not.
-pub const SECRET_PARAM_WORDS: &[&str] = &[
+/// SEC011: whole words that mark a parameter as holding a secret, in its name or its
+/// description. Names and descriptions are split into words first (on `-`, `_`, `.`,
+/// spaces and camelCase), so `api_key` and `apiKey` match the pair `api` + `key`, and
+/// `keyboard` matches nothing. A bare `key` is not a secret (`partition_key`).
+pub const SECRET_STRONG_WORDS: &[&str] = &[
     "password",
     "passwd",
     "secret",
-    "token",
-    "apikey",
-    "key",
     "credential",
-    "auth",
     "bearer",
+    "apikey",
 ];
+/// SEC011: pairs of words that mark a secret when both appear in the same name or description.
+pub const SECRET_WORD_PAIRS: &[(&str, &str)] = &[
+    ("api", "key"),
+    ("secret", "key"),
+    ("access", "key"),
+    ("private", "key"),
+];
+/// SEC011: words that mark a secret only as a whole word of the parameter name. In a
+/// description they are ordinary prose ("token budget").
+pub const SECRET_WEAK_NAME_WORDS: &[&str] = &["token", "auth"];

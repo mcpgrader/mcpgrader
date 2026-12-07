@@ -100,10 +100,11 @@ pub struct RawProbe {
     /// Modern HTTP servers only.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub method_header_missing: Option<RawReply>,
-    /// How many `notifications/message` arrived while the raw requests (none of which
-    /// carried `io.modelcontextprotocol/logLevel`) were in flight.
-    #[serde(default, skip_serializing_if = "is_zero")]
-    pub notifications_message: u32,
+    /// The method of the raw request that was in flight when each `notifications/message`
+    /// arrived, one entry per notification (none of the requests carried
+    /// `io.modelcontextprotocol/logLevel`). Only method names, never notification content.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub notifications_message: Vec<String>,
     /// The `error` object of a `resources/read` for a URI that does not exist.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub resource_read_error: Option<Value>,

@@ -53,8 +53,11 @@ pub struct Session {
     /// Set by the first request that times out. The session is over after that.
     timed_out: Option<Duration>,
     method_header: MethodHeader,
-    /// `notifications/message` seen while requests were in flight.
-    message_notifications: u32,
+    /// The method in flight for each `notifications/message` seen.
+    message_notifications: Vec<String>,
+    /// Whether a reply has arrived on stdio. Log notifications before the first reply
+    /// are start-up logs and are not counted.
+    seen_reply: bool,
 }
 
 enum Transport {
@@ -89,7 +92,8 @@ impl Session {
             first_timeout: Some(first_timeout),
             timed_out: None,
             method_header: MethodHeader::Matching,
-            message_notifications: 0,
+            message_notifications: Vec::new(),
+            seen_reply: false,
         }
     }
 
@@ -107,7 +111,8 @@ impl Session {
             first_timeout: None,
             timed_out: None,
             method_header: MethodHeader::Matching,
-            message_notifications: 0,
+            message_notifications: Vec::new(),
+            seen_reply: true,
         }
     }
 
@@ -210,15 +215,20 @@ impl Session {
                 }
                 if let Ok(message) = serde_json::from_str::<Value>(line.trim()) {
                     if is_message_notification(&message) {
-                        self.message_notifications += 1;
+                        if self.seen_reply {
+                            self.message_notifications.push(method.to_string());
+                        }
                     } else if is_reply_to(&message, id) || is_null_id_error(&message) {
+                        self.seen_reply = true;
                         return Ok(to_reply(&message, None));
                     }
                 }
             }
         }
         let (status, bytes, sse) = self.http_post(method, frame).await?;
-        self.message_notifications += count_message_notifications(&bytes, sse);
+        let count = count_message_notifications(&bytes, sse);
+        self.message_notifications
+            .extend(std::iter::repeat_n(method.to_string(), count));
         match parse_http_reply(&bytes, sse, id) {
             Some(message) => Ok(to_reply(&message, Some(status))),
             None if !(200..300).contains(&status) => Ok(RawReply {
@@ -329,14 +339,18 @@ fn is_message_notification(message: &Value) -> bool {
         && message.get("method").and_then(Value::as_str) == Some(MESSAGE_NOTIFICATION)
 }
 
-/// How many `notifications/message` an SSE response body carries.
-fn count_message_notifications(body: &[u8], sse: bool) -> u32 {
+/// How many `notifications/message` an HTTP response body carries: in an SSE stream,
+/// or in a plain JSON array.
+fn count_message_notifications(body: &[u8], sse: bool) -> usize {
+    let text = String::from_utf8_lossy(body);
     if !sse {
-        return 0;
+        return match serde_json::from_str::<Value>(text.trim()) {
+            Ok(Value::Array(items)) => items.iter().filter(|m| is_message_notification(m)).count(),
+            _ => 0,
+        };
     }
-    let text = String::from_utf8_lossy(body).replace("\r\n", "\n");
-    let count = text
-        .split("\n\n")
+    let text = text.replace("\r\n", "\n");
+    text.split("\n\n")
         .filter(|event| {
             let data: Vec<&str> = event
                 .lines()
@@ -346,8 +360,7 @@ fn count_message_notifications(body: &[u8], sse: bool) -> u32 {
             serde_json::from_str::<Value>(&data.join("\n"))
                 .is_ok_and(|message| is_message_notification(&message))
         })
-        .count();
-    u32::try_from(count).unwrap_or(u32::MAX)
+        .count()
 }
 
 fn is_reply_to(message: &Value, id: u64) -> bool {
@@ -526,7 +539,9 @@ async fn call(
         return None;
     }
     let sent = session.request(method, params).await;
-    probe.notifications_message = session.message_notifications;
+    probe
+        .notifications_message
+        .clone_from(&session.message_notifications);
     match sent {
         Ok(reply) => {
             if let Some(code) = reply.error_code()
@@ -587,6 +602,18 @@ mod tests {
         assert!(is_null_id_error(&error));
         assert!(!is_null_id_error(&json!({ "id": null, "result": {} })));
         assert!(!is_null_id_error(&json!({ "id": 1, "error": {} })));
+    }
+
+    #[test]
+    fn counts_log_notifications_in_sse_and_json_array_bodies() {
+        let log = r#"{"jsonrpc":"2.0","method":"notifications/message","params":{}}"#;
+        let reply = r#"{"jsonrpc":"2.0","id":1,"result":{}}"#;
+        let sse = format!("data: {log}\n\ndata: {reply}\n\n");
+        assert_eq!(count_message_notifications(sse.as_bytes(), true), 1);
+        let array = format!("[{log},{log},{reply}]");
+        assert_eq!(count_message_notifications(array.as_bytes(), false), 2);
+        assert_eq!(count_message_notifications(reply.as_bytes(), false), 0);
+        assert_eq!(count_message_notifications(b"not json", false), 0);
     }
 
     #[test]

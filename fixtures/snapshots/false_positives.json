@@ -221,7 +221,10 @@
         "properties": {
           "region": { "type": "string", "description": "Region to report on.", "x-mcp-header": "Region" },
           "keyboard_layout": { "type": "string", "description": "Layout used to label the shortcuts column.", "x-mcp-header": "Keyboard-Layout" },
-          "shard": { "type": "integer", "description": "Shard number.", "x-mcp-header": "Shard" }
+          "shard": { "type": "integer", "description": "Shard number.", "x-mcp-header": "Shard" },
+          "partition_key": { "type": "string", "description": "Partition to read, by its key.", "x-mcp-header": "Partition-Key" },
+          "sort_key": { "type": "string", "description": "Column to sort by.", "x-mcp-header": "Sort-Key" },
+          "max_rows": { "type": "integer", "description": "Row limit that keeps the answer inside the token budget.", "x-mcp-header": "Max-Rows" }
         },
         "required": ["region"]
       },

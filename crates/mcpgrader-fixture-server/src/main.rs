@@ -34,6 +34,8 @@
 //! unless `--accept-mismatched-method-header` is given.
 //! `--emit-log-notifications` sends a `notifications/message` before every `tools/list`
 //! reply, whether or not the request asked for logs (an SSE stream over HTTP).
+//! `--startup-log` writes one `notifications/message` to stdout as soon as a stdio server starts.
+//! `--startup-delay-ms <n>` makes a stdio server sleep that long before the startup log and before reading stdin.
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -103,6 +105,14 @@ struct Args {
     /// Send a `notifications/message` before each `tools/list` reply, even without a log level in `_meta`.
     #[arg(long)]
     emit_log_notifications: bool,
+
+    /// Over stdio, write a `notifications/message` as soon as the server starts.
+    #[arg(long, conflicts_with = "http")]
+    startup_log: bool,
+
+    /// Over stdio, sleep this many milliseconds before the startup log and before reading stdin.
+    #[arg(long, conflicts_with = "http")]
+    startup_delay_ms: Option<u64>,
 
     /// With `--http`: accept requests but never answer them.
     #[arg(long, requires = "http")]
@@ -452,6 +462,22 @@ fn main() -> ExitCode {
 
     let mut fixture = Fixture::new(tools, &args);
     let mut stdout = std::io::stdout().lock();
+    if let Some(ms) = args.startup_delay_ms {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+    }
+    if args.startup_log {
+        let startup = json!({
+            "jsonrpc": "2.0",
+            "method": "notifications/message",
+            "params": { "level": "info", "logger": "fixture", "data": "starting up" }
+        });
+        if writeln!(stdout, "{startup}")
+            .and_then(|()| stdout.flush())
+            .is_err()
+        {
+            return ExitCode::FAILURE;
+        }
+    }
     for line in std::io::stdin().lock().lines() {
         let Ok(line) = line else { break };
         let Ok(message) = serde_json::from_str::<Value>(&line) else {
