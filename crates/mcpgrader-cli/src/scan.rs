@@ -156,6 +156,11 @@ impl Server {
         }
     }
 
+    /// The name shown in the summary: where the server came from, then its name.
+    fn label(&self) -> String {
+        format!("{}/{}", clean(&self.source), clean(&self.name))
+    }
+
     fn keys(&self) -> usize {
         self.env.len() + self.headers.len()
     }
@@ -219,6 +224,7 @@ impl Server {
                 calls: CallPolicy::default(),
             },
             target: self.index_target(),
+            label: self.label(),
             announce: Some(format!(
                 "grading {}/{}: {}",
                 clean(&self.source),
@@ -660,7 +666,7 @@ fn print_json(servers: &[Server]) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn run(args: ScanArgs) -> anyhow::Result<u8> {
+pub async fn run(args: ScanArgs, verbose: bool) -> anyhow::Result<u8> {
     let list = match sources(&args) {
         Ok(list) => list,
         Err(message) => {
@@ -691,6 +697,7 @@ pub async fn run(args: ScanArgs) -> anyhow::Result<u8> {
     }
 
     let mut entries = Vec::new();
+    let mut skipped_labels = BTreeMap::new();
     let mut jobs = Vec::new();
     let mut held_back = 0;
     for server in &servers {
@@ -698,6 +705,7 @@ pub async fn run(args: ScanArgs) -> anyhow::Result<u8> {
             Ok(job) => jobs.push(job),
             Err(note) => {
                 held_back += usize::from(note == NOTE_PROJECT);
+                skipped_labels.insert(server.dir.clone(), server.label());
                 entries.push(skipped_entry(&server.dir, server.index_target(), note));
             }
         }
@@ -710,13 +718,16 @@ pub async fn run(args: ScanArgs) -> anyhow::Result<u8> {
     if let Some(out) = &args.out {
         std::fs::create_dir_all(out)?;
     }
-    let mut finished = run_jobs(jobs, args.out.clone(), args.jobs).await?;
+    let mut finished = run_jobs(jobs, args.out.clone(), args.jobs, verbose).await?;
     entries.append(&mut finished.entries);
+    let mut labels = std::mem::take(&mut finished.labels);
+    labels.extend(skipped_labels);
     let finished = Finished {
         entries,
+        labels,
         ..finished
     };
-    conclude(args.out.as_deref(), finished)
+    conclude(args.out.as_deref(), finished, verbose)
 }
 
 #[cfg(test)]

@@ -116,6 +116,67 @@ terminal report. `auto` colours only when stdout is a TTY and `NO_COLOR` is
 unset. `always` forces colour even when piped, and wins over `NO_COLOR`. Files
 written with `--out` or `--report` never contain colour codes.
 
+### Terminal report
+
+The terminal report is summary first. It opens with the grade, the four score
+bars, the caps and the migration readiness. A server with more than 15 findings
+then gets:
+
+```text
+  Top findings
+  ERROR  QUAL001  tool-00: Tool has no description  (-40)
+                  fix: Add a `description` saying what the tool does and when to use it
+  ...
+
+  Findings by rule (run with -v for every finding)
+  ERROR  QUAL001 × 20 tools      Tool has a missing or empty description
+  WARN   QUAL005 × 98 tools      Parameter has no description
+  INFO   QUAL013 × 78 tools      Description does not say what the tool returns
+
+  Tool quality (worst first)
+   49  █████░░░░░  tool-00
+  ...
+  +88 more (run with -v to list every tool)
+```
+
+The five top findings are the ones with the most impact: errors first, then the
+largest deductions. With `-v` every finding is listed, grouped by rule: each rule
+shows its fix once, then the tools it applies to
+(`INFO   QUAL013 × 78 tools: tool-00, tool-01, ...`), and the tool table is
+complete. A server with 15 findings or fewer gets all of them, grouped, by
+default. JSON, markdown, SARIF and JUnit output are not affected by `-v`.
+
+Text from a server is cleaned and cut to about 200 characters on one line
+wherever it appears in a message, so a server that answers with a whole web page
+cannot flood the terminal or a report.
+
+With `--out` or `--report` mcpgrader prints one line per file on stderr, such as
+`wrote report.md · grade A (99)`. Nothing extra is printed when stdout is the
+only output.
+
+### When the server cannot be reached
+
+A failed probe says what to do about it in one line:
+
+| Situation | Message |
+|---|---|
+| HTTP 401, or an OAuth challenge | `needs a login (OAuth or a token); pass one with --header 'Authorization: Bearer …'` |
+| Connection refused | `connection refused at 127.0.0.1:3000, is the server running?` |
+| Name does not resolve | `could not resolve example.invalid` |
+| TLS error | `TLS handshake failed with example.com` |
+| HTTP 404 | `HTTP 404 at https://example.com/mcp, check the URL` |
+| HTTP 405 | `the endpoint rejected POST (HTTP 405); it may only support the older HTTP+SSE transport` |
+| No answer in time | `timed out after 15s` |
+| A command that exits | `the server process exited (code 1) before answering (stderr: <last line>)` |
+| A command that cannot start | `could not start my-server: not found` |
+| Anything else | `could not talk to the server: <short cause>` |
+
+URL queries are never shown. `-v` adds a `detail:` line with the raw cause, cleaned
+and cut to about 1,000 characters. In `batch` and `scan --out`, `index.json` rows
+keep the message in `error` and add `errorKind` (`auth_required`,
+`connection_refused`, `dns_failure`, `tls_failure`, `not_found`,
+`method_not_allowed`, `timeout`, `process_exited`, `spawn_failed` or `other`).
+
 ### Output formats
 
 `--format terminal|json|markdown|sarif|junit` works with `--out` for every format.
@@ -381,9 +442,21 @@ server that could not be probed at all has only that file. Files from an earlier
 run in the same directory are deleted before the server is graded, so a failed
 re-run never leaves an old grade behind. `results/index.json`
 is an array of `{name, target, grade, score, scores, era, migration, toolsCount,
-tokens, error?}` sorted by score (best first), then name. The target has URL
-queries redacted, and a server without a grade has `null` there. A summary table
-is printed too.
+tokens, error?, errorKind?}` sorted by score (best first), then name. The target
+has URL queries redacted, and a server without a grade has `null` there.
+
+The terminal gets one line per server and a totals line (the icon is `✓` graded,
+`✗` failed and `-` skipped, or `+`, `x` and `-` when the locale is not UTF-8):
+
+```text
+✓ zeta-good      A (100)  3 tools  357 tokens
+✓ alpha-sloppy   B (82)   9 tools  535 tokens
+✗ broken         could not start definitely-not-a-command: not found
+2 graded · 1 failed (details in results)
+```
+
+A failure shows a short reason. Run with `-v` for the full reason and the raw
+cause of each failure on stderr, or open `error.txt` in the server's directory.
 
 Batch ignores `mcpgrader.toml` and `--fail-under`. The exit code is 0 when every
 probe succeeded and 2 when any failed. Ctrl-C kills the running servers, starts
@@ -489,8 +562,9 @@ Trust rules:
   are refused with a warning; user-level symlinks are followed.
 - A file that is not valid JSON gives a warning and the scan goes on.
 
-Each server is announced on stderr (`grading <source>/<name>: <target>`) before it
-starts. The summary table and the `--out` files are the ones `batch` writes, in
+Each server is announced on one stderr line (`grading <source>/<name>: <target>`)
+before it starts. The summary (one line per server, named `<source>/<name>`, then the
+totals) and the `--out` files are the ones `batch` writes, in
 directories named `<source>-<name>` (lowercase `a-z`, `0-9` and `-`), so the same
 server name in two clients keeps both. The exit code is 0 when everything that ran
 was graded and 2 when any probe failed. Skipped servers are not failures. Ctrl-C

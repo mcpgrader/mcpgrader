@@ -1,0 +1,51 @@
+---
+source: crates/mcpgrader-cli/src/render.rs
+expression: "stable(&super::terminal(&report, false))"
+---
+mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
+
+  big-server 1.0.0                                    Grade  A  (91)
+
+  Spec          100  ████████████████████  no findings
+  Quality        73  ███████████████░░░░░  393 findings across 98 tools
+  Security      100  ████████████████████  no findings
+  Performance    93  ███████████████████░  tools/list = 5,289 tokens (o200k), 1 warn, 1 info
+  Migration readiness for 2026-07-28: 0/2
+  not yet migrated: MIG001 server/discover, MIG002 initialize handshake (run with -v for details)
+
+  Top findings
+  ERROR  QUAL001  tool-00: Tool has no description  (-40)
+                  fix: Add a `description` saying what the tool does and when to use it
+  ERROR  QUAL001  tool-05: Tool has no description  (-40)
+                  fix: Add a `description` saying what the tool does and when to use it
+  ERROR  QUAL001  tool-10: Tool has no description  (-40)
+                  fix: Add a `description` saying what the tool does and when to use it
+  ERROR  QUAL001  tool-15: Tool has no description  (-40)
+                  fix: Add a `description` saying what the tool does and when to use it
+  ERROR  QUAL001  tool-20: Tool has no description  (-40)
+                  fix: Add a `description` saying what the tool does and when to use it
+
+  Findings by rule (run with -v for every finding)
+  ERROR  QUAL001 × 20 tools      Tool has a missing or empty description
+  WARN   QUAL005 × 98 tools      Parameter has no description
+  WARN   PERF004 × 1 finding     tools/list costs over 5,000 tokens (warn) or 15,000 tokens (error) in…
+  INFO   QUAL007 × 98 tools      Parameter lists its options in text instead of using `enum`
+  INFO   QUAL011 × 98 tools      Tool is missing a `title` or `annotations`
+  INFO   QUAL013 × 78 tools      Description does not say what the tool returns
+  INFO   QUAL010 × 1 finding     Mixed naming conventions, generic names or near-duplicate names acros…
+  INFO   PERF005 × 1 finding     tools/list payload is over 20 KB: shows the description and schema sh…
+
+  Tool quality (worst first)
+   49  █████░░░░░  tool-00
+   49  █████░░░░░  tool-05
+   49  █████░░░░░  tool-10
+   49  █████░░░░░  tool-15
+   49  █████░░░░░  tool-20
+   49  █████░░░░░  tool-25
+   49  █████░░░░░  tool-30
+   49  █████░░░░░  tool-35
+   49  █████░░░░░  tool-40
+   49  █████░░░░░  tool-45
+  +88 more (run with -v to list every tool)
+
+  98 tools · 397 findings

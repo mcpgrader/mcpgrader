@@ -1,0 +1,56 @@
+---
+source: crates/mcpgrader-cli/src/render.rs
+expression: "stable(&super::terminal(&report, false))"
+---
+mcpgrader <version> · rubric v1 · stdio · era: legacy (2025-11-25)
+
+  sloppy-server 0.3.1                                 Grade  B  (82)
+
+  Spec           90  ██████████████████░░  2 warn
+  Quality        50  ██████████░░░░░░░░░░  40 findings across 9 tools
+  Security      100  ████████████████████  no findings
+  Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
+  Migration readiness for 2026-07-28: 0/2
+  not yet migrated: MIG001 server/discover, MIG002 initialize handshake (run with -v for details)
+
+  Top findings
+  ERROR  QUAL001  getData: Tool has no description  (-40)
+                  fix: Add a `description` saying what the tool does and when to use it
+  WARN   QUAL002  do_stuff: Description is too short (10 characters, 2 words)  (-20)
+                  fix: Write at least a full sentence: what the tool does, on what, and what comes back
+  WARN   QUAL002  get data: Description is too short (9 characters, 2 words)  (-20)
+                  fix: Write at least a full sentence: what the tool does, on what, and what comes back
+  WARN   QUAL002  run: Description is too short (17 characters, 3 words)  (-20)
+                  fix: Write at least a full sentence: what the tool does, on what, and what comes back
+  WARN   QUAL002  ping: Description is too short (5 characters, 1 words)  (-20)
+                  fix: Write at least a full sentence: what the tool does, on what, and what comes back
+
+  Findings by rule (run with -v for every finding)
+  ERROR  QUAL001 × 1 tool        Tool has a missing or empty description
+  WARN   QUAL002 × 4 tools       Description is shorter than 20 characters or 4 words
+  WARN   QUAL003 × 4 tools       Description only restates the name or is mostly vague words
+  WARN   SPEC005 × 2 tools       Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique
+  WARN   QUAL005 × 2 tools       Parameter has no description
+  WARN   QUAL006 × 2 tools       Parameter has no type, or is an untyped object with no properties
+  WARN   QUAL012 × 2 tools       Two tools have nearly identical descriptions
+  WARN   QUAL004 × 1 tool        Description is longer than 1,024 characters
+  WARN   QUAL008 × 1 tool        `required` names unknown properties, or is missing though a descripti…
+  INFO   QUAL011 × 9 tools       Tool is missing a `title` or `annotations`
+  INFO   QUAL013 × 8 tools       Description does not say what the tool returns
+  INFO   QUAL009 × 2 tools       Tool with no parameters does not use `additionalProperties: false`
+  INFO   QUAL014 × 2 tools       Prompt argument has no description
+  INFO   QUAL007 × 1 tool        Parameter lists its options in text instead of using `enum`
+  INFO   QUAL010 × 1 finding     Mixed naming conventions, generic names or near-duplicate names acros…
+
+  Tool quality (worst first)
+   34  ███░░░░░░░  do_stuff
+   52  █████░░░░░  getData
+   57  ██████░░░░  run
+   59  ██████░░░░  get data
+   71  ███████░░░  run
+   72  ███████░░░  ping
+   74  ███████░░░  search_items
+   84  ████████░░  lookup_records
+   84  ████████░░  search_item
+
+  9 tools · 44 findings

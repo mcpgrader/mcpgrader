@@ -275,8 +275,15 @@ fn grading_skips_what_cannot_run_and_never_starts_project_servers() {
     );
     assert!(!stderr.contains("grading project"), "{stderr}");
     assert!(stderr.contains("project-level server(s)"), "{stderr}");
+    // One line per server and a totals line; no table header and no multi-line detail.
+    let summary = stdout.lines().last().unwrap();
     assert!(
-        stdout.lines().next().unwrap().starts_with("name"),
+        summary.contains(" graded \u{b7} ") && summary.contains(" failed \u{b7} "),
+        "{stdout}"
+    );
+    assert!(summary.contains("skipped"), "{stdout}");
+    assert!(
+        stdout.lines().all(|line| line.chars().count() < 200),
         "{stdout}"
     );
 
@@ -368,16 +375,25 @@ fn everything_graded_or_skipped_exits_0_and_project_needs_the_flag() {
         "{stderr}"
     );
     let stdout = out(&output);
-    let line = |name: &str| stdout.lines().find(|l| l.starts_with(name)).unwrap_or("");
+    let line = |name: &str| {
+        stdout
+            .lines()
+            .find(|l| l.contains(name))
+            .unwrap_or_default()
+    };
+    // The summary names a server as `<source>/<name>`, and a skipped one gives its reason.
     assert!(
-        line("project-vscode-mcp-json-vs-remote").contains("skipped"),
+        line("project .vscode/mcp.json/vs-remote").contains("needs input"),
         "{stdout}"
     );
     assert!(
-        stderr.contains(
-            "project-vscode-mcp-json-vs-env: needs input the client provides interactively"
-        ),
-        "{stderr}"
+        line("project .vscode/mcp.json/vs-env")
+            .contains("needs input the client provides interactively"),
+        "{stdout}"
+    );
+    assert!(
+        stdout.lines().last().unwrap().contains("skipped"),
+        "{stdout}"
     );
 }
 

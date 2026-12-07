@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Readable errors and compact output
+- Server text is cleaned, put on one line and cut to about 200 characters (`excerpt` in `mcpgrader-core`) wherever it enters an error, note, probe error, finding message, `index.json`, `error.txt`, markdown, SARIF, JUnit or the terminal. A server that answered with a 130 KB HTML page no longer prints it.
+- Probe failures are classified and described in plain English: login needed, connection refused, DNS failure, TLS failure, HTTP 404, HTTP 405, timeout, process exit (with the last stderr line) and a command that cannot start. Typed errors (reqwest, rmcp, `io::ErrorKind`) are matched first; substrings only where the type is erased. The raw cause, cleaned and cut to about 1,000 characters, shows with `-v`. `index.json` rows gain `errorKind`.
+- `--out` and `--report` print one stderr line per file, such as `wrote report.md · grade A (99)`.
+- `scan --grade` and `batch` print one line per server and a totals line instead of a table; error detail shows only with `-v`. The icon falls back to ASCII when the locale is not UTF-8.
+- The single-server terminal report is summary first: top 5 findings, a per-rule count table and the worst 10 tools. `-v` lists every finding grouped by rule, with each fix once. Servers with 15 findings or fewer still list everything, grouped.
+- Version 0.2.0-alpha.5.
+
 ### Fixes
 - Fix: the curl install path picked the oldest release instead of the newest.
 

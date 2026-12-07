@@ -3,21 +3,23 @@ use std::future::Future;
 use std::time::{Duration, Instant};
 
 use mcpgrader_core::{
-    CallResult, Era, RawProbe, ServerInfo, Snapshot, Target, Timings, list_failure,
+    CallResult, EXCERPT_CHARS, Era, RawProbe, ServerInfo, Snapshot, Target, Timings, excerpt,
+    list_failure,
 };
 use rmcp::ClientServiceExt;
 use rmcp::RoleClient;
 use rmcp::model::{
     ClientCapabilities, ClientConfig, Implementation, PaginatedRequestParams, ProtocolVersion,
 };
-use rmcp::service::{ClientInitializeError, ClientLifecycleMode};
+use rmcp::service::{ClientLifecycleMode, ServiceError};
 use rmcp::transport::IntoTransport;
 use serde::Serialize;
 use serde_json::Value;
 use tracing::debug;
 
 use crate::call::call_fixtures;
-use crate::error::ProbeError;
+use crate::classify::{classify_init, strip_transport_type};
+use crate::error::{Failure, ProbeError};
 use crate::options::ProbeOptions;
 
 /// Safety cap so a server that never stops returning cursors cannot hang us.
@@ -139,13 +141,12 @@ where
     let mut service = tokio::time::timeout(opts.connect_timeout, connecting)
         .await
         .map_err(|_| ProbeError::ConnectTimeout(opts.connect_timeout))?
-        .map_err(|error| ProbeError::Connect(describe_init_error(&error)))?;
+        .map_err(|error| ProbeError::Connect(classify_init(&error)))?;
     let startup_ms = millis(started.elapsed());
 
-    let info = service
-        .peer()
-        .peer_info()
-        .ok_or_else(|| ProbeError::Connect("server sent no handshake information".into()))?;
+    let info = service.peer().peer_info().ok_or_else(|| {
+        ProbeError::Connect(Failure::other("server sent no handshake information"))
+    })?;
     // Once `initialize` is gone from a protocol version, only the discover path can reach it.
     let era = if info.protocol_version.has_initialize() {
         Era::Legacy
@@ -185,7 +186,7 @@ where
         tools = run
             .list("tools/list", |cursor| async move {
                 let page = peer.list_tools(page_params(cursor)).await;
-                let page = page.map_err(|e| e.to_string())?;
+                let page = page.map_err(|e| describe_service_error(&e))?;
                 Ok((to_values(&page.tools)?, page.next_cursor))
             })
             .await;
@@ -197,7 +198,7 @@ where
         tools_second_list = run
             .relist("tools/list", |cursor| async move {
                 let page = peer.list_tools(page_params(cursor)).await;
-                let page = page.map_err(|e| e.to_string())?;
+                let page = page.map_err(|e| describe_service_error(&e))?;
                 Ok((to_values(&page.tools)?, page.next_cursor))
             })
             .await;
@@ -206,7 +207,7 @@ where
         prompts = run
             .list("prompts/list", |cursor| async move {
                 let page = peer.list_prompts(page_params(cursor)).await;
-                let page = page.map_err(|e| e.to_string())?;
+                let page = page.map_err(|e| describe_service_error(&e))?;
                 Ok((to_values(&page.prompts)?, page.next_cursor))
             })
             .await;
@@ -216,14 +217,14 @@ where
         resources = run
             .list("resources/list", |cursor| async move {
                 let page = peer.list_resources(page_params(cursor)).await;
-                let page = page.map_err(|e| e.to_string())?;
+                let page = page.map_err(|e| describe_service_error(&e))?;
                 Ok((to_values(&page.resources)?, page.next_cursor))
             })
             .await;
         resource_templates = run
             .list("resources/templates/list", |cursor| async move {
                 let page = peer.list_resource_templates(page_params(cursor)).await;
-                let page = page.map_err(|e| e.to_string())?;
+                let page = page.map_err(|e| describe_service_error(&e))?;
                 Ok((to_values(&page.resource_templates)?, page.next_cursor))
             })
             .await;
@@ -344,7 +345,10 @@ impl<'a> ListRun<'a> {
             match tokio::time::timeout(self.opts.request_timeout, fetch(cursor.take())).await {
                 Err(_) => {
                     let timeout = self.opts.request_timeout;
-                    return (items, Some(format!("timed out after {timeout:?}")));
+                    return (
+                        items,
+                        Some(format!("timed out after {}", whole_seconds(timeout))),
+                    );
                 }
                 Ok(Err(message)) => return (items, Some(message)),
                 Ok(Ok((page, next))) => {
@@ -375,24 +379,32 @@ fn millis(duration: Duration) -> u64 {
     u64::try_from(duration.as_millis()).unwrap_or(u64::MAX)
 }
 
-/// Like `Display`, but spells out both attempts when discover and initialize both failed.
-fn describe_init_error(error: &ClientInitializeError) -> String {
-    match error {
-        ClientInitializeError::LegacyFallbackFailed { discover, fallback } => format!(
-            "server/discover failed ({}) and initialize failed ({})",
-            describe_init_error(discover),
-            describe_init_error(fallback)
-        ),
-        other => other.to_string(),
-    }
+/// A list request's failure as one short line: no transport type paths, no
+/// control characters, and nothing past about 200 characters of server text.
+fn describe_service_error(error: &ServiceError) -> String {
+    excerpt(&strip_transport_type(&error.to_string()), EXCERPT_CHARS)
+}
+
+fn whole_seconds(duration: Duration) -> String {
+    format!("{}s", duration.as_secs().max(1))
 }
 
 #[cfg(test)]
 mod tests {
-    use rmcp::model::{Tool, ToolAnnotations};
+    use rmcp::model::{ErrorData, Tool, ToolAnnotations};
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn list_errors_are_one_short_clean_line() {
+        let message = format!("<html>\r\n{}\u{1b}]0;x\u{7}", "<p>no</p>\n".repeat(20_000));
+        let error = ServiceError::McpError(ErrorData::internal_error(message, None));
+        let text = describe_service_error(&error);
+        assert!(text.chars().count() <= EXCERPT_CHARS, "{}", text.len());
+        assert!(!text.contains(['\n', '\r', '\u{1b}']), "{text:?}");
+        assert!(text.starts_with("Mcp error"), "{text}");
+    }
 
     /// Pins the hash of a full rmcp `Tool` as the probe serializes it. If rmcp
     /// changes how a `Tool` serializes this fails: bump `HASH_INPUT` in

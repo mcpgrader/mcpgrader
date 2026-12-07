@@ -8,7 +8,7 @@ use mcpgrader_checks::{
     SeverityOverrides, grade, readiness, rubric::RUBRIC_VERSION,
     security_rules::SECURITY_RULES_VERSION, tool_hash, tools_list_metrics,
 };
-use mcpgrader_core::{Era, Finding, Severity, Snapshot, Target};
+use mcpgrader_core::{EXCERPT_CHARS, Era, Finding, Severity, Snapshot, Target, excerpt};
 use serde::Serialize;
 
 mod junit;
@@ -156,6 +156,14 @@ impl Report {
         let grading = grade(snapshot, &findings, &quality);
         let migration = readiness(snapshot, &findings, disabled);
         let list = tools_list_metrics(snapshot);
+        // Server text in a message is cleaned, kept on one line and cut short.
+        let findings = findings
+            .into_iter()
+            .map(|finding| Finding {
+                message: excerpt(&finding.message, EXCERPT_CHARS),
+                ..finding
+            })
+            .collect::<Vec<_>>();
         Self {
             schema_version: SCHEMA_VERSION.to_string(),
             tool: "mcpgrader".to_string(),
@@ -206,8 +214,16 @@ impl Report {
                     quality: score.quality,
                 })
                 .collect(),
-            probe_errors: snapshot.errors.clone(),
-            probe_notes: snapshot.notes.clone(),
+            probe_errors: snapshot
+                .errors
+                .iter()
+                .map(|text| excerpt(text, EXCERPT_CHARS))
+                .collect(),
+            probe_notes: snapshot
+                .notes
+                .iter()
+                .map(|text| excerpt(text, EXCERPT_CHARS))
+                .collect(),
             severity_overrides: SeverityOverrides::new(),
             config_file: None,
             fail_under: None,
@@ -437,6 +453,35 @@ mod tests {
         assert!(value["scores"].get("quality").is_none());
         assert!(value["scores"]["spec"].is_u64());
         assert_eq!(value["tools"], serde_json::json!([]));
+    }
+
+    #[test]
+    fn server_text_in_errors_notes_and_findings_is_cut_short_on_one_line() {
+        let mut snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+        let page = format!("<html>\r\n{}\u{1b}[2J", "<p>x</p>\n".repeat(20_000));
+        snapshot.errors = vec![format!("tools/list failed: {page}")];
+        snapshot.notes = vec![page.clone()];
+        snapshot.tools[0]["name"] = "bad name\n".repeat(200).into();
+        let findings = run_checks(&snapshot, &[]);
+        let quality = score_quality(&snapshot, &findings);
+        let report = Report::new(&snapshot, findings, quality, &[]);
+        let mut texts: Vec<&String> = report
+            .probe_errors
+            .iter()
+            .chain(&report.probe_notes)
+            .collect();
+        texts.extend(report.findings.iter().map(|finding| &finding.message));
+        assert!(texts.len() > 2);
+        for text in texts {
+            assert!(text.chars().count() <= 200, "{}", text.len());
+            assert!(!text.contains(['\n', '\r', '\u{1b}']), "{text:?}");
+        }
+        assert!(
+            report
+                .findings
+                .iter()
+                .any(|f| f.message.ends_with('\u{2026}'))
+        );
     }
 
     #[test]

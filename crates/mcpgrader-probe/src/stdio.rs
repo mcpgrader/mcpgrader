@@ -83,18 +83,22 @@ impl StdioServer {
 
     /// Stop the server for good: give it a moment to exit once its stdin is
     /// closed, then kill the whole process group.
-    pub async fn shutdown(mut self) {
-        if tokio::time::timeout(EXIT_GRACE, self.child.wait())
-            .await
-            .is_err()
-        {
-            debug!("server did not exit after stdin closed; killing it");
-        }
+    ///
+    /// Returns how it exited, when it did so within the grace period.
+    pub async fn shutdown(mut self) -> Option<std::process::ExitStatus> {
+        let status = match tokio::time::timeout(EXIT_GRACE, self.child.wait()).await {
+            Ok(status) => status.ok(),
+            Err(_) => {
+                debug!("server did not exit after stdin closed; killing it");
+                None
+            }
+        };
         // Also reaps any grandchildren still in the group. Killing a group that
         // is already gone is an error we do not care about.
         // `kill()` returns a boxed future, so it must be pinned before awaiting.
         if let Err(error) = Box::into_pin(self.child.kill()).await {
             debug!("error while killing server process group: {error}");
         }
+        status
     }
 }

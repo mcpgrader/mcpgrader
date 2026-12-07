@@ -1,5 +1,190 @@
 use std::time::Duration;
 
+use mcpgrader_core::{EXCERPT_CHARS, excerpt};
+use url::Url;
+
+/// Length cap for the raw detail of a failure, shown only with `-v`.
+pub const DETAIL_CHARS: usize = 1000;
+
+/// What went wrong when a probe could not talk to a server, in terms a user can act on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FailureKind {
+    AuthRequired,
+    ConnectionRefused,
+    DnsFailure,
+    TlsFailure,
+    NotFound,
+    MethodNotAllowed,
+    Timeout,
+    ProcessExited,
+    SpawnFailed,
+    Other,
+}
+
+impl FailureKind {
+    /// The stable name used in JSON output.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::AuthRequired => "auth_required",
+            Self::ConnectionRefused => "connection_refused",
+            Self::DnsFailure => "dns_failure",
+            Self::TlsFailure => "tls_failure",
+            Self::NotFound => "not_found",
+            Self::MethodNotAllowed => "method_not_allowed",
+            Self::Timeout => "timeout",
+            Self::ProcessExited => "process_exited",
+            Self::SpawnFailed => "spawn_failed",
+            Self::Other => "other",
+        }
+    }
+}
+
+/// Where a probe was pointed, for the parts of a message that name it.
+pub(crate) enum Subject<'a> {
+    Http(&'a Url),
+    Stdio,
+}
+
+/// A classified connection failure: a plain-English `message` that is safe to
+/// print, and the raw `detail` (cleaned and cut short) for `-v`.
+#[derive(Debug, Clone)]
+pub struct Failure {
+    kind: FailureKind,
+    message: String,
+    detail: String,
+    /// The server closed its output, which for a child process usually means it exited.
+    closed: bool,
+}
+
+impl Failure {
+    /// A failure with no more specific class than "could not talk to the server".
+    pub(crate) fn other(detail: impl Into<String>) -> Self {
+        Self::classified(FailureKind::Other, detail.into(), false)
+    }
+
+    pub(crate) fn classified(kind: FailureKind, detail: String, closed: bool) -> Self {
+        Self {
+            kind,
+            message: String::new(),
+            detail,
+            closed,
+        }
+    }
+
+    pub(crate) fn process_exited(code: Option<i32>, stderr_tail: &str, detail: String) -> Self {
+        let status = code.map_or("killed by a signal".to_string(), |code| {
+            format!("code {code}")
+        });
+        let mut message = format!("the server process exited ({status}) before answering");
+        if let Some(line) = stderr_tail
+            .lines()
+            .rev()
+            .find(|line| !line.trim().is_empty())
+        {
+            message.push_str(&format!(" (stderr: {})", excerpt(line, EXCERPT_CHARS)));
+        }
+        Self {
+            kind: FailureKind::ProcessExited,
+            message,
+            detail: excerpt(&detail, DETAIL_CHARS),
+            closed: true,
+        }
+    }
+
+    pub fn kind(&self) -> FailureKind {
+        self.kind
+    }
+
+    /// The raw cause, cleaned and cut to about 1,000 characters.
+    pub fn detail(&self) -> &str {
+        &self.detail
+    }
+
+    pub(crate) fn kind_is_closed_other(&self) -> bool {
+        self.kind == FailureKind::Other && self.closed
+    }
+
+    /// Write the user-facing message, now that the subject is known. `scrub`
+    /// removes secrets (URL queries) from the detail before it is cut short.
+    pub(crate) fn finish(
+        mut self,
+        subject: &Subject<'_>,
+        timeout: Duration,
+        scrub: impl Fn(&str) -> String,
+    ) -> Self {
+        self.detail = excerpt(&scrub(&self.detail), DETAIL_CHARS);
+        if self.kind == FailureKind::ProcessExited {
+            return self;
+        }
+        let host = match subject {
+            Subject::Http(url) => url.host_str().unwrap_or("the server").to_string(),
+            Subject::Stdio => "the server".to_string(),
+        };
+        let host_port = match subject {
+            Subject::Http(url) => match (url.host_str(), url.port_or_known_default()) {
+                (Some(host), Some(port)) => format!("{host}:{port}"),
+                _ => host.clone(),
+            },
+            Subject::Stdio => host.clone(),
+        };
+        self.message = match self.kind {
+            FailureKind::AuthRequired => "needs a login (OAuth or a token); pass one with --header 'Authorization: Bearer …'".to_string(),
+            FailureKind::ConnectionRefused => {
+                format!("connection refused at {host_port}, is the server running?")
+            }
+            FailureKind::DnsFailure => format!("could not resolve {host}"),
+            FailureKind::TlsFailure => format!("TLS handshake failed with {host}"),
+            FailureKind::NotFound => match subject {
+                Subject::Http(url) => {
+                    format!("HTTP 404 at {}, check the URL", mcpgrader_core::redact_url(url))
+                }
+                Subject::Stdio => "HTTP 404, check the URL".to_string(),
+            },
+            FailureKind::MethodNotAllowed => "the endpoint rejected POST (HTTP 405); it may only support the older HTTP+SSE transport".to_string(),
+            FailureKind::Timeout => format!("timed out after {}", seconds(timeout)),
+            FailureKind::ProcessExited | FailureKind::SpawnFailed | FailureKind::Other => {
+                format!(
+                    "could not talk to the server: {}",
+                    excerpt(&self.detail, EXCERPT_CHARS)
+                )
+            }
+        };
+        self
+    }
+}
+
+impl std::fmt::Display for Failure {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        if self.message.is_empty() {
+            write!(
+                f,
+                "could not talk to the server: {}",
+                excerpt(&self.detail, EXCERPT_CHARS)
+            )
+        } else {
+            f.write_str(&self.message)
+        }
+    }
+}
+
+/// `15s`, or `1.5s` when it is not a whole number of seconds.
+fn seconds(duration: Duration) -> String {
+    if duration.subsec_nanos() == 0 {
+        format!("{}s", duration.as_secs())
+    } else {
+        format!("{:.1}s", duration.as_secs_f64())
+    }
+}
+
+/// Why starting a command failed, in a few words.
+fn spawn_reason(error: &std::io::Error) -> String {
+    match error.kind() {
+        std::io::ErrorKind::NotFound => "not found".to_string(),
+        std::io::ErrorKind::PermissionDenied => "permission denied".to_string(),
+        _ => excerpt(&error.to_string(), EXCERPT_CHARS),
+    }
+}
+
 /// Why a probe failed outright. Problems that still leave a usable snapshot go
 /// in `Snapshot::errors` instead.
 #[derive(Debug, thiserror::Error)]
@@ -7,7 +192,7 @@ pub enum ProbeError {
     #[error("no command given")]
     EmptyCommand,
 
-    #[error("could not start `{command}`: {source}")]
+    #[error("could not start {command}: {}", spawn_reason(.source))]
     Spawn {
         command: String,
         // `#[source]` lets error reporters walk the cause chain.
@@ -23,13 +208,13 @@ pub enum ProbeError {
     #[error("invalid URL")]
     InvalidUrl,
 
-    #[error("could not connect to the server: {0}")]
-    Connect(String),
+    #[error("{0}")]
+    Connect(Failure),
 
-    #[error("server did not answer within the {0:?} connect timeout")]
+    #[error("timed out after {}", seconds(*.0))]
     ConnectTimeout(Duration),
 
-    #[error("probe did not finish within the {0:?} overall timeout")]
+    #[error("timed out after {}", seconds(*.0))]
     TotalTimeout(Duration),
 
     #[error("could not listen for shutdown signals: {0}")]
@@ -38,4 +223,93 @@ pub enum ProbeError {
     /// Ctrl-C or SIGTERM arrived. The server has already been shut down.
     #[error("interrupted")]
     Interrupted,
+}
+
+impl ProbeError {
+    /// The class of failure, when it is one of the ones a user can act on.
+    pub fn kind(&self) -> Option<FailureKind> {
+        match self {
+            Self::Connect(failure) => Some(failure.kind()),
+            Self::ConnectTimeout(_) | Self::TotalTimeout(_) => Some(FailureKind::Timeout),
+            Self::Spawn { .. } => Some(FailureKind::SpawnFailed),
+            _ => None,
+        }
+    }
+
+    /// The raw cause, cleaned and cut to about 1,000 characters, for `-v`.
+    pub fn detail(&self) -> Option<String> {
+        match self {
+            Self::Connect(failure) if !failure.detail().is_empty() => {
+                Some(failure.detail().to_string())
+            }
+            Self::Spawn { source, .. } => Some(excerpt(&source.to_string(), DETAIL_CHARS)),
+            _ => None,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn messages_are_plain_english() {
+        let url = Url::parse("http://127.0.0.1:9/mcp?token=SECRET").unwrap();
+        let subject = Subject::Http(&url);
+        let timeout = Duration::from_secs(15);
+        let finish = |kind| {
+            Failure::classified(kind, "raw".into(), false)
+                .finish(&subject, timeout, |text| text.to_string())
+                .to_string()
+        };
+        assert_eq!(
+            finish(FailureKind::ConnectionRefused),
+            "connection refused at 127.0.0.1:9, is the server running?"
+        );
+        assert_eq!(
+            finish(FailureKind::DnsFailure),
+            "could not resolve 127.0.0.1"
+        );
+        assert_eq!(
+            finish(FailureKind::TlsFailure),
+            "TLS handshake failed with 127.0.0.1"
+        );
+        let not_found = finish(FailureKind::NotFound);
+        assert_eq!(
+            not_found,
+            "HTTP 404 at http://127.0.0.1:9/mcp?<redacted>, check the URL"
+        );
+        assert!(!not_found.contains("SECRET"));
+        assert!(finish(FailureKind::MethodNotAllowed).contains("HTTP 405"));
+        assert_eq!(finish(FailureKind::Timeout), "timed out after 15s");
+        assert!(finish(FailureKind::AuthRequired).starts_with("needs a login"));
+        assert_eq!(
+            finish(FailureKind::Other),
+            "could not talk to the server: raw"
+        );
+    }
+
+    #[test]
+    fn spawn_and_timeout_errors_read_plainly() {
+        let error = ProbeError::Spawn {
+            command: "nope".into(),
+            source: std::io::Error::from(std::io::ErrorKind::NotFound),
+        };
+        assert_eq!(error.to_string(), "could not start nope: not found");
+        assert_eq!(error.kind(), Some(FailureKind::SpawnFailed));
+        assert_eq!(
+            ProbeError::TotalTimeout(Duration::from_secs(2)).to_string(),
+            "timed out after 2s"
+        );
+    }
+
+    #[test]
+    fn process_exit_includes_the_last_stderr_line_excerpted() {
+        let tail = format!("first\n{}\n", "boom\u{1b}[2J ".repeat(100));
+        let failure = Failure::process_exited(Some(3), &tail, "closed".into());
+        let text = failure.to_string();
+        assert!(text.starts_with("the server process exited (code 3) before answering (stderr: "));
+        assert!(!text.contains('\u{1b}') && !text.contains("first"));
+        assert!(text.chars().count() < 300);
+    }
 }

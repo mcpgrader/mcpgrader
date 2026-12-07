@@ -9,7 +9,7 @@ use rmcp::transport::streamable_http_client::StreamableHttpClientTransportConfig
 use tracing::debug;
 use url::Url;
 
-use crate::error::ProbeError;
+use crate::error::{Failure, ProbeError};
 
 /// Redirects followed before giving up.
 const MAX_REDIRECTS: usize = 3;
@@ -69,7 +69,7 @@ pub fn build_client(
     }
     builder
         .build()
-        .map_err(|error| ProbeError::Connect(error.without_url().to_string()))
+        .map_err(|error| ProbeError::Connect(Failure::other(error.without_url().to_string())))
 }
 
 /// Turn `(name, value)` pairs into header types. Errors name the header, never its value.

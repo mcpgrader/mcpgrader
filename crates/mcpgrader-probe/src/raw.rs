@@ -11,7 +11,7 @@
 
 use std::time::Duration;
 
-use mcpgrader_core::{Era, RawProbe, RawReply, RawToolsList};
+use mcpgrader_core::{EXCERPT_CHARS, Era, RawProbe, RawReply, RawToolsList, excerpt};
 use reqwest::header::{ACCEPT, CONTENT_TYPE};
 use serde_json::{Value, json};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
@@ -173,7 +173,7 @@ impl Session {
         let frame = json!({ "jsonrpc": "2.0", "id": id, "method": method, "params": params });
         let timeout = self.next_timeout();
         match tokio::time::timeout(timeout, self.exchange(id, method, &frame)).await {
-            Ok(result) => result,
+            Ok(result) => result.map_err(|error| excerpt(&error, EXCERPT_CHARS)),
             Err(_) => {
                 self.timed_out = Some(timeout);
                 Err(format!("timed out after {timeout:?}"))
@@ -192,7 +192,7 @@ impl Session {
             self.http_post(method, &frame).await.map(|_| ())
         };
         match tokio::time::timeout(timeout, send).await {
-            Ok(result) => result,
+            Ok(result) => result.map_err(|error| excerpt(&error, EXCERPT_CHARS)),
             Err(_) => {
                 self.timed_out = Some(timeout);
                 Err(format!("timed out after {timeout:?}"))
