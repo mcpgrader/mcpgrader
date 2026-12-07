@@ -137,6 +137,42 @@ pub struct CategoryScores {
     pub performance: u32,
 }
 
+/// A piece of a cap or reason line: our own words, or a name that came from the server
+/// (a tool, or a tool and parameter), which a renderer must treat as data.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Part {
+    Text(String),
+    Name(String),
+}
+
+/// A cap or reason line as parts, so a renderer can tell our words from server names.
+pub type Line = Vec<Part>;
+
+/// A line as plain text, the form the JSON report and the terminal use.
+pub fn plain(line: &[Part]) -> String {
+    line.iter()
+        .map(|part| match part {
+            Part::Text(text) | Part::Name(text) => text.as_str(),
+        })
+        .collect()
+}
+
+fn text(text: impl Into<String>) -> Part {
+    Part::Text(text.into())
+}
+
+/// `lines` joined by `separator`.
+fn join(lines: Vec<Line>, separator: &str) -> Line {
+    let mut out = Line::new();
+    for (i, line) in lines.into_iter().enumerate() {
+        if i > 0 {
+            out.push(text(separator));
+        }
+        out.extend(line);
+    }
+    out
+}
+
 /// The overall result for one server.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Grading {
@@ -149,6 +185,10 @@ pub struct Grading {
     pub caps: Vec<String>,
     /// The biggest reasons the grade is below A, at most three, biggest first. Empty for an A.
     pub why_not_a: Vec<String>,
+    /// `caps` as parts, with server names kept apart from our words.
+    pub caps_parts: Vec<Line>,
+    /// `why_not_a` as parts.
+    pub why_not_a_parts: Vec<Line>,
 }
 
 /// The score a server gets at most for each grade: the top of its band.
@@ -160,6 +200,11 @@ fn ceiling(grade: Grade) -> u32 {
         Grade::D => 69,
         Grade::F => 59,
     }
+}
+
+/// `1 tool` or `3 tools`.
+pub fn tools_noun(n: usize) -> String {
+    format!("{n} tool{}", if n == 1 { "" } else { "s" })
 }
 
 /// `6812` as `6,812`.
@@ -192,23 +237,24 @@ fn tool_name(snapshot: &Snapshot, index: usize) -> String {
         )
 }
 
-/// `a, b, c +2 more`.
-fn list_names(names: &[String]) -> String {
-    let shown = names
+/// `a, b, c +2 more`, each name a [`Part::Name`].
+fn list_names(names: &[String]) -> Line {
+    let shown: Vec<Line> = names
         .iter()
         .take(LISTED_NAMES)
-        .cloned()
-        .collect::<Vec<_>>()
-        .join(", ");
-    match names.len().saturating_sub(LISTED_NAMES) {
-        0 => shown,
-        more => format!("{shown} +{more} more"),
+        .map(|name| vec![Part::Name(name.clone())])
+        .collect();
+    let mut line = join(shown, ", ");
+    let more = names.len().saturating_sub(LISTED_NAMES);
+    if more > 0 {
+        line.push(text(format!(" +{more} more")));
     }
+    line
 }
 
 /// A rule's findings in a sentence a reader can check: `SEC006 on a.url, b.url`,
 /// `SPEC002 x3` when no finding names a tool, or the id and message of a single one.
-fn describe(snapshot: &Snapshot, group: &[&Finding], with_message: bool) -> String {
+fn describe(snapshot: &Snapshot, group: &[&Finding], with_message: bool) -> Line {
     let id = &group[0].id;
     let mut labels: Vec<String> = Vec::new();
     for finding in group {
@@ -235,13 +281,18 @@ fn describe(snapshot: &Snapshot, group: &[&Finding], with_message: bool) -> Stri
         }
     }
     if !labels.is_empty() {
-        format!("{id} on {}", list_names(&labels))
+        let mut line = vec![text(format!("{id} on "))];
+        line.extend(list_names(&labels));
+        line
     } else if group.len() > 1 {
-        format!("{id} x{}", group.len())
+        vec![text(format!("{id} x{}", group.len()))]
     } else if with_message {
-        format!("{id}: {}", excerpt(&group[0].message, LISTED_MESSAGE_CHARS))
+        vec![text(format!(
+            "{id}: {}",
+            excerpt(&group[0].message, LISTED_MESSAGE_CHARS)
+        ))]
     } else {
-        id.clone()
+        vec![text(id.clone())]
     }
 }
 
@@ -423,27 +474,28 @@ pub fn grade(snapshot: &Snapshot, findings: &[Finding], quality: &QualityScores)
     let by_score = Grade::from_score(score);
 
     // Every cap that applies is listed; the worst one sets the grade.
-    let mut caps: Vec<(Grade, String)> = Vec::new();
+    let mut caps: Vec<(Grade, Line)> = Vec::new();
     let errors: Vec<&Finding> = findings
         .iter()
         .filter(|f| f.severity == Severity::Error)
         .collect();
-    let error_text = |count: usize| {
-        let groups = by_rule(&errors);
-        let ids: Vec<String> = groups
+    let error_text = |grade: Grade, count: usize| {
+        let ids: Vec<Line> = by_rule(&errors)
             .iter()
             .map(|group| describe(snapshot, group, false))
             .collect();
-        format!(
-            "{count} error{} ({})",
+        let mut line = vec![text(format!(
+            "capped at {grade}: {count} error{} (",
             if count == 1 { "" } else { "s" },
-            ids.join("; ")
-        )
+        ))];
+        line.extend(join(ids, "; "));
+        line.push(text(")"));
+        line
     };
     match errors.len() {
         0 => {}
-        1 => caps.push((Grade::B, format!("capped at B: {}", error_text(1)))),
-        n => caps.push((Grade::C, format!("capped at C: {}", error_text(n)))),
+        1 => caps.push((Grade::B, error_text(Grade::B, 1))),
+        n => caps.push((Grade::C, error_text(Grade::C, n))),
     }
     let security_errors: BTreeSet<&str> = findings
         .iter()
@@ -454,28 +506,31 @@ pub fn grade(snapshot: &Snapshot, findings: &[Finding], quality: &QualityScores)
         let cap = if *id == "SEC001" { Grade::F } else { Grade::D };
         caps.push((
             cap,
-            format!("capped at {cap}: {id} ({})", security_label(id)),
+            vec![text(format!(
+                "capped at {cap}: {id} ({})",
+                security_label(id)
+            ))],
         ));
     }
     if tokens.tokens > TOKEN_CAP_TOKENS {
         caps.push((
             Grade::C,
-            format!(
+            vec![text(format!(
                 "capped at C: {}-token tool list (over {})",
                 thousands(tokens.tokens),
                 thousands(TOKEN_CAP_TOKENS)
-            ),
+            ))],
         ));
     }
     let list_failed = tools_list_failed(&snapshot.errors);
     if list_failed {
-        caps.push((Grade::F, "capped at F: tools/list failed".to_string()));
+        caps.push((Grade::F, vec![text("capped at F: tools/list failed")]));
     }
 
     let mut grade = caps
         .iter()
         .fold(by_score, |grade, (cap, _)| grade.max(*cap));
-    let mut caps: Vec<String> = caps.into_iter().map(|(_, text)| text).collect();
+    let mut caps: Vec<Line> = caps.into_iter().map(|(_, line)| line).collect();
 
     // F must not rest on heuristics alone. A server that would fall to F on its score,
     // and would not without the warn and info findings of the heuristic rules, gets D.
@@ -493,17 +548,21 @@ pub fn grade(snapshot: &Snapshot, findings: &[Finding], quality: &QualityScores)
         let rescored = score_categories(snapshot, &measured, quality.overall, tokens);
         if Grade::from_score(overall(&rescored)) != Grade::F {
             grade = Grade::D;
-            caps.push("floored at D: F would rest on heuristic findings".to_string());
+            caps.push(vec![text(
+                "floored at D: F would rest on heuristic findings",
+            )]);
         }
     }
 
-    let why_not_a = why_not_a(snapshot, findings, &scores, tokens, score, grade, &caps);
+    let why_not_a_parts = why_not_a(snapshot, findings, &scores, tokens, score, grade, &caps);
     Grading {
         scores,
         score,
         grade,
-        caps,
-        why_not_a,
+        caps: caps.iter().map(|line| plain(line)).collect(),
+        why_not_a: why_not_a_parts.iter().map(|line| plain(line)).collect(),
+        caps_parts: caps,
+        why_not_a_parts,
     }
 }
 
@@ -517,12 +576,12 @@ fn why_not_a(
     tokens: TokenScore,
     score: u32,
     grade: Grade,
-    caps: &[String],
-) -> Vec<String> {
+    caps: &[Line],
+) -> Vec<Line> {
     if grade == Grade::A {
         return Vec::new();
     }
-    let mut reasons: Vec<(f64, String)> = Vec::new();
+    let mut reasons: Vec<(f64, Line)> = Vec::new();
     let weighted = |weight: u32, category_score: u32| {
         weight_share(scores, weight) * f64::from(100 - category_score)
     };
@@ -533,7 +592,7 @@ fn why_not_a(
     if let Some(quality) = scores.quality.filter(|q| *q < 100) {
         let penalties = rule_penalties(snapshot, findings);
         let whole = whole_points(&penalties);
-        let mut ranked: Vec<(u32, String)> = penalties
+        let mut ranked: Vec<(u32, Line)> = penalties
             .iter()
             .zip(&whole)
             .filter(|(_, points)| **points > 0)
@@ -543,59 +602,50 @@ fn why_not_a(
                     .iter()
                     .map(|&index| tool_name(snapshot, index))
                     .collect();
-                let place = if penalty.tools.is_empty() {
-                    penalty.id.clone()
+                let mut place = if penalty.tools.is_empty() {
+                    vec![text(penalty.id.clone())]
                 } else if names.len() <= LISTED_NAMES {
-                    format!("{} on {}", penalty.id, names.join(", "))
+                    let mut place = vec![text(format!("{} on ", penalty.id))];
+                    place.extend(list_names(&names));
+                    place
                 } else {
-                    format!(
-                        "{} on {} of {} tools",
+                    vec![text(format!(
+                        "{} on {} of {}",
                         penalty.id,
                         names.len(),
-                        snapshot.tools.len()
-                    )
+                        tools_noun(snapshot.tools.len())
+                    ))]
                 };
-                (*points, format!("{place} (-{points})"))
+                place.push(text(format!(" (-{points})")));
+                (*points, place)
             })
             .collect();
         ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
-        let top: Vec<String> = ranked.into_iter().take(2).map(|(_, text)| text).collect();
-        reasons.push((
-            weighted(QUALITY_WEIGHT, quality),
-            format!("Quality {quality}: {}", top.join(", ")),
-        ));
+        let top: Vec<Line> = ranked.into_iter().take(2).map(|(_, line)| line).collect();
+        let mut line = vec![text(format!("Quality {quality}: "))];
+        line.extend(join(top, ", "));
+        reasons.push((weighted(QUALITY_WEIGHT, quality), line));
     }
 
     if scores.security < 100 {
         let security = in_category(Category::Security);
-        let mut ranked: Vec<(u32, String)> = by_rule(&security)
-            .iter()
-            .map(|group| (security_points(group), describe(snapshot, group, true)))
-            .filter(|(points, _)| *points > 0)
-            .collect();
-        ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
-        let top: Vec<String> = ranked
-            .into_iter()
-            .take(2)
-            .map(|(points, text)| format!("{text} (-{points})"))
-            .collect();
-        reasons.push((
-            weighted(SECURITY_WEIGHT, scores.security),
-            format!("Security {}: {}", scores.security, top.join(", ")),
-        ));
+        let ranked = ranked_rules(&by_rule(&security), security_points, snapshot);
+        let mut line = vec![text(format!("Security {}: ", scores.security))];
+        line.extend(ranked);
+        reasons.push((weighted(SECURITY_WEIGHT, scores.security), line));
     }
 
     if tokens.lost() > 0 {
-        let mut text = format!("tools/list is {} tokens", thousands(tokens.tokens));
+        let mut note = format!("tools/list is {} tokens", thousands(tokens.tokens));
         if tokens.heavy_tools > 0 {
-            text.push_str(&format!(
+            note.push_str(&format!(
                 ", {} per tool",
                 thousands(tokens.tokens / tokens.tools.max(1))
             ));
         }
         reasons.push((
             weighted(PERFORMANCE_WEIGHT, tokens.score()),
-            format!("Tokens: {text} (-{})", tokens.lost()),
+            vec![text(format!("Tokens: {note} (-{})", tokens.lost()))],
         ));
     }
 
@@ -605,64 +655,76 @@ fn why_not_a(
         .collect();
     let perf_lost: u32 = by_rule(&perf).iter().map(|g| performance_points(g)).sum();
     if perf_lost > 0 {
-        let mut ranked: Vec<(u32, String)> = by_rule(&perf)
-            .iter()
-            .map(|group| (performance_points(group), describe(snapshot, group, true)))
-            .filter(|(points, _)| *points > 0)
-            .collect();
-        ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
-        let top: Vec<String> = ranked
-            .into_iter()
-            .take(2)
-            .map(|(points, text)| format!("{text} (-{points})"))
-            .collect();
-        reasons.push((
-            weighted(PERFORMANCE_WEIGHT, 100 - perf_lost.min(100)),
-            format!("Performance {}: {}", scores.performance, top.join(", ")),
-        ));
+        let ranked = ranked_rules(&by_rule(&perf), performance_points, snapshot);
+        let mut line = vec![text(format!("Performance {}: ", scores.performance))];
+        line.extend(ranked);
+        reasons.push((weighted(PERFORMANCE_WEIGHT, 100 - perf_lost.min(100)), line));
     }
 
     if scores.spec < 100 {
         let spec = spec_findings(snapshot, findings);
         let refs: Vec<&Finding> = spec.iter().collect();
-        let mut ranked: Vec<(u32, String)> = by_rule(&refs)
-            .iter()
-            .map(|group| (spec_points(group), describe(snapshot, group, true)))
-            .filter(|(points, _)| *points > 0)
-            .collect();
-        ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
-        let top: Vec<String> = ranked
-            .into_iter()
-            .take(2)
-            .map(|(points, text)| format!("{text} (-{points})"))
-            .collect();
-        reasons.push((
-            weighted(SPEC_WEIGHT, scores.spec),
-            format!("Spec {}: {}", scores.spec, top.join(", ")),
-        ));
+        let ranked = ranked_rules(&by_rule(&refs), spec_points, snapshot);
+        let mut line = vec![text(format!("Spec {}: ", scores.spec))];
+        line.extend(ranked);
+        reasons.push((weighted(SPEC_WEIGHT, scores.spec), line));
     }
 
     // The categories fill what the binding cap or floor leaves of the slots.
     reasons.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut chosen: Vec<(f64, String)> = Vec::new();
+    let mut chosen: Vec<(f64, Line)> = Vec::new();
 
-    // The cap or floor that holds the grade below what the score earned is always listed.
+    // The cap or floor that holds the grade below what the score earned is pointed to,
+    // not repeated: its full text is under Caps.
     if grade.is_below(Grade::from_score(score)) {
         let held_by = caps
             .iter()
+            .map(|cap| plain(cap))
             .find(|cap| cap.starts_with(&format!("capped at {grade}")))
-            .or_else(|| caps.iter().find(|cap| cap.starts_with("floored")));
-        if let Some(text) = held_by {
+            .or_else(|| {
+                caps.iter()
+                    .map(|cap| plain(cap))
+                    .find(|cap| cap.starts_with("floored"))
+            });
+        if let Some(held_by) = held_by {
+            let kind = if held_by.starts_with("floored") {
+                "floored"
+            } else {
+                "capped"
+            };
             chosen.push((
                 f64::from(score.saturating_sub(ceiling(grade))),
-                text.clone(),
+                vec![text(format!("{kind} at {grade} (see Caps)"))],
             ));
         }
     }
     let room = WHY_NOT_A_MAX.saturating_sub(chosen.len());
     chosen.extend(reasons.into_iter().take(room));
     chosen.sort_by(|a, b| b.0.total_cmp(&a.0));
-    chosen.into_iter().map(|(_, text)| text).collect()
+    chosen.into_iter().map(|(_, line)| line).collect()
+}
+
+/// The two rules that cost the most points, biggest first, as `SEC006 on a.url (-30), SEC005 x2 (-30)`.
+fn ranked_rules(
+    groups: &[Vec<&Finding>],
+    points: impl Fn(&[&Finding]) -> u32,
+    snapshot: &Snapshot,
+) -> Line {
+    let mut ranked: Vec<(u32, Line)> = groups
+        .iter()
+        .map(|group| (points(group), describe(snapshot, group, true)))
+        .filter(|(points, _)| *points > 0)
+        .collect();
+    ranked.sort_by_key(|r| std::cmp::Reverse(r.0));
+    let top: Vec<Line> = ranked
+        .into_iter()
+        .take(2)
+        .map(|(points, mut line)| {
+            line.push(text(format!(" (-{points})")));
+            line
+        })
+        .collect();
+    join(top, ", ")
 }
 
 #[cfg(test)]
@@ -925,10 +987,7 @@ mod tests {
         assert_eq!(grading.caps, ["capped at B: 1 error (SPEC002)"]);
         assert_eq!(
             grading.why_not_a,
-            [
-                "capped at B: 1 error (SPEC002)",
-                "Spec 80: SPEC002: m (-20)"
-            ]
+            ["capped at B (see Caps)", "Spec 80: SPEC002: m (-20)"]
         );
         let two = [
             finding("SPEC002", Severity::Error, Category::Spec),
@@ -1135,7 +1194,7 @@ mod tests {
     }
 
     #[test]
-    fn why_not_a_always_lists_the_binding_cap() {
+    fn why_not_a_points_to_the_binding_cap_without_repeating_it() {
         let snapshot = snapshot_with_tools(vec![good_tool("a")]);
         let findings = vec![
             finding("SPEC002", Severity::Error, Category::Spec),
@@ -1151,7 +1210,12 @@ mod tests {
         assert!(
             grading
                 .why_not_a
-                .contains(&"capped at B: 1 error (SPEC002)".to_string()),
+                .contains(&"capped at B (see Caps)".to_string()),
+            "{:?}",
+            grading.why_not_a
+        );
+        assert!(
+            grading.why_not_a.iter().all(|why| !why.contains("1 error")),
             "{:?}",
             grading.why_not_a
         );
@@ -1182,6 +1246,23 @@ mod tests {
             "{:?}",
             grading.why_not_a
         );
+    }
+
+    #[test]
+    fn server_names_are_kept_apart_from_our_words_in_the_parts() {
+        let snapshot = snapshot_with_tools(vec![good_tool("a`b")]);
+        let findings = vec![finding("SPEC002", Severity::Error, Category::Spec).with_tool("a`b")];
+        let grading = grading_for(&snapshot, &findings);
+        assert_eq!(
+            grading.caps_parts[0],
+            [
+                Part::Text("capped at B: 1 error (".into()),
+                Part::Text("SPEC002 on ".into()),
+                Part::Name("a`b".into()),
+                Part::Text(")".into()),
+            ]
+        );
+        assert_eq!(grading.caps[0], "capped at B: 1 error (SPEC002 on a`b)");
     }
 
     #[test]

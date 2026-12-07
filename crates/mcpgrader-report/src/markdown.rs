@@ -4,10 +4,13 @@
 //! hostile tool name cannot add formatting, HTML, links or `@` notifications to
 //! the comment.
 //!
-//! Text that mcpgrader writes itself (fixes, caps, the "Why not A" reasons) keeps
-//! its Markdown code spans, so `` `inputSchema` `` stays code. A string is only a
-//! mix of our words and server words in a few places, and a string cannot say
-//! which is which, so two rules keep this safe whatever the text holds:
+//! The caps and the "Why not A" reasons come as parts: our words, and the names
+//! (tools, parameters) that came from the server. Our words are escaped and each
+//! name is written as a code span, or escaped as plain text when it holds a backtick.
+//!
+//! A fix keeps its Markdown code spans, so `` `inputSchema` `` stays code. A string
+//! is only a mix of our words and server words in a few places, and a string cannot
+//! say which is which, so two rules keep this safe whatever the text holds:
 //!
 //! - Outside a code span everything still goes through [`escape_inline`].
 //! - A span is only written when its backticks are single and in pairs, and its
@@ -23,7 +26,7 @@ use std::fmt::Write as _;
 
 use mcpgrader_core::{Category, Era, Finding, Severity, clean};
 
-use crate::{Bucket, Report, findings_noun, severity_word};
+use crate::{Bucket, Part, Report, findings_noun, severity_word, tools_noun};
 
 /// First line of the comment. The GitHub Action looks for it to find and update its own comment.
 ///
@@ -242,6 +245,26 @@ fn rich(text: &str) -> String {
     })
 }
 
+/// A cap or reason made of parts: our words escaped, each server name a code span.
+/// A name with a backtick in it is escaped as plain text instead of wrapped.
+fn parts_line(line: &[Part]) -> String {
+    let mut out = String::new();
+    for part in line {
+        match part {
+            Part::Text(text) if out.is_empty() => out.push_str(&escape(text)),
+            Part::Text(text) => out.push_str(&escape_continued(text)),
+            Part::Name(name) if name.is_empty() => {}
+            Part::Name(name) if name.contains('`') => out.push_str(&if out.is_empty() {
+                escape(name)
+            } else {
+                escape_continued(name)
+            }),
+            Part::Name(name) => out.push_str(&code_span(name)),
+        }
+    }
+    out
+}
+
 /// The parameter a finding's JSON pointer points into, e.g. `query` for `/tools/0/inputSchema/properties/query`.
 fn pointer_param(pointer: &str) -> Option<String> {
     let mut segments = pointer.split('/');
@@ -307,11 +330,22 @@ fn category_name(bucket: Bucket) -> &'static str {
 /// How many tool names of one grouped finding the details list, at most.
 const LISTED_TOOLS: usize = 100;
 
+/// `names` without repeats, in the order they first appear.
+fn distinct(names: &[String]) -> Vec<&str> {
+    let mut seen: Vec<&str> = Vec::new();
+    for name in names {
+        if !seen.contains(&name.as_str()) {
+            seen.push(name);
+        }
+    }
+    seen
+}
+
 /// The Tool cell: the tool's name, or `× N tools` for a grouped finding.
 fn tool_cell(finding: &Finding) -> String {
-    match finding.affected_tool_names.len() {
+    match distinct(&finding.affected_tool_names).len() {
         0 => finding.tool.as_deref().map(short).unwrap_or_default(),
-        n => format!("\u{d7} {n} tools"),
+        n => format!("\u{d7} {}", tools_noun(n)),
     }
 }
 
@@ -322,7 +356,7 @@ fn grouped_details(findings: &[&Finding]) -> String {
         .iter()
         .filter(|f| !f.affected_tool_names.is_empty())
     {
-        let names = &finding.affected_tool_names;
+        let names = distinct(&finding.affected_tool_names);
         let listed = names
             .iter()
             .take(LISTED_TOOLS)
@@ -335,9 +369,9 @@ fn grouped_details(findings: &[&Finding]) -> String {
         };
         let _ = writeln!(
             out,
-            "- {} ({} tools): {listed}{more}",
+            "- {} ({}): {listed}{more}",
             escape(&finding.id),
-            names.len()
+            tools_noun(names.len())
         );
     }
     if out.is_empty() {
@@ -430,17 +464,17 @@ pub fn render(report: &Report, max_chars: usize) -> String {
         let _ = writeln!(out);
     }
 
-    for cap in &report.caps {
-        let _ = writeln!(out, "- {}", rich(cap));
+    for cap in &report.caps_parts {
+        let _ = writeln!(out, "- {}", parts_line(cap));
     }
-    if !report.caps.is_empty() {
+    if !report.caps_parts.is_empty() {
         let _ = writeln!(out);
     }
-    if !report.why_not_a.is_empty() {
+    if !report.why_not_a_parts.is_empty() {
         let _ = writeln!(out, "**Why not A**");
         let _ = writeln!(out);
-        for reason in &report.why_not_a {
-            let _ = writeln!(out, "- {}", rich(reason));
+        for reason in &report.why_not_a_parts {
+            let _ = writeln!(out, "- {}", parts_line(reason));
         }
         let _ = writeln!(out);
     }
@@ -771,28 +805,56 @@ mod tests {
         assert_eq!(rich("<b>`<i>`"), "&lt;b&gt;`<i>`");
     }
 
+    fn names(lead: &str, names: &[&str], tail: &str) -> Vec<Part> {
+        let mut line = vec![Part::Text(format!("{lead} "))];
+        for (i, name) in names.iter().enumerate() {
+            if i > 0 {
+                line.push(Part::Text(", ".into()));
+            }
+            line.push(Part::Name((*name).into()));
+        }
+        line.push(Part::Text(tail.into()));
+        line
+    }
+
     #[test]
-    fn why_not_a_and_caps_keep_code_spans_and_escape_the_rest() {
+    fn why_not_a_and_caps_wrap_server_names_in_code_spans_and_escape_the_rest() {
         let mut report = crate::tests::report_for(crate::tests::GOOD);
-        report.why_not_a = vec![
-            "Spec 80: MIG001: `server/discover` was rejected (-20)".into(),
-            "Quality 0: QUAL002 on `a` @everyone, [x](https://evil.example)".into(),
-        ];
-        report.caps = vec!["capped at B: 1 error (QUAL001 on `getData`)".into()];
+        report.why_not_a_parts = vec![names(
+            "Quality 0: QUAL002 on @everyone",
+            &["getData", "[x](https://evil.example)"],
+            "",
+        )];
+        report.caps_parts = vec![names("capped at B: 1 error (QUAL001 on", &["a|b"], ")")];
         let text = report.to_markdown();
         assert!(
-            text.contains("- Spec 80: MIG001: `server/discover` was rejected (-20)"),
+            text.contains(
+                "- Quality 0: QUAL002 on @\u{200d}everyone `getData`, `[x](https://evil.example)`"
+            ),
             "{text}"
         );
         assert!(
-            text.contains("- capped at B: 1 error (QUAL001 on `getData`)"),
+            text.contains("- capped at B: 1 error (QUAL001 on `a\\|b`)"),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_backtick_in_a_name_is_escaped_not_wrapped_and_leaves_its_neighbours_alone() {
+        let mut report = crate::tests::report_for(crate::tests::GOOD);
+        report.why_not_a_parts = vec![
+            names("Spec 40: SPEC005 on", &["a`b", "`", "ok", "x``y"], ""),
+            names("Quality 0: QUAL002 on", &["`", "a`b", "ok"], ""),
+        ];
+        let text = report.to_markdown();
+        assert!(
+            text.contains("- Spec 40: SPEC005 on a\\`b, \\`, `ok`, x\\`\\`y"),
             "{text}"
         );
         assert!(
-            !text.contains("@everyone") && !text.contains("https://"),
+            text.contains("- Quality 0: QUAL002 on \\`, a\\`b, `ok`"),
             "{text}"
         );
-        assert!(text.contains("\\[x\\]"), "{text}");
     }
 
     #[test]

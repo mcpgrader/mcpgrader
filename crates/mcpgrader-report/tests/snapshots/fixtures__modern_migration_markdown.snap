@@ -18,8 +18,8 @@ good-server 1.0.0 · protocol 2026-07-28
 
 **Why not A**
 
-- capped at B: 1 error (MIG001)
-- Spec 80: MIG001: `server/discover` was rejected as method not found (-20)
+- capped at B (see Caps)
+- Spec 80: MIG001: \`server/discover\` was rejected as method not found (-20)
 
 Migration readiness for 2026-07-28: 7/8. Migration findings count under Spec for a server that claims 2026-07-28, so they affect the grade.
 

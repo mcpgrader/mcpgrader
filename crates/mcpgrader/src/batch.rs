@@ -10,7 +10,7 @@ use anyhow::Context;
 use mcpgrader_checks::{Grade, Readiness, SeverityOverrides};
 use mcpgrader_core::{Era, Snapshot, Target, clean, excerpt, redact_args, redact_url};
 use mcpgrader_probe::ProbeError;
-use mcpgrader_report::{Scores, TokenCounts};
+use mcpgrader_report::{Scores, TokenCounts, tools_noun};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Semaphore;
@@ -573,11 +573,13 @@ fn summary_lines(
         }
         let figures = match (entry["grade"].as_str(), entry["score"].as_u64()) {
             (Some(grade), Some(score)) => {
-                let tools = entry["toolsCount"].as_u64().unwrap_or(0);
+                let tools = tools_noun(
+                    usize::try_from(entry["toolsCount"].as_u64().unwrap_or(0)).unwrap_or(0),
+                );
                 let tokens = entry["tokens"]["o200k_base"].as_u64().unwrap_or(0);
                 let tokens = group_thousands(usize::try_from(tokens).unwrap_or(0));
                 Some(format!(
-                    "{} ({score})  {tools} tools  {tokens} tokens",
+                    "{} ({score})  {tools}  {tokens} tokens",
                     excerpt(grade, 4)
                 ))
             }

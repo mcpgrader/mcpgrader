@@ -15,12 +15,12 @@ sloppy-server 0.3.1 · protocol 2025-11-25
 | Performance | 100 | no findings |
 | Migration | n/a | 2 findings: 2 info |
 
-- capped at B: 1 error (QUAL001 on getData)
+- capped at B: 1 error (QUAL001 on `getData`)
 
 **Why not A**
 
 - Quality 0: QUAL002 on 4 of 9 tools (-16), QUAL011 on 9 of 9 tools (-15)
-- Spec 88: SPEC005 on get data, run (-12)
+- Spec 88: SPEC005 on `get data`, `run` (-12)
 
 Migration readiness for 2026-07-28: 0/2. Migration readiness is tracked separately and does not affect the grade.
 

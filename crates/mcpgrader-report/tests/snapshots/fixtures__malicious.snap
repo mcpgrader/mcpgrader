@@ -163,6 +163,6 @@ expression: "report_for(\"malicious.json\")"
   "version": "[version]",
   "whyNotA": [
     "Security 0: SEC001 on add, summarize (-80), SEC003 on notes (-80)",
-    "capped at F: SEC001 (suspicious hidden instructions)"
+    "capped at F (see Caps)"
   ]
 }

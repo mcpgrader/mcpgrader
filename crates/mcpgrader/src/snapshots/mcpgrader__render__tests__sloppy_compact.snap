@@ -7,7 +7,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
   sloppy-server 0.3.1                                 Grade  D  (68)
 
   Spec           88  ██████████████████░░  2 findings: 2 warn
-  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings across 9 tools
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
   Security      100  ████████████████████  no findings
   Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
 
@@ -27,7 +27,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
                   fix: Add a `description` saying what the tool does and when to use it
   WARN   QUAL002  Description is shorter than 20 characters or 4 words  (-16 across 4 tools)
                   fix: Write at least a full sentence: what the tool does, on what, and what comes back
-  WARN   QUAL003  Description only restates the name or is mostly vague words  (-13 across 4 tools)
+  WARN   QUAL003  Description only restates the name or is mostly vague words  (-13 across 4 findings on 3 tools)
                   fix: Say what the tool does with a verb and an object: what it acts on and what changes
   WARN   QUAL005  Parameter has no description  (-10 across 2 tools)
                   fix: Add a "description" to each property in inputSchema
@@ -35,21 +35,21 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
                   fix: Give each property a "type", and list "properties" for object params
 
   Findings by rule (run with -v for every finding)
-  ERROR  QUAL001 × 1 tool               (-13)   Tool has a missing or empty description
-  WARN   QUAL002 × 4 tools              (-16)   Description is shorter than 20 characters or 4 words
-  WARN   QUAL003 × 4 tools              (-13)   Description only restates the name or is mostly vague words
-  WARN   SPEC005 × 2 tools                      Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique
-  WARN   QUAL005 × 2 tools              (-10)   Parameter has no description
-  WARN   QUAL006 × 2 tools              (-7)    Parameter has no type, or is an untyped object with no properties
-  WARN   QUAL012 × 2 tools              (-7)    Two tools have nearly identical descriptions
-  WARN   QUAL004 × 1 tool               (-4)    Description is longer than 1,024 characters
-  WARN   QUAL008 × 1 tool               (-3)    `required` names unknown properties, or is missing though a descripti…
-  INFO   QUAL011 × 9 tools              (-15)   Tool is missing a `title` or `annotations`
-  INFO   QUAL009 × 2 tools              (-1)    Tool with no parameters does not use `additionalProperties: false`
-  INFO   QUAL014 × 2 tools              (-2)    Prompt argument has no description
-  INFO   QUAL007 × 1 tool               (-2)    Parameter lists its options in text instead of using `enum`
-  INFO   QUAL010 × 1 finding            (-2)    Mixed naming conventions, generic names or near-duplicate names acros…
-  INFO   QUAL013 × 1 finding (4 tools)  (-5)    Description does not say what the tool returns
+  ERROR  QUAL001 × 1 tool                 (-13)   Tool has a missing or empty description
+  WARN   QUAL002 × 4 tools                (-16)   Description is shorter than 20 characters or 4 words
+  WARN   QUAL003 × 4 findings on 3 tools  (-13)   Description only restates the name or is mostly vague words
+  WARN   SPEC005 × 2 tools                        Tool name must be 1 to 128 characters of A-Z a-z 0-9 _ . - and unique
+  WARN   QUAL005 × 2 tools                (-10)   Parameter has no description
+  WARN   QUAL006 × 2 tools                (-7)    Parameter has no type, or is an untyped object with no properties
+  WARN   QUAL012 × 2 tools                (-7)    Two tools have nearly identical descriptions
+  WARN   QUAL004 × 1 tool                 (-4)    Description is longer than 1,024 characters
+  WARN   QUAL008 × 1 tool                 (-3)    `required` names unknown properties, or is missing though a descripti…
+  INFO   QUAL011 × 9 findings on 8 tools  (-15)   Tool is missing a `title` or `annotations`
+  INFO   QUAL009 × 2 tools                (-1)    Tool with no parameters does not use `additionalProperties: false`
+  INFO   QUAL014 × 2 tools                (-2)    Prompt argument has no description
+  INFO   QUAL007 × 1 tool                 (-2)    Parameter lists its options in text instead of using `enum`
+  INFO   QUAL010 × 1 finding              (-2)    Mixed naming conventions, generic names or near-duplicate names acros…
+  INFO   QUAL013 × 1 finding (4 tools)    (-5)    Description does not say what the tool returns
 
   Tool quality (worst first)
     0  ░░░░░░░░░░  do_stuff

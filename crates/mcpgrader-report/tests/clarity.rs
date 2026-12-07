@@ -86,3 +86,33 @@ fn no_fix_text_carries_a_tool_specific_placeholder() {
         "{fixes:#?}"
     );
 }
+
+#[test]
+fn backtick_tool_names_in_why_not_a_and_caps_stay_well_formed() {
+    let tools: Vec<serde_json::Value> = ["a`b", "`", "ok one", "x``y"]
+        .iter()
+        .map(|name| {
+            serde_json::json!({ "name": name, "description": "x", "inputSchema": { "type": "object" } })
+        })
+        .collect();
+    let mut snapshot: Snapshot =
+        serde_json::from_str(include_str!("../../../fixtures/snapshots/sloppy.json")).unwrap();
+    snapshot.tools = tools;
+    let findings = run_checks(&snapshot, &[]);
+    let quality = score_quality(&snapshot, &findings);
+    let report = Report::new(&snapshot, findings, quality, &[]);
+    assert!(report.why_not_a.iter().any(|why| why.contains("a`b")));
+    let markdown = report.to_markdown();
+    for line in markdown
+        .lines()
+        .filter(|line| line.starts_with("- Quality") || line.starts_with("- capped"))
+    {
+        // Every backtick is either escaped or part of a name's code span: no unescaped
+        // backtick is left over from a name.
+        let unescaped = line.replace("\\`", "");
+        assert_eq!(unescaped.matches('`').count() % 2, 0, "{line}");
+        assert!(!line.contains("a`b"), "{line}");
+        assert!(!line.contains("x``y"), "{line}");
+    }
+    assert!(markdown.contains("\\`"), "{markdown}");
+}

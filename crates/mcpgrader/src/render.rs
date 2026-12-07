@@ -9,7 +9,7 @@ use std::fmt::{Display, Write as _};
 use anstyle::{AnsiColor, Style};
 use mcpgrader_checks::Grade;
 use mcpgrader_core::{Category, Era, Finding, Severity, Target, clean, excerpt};
-use mcpgrader_report::{Bucket, Report, findings_noun};
+use mcpgrader_report::{Bucket, Report, findings_noun, tools_noun};
 
 const BAR_WIDTH: usize = 20;
 /// Column where the grade starts on the server line.
@@ -342,17 +342,30 @@ fn finding_tools(finding: &Finding) -> Vec<&str> {
     }
 }
 
-/// What the tool or finding count of a rule is called: `3 tools`, `1 finding`.
+/// The distinct tools of a rule's findings, in the order they first appear.
+fn distinct_tools<'a>(group: &[&'a Finding]) -> Vec<&'a str> {
+    let mut tools: Vec<&str> = Vec::new();
+    for tool in group.iter().flat_map(|finding| finding_tools(finding)) {
+        if !tools.contains(&tool) {
+            tools.push(tool);
+        }
+    }
+    tools
+}
+
+/// What the tool or finding count of a rule is called: `3 tools`, `1 finding`, or
+/// `4 findings on 2 tools` when findings outnumber the tools they are about.
 fn count_noun(group: &[&Finding]) -> String {
     if group
         .iter()
         .all(|finding| !finding_tools(finding).is_empty())
     {
-        let n: usize = group
-            .iter()
-            .map(|finding| finding_tools(finding).len())
-            .sum();
-        format!("{n} tool{}", if n == 1 { "" } else { "s" })
+        let tools = distinct_tools(group).len();
+        if group.len() > tools {
+            format!("{} on {}", findings_noun(group.len()), tools_noun(tools))
+        } else {
+            tools_noun(tools)
+        }
     } else {
         findings_noun(group.len())
     }
@@ -364,7 +377,11 @@ fn finding_count(group: &[&Finding]) -> String {
         .iter()
         .any(|finding| !finding.affected_tool_names.is_empty())
     {
-        format!("{} ({})", findings_noun(group.len()), count_noun(group))
+        format!(
+            "{} ({})",
+            findings_noun(group.len()),
+            tools_noun(distinct_tools(group).len())
+        )
     } else if group.iter().all(|finding| finding.tool.is_some()) {
         count_noun(group)
     } else {
@@ -449,9 +466,8 @@ fn write_grouped_findings(
             .iter()
             .all(|finding| !finding_tools(finding).is_empty())
         {
-            let tools: Vec<String> = group
-                .iter()
-                .flat_map(|finding| finding_tools(finding))
+            let tools: Vec<String> = distinct_tools(&group)
+                .into_iter()
                 .map(|tool| excerpt(tool, TOOL_NAME_CHARS))
                 .collect();
             let prefix_width = BODY_INDENT.len() + head.chars().count() + 2;
@@ -605,8 +621,8 @@ fn severity_rank(severity: Severity) -> u8 {
 /// `12 tools | 8 findings (7 quality, 1 performance)`, plus the migration findings folded into the "not yet migrated" line.
 fn footer(report: &Report, shown: &[&Finding], folded: usize, sep: &str) -> String {
     let mut text = format!(
-        "{} tools {sep} {}",
-        report.tools.len(),
+        "{} {sep} {}",
+        tools_noun(report.tools.len()),
         findings_noun(shown.len())
     );
     if !shown.is_empty() {
@@ -696,16 +712,7 @@ pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
     }
 
     let quality_detail = if report.scores.quality.is_some() {
-        let quality_findings = report
-            .findings
-            .iter()
-            .filter(|f| f.category == Category::Quality)
-            .count();
-        format!(
-            "{} across {} tools",
-            findings_noun(quality_findings),
-            report.tools.len()
-        )
+        report.bucket_summary(Bucket::Quality)
     } else {
         "no tools to grade".to_string()
     };
@@ -731,8 +738,8 @@ pub fn terminal(report: &Report, verbose: bool, utf8: bool) -> String {
         let _ = writeln!(out, "{}", score_line(label, score, &detail, dim, glyphs));
     }
 
+    let _ = writeln!(out);
     if !report.why_not_a.is_empty() {
-        let _ = writeln!(out);
         let _ = writeln!(out, "  {}", paint(bold, "Why not A"));
         for reason in &report.why_not_a {
             let _ = writeln!(out, "  - {}", clean(reason));
@@ -1685,5 +1692,51 @@ mod tests {
                 "{text}"
             );
         }
+    }
+
+    #[test]
+    fn findings_on_the_same_tool_count_tools_once() {
+        let report = report(include_str!(
+            "../../../fixtures/calibration/snapshots/mcp-atlassian.json"
+        ));
+        let text = super::terminal(&report, true, true);
+        assert!(
+            text.contains("QUAL007 \u{d7} 4 findings on 2 tools (-1): confluence_create_page,"),
+            "{text}"
+        );
+        assert_eq!(text.matches("confluence_create_page,").count(), 1, "{text}");
+    }
+
+    #[test]
+    fn a_single_tool_is_not_pluralised() {
+        assert_eq!(tools_noun(1), "1 tool");
+        assert_eq!(tools_noun(2), "2 tools");
+    }
+
+    #[test]
+    fn the_quality_bar_splits_by_severity_and_a_clean_bar_says_no_findings() {
+        let text = plain(&terminal(&report(include_str!(
+            "../../../fixtures/calibration/snapshots/mcp-atlassian.json"
+        ))));
+        assert!(
+            text.contains("Spec") && text.contains("no findings"),
+            "{text}"
+        );
+        let quality = text
+            .lines()
+            .find(|l| l.trim_start().starts_with("Quality"))
+            .unwrap();
+        assert!(quality.contains("10 findings: "), "{quality}");
+        assert!(!quality.contains("across"), "{quality}");
+    }
+
+    #[test]
+    fn a_blank_line_separates_the_bars_from_the_migration_lines() {
+        let text = plain(&terminal(&report(include_str!(
+            "../../../fixtures/snapshots/sloppy.json"
+        ))));
+        let migration = text.find("Migration readiness").unwrap();
+        let before: Vec<&str> = text[..migration].lines().collect();
+        assert!(before[before.len() - 2].is_empty(), "{text}");
     }
 }

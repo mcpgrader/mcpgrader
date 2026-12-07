@@ -7,7 +7,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
   big-server 1.0.0                                    Grade  D  (63)
 
   Spec          100  ████████████████████  no findings
-  Quality         0  ░░░░░░░░░░░░░░░░░░░░  316 findings across 98 tools
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  316 findings: 20 error, 98 warn, 198 info
   Security      100  ████████████████████  no findings
   Performance    72  ██████████████░░░░░░  tools/list = 6,073 tokens (o200k), 2 findings: 1 warn, 1 info
 

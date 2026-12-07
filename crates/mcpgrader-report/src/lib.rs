@@ -8,6 +8,7 @@ use mcpgrader_checks::{
     SeverityOverrides, allocate_quality_deductions, grade, readiness, rubric::RUBRIC_VERSION,
     security_rules::SECURITY_RULES_VERSION, tool_hash, tools_list_metrics,
 };
+pub use mcpgrader_checks::{Line, Part, tools_noun};
 use mcpgrader_core::{
     Category, EXCERPT_CHARS, Era, Finding, Severity, Snapshot, Target, clean, excerpt,
 };
@@ -57,6 +58,12 @@ pub struct Report {
     /// The biggest reasons the grade is below A, biggest first, at most three. Left out for an A.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub why_not_a: Vec<String>,
+    /// `caps` as parts, so a renderer can keep server names apart from our words. Not in the JSON.
+    #[serde(skip)]
+    pub caps_parts: Vec<Line>,
+    /// `why_not_a` as parts. Not in the JSON.
+    #[serde(skip)]
+    pub why_not_a_parts: Vec<Line>,
     pub scores: Scores,
     /// Readiness for 2026-07-28. Informational for a legacy server: it does not change the grade.
     pub migration: Readiness,
@@ -199,6 +206,16 @@ impl Report {
             score: grading.score,
             caps: grading.caps.iter().map(|cap| clean(cap)).collect(),
             why_not_a: grading.why_not_a.iter().map(|text| clean(text)).collect(),
+            caps_parts: grading
+                .caps_parts
+                .iter()
+                .map(|line| clean_line(line))
+                .collect(),
+            why_not_a_parts: grading
+                .why_not_a_parts
+                .iter()
+                .map(|line| clean_line(line))
+                .collect(),
             scores: Scores {
                 spec: grading.scores.spec,
                 quality: grading.scores.quality,
@@ -448,6 +465,16 @@ impl Bucket {
 /// `1 finding` or `3 findings`.
 pub fn findings_noun(n: usize) -> String {
     format!("{n} finding{}", if n == 1 { "" } else { "s" })
+}
+
+/// `line` with every part cleaned.
+fn clean_line(line: &[Part]) -> Line {
+    line.iter()
+        .map(|part| match part {
+            Part::Text(text) => Part::Text(clean(text)),
+            Part::Name(name) => Part::Name(clean(name)),
+        })
+        .collect()
 }
 
 /// The name of the tool at `index`, or `tools[index]` when it has none.

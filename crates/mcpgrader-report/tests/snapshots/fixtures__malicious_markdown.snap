@@ -15,14 +15,14 @@ totally-safe-server 6.6.6 · protocol 2025-11-25
 | Performance | 100 | no findings |
 | Migration | n/a | 2 findings: 2 info |
 
-- capped at C: 4 errors (SEC001 on add, summarize; SEC003 on notes)
+- capped at C: 4 errors (SEC001 on `add`, `summarize`; SEC003 on `notes`)
 - capped at F: SEC001 (suspicious hidden instructions)
 - capped at D: SEC003 (terminal control characters)
 
 **Why not A**
 
-- Security 0: SEC001 on add, summarize (-80), SEC003 on notes (-80)
-- capped at F: SEC001 (suspicious hidden instructions)
+- Security 0: SEC001 on `add`, `summarize` (-80), SEC003 on `notes` (-80)
+- capped at F (see Caps)
 
 Migration readiness for 2026-07-28: 0/2. Migration readiness is tracked separately and does not affect the grade.
 

@@ -7,7 +7,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
   sloppy-server 0.3.1                                 Grade  D  (68)
 
   Spec           88  ██████████████████░░  2 findings: 2 warn
-  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings across 9 tools
+  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
   Security      100  ████████████████████  no findings
   Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
 
@@ -37,7 +37,7 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
                   - run: Description is too short (17 characters, 3 words)
                   - ping: Description is too short (5 characters, 1 words)
                   fix: Write at least a full sentence: what the tool does, on what, and what comes back
-  WARN   QUAL003 × 4 tools (-13): do_stuff, get data, run, run
+  WARN   QUAL003 × 4 findings on 3 tools (-13): do_stuff, get data, run
                   Description is vague: it restates the name or says little
                   fix: Say what the tool does with a verb and an object: what it acts on and what changes
   WARN   QUAL004  lookup_records: Description is 1252 characters long  (-4)
@@ -67,8 +67,8 @@ mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
                   fix: Use {"type": "object", "additionalProperties": false} as inputSchema
   INFO   QUAL010  Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data)  (-2)
                   fix: Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different
-  INFO   QUAL011 × 9 tools (-15): do_stuff, getData, get data, run, run, search_items,
-                  search_item, lookup_records, ping
+  INFO   QUAL011 × 9 findings on 8 tools (-15): do_stuff, getData, get data, run,
+                  search_items, search_item, lookup_records, ping
                   Tool is missing a `title` or `annotations`
                   - do_stuff: Tool is missing title and annotations
                   - getData: Tool is missing title and annotations
