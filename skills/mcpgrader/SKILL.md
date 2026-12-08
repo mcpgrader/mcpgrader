@@ -131,5 +131,44 @@ Then the rest by `deduction` (QUAL005 and QUAL011 first), run the tests, re-run.
 Suggest, and only do it if the user agrees:
 
 - `mcpgrader lock -- <cmd>` writes `mcpgrader.lock` (a hash of every tool), and `mcpgrader --locked -- <cmd>` in CI flags any added, removed or changed tool as SEC008.
-- The GitHub Action `mcpgrader/mcpgrader@v0` with `fail-under: B` to keep the grade from slipping.
+- The GitHub Action `mcpgrader/mcpgrader@v0` to keep the grade from slipping (see section 7).
 - A `mcpgrader.toml` with `[grading] fail_under` for a short CI command line.
+
+## 7. Add mcpgrader to CI (only when the user asks)
+
+When the user asks to grade the server in CI, or agrees to the suggestion above:
+
+1. Use the start command you found in step 2. If the server needs a build step (`npm run build`, `uv sync`, `cargo build`), CI must run it first. Reuse the install and build steps from the project's existing workflows if it has any.
+2. Set `fail-under` to the current grade letter, so CI fails only when the grade gets worse. Tell the user they can raise it later.
+3. Write `.github/workflows/mcpgrader.yml`. For a Node server built to `dist/`:
+
+   ```yaml
+   name: mcpgrader
+   on:
+     pull_request:
+     push:
+       branches: [main]
+   permissions:
+     contents: read
+     pull-requests: write    # the report comment on pull requests
+     security-events: write  # only if sarif is on
+   jobs:
+     mcpgrader:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v4
+         - uses: actions/setup-node@v4
+           with:
+             node-version: 22
+         - run: npm ci
+         - run: npm run build
+         - uses: mcpgrader/mcpgrader@v0
+           with:
+             command: node dist/index.js
+             fail-under: B   # the current grade
+             comment: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+             sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+   ```
+
+   Adapt the setup and build steps to the project's language, and use the project's default branch name. Use `url:` (and `headers:` with `${{ secrets.NAME }}`) for a remote server, never a literal token. Keep `permissions:` to what is listed. The guards turn the comment and the SARIF upload off for fork pull requests, whose token is read-only.
+4. Show the file to the user, and say which permissions it uses and why. Do not commit, push or open a pull request unless the user says so. Workflow recipes for Python, remote servers, lockfiles and monorepos are in https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md.

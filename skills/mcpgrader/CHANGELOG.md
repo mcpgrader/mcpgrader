@@ -6,6 +6,8 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+- New section "Add mcpgrader to CI": when the user asks, the agent writes `.github/workflows/mcpgrader.yml` with the server's build steps, `fail-under` set to the current grade, least-privilege permissions and fork guards, then shows it to the user without committing.
+
 ## 0.2.1
 
 - First npm release of the 0.2.0 changes. 0.2.0 was tagged but never published to npm: its release smoke test still expected the Claude Code only installer. No change to the skill or the installer.
