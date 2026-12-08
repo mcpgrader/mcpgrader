@@ -29,10 +29,11 @@ Supported CLI: `>=0.2.0-alpha.7 <0.4.0`. Supported report `schemaVersion`: `"2"`
    - Not found: tell the user it is missing and offer these installs. Do not run the curl line unless they say yes.
      ```bash
      curl -fsSL https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/install.sh | sh
-     npm i -g mcpgrader@next        # `@next` until the first stable release; or: npx mcpgrader@next
+     npm i -g mcpgrader             # or: npx mcpgrader
+     brew install mcpgrader/tap/mcpgrader
      cargo install mcpgrader --locked
      ```
-     Homebrew: download `mcpgrader.rb` from the latest GitHub release (a tap is planned). Then stop until it is installed.
+     Then stop until it is installed.
    - Version outside `>=0.2.0-alpha.7 <0.4.0`: say which side it is on. Older: ask the user to upgrade the CLI with the install they used. Newer: ask them to update this skill (`npx @mcpgrader/skill@latest`, or `/plugin update mcpgrader@mcpgrader`). Do not guess at report fields.
 2. After the first run, read `schemaVersion` in the JSON. It must be `"2"`. If it differs, stop and tell the user which side to upgrade (CLI or skill). Do not interpret a report with a different schema.
 
