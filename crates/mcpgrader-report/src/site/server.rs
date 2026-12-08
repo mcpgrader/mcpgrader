@@ -9,7 +9,8 @@ use serde_json::Value;
 use super::history::{self, HistoryPoint, changes};
 use super::html::{
     CHECKS_DOC, Head, Nav, band, band_label, category_label, cmd, days_between, esc, escape,
-    fmt_int, grade_of, human_date, icon, official_tag, plural, shell_quote, token_width,
+    fmt_int, grade_of, human_date, icon, note_line, official_tag, plural, shell_quote, stale_mark,
+    token_width,
 };
 use super::{Builder, MAX_FINDING_GROUPS, Row, Signal, decide};
 use crate::og_card::OgCard;
@@ -668,6 +669,12 @@ impl Builder<'_> {
             format!("{}{}", if rank.shared { "=" } else { "" }, rank.number)
         });
         let rank_note = position.map_or(String::new(), |p| self.rank_note(p));
+        let check_note = row
+            .note
+            .filter(|_| row.grade.is_some())
+            .map_or(String::new(), |n| {
+                format!("\n        {}", note_line(n, "mt-3"))
+            });
         let today = &self.options.date;
 
         let time = |date: Option<&str>| match date {
@@ -686,6 +693,7 @@ impl Builder<'_> {
             Some(d) if days_between(d, today) == Some(0) => {
                 format!("<time datetime=\"{d}\">Today</time>")
             }
+            Some(d) if days_between(d, today).is_some_and(|n| n > 0) => stale_mark(&time(Some(d))),
             other => time(other),
         };
         let transport = match report["target"]["type"].as_str() {
@@ -837,7 +845,7 @@ impl Builder<'_> {
              <div class=\"grade-tile size-24 rounded-2xl text-6xl sm:size-28 sm:text-7xl\" data-grade=\"{letter}\" role=\"img\" aria-label=\"Grade {letter}\"><span aria-hidden=\"true\">{letter}</span></div>\n        \
              <div class=\"lg:text-center\"><div class=\"text-3xl font-semibold tabular-nums tracking-tight\">{score_text}<span class=\"text-base font-normal text-faint\"> / 100</span></div>{rubric}</div>\n      </div>\n      \
              <div class=\"min-w-0\">\n        <div class=\"flex flex-wrap items-center gap-2\">\n          <h1 id=\"server-title\" class=\"text-3xl font-semibold tracking-tight sm:text-4xl [overflow-wrap:anywhere]\">{name}</h1>\n          {official}\n        </div>{vendor}\n        \
-             <dl class=\"mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4\">{facts}\n        </dl>{rank_note}\n      </div>\n      \
+             <dl class=\"mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4\">{facts}\n        </dl>{check_note}{rank_note}\n      </div>\n      \
              <ul class=\"space-y-4 lg:border-l lg:border-line lg:pl-10\" aria-label=\"Category scores\">\n        {bars}\n      </ul>\n    </div>\n  </section>\n\n  \
              <div class=\"mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\">\n    <div class=\"min-w-0 space-y-6\">\n      \
              {why}{findings}{probe}{reproduce}\n    </div>\n\n    <aside class=\"space-y-6\">\n      {history}{tokens}{help}{policies}\n    </aside>\n  </div>\n</main>\n",
