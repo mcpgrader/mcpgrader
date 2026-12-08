@@ -382,7 +382,7 @@ test('--list shows every agent with its paths, signal, and detection', () => {
   assert.equal(result.status, 0, result.stderr);
   const rows = Object.fromEntries(result.stdout.split('\n').map((l) => [l.split(/\s+/)[0], l]));
   for (const name of ['claude', 'codex', 'copilot', 'opencode', 'gemini', 'amp', 'roo', 'cline', 'goose', 'windsurf', 'zed']) assert.ok(rows[name], name);
-  assert.match(rows.codex, /~\/\.agents\/skills\/mcpgrader\s+\.\/\.agents\/skills\/mcpgrader\s+~\/\.codex\s+verified\s+yes/);
+  assert.match(rows.codex, /~\/\.agents\/skills\/mcpgrader\s+\.\/\.agents\/skills\/mcpgrader\s+~\/\.codex\s+inferred\s+yes/);
   assert.match(rows.claude, /~\/\.claude\/skills\/mcpgrader\s+\.\/\.claude\/skills\/mcpgrader\s+~\/\.claude\s+verified\s+no/);
   assert.match(rows.goose, /~\/\.config\/goose\s+unverified\s+not checked/);
   assert.match(result.stdout, /Cursor/);
