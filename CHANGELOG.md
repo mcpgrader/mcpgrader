@@ -5,6 +5,12 @@
 ### Fixes
 - `install.sh` and the GitHub Action find the latest CLI release among the newest 100 releases instead of 20, so a run of skill releases can no longer hide it ("no published releases found").
 
+### GitHub Action
+- The release download uses `curl` with a connect timeout, a 5-minute cap and retries, and the binary cache gives up on a stalled download after 2 minutes, so a stuck network connection no longer hangs the job.
+
+### CI
+- The Action self-tests run on macOS only for the stdio case and one release install (they ran seven macOS jobs per push), because macOS runners are scarce on public repositories and queued jobs were cancelled. Each job has a 30-minute limit. In `ci.yml` the Node-only jobs (`npm launcher`, `skill`) run on Linux and Windows, not macOS.
+
 ### CI
 - A `coverage` job measures Rust (`cargo-llvm-cov`) and Node test coverage, writes a table to the job summary and uploads it to Codecov, which only reports (`codecov.yml`).
 
