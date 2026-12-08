@@ -1,0 +1,30 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: cli_expanded()
+---
+  gh version 2.4.0   CLI grade  C  (74)  (experimental)
+
+  Conventions    62  ████████████░░░░░░░░  1 finding: 1 error
+  Quality        70  ██████████████░░░░░░  2 findings: 2 warn
+  Security      100  ████████████████████  no findings
+  Performance    91  ██████████████████░░  root help = 1,204 tokens (o200k), 1 finding: 1 info
+
+  Why not A
+  - Conventions 62: CLI004 (-20)
+  - Quality 70: CLI103 on 2 of 3 commands (-24)
+  Caps
+  - capped at C: 1 error (CLI004)
+  note: Stopped at 50 commands (6 not probed).
+ Findings ──────────────────────────────────────────────────────────────────────────────────────────
+  ▸ Conventions  62  1 finding: 1 error
+  ▾ Quality      70  2 findings: 2 warn
+>   ▸ gh issue  · 612 tokens
+    ▸ gh pr  · 305 tokens
+    Security    100  no findings
+  ▸ Performance  91  1 finding: 1 info
+  ▸ Agent hints n/a  1 finding: 1 info, not scored
+  ▸ Commands (3 probed)  most help tokens first
+
+
+
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit

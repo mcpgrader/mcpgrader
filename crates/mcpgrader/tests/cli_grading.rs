@@ -270,3 +270,20 @@ fn smoke_git() {
 fn smoke_cargo() {
     smoke("cargo");
 }
+
+#[test]
+fn an_absolute_tool_path_never_reaches_the_reports() {
+    let path = fixture("good");
+    assert!(Path::new(&path).is_absolute());
+    let (report, _) = json(&["--", &path]);
+    assert_eq!(report["cli"]["name"], "good");
+    assert_eq!(report["target"]["command"][0], "good");
+    for format in ["json", "markdown", "sarif", "terminal"] {
+        let output = mcpgrader(&["cli", "--format", format, "--color", "never", "--", &path]);
+        let text = String::from_utf8_lossy(&output.stdout);
+        assert!(!text.contains(&path), "{format}: {text}");
+        assert!(!text.contains("fixtures/cli"), "{format}: {text}");
+    }
+    let markdown = mcpgrader(&["cli", "--format", "markdown", "--", &path]);
+    assert!(String::from_utf8_lossy(&markdown.stdout).starts_with("<!-- mcpgrader-report -->"));
+}

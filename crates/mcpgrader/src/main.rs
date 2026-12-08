@@ -69,8 +69,8 @@ struct Cli {
     #[arg(long, value_enum, default_value_t = ColorMode::Auto, global = true)]
     color: ColorMode,
 
-    /// Open the interactive view: a collapsible report, or a live list for `scan --grade` and
-    /// `batch`. By default it opens when stdin and stdout are terminals, `CI` is unset, `TERM` is
+    /// Open the interactive view: a collapsible report (also for `cli`), or a live list for
+    /// `scan --grade` and `batch`. By default it opens when stdin and stdout are terminals, `CI` is unset, `TERM` is
     /// not `dumb`, `-v` is not given, and the report goes to the terminal (no other `--format`, no `--out`).
     /// Errors when there is no terminal.
     #[arg(long, global = true, conflicts_with = "no_interactive")]
@@ -529,9 +529,7 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
         return Ok(EXIT_USAGE);
     }
     match cli.command {
-        Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_) | Command::Cli(_))
-            if cli.interactive =>
-        {
+        Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_)) if cli.interactive => {
             eprintln!("error: --interactive does not apply to this command");
             Ok(EXIT_USAGE)
         }
@@ -547,7 +545,7 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
             Err(code) => Ok(code),
         },
         Some(Command::Site(args)) => site::run(args),
-        Some(Command::Cli(args)) => cli::run(args, cli.color).await,
+        Some(Command::Cli(args)) => cli::run(args, cli.color, mode, cli.verbose > 0).await,
         None => grade_top(cli, mode).await,
     }
 }

@@ -282,6 +282,33 @@ fn quitting_with_q_restores_the_terminal_in_order_and_prints_the_summary() {
 }
 
 #[test]
+fn quitting_the_cli_view_restores_the_terminal_and_prints_the_report() {
+    let tool = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/cli/good");
+    let mut session = Session::start(&["cli", "--interactive", "--", tool.to_str().unwrap()], &[]);
+    session.wait_for(b"Findings");
+    session.send(b"q");
+    let (code, out) = session.finish();
+    assert_eq!(
+        code,
+        0,
+        "exit code; output: {:?}",
+        String::from_utf8_lossy(&out)
+    );
+    let enter = at(&out, ENTER_ALT, 0);
+    let mouse_on = at(&out, MOUSE_ON, enter);
+    let mouse_off = at(&out, MOUSE_OFF, mouse_on);
+    let leave = at(&out, LEAVE_ALT, mouse_off);
+    assert!(find(&out, SHOW_CURSOR, leave).is_some());
+    assert_eq!(count(&out, ENTER_ALT), 1, "alternate screen entered once");
+    assert_eq!(count(&out, LEAVE_ALT), 1, "alternate screen left once");
+    let summary = String::from_utf8_lossy(&out[leave..]);
+    assert!(
+        summary.contains("CLI grade"),
+        "the plain report must follow the view; got {summary:?}"
+    );
+}
+
+#[test]
 fn ctrl_c_quits_the_view_and_restores_the_terminal() {
     let (code, out) = run_check(&[], &[], b"\x03");
     assert_eq!(
