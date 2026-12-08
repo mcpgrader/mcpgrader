@@ -51,6 +51,7 @@ expression: "report_for(\"good.json\")"
   "rubric": "v2",
   "schemaVersion": "2",
   "score": 100,
+  "scoreExact": 100.0,
   "scores": {
     "performance": 100,
     "quality": 100,

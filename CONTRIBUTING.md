@@ -24,6 +24,8 @@ cargo test --workspace
 
 `cargo test --workspace -- --ignored` runs extra tests that need `npx` and network. They are not part of the required gates.
 
+[docs/testing.md](docs/testing.md) says how to run every suite (Rust, `--ignored`, Node, smoke scripts, the Action test, coverage), what each feature's tests are, and which gaps are open.
+
 Snapshot tests use [`insta`](https://insta.rs). When a `.snap` file changes, review the diff of every changed file, then accept it with `cargo insta review` or `INSTA_UPDATE=always`. Do not accept a snapshot diff you have not read.
 
 ## Adding or changing a rule

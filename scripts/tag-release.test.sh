@@ -113,7 +113,7 @@ run_tag() {
   T_OUT="$(cat "$tmproot/out.txt")"
 }
 
-origin_tags() { git -C "$ORIGIN" tag --list | sort | tr '\n' ' '; }
+origin_tags() { git -C "$ORIGIN" tag --list | LC_ALL=C sort | tr '\n' ' '; }
 gh_calls() { grep '^gh ' "$LOG" || true; }
 dispatches() { gh_calls | grep -c '^gh \[workflow\] \[run\]' || true; }
 summary() { cat "$SUMMARY"; }

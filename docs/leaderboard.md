@@ -1,5 +1,7 @@
 # Leaderboard
 
+The public leaderboard is live at [mcpgrader.github.io/leaderboard](https://mcpgrader.github.io/leaderboard/), built daily from [mcpgrader/leaderboard](https://github.com/mcpgrader/leaderboard) with the `site` command below. It is currently a demo: a selection of servers that grade A.
+
 `.github/workflows/leaderboard.yml` builds the [leaderboard site](#the-site-command) and can publish it to GitHub Pages. It only runs when started by hand (Actions, "Leaderboard", "Run workflow"). It has no push or schedule trigger.
 
 ## Inputs
@@ -58,7 +60,7 @@ mcpgrader site results --out site
 
 The site is plain files: `index.html`, `about.html`, `servers/<name>.html`,
 `assets/site.css`, `assets/site.js`, `assets/fonts/geist-latin.woff2`,
-`assets/favicon.svg`, a copy of the index in `data/index.json`, one `<slug>.html` for each `--page`, and `data/pages.json` (the slugs written). A rebuild into the same directory removes the `<slug>.html` files that the previous `data/pages.json` listed and that are no longer written; other files are left alone. It loads
+`assets/favicon.svg`, a copy of the index in `data/index.json`, one `<slug>.html` for each `--page`, and `data/pages.json` (the slugs written, `about` included when `about.html` was). A rebuild into the same directory removes the `<slug>.html` files that the previous `data/pages.json` listed and that are no longer written, such as `about.html` once a `methodology` page replaces it; other files are left alone. A regular `about.html` in a directory that already has `data/index.json` is removed too when a `methodology` page replaces it, even if the old manifest did not list it (a symlink or a directory without a built site is left alone). It loads
 nothing from other hosts, and every page works without JavaScript (the script adds
 the theme toggle, copy buttons, sorting, search and filters). The CSS is compiled
 ahead of time and embedded in the binary: `mcpgrader site` never runs Tailwind. Text
@@ -73,6 +75,7 @@ from servers is sanitized and HTML-escaped.
 | `--policy-url <url>` | Maintainer policy, linked from the footer and the methodology page. Left out without it |
 | `--page <slug>=<file>` | Add a page from a Markdown file, written to `<slug>.html` and linked from the footer of every page and from the "About this leaderboard" card of every server page. Repeatable; the order is kept. See below |
 | `--notice <text>` | Plain-text banner (at most 300 characters, no control or invisible characters) shown under the header of every page, escaped |
+| `--hide-distribution` | Leave the grade distribution card (servers per grade, medians) off the index page. The hero keeps one column. Off by default |
 | `--date <YYYY-MM-DD>` | Date shown as generated. Defaults to today (UTC); the same inputs and date give identical files |
 
 URLs must be `http` or `https` without credentials, quotes or whitespace; anything
@@ -86,6 +89,8 @@ is `http(s)`, a `#anchor` or a relative path (not one starting with `/` or conta
 become plain text. Headings get ids for anchors, and tables and strikethrough work. A duplicate
 or reserved slug, a bad slug, a missing, unreadable or oversize file, or a missing title is a
 usage error (exit 3). The pages use the same layout and `.prose` column as `about.html`.
+
+A page named `methodology` replaces the built-in methodology page: `about.html` is not written, every built-in link to it (the header "Methodology" link, the footer, the server pages, the token bands link, the policy fallback) goes to `methodology.html`, with `#tokens` or `#policy` added only when the page has a heading with that id, and the footer and the "About this leaderboard" card list that page once, under its own title.
 
 Each server page links to `<issues-url>?template=<form>&server=<id>`:
 `regrade.yml` ("Request a re-grade"), `false-positive.yml` ("Dispute a finding") and
@@ -105,7 +110,28 @@ and `-`), `official` (bool), `lastChecked`, `lastChanged` (`YYYY-MM-DD`),
 shown on the page; without it the page shows `mcpgrader -- <target>`), `note`,
 `error`, `errorKind` and `mode`. A row with `"mode": "requires-login"` and no grade
 goes in the "Requires login" section. Other rows without a grade (failed or skipped)
-are listed under "Not graded". Rows are ranked by score, then name.
+are listed under "Not graded".
+
+Category slugs get a fixed label (`ai-ml` is "AI & ML", `dev-tools` is "Dev tools",
+`docs-knowledge` is "Docs & knowledge", `payments-commerce` is "Payments"); a slug that is not in the
+map is shown with its hyphens as spaces and a capital first letter. The label is used in the chips,
+the table, the breadcrumbs and the server page.
+
+### Ranking
+
+Rows are ranked in this order, and popularity is never used:
+
+1. Higher unrounded score: `scoreExact`, the weighted mean of the category scores before it is rounded to `score`, to 4 decimals. A row or report without it is computed from the report's `scores`, and then falls back to `score`.
+2. Fewer findings, compared by severity: fewer errors, then fewer warnings, then fewer info findings (`findingCounts`, taken from the report's `findings` when the row has none).
+3. Lower `tools/list` token count (`tokens.o200k_base`).
+
+Rows that are level on all of these share a rank, shown as `=3`, and the next row skips the places
+they take (standard competition ranking: 1, 2, =3, =3, 5). The name only orders the rows inside a
+shared rank. A server page says which signal put it above or below a neighbour with the same score,
+for example "Ranked above X on: fewer warnings (1 vs 2)", or "Shares rank 3 with X". `mcpgrader batch`
+writes `scoreExact` (number) and `findingCounts` (`{"error", "warning", "info"}`) in each graded row
+of `index.json`, and `report.json` has `scoreExact`; `data/index.json` adds both to rows that lack them, so
+other tools can apply the same order.
 
 `history.jsonl` has one JSON object per line:
 `{"d":"2026-12-01","v":"1.0.0","g":"B","s":84,"t":"ab12cd34","m":"0.3.0","src":"probe","st":"ok"}`

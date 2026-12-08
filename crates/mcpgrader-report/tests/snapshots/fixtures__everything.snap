@@ -163,6 +163,7 @@ expression: "report_for(\"everything.json\")"
   "rubric": "v2",
   "schemaVersion": "2",
   "score": 93,
+  "scoreExact": 92.5,
   "scores": {
     "performance": 94,
     "quality": 80,

@@ -70,7 +70,7 @@ pub(super) fn render_pages(sources: &[PageSource<'_>]) -> Result<Vec<ExtraPage>,
                 PAGE_MAX_BYTES / 1024
             ));
         }
-        let (title, body) = render_markdown(source.markdown)
+        let (title, body) = render_markdown(&strip_invisible(source.markdown))
             .ok_or_else(|| format!("page `{slug}` needs a `# ` heading to use as its title"))?;
         pages.push(ExtraPage {
             slug: slug.to_string(),
@@ -79,6 +79,19 @@ pub(super) fn render_pages(sources: &[PageSource<'_>]) -> Result<Vec<ExtraPage>,
         });
     }
     Ok(pages)
+}
+
+/// `text` without control characters (but newlines and tabs), bidi and zero-width characters.
+fn strip_invisible(text: &str) -> String {
+    text.chars()
+        .filter(|&c| {
+            c == '\n'
+                || c == '\t'
+                || !(c.is_control()
+                    || super::is_format_char(c)
+                    || matches!(c, '\u{2028}' | '\u{2029}'))
+        })
+        .collect()
 }
 
 /// Whether a link target may stay a link.
@@ -255,7 +268,12 @@ impl Builder<'_> {
             path: format!("{}.html", page.slug),
             og_image: None,
         };
-        self.page(0, &head, Nav::Page, &main)
+        let nav = if self.is_methodology(page) {
+            Nav::About
+        } else {
+            Nav::Page
+        };
+        self.page(0, &head, nav, &main)
     }
 }
 
@@ -299,6 +317,28 @@ mod tests {
             "java\tscript:x",
         ] {
             assert!(!link_allowed(bad), "{bad}");
+        }
+    }
+
+    #[test]
+    fn control_bidi_and_zero_width_characters_are_stripped() {
+        let md = "# Ti\u{1b}[31mtle\u{202e}\n\nA\u{0}B\u{200b}C\u{2066}D\r\n\n\tkeep\n";
+        let pages = render_pages(&[PageSource {
+            slug: "p",
+            markdown: md,
+        }])
+        .unwrap();
+        assert_eq!(pages[0].title, "Ti[31mtle");
+        assert!(pages[0].body.contains("ABCD"));
+        assert!(pages[0].body.contains("keep"));
+        for page in [&pages[0].title, &pages[0].body] {
+            assert!(
+                !page
+                    .chars()
+                    .any(|c| c.is_control() && c != '\n' && c != '\t'),
+                "{page:?}"
+            );
+            assert!(!page.contains(['\u{202e}', '\u{200b}', '\u{2066}']));
         }
     }
 

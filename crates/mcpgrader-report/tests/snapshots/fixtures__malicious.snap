@@ -115,6 +115,7 @@ expression: "report_for(\"malicious.json\")"
   "rubric": "v2",
   "schemaVersion": "2",
   "score": 70,
+  "scoreExact": 70.0,
   "scores": {
     "performance": 100,
     "quality": 100,
