@@ -69,6 +69,20 @@ mcpgrader --no-config --format json --out .mcpgrader/report.json --header 'Autho
 - Exit codes: 0 ok, 1 below `--fail-under` (report written), 2 probe failed, 3 usage error, 4 internal error, 130 interrupted. On exit 2 the report may not exist (the server could not start): read stderr first. `probeErrors` is in the report only when one was written.
 - If the project is a git repo and `.mcpgrader/` is not ignored, add it to `.gitignore` and tell the user.
 
+### Servers behind a login (OAuth/SSO)
+
+Use this when the server's URL answers 401 or with a `WWW-Authenticate` / OAuth challenge and no API token is available, or when the user says it needs a browser login. Grade it through `mcp-remote`, a local stdio bridge that handles the login:
+
+```bash
+mcpgrader --no-config --format json --out .mcpgrader/report.json -- npx -y mcp-remote <url>
+```
+
+- Before the first run, tell the user a browser will open and that they must sign in themselves. Never try to complete the login, fill in credentials, or read tokens. mcpgrader waits up to `--timeout` (default 120 seconds) for the server to start; add `--timeout 300` for a slow login.
+- `mcp-remote` caches the login in its own config directory (by default `~/.mcp-auth`, or where `MCP_REMOTE_CONFIG_DIR` points), so later runs in the fix loop do not prompt. The tokens stay on the user's machine; do not open or print that directory.
+- mcpgrader skips its warm-up and second raw session for `mcp-remote` commands by itself; no extra flag is needed.
+- Grade only the user's own server this way. Do not grade a third-party login-gated server unless the user asks.
+- Details: https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md
+
 ## 4. The fix loop
 
 1. Read `grade`, `score`, `scores`, `whyNotA` (the biggest reasons; null at grade A), `caps` (strings such as `capped at B: 1 error (QUAL001 on add_note)`) and `findings`. Record the starting grade.
@@ -131,5 +145,44 @@ Then the rest by `deduction` (QUAL005 and QUAL011 first), run the tests, re-run.
 Suggest, and only do it if the user agrees:
 
 - `mcpgrader lock -- <cmd>` writes `mcpgrader.lock` (a hash of every tool), and `mcpgrader --locked -- <cmd>` in CI flags any added, removed or changed tool as SEC008.
-- The GitHub Action `mcpgrader/mcpgrader@v0` with `fail-under: B` to keep the grade from slipping.
+- The GitHub Action `mcpgrader/mcpgrader@v0` to keep the grade from slipping (see section 7).
 - A `mcpgrader.toml` with `[grading] fail_under` for a short CI command line.
+
+## 7. Add mcpgrader to CI (only when the user asks)
+
+When the user asks to grade the server in CI, or agrees to the suggestion above:
+
+1. Use the start command you found in step 2. If the server needs a build step (`npm run build`, `uv sync`, `cargo build`), CI must run it first. Reuse the install and build steps from the project's existing workflows if it has any.
+2. Set `fail-under` to the current grade letter, so CI fails only when the grade gets worse. Tell the user they can raise it later.
+3. Write `.github/workflows/mcpgrader.yml`. For a Node server built to `dist/`:
+
+   ```yaml
+   name: mcpgrader
+   on:
+     pull_request:
+     push:
+       branches: [main]
+   permissions:
+     contents: read
+     pull-requests: write    # the report comment on pull requests
+     security-events: write  # only if sarif is on
+   jobs:
+     mcpgrader:
+       runs-on: ubuntu-latest
+       steps:
+         - uses: actions/checkout@v7
+         - uses: actions/setup-node@v7
+           with:
+             node-version: 22
+         - run: npm ci
+         - run: npm run build
+         - uses: mcpgrader/mcpgrader@v0
+           with:
+             command: node dist/index.js
+             fail-under: B   # the current grade
+             comment: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+             sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
+   ```
+
+   Adapt the setup and build steps to the project's language, and use the project's default branch name. Use `url:` (and `headers:` with `${{ secrets.NAME }}`) for a remote server, never a literal token. Keep `permissions:` to what is listed. The guards turn the comment and the SARIF upload off for fork pull requests, whose token is read-only.
+4. Show the file to the user, and say which permissions it uses and why. Do not commit, push or open a pull request unless the user says so. Workflow recipes for Python, remote servers, lockfiles and monorepos are in https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md.

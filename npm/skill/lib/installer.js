@@ -352,7 +352,7 @@ function list({ home = homeDir() } = {}) {
     user: shownPath({ target: a.target, project: false }),
     project: shownPath({ target: a.target, project: true }),
     signal: `~/${posix(a.signal)}`,
-    verified: a.verified ? 'verified' : 'unverified',
+    verified: a.verified ? (a.inferred ? 'inferred' : 'verified') : 'unverified',
     detected: a.verified ? (detected(a, home) ? 'yes' : 'no') : 'not checked',
   }));
   const head = { agent: 'agent', user: 'user path', project: 'project path', signal: 'detected by', verified: 'signal', detected: 'detected' };

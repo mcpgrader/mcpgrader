@@ -30,12 +30,13 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
+          package-manager-cache: false
           node-version: 22
       - name: Check the tag matches the skill version
         id: check
@@ -113,12 +114,13 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
+          package-manager-cache: false
           node-version: 22
           registry-url: https://registry.npmjs.org
       - name: Install the pinned npm
