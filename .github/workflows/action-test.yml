@@ -489,3 +489,19 @@ jobs:
           want="${want#v}"
           got="$(mcpgrader --version | tr -d '\r')"
           [ "$got" = "mcpgrader $want" ] || fail "mcpgrader --version printed '$got', expected 'mcpgrader $want'"
+
+  # The required status check is named `test`. It passes only when every self-test job above
+  # passed or was skipped on purpose (comment jobs on events they do not apply to).
+  test:
+    if: always()
+    needs: [snapshot, stdio, http, locked, sarif, comment, comment-push, version]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every Action self-test passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "::error::a self-test job ended with $r"; exit 1 ;; esac
+          done
