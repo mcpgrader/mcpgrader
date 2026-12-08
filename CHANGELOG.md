@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0-alpha.8
+
 ### Docs
 - README quick start and contents at the top, `CONTRIBUTING.md`, `SECURITY.md`, issue forms for bugs and feature requests, and a pull request template.
 
