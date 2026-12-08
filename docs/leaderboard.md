@@ -45,34 +45,77 @@ The live leaderboard names real servers and their grades. Publish it only after 
 
 ## The `site` command
 
-`mcpgrader site` turns the output of `batch` into a static leaderboard: a
-ranked table, one page per server with every finding and its fix, and a short
-methodology section.
+`mcpgrader site` turns the output of `batch` into a static leaderboard: a hero
+with the grade distribution, a sortable and filterable table, a "Requires login"
+section for unranked servers, one report card per graded server (category meters,
+why not A, findings grouped by rule with tools and fix, grade history, a command
+to reproduce) and a methodology page.
 
 ```bash
 mcpgrader batch examples/servers.toml --out results
 mcpgrader site results --out site
 ```
 
-The site is plain files: `index.html`, `servers/<name>.html`, `assets/style.css`,
-`assets/favicon.svg` and a copy of the index in `data/index.json`. It needs no JavaScript (a small
-inline script only sorts the table when you click a header), and it loads
-nothing from other hosts. Text from servers is sanitized and HTML-escaped.
+The site is plain files: `index.html`, `about.html`, `servers/<name>.html`,
+`assets/site.css`, `assets/site.js`, `assets/fonts/geist-latin.woff2`,
+`assets/favicon.svg` and a copy of the index in `data/index.json`. It loads
+nothing from other hosts, and every page works without JavaScript (the script adds
+the theme toggle, copy buttons, sorting, search and filters). The CSS is compiled
+ahead of time and embedded in the binary: `mcpgrader site` never runs Tailwind. Text
+from servers is sanitized and HTML-escaped.
 
 | Flag | Meaning |
 |---|---|
 | `--title <text>` | Site title |
 | `--base-url <path>` | Serve from a sub-path, for example `/mcpgrader/`. Links are relative without it |
-| `--issues-url <url>` | Adds a "Disagree with a finding?" link. Point it at `https://github.com/<owner>/<repo>/issues/new`, with no query. Left out without it |
+| `--issues-url <url>` | New-issue page of the repository that holds the issue forms, for example `https://github.com/<owner>/<repo>/issues/new`, with no query. Adds the issue links below. Left out without it |
+| `--site-url <url>` | Absolute URL the site is served at. Adds canonical links and `og:image` (`<url>/og/<id>.png`). Left out without it |
+| `--policy-url <url>` | Maintainer policy, linked from the footer and the methodology page. Left out without it |
 | `--date <YYYY-MM-DD>` | Date shown as generated. Defaults to today (UTC); the same inputs and date give identical files |
 
-The issues link opens the `false-positive.yml` issue form, so the repository
-needs `.github/ISSUE_TEMPLATE/false-positive.yml`. The form applies the
-`false-positive` label itself.
+URLs must be `http` or `https` without credentials, quotes or whitespace; anything
+else is a usage error (exit 3).
 
-A server page lists at most 200 findings per severity; the rest are in that
-server's `report.json`. When you rebuild into a directory that already holds a
-site, pages of servers that are no longer in the batch are removed.
+Each server page links to `<issues-url>?template=<form>&server=<id>`:
+`regrade.yml` ("Request a re-grade"), `false-positive.yml` ("Dispute a finding") and
+`maintainer.yml` ("I maintain this"). A requires-login card links to `snapshot.yml`
+("Submit a snapshot"). The repository needs all four issue forms in
+`.github/ISSUE_TEMPLATE/`.
+
+### Data read
+
+The input is the batch directory: the rows of `index.json`, `<id>/report.json` for
+each graded row, and optionally `<id>/history.jsonl`. A plain `mcpgrader batch`
+directory works; the optional fields make the site richer.
+
+Optional row fields: `displayName`, `vendor`, `category` (a slug of `a-z`, `0-9`
+and `-`), `official` (bool), `lastChecked`, `lastChanged` (`YYYY-MM-DD`),
+`detectedVersion`, `source` (`probe` or `anonymous`), `reproduce` (a shell command
+shown on the page; without it the page shows `mcpgrader -- <target>`), `note`,
+`error`, `errorKind` and `mode`. A row with `"mode": "requires-login"` and no grade
+goes in the "Requires login" section. Other rows without a grade (failed or skipped)
+are listed under "Not graded". Rows are ranked by score, then name.
+
+`history.jsonl` has one JSON object per line:
+`{"d":"2026-12-01","v":"1.0.0","g":"B","s":84,"t":"ab12cd34","m":"0.3.0","src":"probe","st":"ok"}`
+(date, server version, grade, score, tool list hash, mcpgrader version, `probe` or
+`regrade`, `ok` or `fail`). Every field but the date is optional. Lines that are not
+valid are skipped, and only the last 365 lines are used.
+
+A server page lists at most 100 rules; the rest are in that server's `report.json`.
+When you rebuild into a directory that already holds a site, pages of servers that
+are no longer in the batch are removed.
+
+### Rebuilding the CSS
+
+`crates/mcpgrader-report/site/input.css` is the Tailwind v4 configuration and
+`site.css` is its compiled output, committed. Pages may only use the classes in
+`site/classes.txt` and the component classes in `input.css` (a test checks the
+generated HTML). After adding a class, run `scripts/build-site-css.sh` and commit
+`site.css`; `scripts/build-site-css.sh --check` fails when it is out of date.
+The script downloads the pinned Tailwind CLI (v4.3.5) into
+`~/.cache/mcpgrader/` and verifies its sha256. `TAILWIND=/path/to/tailwindcss` uses
+your own binary instead. The Geist font in `site/fonts/` is under the SIL OFL 1.1.
 
 Host the `site` directory on any static host (GitHub Pages, Netlify, S3, or
 `python3 -m http.server -d site`). Rebuild it after each `batch` run.

@@ -1,6 +1,6 @@
 # mcpgrader leaderboard: design
 
-A static prototype of the leaderboard site, to be ported into `mcpgrader site` (v0.3.1).
+Design notes for the static leaderboard site that `mcpgrader site` writes. Sections that talk about porting describe how the original prototype maps to the Rust templates.
 All numbers are sample data. Rubric facts (weights, letters, caps, token bands, rule IDs)
 come from `docs/grading.md`, `docs/checks.md` and `docs/calibration.md` in the mcpgrader repo.
 
@@ -8,20 +8,13 @@ come from `docs/grading.md`, `docs/checks.md` and `docs/calibration.md` in the m
 
 | File | What it is |
 |---|---|
-| `index.html` | Leaderboard: hero, grade distribution, sortable/filterable table, "Requires login" section |
-| `server.html` | Report card for one server (GitHub, B 80). Generator path: `servers/<id>.html` |
-| `about.html` | Methodology and maintainer policy |
-| `og-template.html` | Social card preview; the cards themselves are `og-github-dark.svg` / `og-github-light.svg` |
-| `input.css` | Tailwind v4 entry file. **This is the Tailwind config** (v4 is CSS-first, no `tailwind.config.js`) |
-| `site.css` | Compiled, minified CSS: 36 KB, 8 KB gzip |
-| `site.js` | Vanilla JS, 6 KB: theme toggle, copy, sort, filter, search. Optional |
-| `fonts/geist-latin.woff2` | Geist variable (100–900), Latin subset, 25 KB, OFL 1.1 |
+| `input.css` | Tailwind v4 entry file. **This is the Tailwind config** (v4 is CSS-first, no `tailwind.config.js`). It scans `classes.txt` and `site.js` |
+| `site.css` | Compiled, minified CSS, embedded in the binary. Rebuild with `scripts/build-site-css.sh` (`--check` verifies it) |
+| `site.js` | Vanilla JS: theme toggle, copy, sort, filter, search. Optional. Embedded in the binary |
+| `fonts/geist-latin.woff2`, `fonts/OFL.txt` | Geist variable (100-900), Latin subset, and its licence (OFL 1.1) |
 | `classes.txt` | Every utility class the pages use (the allowlist; see below) |
-| `src/data.py`, `src/gen.py` | Prototype generator: sample data in, HTML out. One function per template |
-| `build.sh` | `python3 src/gen.py` then `tailwindcss -i input.css -o site.css --minify` |
-| `shots/` | Screenshots: each page in light/dark at 1440 px and 375 px, plus the OG PNGs |
 
-Total page weight for the leaderboard: HTML ~69 KB (16 rows) + CSS 36 KB + JS 6 KB + font 25 KB, no external requests.
+The templates are Rust: `src/site.rs` and `src/site/*.rs` in this crate. They were ported from a Python prototype, one function per template.
 
 ## Design tokens
 

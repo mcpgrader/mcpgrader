@@ -1,0 +1,411 @@
+//! Escaping, icons, number and date formatting, and the page frame shared by every page.
+
+use std::fmt::Write as _;
+
+use mcpgrader_core::excerpt;
+
+use super::Builder;
+
+/// Longest text from a server that is placed in a page, in characters.
+const TEXT_MAX: usize = 600;
+
+pub(super) const REPO: &str = "https://github.com/mcpgrader/mcpgrader";
+pub(super) const CHECKS_DOC: &str =
+    "https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md";
+pub(super) const CALIBRATION_DOC: &str =
+    "https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md";
+
+/// `text` from a server or a file: made one line, bounded, cleaned of control
+/// and invisible characters, and escaped for element text and quoted attributes.
+pub(super) fn esc(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in excerpt(text, TEXT_MAX).chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+pub(super) fn fmt_int(n: u64) -> String {
+    let digits = n.to_string();
+    let mut out = String::with_capacity(digits.len() + digits.len() / 3);
+    for (i, c) in digits.chars().enumerate() {
+        if i > 0 && (digits.len() - i).is_multiple_of(3) {
+            out.push(',');
+        }
+        out.push(c);
+    }
+    out
+}
+
+pub(super) fn fmt_tokens(n: u64) -> String {
+    if n < 1000 {
+        return n.to_string();
+    }
+    let tenths = (n + 50) / 100;
+    if tenths.is_multiple_of(10) {
+        format!("{}k", tenths / 10)
+    } else {
+        format!("{}.{}k", tenths / 10, tenths % 10)
+    }
+}
+
+pub(super) fn band(tokens: u64) -> &'static str {
+    match tokens {
+        0..=1500 => "lean",
+        1501..=5000 => "ok",
+        5001..=20000 => "heavy",
+        _ => "huge",
+    }
+}
+
+pub(super) fn band_label(band: &str) -> &'static str {
+    match band {
+        "lean" => "lean",
+        "ok" => "moderate",
+        "heavy" => "heavy",
+        _ => "very heavy",
+    }
+}
+
+/// Square-root scale against 80k tokens, at least 4%.
+pub(super) fn token_width(tokens: u64) -> u32 {
+    let share = (tokens as f64 / 80_000.0).sqrt() * 100.0;
+    share.round().clamp(4.0, 100.0) as u32
+}
+
+pub(super) fn grade_of(score: u32) -> char {
+    match score {
+        90.. => 'A',
+        80..=89 => 'B',
+        70..=79 => 'C',
+        60..=69 => 'D',
+        _ => 'F',
+    }
+}
+
+/// Whether `date` is a real calendar date written `YYYY-MM-DD`.
+pub(super) fn valid_date(date: &str) -> bool {
+    parse_date(date).is_some()
+}
+
+fn parse_date(date: &str) -> Option<(i64, i64, i64)> {
+    let bytes = date.as_bytes();
+    if bytes.len() != 10 {
+        return None;
+    }
+    let ok = bytes.iter().enumerate().all(|(i, b)| match i {
+        4 | 7 => *b == b'-',
+        _ => b.is_ascii_digit(),
+    });
+    if !ok {
+        return None;
+    }
+    let year: i64 = date[0..4].parse().ok()?;
+    let month: i64 = date[5..7].parse().ok()?;
+    let day: i64 = date[8..10].parse().ok()?;
+    let leap = year % 4 == 0 && (year % 100 != 0 || year % 400 == 0);
+    let last = match month {
+        1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+        4 | 6 | 9 | 11 => 30,
+        2 if leap => 29,
+        2 => 28,
+        _ => return None,
+    };
+    (year >= 1970 && (1..=last).contains(&day)).then_some((year, month, day))
+}
+
+/// Days since 1970-01-01 (Howard Hinnant's algorithm).
+fn day_number((year, month, day): (i64, i64, i64)) -> i64 {
+    let y = year - i64::from(month <= 2);
+    let era = y.div_euclid(400);
+    let yoe = y.rem_euclid(400);
+    let mp = (month + 9) % 12;
+    let doy = (153 * mp + 2) / 5 + day - 1;
+    let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+    era * 146_097 + doe - 719_468
+}
+
+/// Whole days from `from` to `to`, when both are valid dates.
+pub(super) fn days_between(from: &str, to: &str) -> Option<i64> {
+    Some(day_number(parse_date(to)?) - day_number(parse_date(from)?))
+}
+
+/// `2 Dec`, or `2 Dec 2025` when the year differs from `today`'s.
+pub(super) fn human_date(date: &str, today: &str) -> String {
+    const MONTHS: [&str; 12] = [
+        "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
+    ];
+    let Some((year, month, day)) = parse_date(date) else {
+        return String::new();
+    };
+    let name = MONTHS[(month - 1) as usize];
+    match parse_date(today) {
+        Some((current, _, _)) if current == year => format!("{day} {name}"),
+        _ => format!("{day} {name} {year}"),
+    }
+}
+
+/// Words for a category slug (`source-control` is `Source control`), until the data says otherwise.
+pub(super) fn category_label(slug: &str) -> String {
+    match slug {
+        "docs-knowledge" => return "Docs & knowledge".into(),
+        "payments-commerce" => return "Payments".into(),
+        "files-storage" => return "Files & storage".into(),
+        "cloud-infra" => return "Cloud & infra".into(),
+        "search-web" => return "Search & web".into(),
+        _ => {}
+    }
+    let mut out = slug.replace('-', " ");
+    if let Some(first) = out.get(..1) {
+        out = first.to_uppercase() + &out[1..];
+    }
+    out
+}
+
+/// A category slug as stored in a row: only `a-z`, `0-9` and `-`.
+pub(super) fn valid_slug(slug: &str) -> bool {
+    !slug.is_empty()
+        && slug.len() <= 48
+        && slug
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
+/// `value` as one shell word: left alone when it is plain, otherwise in single quotes.
+pub(super) fn shell_quote(value: &str) -> String {
+    let plain = !value.is_empty()
+        && value
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "_@%+=:,./-".contains(c));
+    if plain {
+        value.to_string()
+    } else {
+        format!("'{}'", value.replace('\'', "'\\''"))
+    }
+}
+
+pub(super) fn icon(name: &str, class: &str) -> String {
+    let paths = match name {
+        "copy" => {
+            "<rect x=\"9\" y=\"9\" width=\"12\" height=\"12\" rx=\"2\"/><path d=\"M5 15V5a2 2 0 0 1 2-2h10\"/>"
+        }
+        "check" => "<path d=\"M20 6 9 17l-5-5\"/>",
+        "search" => "<circle cx=\"11\" cy=\"11\" r=\"7\"/><path d=\"m20 20-3.5-3.5\"/>",
+        "sun" => {
+            "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4\"/>"
+        }
+        "moon" => "<path d=\"M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z\"/>",
+        "lock" => {
+            "<rect x=\"4\" y=\"11\" width=\"16\" height=\"10\" rx=\"2\"/><path d=\"M8 11V7a4 4 0 0 1 8 0v4\"/>"
+        }
+        "arrow-right" => "<path d=\"M5 12h14M13 6l6 6-6 6\"/>",
+        "arrow-left" => "<path d=\"M19 12H5M11 18l-6-6 6-6\"/>",
+        "sort" => "<path d=\"m7 10 5 5 5-5\"/>",
+        "github" => {
+            "<path d=\"M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21\"/>"
+        }
+        "refresh" => "<path d=\"M21 12a9 9 0 1 1-2.6-6.4L21 8\"/><path d=\"M21 3v5h-5\"/>",
+        "flag" => "<path d=\"M4 22V4M4 4h13l-2 4 2 4H4\"/>",
+        "user" => "<circle cx=\"12\" cy=\"8\" r=\"4\"/><path d=\"M4 21a8 8 0 0 1 16 0\"/>",
+        "alert" => {
+            "<path d=\"M12 9v4M12 17h.01\"/><path d=\"M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z\"/>"
+        }
+        "info" => "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 16v-4M12 8h.01\"/>",
+        "x" => "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m15 9-6 6M9 9l6 6\"/>",
+        "terminal" => "<path d=\"m4 17 6-5-6-5M12 19h8\"/>",
+        "clock" => "<circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 7v5l3 2\"/>",
+        _ => "",
+    };
+    format!(
+        "<svg class=\"{class}\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" \
+         stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\">{paths}</svg>"
+    )
+}
+
+pub(super) fn mark(class: &str) -> String {
+    format!(
+        "<svg class=\"{class}\" viewBox=\"6 6 52 52\" aria-hidden=\"true\">\
+         <path fill=\"#059669\" d=\"M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z\"/>\
+         <path fill=\"#fff\" fill-opacity=\".45\" d=\"M44 6V16A4 4 0 0 0 48 20H58Z\"/>\
+         <path fill=\"#fff\" fill-rule=\"evenodd\" d=\"M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z\"/></svg>"
+    )
+}
+
+/// A grade badge; `letter` is one of `A` to `F`.
+pub(super) fn grade_badge(letter: char, large: bool) -> String {
+    let class = if large { "grade grade-lg" } else { "grade" };
+    format!(
+        "<span class=\"{class}\" data-grade=\"{letter}\" aria-label=\"Grade {letter}\"><span aria-hidden=\"true\">{letter}</span></span>"
+    )
+}
+
+pub(super) fn official_tag() -> String {
+    format!(
+        "<span class=\"inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent\">{}official</span>",
+        icon("check", "size-3")
+    )
+}
+
+pub(super) fn community_tag() -> &'static str {
+    "<span class=\"rounded-full border border-line px-1.5 py-px text-[11px] text-faint\">community</span>"
+}
+
+fn copy_button(target_id: &str) -> String {
+    format!(
+        "<button type=\"button\" class=\"js-only inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint \
+         hover:bg-subtle hover:text-ink\" data-copy=\"{target_id}\" aria-label=\"Copy command\">{}{}</button>",
+        icon("copy", "size-4 copy-icon"),
+        icon("check", "size-4 hidden text-accent done-icon"),
+    )
+}
+
+/// A command line with a copy button. `id` is ours; `text` is escaped here.
+pub(super) fn cmd(id: &str, text: &str, wrap: bool) -> String {
+    let extra = if wrap { " cmd-wrap" } else { "" };
+    format!(
+        "<div class=\"cmd{extra}\"><code id=\"{id}\">{}</code>{}</div>",
+        esc(text),
+        copy_button(id)
+    )
+}
+
+/// Which header link is the current page.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum Nav {
+    Index,
+    About,
+    Server,
+}
+
+/// What goes in the `<head>` of one page.
+pub(super) struct Head {
+    pub title: String,
+    pub description: String,
+    /// Path of the page below the site URL, for the canonical link.
+    pub path: String,
+    pub og_image: Option<String>,
+}
+
+impl Builder<'_> {
+    fn header(&self, depth: usize, active: Nav) -> String {
+        let link = |href: String, label: &str, key: Nav| {
+            let current = if key == active {
+                " aria-current=\"page\""
+            } else {
+                ""
+            };
+            format!(
+                "<a href=\"{href}\"{current} class=\"rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink \
+                 aria-[current=page]:text-ink aria-[current=page]:font-medium\">{label}</a>"
+            )
+        };
+        let home = self.href(depth, "index.html");
+        format!(
+            "<header class=\"sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md\">\n  \
+             <div class=\"mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6\">\n    \
+             <a href=\"{home}\" class=\"flex items-center gap-2 text-[17px] font-semibold tracking-tight\" aria-label=\"mcpgrader leaderboard, home\">{}<span>mcpgrader</span></a>\n    \
+             <span class=\"hidden rounded-full border border-line px-2 py-0.5 text-xs text-faint sm:inline\">leaderboard</span>\n    \
+             <nav class=\"ml-auto flex items-center gap-0.5 text-sm\" aria-label=\"Main\">\n      \
+             <span class=\"hidden sm:contents\">{}</span>\n      {}\n      \
+             <a href=\"{REPO}\" class=\"hidden items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink sm:inline-flex\">{}<span>GitHub</span></a>\n      \
+             <button type=\"button\" id=\"theme-toggle\" class=\"js-only ml-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-line text-muted hover:bg-subtle hover:text-ink\" aria-label=\"Switch colour theme\">\n        {}{}\n      </button>\n    \
+             </nav>\n  </div>\n</header>\n",
+            mark("size-7"),
+            link(home.clone(), "Leaderboard", Nav::Index),
+            link(self.href(depth, "about.html"), "Methodology", Nav::About),
+            icon("github", "size-4"),
+            icon("moon", "size-4 theme-dark-icon"),
+            icon("sun", "size-4 theme-light-icon hidden"),
+        )
+    }
+
+    fn footer(&self, depth: usize) -> String {
+        let about = self.href(depth, "about.html");
+        let policy = match &self.options.policy_url {
+            Some(url) => esc(url),
+            None => format!("{about}#policy"),
+        };
+        let rubric = if self.rubric.is_empty() {
+            String::new()
+        } else {
+            format!(" &middot; rubric {}", esc(&self.rubric))
+        };
+        format!(
+            "<footer class=\"border-t border-line\">\n  \
+             <div class=\"mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-muted sm:px-6 md:flex-row md:items-start md:justify-between\">\n    \
+             <div class=\"max-w-sm\">\n      \
+             <div class=\"flex items-center gap-2 font-semibold text-ink\">{} mcpgrader</div>\n      \
+             <p class=\"mt-2 text-faint\">Grades are heuristics from what a server advertises. They are not a security audit, and a finding says &ldquo;suspicious&rdquo;, never &ldquo;malicious&rdquo;.</p>\n    </div>\n    \
+             <nav aria-label=\"Footer\" class=\"grid grid-cols-2 gap-x-10 gap-y-2 sm:grid-cols-3\">\n      \
+             <a class=\"hover:text-ink\" href=\"{about}\">Methodology</a>\n      \
+             <a class=\"hover:text-ink\" href=\"{policy}\">Maintainer policy</a>\n      \
+             <a class=\"hover:text-ink\" href=\"{CALIBRATION_DOC}\">Calibration</a>\n      \
+             <a class=\"hover:text-ink\" href=\"{}\">index.json</a>\n      \
+             <a class=\"hover:text-ink\" href=\"{REPO}\">mcpgrader on GitHub</a>\n    </nav>\n  </div>\n  \
+             <div class=\"mx-auto max-w-6xl px-4 pb-8 text-xs text-faint sm:px-6\">Generated {} by mcpgrader{rubric}</div>\n</footer>\n",
+            mark("size-5"),
+            self.href(depth, "data/index.json"),
+            esc(&self.options.date),
+        )
+    }
+
+    /// A whole page: `<head>`, header, `main` (already built) and footer.
+    pub(super) fn page(&self, depth: usize, head: &Head, active: Nav, main: &str) -> String {
+        let title = esc(&head.title);
+        let description = esc(&head.description);
+        let mut out = String::new();
+        let _ = write!(
+            out,
+            "<!doctype html>\n<html lang=\"en\" class=\"no-js\">\n<head>\n<meta charset=\"utf-8\">\n\
+             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
+             <title>{title}</title>\n<meta name=\"description\" content=\"{description}\">\n"
+        );
+        if let Some(site) = &self.options.site_url {
+            let _ = writeln!(
+                out,
+                "<link rel=\"canonical\" href=\"{}\">",
+                esc(&format!("{site}/{}", head.path))
+            );
+        }
+        let _ = write!(
+            out,
+            "<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:title\" content=\"{title}\">\n\
+             <meta property=\"og:description\" content=\"{description}\">\n"
+        );
+        if let Some(image) = &head.og_image {
+            let _ = write!(
+                out,
+                "<meta property=\"og:image\" content=\"{}\">\n<meta name=\"twitter:card\" content=\"summary_large_image\">\n",
+                esc(image)
+            );
+        }
+        let _ = write!(
+            out,
+            "<meta name=\"theme-color\" content=\"#f7f8fa\" media=\"(prefers-color-scheme: light)\">\n\
+             <meta name=\"theme-color\" content=\"#0a0f1a\" media=\"(prefers-color-scheme: dark)\">\n\
+             <link rel=\"icon\" href=\"{}\" type=\"image/svg+xml\">\n\
+             <link rel=\"preload\" href=\"{}\" as=\"font\" type=\"font/woff2\" crossorigin>\n\
+             <link rel=\"stylesheet\" href=\"{}\">\n\
+             <script>document.documentElement.classList.remove(\"no-js\");try{{var t=localStorage.getItem(\"theme\");if(t)document.documentElement.dataset.theme=t}}catch(_){{}}</script>\n\
+             <script src=\"{}\" defer></script>\n</head>\n\
+             <body class=\"min-h-dvh font-sans text-[15px] antialiased\">\n\
+             <a href=\"#main\" class=\"sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow\">Skip to content</a>\n",
+            self.href(depth, "assets/favicon.svg"),
+            self.href(depth, "assets/fonts/geist-latin.woff2"),
+            self.href(depth, "assets/site.css"),
+            self.href(depth, "assets/site.js"),
+        );
+        out.push_str(&self.header(depth, active));
+        out.push_str(main);
+        out.push_str(&self.footer(depth));
+        out.push_str("</body>\n</html>\n");
+        out
+    }
+}

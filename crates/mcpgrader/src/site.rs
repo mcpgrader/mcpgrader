@@ -1,13 +1,11 @@
 //! `mcpgrader site`: turn the results of `mcpgrader batch` into a static leaderboard site.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
-use mcpgrader_core::clean;
-use mcpgrader_report::{SiteOptions, build_site, valid_site_name};
-use serde_json::Value;
+use mcpgrader_report::{SiteOptions, SiteSettings, build_site, load_batch, write_og};
 
 use crate::EXIT_USAGE;
 
@@ -29,9 +27,17 @@ pub struct SiteArgs {
     #[arg(long, value_name = "PATH")]
     base_url: Option<String>,
 
-    /// Issues page for the "Disagree with a finding?" link. The link is left out when it is not set.
+    /// New-issue page of the repository that holds the issue forms (regrade.yml, false-positive.yml, maintainer.yml, snapshot.yml). The issue links are left out when it is not set.
     #[arg(long, value_name = "URL")]
     issues_url: Option<String>,
+
+    /// Absolute URL the site is served at. Used for canonical links and the `og:image` URL (<URL>/og/<id>.png). Both are left out when it is not set.
+    #[arg(long, value_name = "URL")]
+    site_url: Option<String>,
+
+    /// Page with the maintainer policy, linked from the footer and the methodology page. The link is left out when it is not set.
+    #[arg(long, value_name = "URL")]
+    policy_url: Option<String>,
 
     /// Date to show as the generation date (YYYY-MM-DD, UTC). Defaults to today.
     #[arg(long, value_name = "DATE")]
@@ -71,60 +77,39 @@ fn write_file(path: &Path, content: &[u8]) -> anyhow::Result<()> {
 
 pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
     let date = args.date.clone().unwrap_or_else(today_utc);
-    let options = match SiteOptions::new(
-        &args.title,
-        args.base_url.as_deref(),
-        args.issues_url.as_deref(),
-        &date,
-    ) {
+    let options = match SiteOptions::new(SiteSettings {
+        title: &args.title,
+        base_url: args.base_url.as_deref(),
+        issues_url: args.issues_url.as_deref(),
+        site_url: args.site_url.as_deref(),
+        policy_url: args.policy_url.as_deref(),
+        date: &date,
+    }) {
         Ok(options) => options,
         Err(message) => return usage(&message),
     };
 
-    let index_path = args.batch_dir.join("index.json");
-    let index_bytes = match std::fs::read(&index_path) {
-        Ok(bytes) => bytes,
-        Err(error) => return usage(&format!("cannot read {}: {error}", index_path.display())),
-    };
-    let index: Vec<Value> = match serde_json::from_slice(&index_bytes) {
-        Ok(index) => index,
-        Err(error) => {
-            return usage(&format!(
-                "{} is not a batch index: {error}",
-                index_path.display()
-            ));
-        }
+    let input = match load_batch(&args.batch_dir, &mut |warning| {
+        eprintln!("warning: {warning}");
+    }) {
+        Ok(input) => input,
+        Err(message) => return usage(&message),
     };
 
-    let mut reports = BTreeMap::new();
-    for entry in &index {
-        let Some(name) = entry["name"].as_str() else {
-            continue;
-        };
-        if !valid_site_name(name) || entry["grade"].is_null() {
-            continue;
-        }
-        let path = args.batch_dir.join(name).join("report.json");
-        match std::fs::read_to_string(&path)
-            .map_err(|e| e.to_string())
-            .and_then(|text| serde_json::from_str::<Value>(&text).map_err(|e| e.to_string()))
-        {
-            Ok(report) => {
-                reports.insert(name.to_string(), report);
-            }
-            Err(error) => eprintln!("warning: no page for {name}: {}", clean(&error)),
-        }
-    }
-
-    let files = build_site(&options, &index, &reports);
+    let site = build_site(&options, &input);
+    let files = &site.files;
 
     // Only a directory that already holds a site (it has data/index.json) is
     // cleaned; anything else in it is left alone.
     let was_site = args.out.join("data/index.json").is_file();
-    for file in &files {
-        write_file(&args.out.join(&file.path), file.content.as_bytes())?;
+    for file in files {
+        write_file(&args.out.join(&file.path), &file.content)?;
     }
-    write_file(&args.out.join("data/index.json"), &index_bytes)?;
+    write_file(&args.out.join("data/index.json"), &input.index_bytes)?;
+    for (id, card) in &site.og_cards {
+        write_og(&args.out, id, card)
+            .with_context(|| format!("writing the social card of {id}"))?;
+    }
 
     // Pages of servers that left the batch must not stay in the site.
     let servers = args.out.join("servers");

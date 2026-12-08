@@ -1,27 +1,28 @@
+---
+source: crates/mcpgrader-report/tests/site.rs
+expression: "page(&built(true), \"about.html\")"
+---
 <!doctype html>
 <html lang="en" class="no-js">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Methodology · mcpgrader leaderboard</title>
+<title>Methodology · MCP server leaderboard</title>
 <meta name="description" content="How mcpgrader grades MCP servers: rubric v2 weights, caps, token bands, calibration on 47 real servers, and the maintainer policy.">
-<link rel="canonical" href="https://mcpgrader.github.io/leaderboard/about.html">
+<link rel="canonical" href="https://o.github.io/leaderboard/about.html">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Methodology · mcpgrader leaderboard">
+<meta property="og:title" content="Methodology · MCP server leaderboard">
 <meta property="og:description" content="How mcpgrader grades MCP servers: rubric v2 weights, caps, token bands, calibration on 47 real servers, and the maintainer policy.">
-<meta property="og:image" content="https://mcpgrader.github.io/leaderboard/og/index.png">
-<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 6 52 52'%3E%3Cpath fill='%23059669' d='M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z'/%3E%3Cpath fill='%23fff' fill-opacity='.45' d='M44 6V16A4 4 0 0 0 48 20H58Z'/%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z'/%3E%3C/svg%3E">
-<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="site.css">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
 <script>document.documentElement.classList.remove("no-js");try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(_){}</script>
-<script src="site.js" defer></script>
+<script src="assets/site.js" defer></script>
 </head>
 <body class="min-h-dvh font-sans text-[15px] antialiased">
 <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow">Skip to content</a>
-
 <header class="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
   <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
     <a href="index.html" class="flex items-center gap-2 text-[17px] font-semibold tracking-tight" aria-label="mcpgrader leaderboard, home"><svg class="size-7" viewBox="6 6 52 52" aria-hidden="true"><path fill="#059669" d="M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z"/><path fill="#fff" fill-opacity=".45" d="M44 6V16A4 4 0 0 0 48 20H58Z"/><path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/></svg><span>mcpgrader</span></a>
@@ -36,7 +37,6 @@
     </nav>
   </div>
 </header>
-
 <main id="main" class="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
   <div class="max-w-2xl">
     <p class="text-sm font-medium text-accent">Methodology</p>
@@ -54,22 +54,22 @@
         <h2 id="how-h" class="scroll-mt-20 text-2xl font-semibold tracking-tight">How grading works</h2>
         <p class="mt-3">The overall score is a weighted mean of four categories, rounded. Each finding names a rule, the tools it affects, and a fix.</p>
         <ul class="mt-6 grid gap-3 sm:grid-cols-2"><li class="rounded-xl border border-line bg-surface p-4">
-        <div class="flex items-baseline justify-between"><h3 class="font-semibold">Security</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">30%</span></div>
-        <p class="mt-1 font-mono text-xs text-faint">SEC rules</p>
-        <p class="mt-2 text-sm text-muted">Hidden instructions, suspicious Unicode, control characters, tool shadowing, exfiltration hints, command-like parameters, plain HTTP, rug pulls.</p>
-      </li><li class="rounded-xl border border-line bg-surface p-4">
-        <div class="flex items-baseline justify-between"><h3 class="font-semibold">Quality</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">30%</span></div>
-        <p class="mt-1 font-mono text-xs text-faint">QUAL rules</p>
-        <p class="mt-2 text-sm text-muted">Descriptions, parameters, naming and annotations. Share-based: a problem on every tool costs far more than one on a single tool.</p>
-      </li><li class="rounded-xl border border-line bg-surface p-4">
-        <div class="flex items-baseline justify-between"><h3 class="font-semibold">Performance</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">25%</span></div>
-        <p class="mt-1 font-mono text-xs text-faint">PERF rules</p>
-        <p class="mt-2 text-sm text-muted">A band on the tools/list token count, minus points for heavy tools and slow responses.</p>
-      </li><li class="rounded-xl border border-line bg-surface p-4">
-        <div class="flex items-baseline justify-between"><h3 class="font-semibold">Spec</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">15%</span></div>
-        <p class="mt-1 font-mono text-xs text-faint">SPEC, MIG rules</p>
-        <p class="mt-2 text-sm text-muted">Tool names and input/output schemas. MIG findings count only for servers that claim 2026-07-28.</p>
-      </li></ul>
+          <div class="flex items-baseline justify-between"><h3 class="font-semibold">Security</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">30%</span></div>
+          <p class="mt-1 font-mono text-xs text-faint">SEC rules</p>
+          <p class="mt-2 text-sm text-muted">Hidden instructions, suspicious Unicode, control characters, tool shadowing, exfiltration hints, command-like parameters, plain HTTP, rug pulls.</p>
+        </li><li class="rounded-xl border border-line bg-surface p-4">
+          <div class="flex items-baseline justify-between"><h3 class="font-semibold">Quality</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">30%</span></div>
+          <p class="mt-1 font-mono text-xs text-faint">QUAL rules</p>
+          <p class="mt-2 text-sm text-muted">Descriptions, parameters, naming and annotations. Share-based: a problem on every tool costs far more than one on a single tool.</p>
+        </li><li class="rounded-xl border border-line bg-surface p-4">
+          <div class="flex items-baseline justify-between"><h3 class="font-semibold">Performance</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">25%</span></div>
+          <p class="mt-1 font-mono text-xs text-faint">PERF rules</p>
+          <p class="mt-2 text-sm text-muted">A band on the tools/list token count, minus points for heavy tools and slow responses.</p>
+        </li><li class="rounded-xl border border-line bg-surface p-4">
+          <div class="flex items-baseline justify-between"><h3 class="font-semibold">Spec</h3><span class="text-2xl font-semibold tabular-nums tracking-tight text-accent">15%</span></div>
+          <p class="mt-1 font-mono text-xs text-faint">SPEC, MIG rules</p>
+          <p class="mt-2 text-sm text-muted">Tool names and input/output schemas. MIG findings count only for servers that claim 2026-07-28.</p>
+        </li></ul>
         <div class="mt-6 rounded-xl border border-line bg-subtle/60 px-4 py-3 font-mono text-[13px] text-ink">score = 0.30&thinsp;&times;&thinsp;Security + 0.30&thinsp;&times;&thinsp;Quality + 0.25&thinsp;&times;&thinsp;Performance + 0.15&thinsp;&times;&thinsp;Spec</div>
       </section>
 
@@ -93,30 +93,30 @@
             <caption class="sr-only">Performance starting score by tools/list token count</caption>
             <thead><tr><th scope="col" class="py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint">tools/list tokens</th><th scope="col" class="py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint"><span class="sr-only">Band</span></th><th scope="col" class="py-2.5 text-right text-xs font-medium uppercase tracking-wide text-faint">Starts at</th></tr></thead>
             <tbody><tr class="border-t border-line">
-        <td class="py-2.5 pr-4 text-sm tabular-nums">up to 1,500</td>
-        <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="lean" style="width:100%"></span></span></td>
-        <td class="py-2.5 text-right text-sm font-semibold tabular-nums">100</td>
-      </tr><tr class="border-t border-line">
-        <td class="py-2.5 pr-4 text-sm tabular-nums">up to 3,000</td>
-        <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="ok" style="width:94%"></span></span></td>
-        <td class="py-2.5 text-right text-sm font-semibold tabular-nums">94</td>
-      </tr><tr class="border-t border-line">
-        <td class="py-2.5 pr-4 text-sm tabular-nums">up to 5,000</td>
-        <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="ok" style="width:86%"></span></span></td>
-        <td class="py-2.5 text-right text-sm font-semibold tabular-nums">86</td>
-      </tr><tr class="border-t border-line">
-        <td class="py-2.5 pr-4 text-sm tabular-nums">up to 10,000</td>
-        <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="heavy" style="width:72%"></span></span></td>
-        <td class="py-2.5 text-right text-sm font-semibold tabular-nums">72</td>
-      </tr><tr class="border-t border-line">
-        <td class="py-2.5 pr-4 text-sm tabular-nums">up to 20,000</td>
-        <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="heavy" style="width:52%"></span></span></td>
-        <td class="py-2.5 text-right text-sm font-semibold tabular-nums">52</td>
-      </tr><tr class="border-t border-line">
-        <td class="py-2.5 pr-4 text-sm tabular-nums">over 20,000</td>
-        <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="huge" style="width:30%"></span></span></td>
-        <td class="py-2.5 text-right text-sm font-semibold tabular-nums">30</td>
-      </tr></tbody>
+          <td class="py-2.5 pr-4 text-sm tabular-nums">up to 1,500</td>
+          <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="lean" style="width:100%"></span></span></td>
+          <td class="py-2.5 text-right text-sm font-semibold tabular-nums">100</td>
+        </tr><tr class="border-t border-line">
+          <td class="py-2.5 pr-4 text-sm tabular-nums">up to 3,000</td>
+          <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="ok" style="width:94%"></span></span></td>
+          <td class="py-2.5 text-right text-sm font-semibold tabular-nums">94</td>
+        </tr><tr class="border-t border-line">
+          <td class="py-2.5 pr-4 text-sm tabular-nums">up to 5,000</td>
+          <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="ok" style="width:86%"></span></span></td>
+          <td class="py-2.5 text-right text-sm font-semibold tabular-nums">86</td>
+        </tr><tr class="border-t border-line">
+          <td class="py-2.5 pr-4 text-sm tabular-nums">up to 10,000</td>
+          <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="heavy" style="width:72%"></span></span></td>
+          <td class="py-2.5 text-right text-sm font-semibold tabular-nums">72</td>
+        </tr><tr class="border-t border-line">
+          <td class="py-2.5 pr-4 text-sm tabular-nums">up to 20,000</td>
+          <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="heavy" style="width:52%"></span></span></td>
+          <td class="py-2.5 text-right text-sm font-semibold tabular-nums">52</td>
+        </tr><tr class="border-t border-line">
+          <td class="py-2.5 pr-4 text-sm tabular-nums">over 20,000</td>
+          <td class="py-2.5 pr-4"><span class="meter w-32" aria-hidden="true"><span data-band="huge" style="width:30%"></span></span></td>
+          <td class="py-2.5 text-right text-sm font-semibold tabular-nums">30</td>
+        </tr></tbody>
           </table>
         </div>
       </section>
@@ -139,8 +139,9 @@
           <div class="rounded-xl border border-line bg-surface p-4"><p class="text-ink text-3xl font-semibold tracking-tight">Opt-out</p><p class="mt-1 text-sm">honoured. Ask and your server is removed at the next run.</p></div>
           <div class="rounded-xl border border-line bg-surface p-4"><p class="text-ink text-3xl font-semibold tracking-tight">Public</p><p class="mt-1 text-sm">rules, data and history, in the leaderboard repo.</p></div>
         </div>
-        <p class="mt-6">If you maintain a listed server, open an issue with the <strong>I maintain this</strong> form. We will fix the listing, link your repo, and tell you before a new rule changes your grade. Findings are heuristics and say &ldquo;suspicious&rdquo;, never &ldquo;malicious&rdquo;. If one is wrong, <a href="https://github.com/mcpgrader/leaderboard/issues/new?template=false-positive.yml">dispute it</a> and we will fix the rule or record an exception.</p>
+        <p class="mt-6">If you maintain a listed server, open an issue with the <strong>I maintain this</strong> form. We will fix the listing, link your repo, and tell you before a new rule changes your grade. Findings are heuristics and say &ldquo;suspicious&rdquo;, never &ldquo;malicious&rdquo;. If one is wrong, <a href="https://github.com/o/leaderboard/issues/new?template=false-positive.yml">dispute it</a> and we will fix the rule or record an exception.</p>
         <p>Grades are only published after the maintainers of a server have had a chance to see their results.</p>
+        <p>The full policy is at <a href="https://github.com/o/leaderboard/blob/main/POLICY.md">https://github.com/o/leaderboard/blob/main/POLICY.md</a>.</p>
       </section>
     </div>
   </div>
@@ -153,14 +154,13 @@
     </div>
     <nav aria-label="Footer" class="grid grid-cols-2 gap-x-10 gap-y-2 sm:grid-cols-3">
       <a class="hover:text-ink" href="about.html">Methodology</a>
-      <a class="hover:text-ink" href="about.html#policy">Maintainer policy</a>
+      <a class="hover:text-ink" href="https://github.com/o/leaderboard/blob/main/POLICY.md">Maintainer policy</a>
       <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md">Calibration</a>
-      <a class="hover:text-ink" href="https://github.com/mcpgrader/leaderboard">Leaderboard repo</a>
       <a class="hover:text-ink" href="data/index.json">index.json</a>
       <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader">mcpgrader on GitHub</a>
     </nav>
   </div>
-  <div class="mx-auto max-w-6xl px-4 pb-8 text-xs text-faint sm:px-6">Generated 8 Dec 2026, 06:14 UTC by mcpgrader 0.3.1 &middot; rubric v2 &middot; Prototype with sample data.</div>
+  <div class="mx-auto max-w-6xl px-4 pb-8 text-xs text-faint sm:px-6">Generated 2026-12-08 by mcpgrader &middot; rubric v2</div>
 </footer>
 </body>
 </html>

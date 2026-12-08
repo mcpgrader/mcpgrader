@@ -1,0 +1,287 @@
+---
+source: crates/mcpgrader-report/tests/site.rs
+expression: "page(&built(true), \"index.html\")"
+---
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MCP server leaderboard</title>
+<meta name="description" content="Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
+<link rel="canonical" href="https://o.github.io/leaderboard/index.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="MCP server leaderboard">
+<meta property="og:description" content="Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>document.documentElement.classList.remove("no-js");try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(_){}</script>
+<script src="assets/site.js" defer></script>
+</head>
+<body class="min-h-dvh font-sans text-[15px] antialiased">
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow">Skip to content</a>
+<header class="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
+  <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
+    <a href="index.html" class="flex items-center gap-2 text-[17px] font-semibold tracking-tight" aria-label="mcpgrader leaderboard, home"><svg class="size-7" viewBox="6 6 52 52" aria-hidden="true"><path fill="#059669" d="M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z"/><path fill="#fff" fill-opacity=".45" d="M44 6V16A4 4 0 0 0 48 20H58Z"/><path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/></svg><span>mcpgrader</span></a>
+    <span class="hidden rounded-full border border-line px-2 py-0.5 text-xs text-faint sm:inline">leaderboard</span>
+    <nav class="ml-auto flex items-center gap-0.5 text-sm" aria-label="Main">
+      <span class="hidden sm:contents"><a href="index.html" aria-current="page" class="rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink aria-[current=page]:text-ink aria-[current=page]:font-medium">Leaderboard</a></span>
+      <a href="about.html" class="rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink aria-[current=page]:text-ink aria-[current=page]:font-medium">Methodology</a>
+      <a href="https://github.com/mcpgrader/mcpgrader" class="hidden items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink sm:inline-flex"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span>GitHub</span></a>
+      <button type="button" id="theme-toggle" class="js-only ml-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-line text-muted hover:bg-subtle hover:text-ink" aria-label="Switch colour theme">
+        <svg class="size-4 theme-dark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="size-4 theme-light-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+<main id="main">
+  <section class="relative overflow-hidden border-b border-line">
+    <div class="glow pointer-events-none absolute inset-0" aria-hidden="true"></div>
+    <div class="hero-grid pointer-events-none absolute inset-0" aria-hidden="true"></div>
+    <div class="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:py-20">
+      <div class="min-w-0">
+        <p class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
+          <span class="live-dot size-1.5 rounded-full bg-accent-solid"></span>MCP server leaderboard &middot; 7 servers tracked
+        </p>
+        <h1 class="mt-5 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]">Report cards for MCP&nbsp;servers</h1>
+        <p class="mt-4 max-w-xl text-lg text-pretty text-muted">Spec conformance, tool-description quality, security heuristics and token cost. Graded A to F, every finding with a fix.</p>
+        <div class="mt-7 max-w-xl">
+          <p class="mb-2 text-xs font-medium text-faint">Grade your own server</p>
+          <div class="cmd"><code id="cmd-install">npx -y mcpgrader -- npx -y @your/mcp-server</code><button type="button" class="js-only inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint hover:bg-subtle hover:text-ink" data-copy="cmd-install" aria-label="Copy command"><svg class="size-4 copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="size-4 hidden text-accent done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
+          <p class="mt-2 text-xs text-faint">or <code class="code">cargo install mcpgrader</code> &middot; works on stdio and HTTP servers</p>
+        </div>
+        <p class="mt-7 flex items-center gap-2 text-sm text-faint"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Last updated <time datetime="2026-12-08" class="font-medium text-muted">8 Dec 2026</time></p>
+      </div>
+      <div class="rounded-(--radius-card) border border-line bg-surface p-5 shadow-[0_1px_0_0_var(--color-line),0_12px_32px_-16px_rgb(11_18_32/0.18)] sm:p-6">
+      <div class="flex items-baseline justify-between gap-4">
+        <h2 class="text-sm font-semibold">Grade distribution</h2>
+        <span class="text-xs text-faint">3 graded &middot; 2 need login</span>
+      </div>
+      <div class="mt-4 flex h-7 overflow-hidden rounded-md" aria-hidden="true"><span data-grade="B" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:33.33%">B</span><span data-grade="D" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:33.33%">D</span><span data-grade="F" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:33.33%">F</span></div>
+      <ul class="mt-5 space-y-2.5" aria-label="Servers per grade"><li class="flex items-center gap-3">
+          <span class="grade" data-grade="A" aria-label="Grade A"><span aria-hidden="true">A</span></span>
+          <span class="flex-1 text-sm text-muted">90 and up</span>
+          <span class="w-24"><span class="meter" data-grade="A"><span style="width:2%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">0</strong> <span class="text-faint">0%</span></span>
+        </li><li class="flex items-center gap-3">
+          <span class="grade" data-grade="B" aria-label="Grade B"><span aria-hidden="true">B</span></span>
+          <span class="flex-1 text-sm text-muted">80 to 89</span>
+          <span class="w-24"><span class="meter" data-grade="B"><span style="width:33%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">33%</span></span>
+        </li><li class="flex items-center gap-3">
+          <span class="grade" data-grade="C" aria-label="Grade C"><span aria-hidden="true">C</span></span>
+          <span class="flex-1 text-sm text-muted">70 to 79</span>
+          <span class="w-24"><span class="meter" data-grade="C"><span style="width:2%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">0</strong> <span class="text-faint">0%</span></span>
+        </li><li class="flex items-center gap-3">
+          <span class="grade" data-grade="D" aria-label="Grade D"><span aria-hidden="true">D</span></span>
+          <span class="flex-1 text-sm text-muted">60 to 69</span>
+          <span class="w-24"><span class="meter" data-grade="D"><span style="width:33%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">33%</span></span>
+        </li><li class="flex items-center gap-3">
+          <span class="grade" data-grade="F" aria-label="Grade F"><span aria-hidden="true">F</span></span>
+          <span class="flex-1 text-sm text-muted">below 60</span>
+          <span class="w-24"><span class="meter" data-grade="F"><span style="width:33%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">33%</span></span>
+        </li></ul>
+      <dl class="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4 text-center">
+        <div><dt class="text-xs text-faint">Median score</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">70</dd></div>
+        <div><dt class="text-xs text-faint">Median tokens</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">535</dd></div>
+        <div><dt class="text-xs text-faint">Calibrated on</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">47</dd></div>
+      </dl>
+    </div>
+    </div>
+  </section>
+
+  <section id="leaderboard" class="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14" aria-labelledby="lb-title">
+    <div class="flex flex-wrap items-end justify-between gap-4">
+      <div>
+        <h2 id="lb-title" class="text-2xl font-semibold tracking-tight">Leaderboard</h2>
+        <p class="mt-1 text-sm text-muted"><span id="lb-count">3 servers</span>, ranked by score. Open a server for its full report card.</p>
+      </div>
+      <div class="js-only flex w-full items-center gap-2 sm:w-auto">
+        <label class="relative flex-1 sm:w-72 sm:flex-none">
+          <span class="sr-only">Search servers</span>
+          <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-faint"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span>
+          <input id="lb-search" type="search" autocomplete="off" spellcheck="false" placeholder="Search servers or vendors"
+            class="h-10 w-full rounded-lg border border-line-strong bg-surface pl-9 pr-10 text-sm placeholder:text-faint focus:border-accent-solid focus:outline-none">
+          <kbd class="pointer-events-none absolute inset-y-0 right-2 my-auto hidden h-5 items-center rounded border border-line px-1.5 font-mono text-[11px] text-faint sm:flex">/</kbd>
+        </label>
+        <button type="button" data-filter-official aria-pressed="false" class="h-10 shrink-0 cursor-pointer rounded-lg border border-line-strong bg-surface px-3 text-sm text-muted hover:text-ink aria-pressed:border-accent-solid aria-pressed:bg-accent-soft aria-pressed:text-accent">Official only</button>
+      </div>
+    </div>
+    <div class="js-only -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by category">
+      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-cat="" aria-pressed="true">All <span class="opacity-60 tabular-nums">3</span></button>
+      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-cat="source-control" aria-pressed="false">Source control <span class="opacity-60 tabular-nums">1</span></button>
+    </div>
+
+    <div class="mt-5 overflow-x-auto rounded-(--radius-card) border border-line bg-surface">
+      <table id="lb-table" class="w-full border-collapse text-left">
+        <caption class="sr-only">MCP servers ranked by mcpgrader score. Column headers sort the table.</caption>
+        <thead class="bg-subtle/50">
+          <tr>
+            <th scope="col" class="w-10 py-2.5 pl-4 pr-1 text-right text-xs font-medium text-faint sm:pl-5"><span class="sr-only">Rank</span>#</th>
+            <th scope="col" class="w-12 px-2 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint">Grade</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-left"><button type="button" class="sort-btn" data-sort="name">Server<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-left hidden lg:table-cell">Category</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-right w-16" aria-sort="descending"><button type="button" class="sort-btn justify-end w-full" data-sort="score">Score<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-right hidden md:table-cell w-16"><button type="button" class="sort-btn justify-end w-full" data-sort="tools">Tools<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-right hidden md:table-cell w-36"><button type="button" class="sort-btn justify-end w-full" data-sort="tokens">Token cost<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-left hidden lg:table-cell">Version</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-left hidden xl:table-cell">Checked</th>
+            <th scope="col" class="px-2 py-2.5 text-xs font-medium uppercase tracking-wide text-faint text-left hidden lg:table-cell pr-4 sm:pr-5"><button type="button" class="sort-btn" data-sort="changed">Changed<svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></button></th>
+          </tr>
+        </thead>
+        <tbody>
+<tr class="group border-t border-line hover:bg-subtle/60" data-cat="source-control" data-official="true" data-search="github github source control github"
+        data-rank="1" data-score="84" data-name="github" data-tools="14" data-tokens="2771" data-changed="2026-12-02">
+      <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">1</td>
+      <td class="px-2 py-3"><span class="grade" data-grade="B" aria-label="Grade B"><span aria-hidden="true">B</span></span></td>
+      <td class="min-w-0 px-2 py-3">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a href="servers/github.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">GitHub</a>
+          <span class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>official</span>
+        </div>
+        <div class="mt-0.5 text-xs text-faint">GitHub<span class="md:hidden"> &middot; 2.8k tok</span></div>
+      </td>
+      <td class="hidden px-2 py-3 text-sm text-muted lg:table-cell">Source control</td>
+      <td class="px-2 py-3 text-right">
+        <span class="text-base font-semibold tabular-nums">84</span>
+      </td>
+      <td class="hidden px-2 py-3 text-right text-sm tabular-nums text-muted md:table-cell">14</td>
+      <td class="hidden px-2 py-3 md:table-cell">
+        <div class="flex items-center justify-end gap-2" title="2,771 tokens (o200k_base), moderate">
+          <span class="text-sm tabular-nums text-muted">2.8k</span>
+          <span class="meter w-16" aria-hidden="true"><span data-band="ok" style="width:19%"></span></span>
+        </div>
+      </td>
+      <td class="hidden px-2 py-3 font-mono text-xs text-muted lg:table-cell">1.0.0</td>
+      <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><time datetime="2026-12-08" title="8 Dec">today</time></td>
+      <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell"><time datetime="2026-12-02">2 Dec</time></td>
+    </tr>
+<tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="true" data-search="&lt;script&gt;alert(1)&lt;/script&gt; &quot;onmouseover=&quot;alert(1) evil"
+        data-rank="2" data-score="70" data-name="&lt;script&gt;alert(1)&lt;/script&gt;" data-tools="4" data-tokens="371" data-changed="">
+      <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">2</td>
+      <td class="px-2 py-3"><span class="grade" data-grade="F" aria-label="Grade F"><span aria-hidden="true">F</span></span></td>
+      <td class="min-w-0 px-2 py-3">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a href="servers/evil.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">&lt;script&gt;alert(1)&lt;/script&gt;</a>
+          <span class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>official</span>
+        </div>
+        <div class="mt-0.5 text-xs text-faint">&quot;onmouseover=&quot;alert(1)<span class="md:hidden"> &middot; 371 tok</span></div>
+      </td>
+      <td class="hidden px-2 py-3 text-sm text-muted lg:table-cell">-</td>
+      <td class="px-2 py-3 text-right">
+        <span class="text-base font-semibold tabular-nums">70</span>
+      </td>
+      <td class="hidden px-2 py-3 text-right text-sm tabular-nums text-muted md:table-cell">4</td>
+      <td class="hidden px-2 py-3 md:table-cell">
+        <div class="flex items-center justify-end gap-2" title="371 tokens (o200k_base), lean">
+          <span class="text-sm tabular-nums text-muted">371</span>
+          <span class="meter w-16" aria-hidden="true"><span data-band="lean" style="width:7%"></span></span>
+        </div>
+      </td>
+      <td class="hidden px-2 py-3 font-mono text-xs text-muted lg:table-cell">javascript:alert(1)</td>
+      <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><span class="inline-flex items-center gap-1 text-warn" title="The last check failed or is late. Showing the last good result."><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><time datetime="2026-12-05">3d ago</time><span class="sr-only">, last successful check</span></span></td>
+      <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
+    </tr>
+<tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="false" data-search="sloppy-server sloppy"
+        data-rank="3" data-score="68" data-name="sloppy-server" data-tools="9" data-tokens="535" data-changed="">
+      <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">3</td>
+      <td class="px-2 py-3"><span class="grade" data-grade="D" aria-label="Grade D"><span aria-hidden="true">D</span></span></td>
+      <td class="min-w-0 px-2 py-3">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a href="servers/sloppy.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">sloppy-server</a>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] text-faint">community</span>
+        </div>
+        <div class="mt-0.5 text-xs text-faint"><span class="md:hidden"> &middot; 535 tok</span></div>
+      </td>
+      <td class="hidden px-2 py-3 text-sm text-muted lg:table-cell">-</td>
+      <td class="px-2 py-3 text-right">
+        <span class="text-base font-semibold tabular-nums">68</span>
+      </td>
+      <td class="hidden px-2 py-3 text-right text-sm tabular-nums text-muted md:table-cell">9</td>
+      <td class="hidden px-2 py-3 md:table-cell">
+        <div class="flex items-center justify-end gap-2" title="535 tokens (o200k_base), lean">
+          <span class="text-sm tabular-nums text-muted">535</span>
+          <span class="meter w-16" aria-hidden="true"><span data-band="lean" style="width:8%"></span></span>
+        </div>
+      </td>
+      <td class="hidden px-2 py-3 font-mono text-xs text-muted lg:table-cell">0.3.1</td>
+      <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell">-</td>
+      <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
+    </tr>
+        </tbody>
+      </table>
+      <p id="lb-empty" class="hidden border-t border-line px-5 py-10 text-center text-sm text-muted">No servers match. <button type="button" data-reset class="cursor-pointer font-medium text-accent underline underline-offset-4">Clear filters</button></p>
+    </div>
+    <p class="mt-3 text-xs text-faint">Token cost is the <code class="code">tools/list</code> array in o200k_base tokens: what a client puts in the model&rsquo;s context before any work. Bar scale is square-root. <a class="text-accent hover:underline" href="about.html#tokens">Token bands</a></p>
+    <h2 class="mt-10 text-lg font-semibold tracking-tight">Not graded</h2>
+    <div class="mt-3 overflow-x-auto rounded-(--radius-card) border border-line bg-surface">
+      <table class="w-full border-collapse text-left">
+        <caption class="sr-only">Servers that were not graded</caption>
+        <thead class="bg-subtle/50"><tr><th scope="col" class="px-2 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint">Server</th><th scope="col" class="px-2 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint">Status</th><th scope="col" class="px-2 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint">Why</th></tr></thead>
+        <tbody>
+          <tr class="border-t border-line first:border-t-0"><th scope="row" class="px-4 py-3 text-left text-sm font-medium">broken</th><td class="px-2 py-3 text-sm text-muted">Failed <span class="code">timeout</span></td><td class="px-2 py-3 text-sm text-muted [overflow-wrap:anywhere]">tools/list failed: &lt;i&gt;timed out&lt;/i&gt;</td></tr>
+          <tr class="border-t border-line first:border-t-0"><th scope="row" class="px-4 py-3 text-left text-sm font-medium">legacy-sse</th><td class="px-2 py-3 text-sm text-muted">Skipped</td><td class="px-2 py-3 text-sm text-muted [overflow-wrap:anywhere]">legacy SSE server</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section id="requires-login" class="border-t border-line bg-subtle/40" aria-labelledby="login-title">
+    <div class="mx-auto max-w-6xl px-4 py-12 sm:px-6 sm:py-14">
+      <div class="grid gap-8 lg:grid-cols-[1fr_1.6fr]">
+        <div>
+          <p class="inline-flex items-center gap-1.5 text-xs font-medium uppercase tracking-wide text-faint"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg> Unranked</p>
+          <h2 id="login-title" class="mt-2 text-2xl font-semibold tracking-tight">Requires login: submit a snapshot</h2>
+          <p class="mt-3 text-sm text-muted">These servers only accept a sign-in, so a run without credentials cannot grade them. They stay here, unranked, until someone with access submits a snapshot. A snapshot holds the tool definitions only: no tokens, no data.</p>
+          <div class="mt-5">
+            <p class="mb-2 text-xs font-medium text-faint">Log in once with mcp-remote, then:</p>
+            <div class="cmd cmd-wrap"><code id="cmd-snapshot">mcpgrader snapshot --out linear.json -- npx -y mcp-remote https://mcp.linear.app/mcp</code><button type="button" class="js-only inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint hover:bg-subtle hover:text-ink" data-copy="cmd-snapshot" aria-label="Copy command"><svg class="size-4 copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="size-4 hidden text-accent done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
+          </div>
+        </div>
+        <ul class="grid content-start gap-3 sm:grid-cols-2">
+          <li class="flex items-start gap-3 rounded-xl border border-dashed border-line-strong bg-surface p-4">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-subtle text-faint"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-baseline gap-x-2"><span class="font-medium">Linear</span><span class="text-xs text-faint">Linear</span></div>
+            <div class="mt-0.5 text-xs text-faint">Project management &middot; remote &middot; <span class="font-medium">unranked</span></div>
+            <p class="mt-1 text-xs text-muted">OAuth only: submit a snapshot</p>
+            <a class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline underline-offset-4" href="https://github.com/o/leaderboard/issues/new?template=snapshot.yml&amp;server=linear">Submit a snapshot <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </div>
+        </li><li class="flex items-start gap-3 rounded-xl border border-dashed border-line-strong bg-surface p-4">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-subtle text-faint"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg></span>
+          <div class="min-w-0 flex-1">
+            <div class="flex flex-wrap items-baseline gap-x-2"><span class="font-medium">&lt;script&gt;alert(2)&lt;/script&gt;</span><span class="text-xs text-faint">&quot;&gt;&lt;img src=x&gt;</span></div>
+            <div class="mt-0.5 text-xs text-faint">remote &middot; <span class="font-medium">unranked</span></div>
+            <p class="mt-1 text-xs text-muted">javascript:alert(1)</p>
+            <a class="mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline underline-offset-4" href="https://github.com/o/leaderboard/issues/new?template=snapshot.yml&amp;server=hostile-login">Submit a snapshot <svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
+          </div>
+        </li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<footer class="border-t border-line">
+  <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-muted sm:px-6 md:flex-row md:items-start md:justify-between">
+    <div class="max-w-sm">
+      <div class="flex items-center gap-2 font-semibold text-ink"><svg class="size-5" viewBox="6 6 52 52" aria-hidden="true"><path fill="#059669" d="M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z"/><path fill="#fff" fill-opacity=".45" d="M44 6V16A4 4 0 0 0 48 20H58Z"/><path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/></svg> mcpgrader</div>
+      <p class="mt-2 text-faint">Grades are heuristics from what a server advertises. They are not a security audit, and a finding says &ldquo;suspicious&rdquo;, never &ldquo;malicious&rdquo;.</p>
+    </div>
+    <nav aria-label="Footer" class="grid grid-cols-2 gap-x-10 gap-y-2 sm:grid-cols-3">
+      <a class="hover:text-ink" href="about.html">Methodology</a>
+      <a class="hover:text-ink" href="https://github.com/o/leaderboard/blob/main/POLICY.md">Maintainer policy</a>
+      <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md">Calibration</a>
+      <a class="hover:text-ink" href="data/index.json">index.json</a>
+      <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader">mcpgrader on GitHub</a>
+    </nav>
+  </div>
+  <div class="mx-auto max-w-6xl px-4 pb-8 text-xs text-faint sm:px-6">Generated 2026-12-08 by mcpgrader &middot; rubric v2</div>
+</footer>
+</body>
+</html>

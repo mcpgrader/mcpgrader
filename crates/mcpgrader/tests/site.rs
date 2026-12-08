@@ -114,7 +114,10 @@ fn writes_the_site_in_index_order() {
 
     for path in [
         "index.html",
-        "assets/style.css",
+        "about.html",
+        "assets/site.css",
+        "assets/site.js",
+        "assets/fonts/geist-latin.woff2",
         "assets/favicon.svg",
         "data/index.json",
         "servers/good.html",
@@ -133,14 +136,13 @@ fn writes_the_site_in_index_order() {
     let sloppy = index.find("servers/sloppy.html").unwrap();
     let broken = index.find("broken").unwrap();
     assert!(good < sloppy && sloppy < broken);
-    assert!(index.contains("4 servers"));
+    assert!(index.contains("4 servers tracked"));
     assert!(index.contains("Not graded"));
     assert!(index.contains("legacy SSE server"));
     assert!(index.contains("&lt;i&gt;timed out&lt;/i&gt;"));
     assert!(index.contains("2026-12-07"));
-    assert!(index.contains("offline and read-only"));
-    assert!(!index.contains("Disagree"));
-    assert!(!index.to_lowercase().contains("week"));
+    assert!(read(&out, "about.html").contains("never calls a tool"));
+    assert!(!index.contains("template="));
 
     let page = read(&out, "servers/sloppy.html");
     let report: Value =
@@ -148,13 +150,15 @@ fn writes_the_site_in_index_order() {
             .unwrap();
     let finding = &report["findings"][0];
     assert!(page.contains(finding["id"].as_str().unwrap()));
-    assert!(page.contains("Fix:"));
-    assert!(page.contains("../assets/style.css"));
+    assert!(page.contains(">Fix</h4>"));
+    assert!(page.contains("../assets/site.css"));
+    assert!(page.contains("../assets/site.js"));
     assert!(page.contains("../assets/favicon.svg"));
+    assert!(!page.contains("template="));
 }
 
 #[test]
-fn issues_url_and_base_url_shape_the_links() {
+fn flags_shape_the_links() {
     let batch = batch("site-links-batch");
     let out = scratch("site-links-out");
     let output = site(
@@ -167,22 +171,38 @@ fn issues_url_and_base_url_shape_the_links() {
             "/lb",
             "--issues-url",
             "https://github.com/o/r/issues/new",
+            "--site-url",
+            "https://o.github.io/lb/",
+            "--policy-url",
+            "https://github.com/o/r/blob/main/POLICY.md",
         ],
     );
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     let index = read(&out, "index.html");
-    assert!(index.contains("Disagree with a finding?"));
     let links = hrefs(&index);
-    assert!(
-        links
-            .contains(&"https://github.com/o/r/issues/new?template=false-positive.yml".to_string())
-    );
     assert!(links.contains(&"/lb/servers/good.html".to_string()));
-    assert!(links.contains(&"/lb/assets/style.css".to_string()));
+    assert!(links.contains(&"/lb/assets/site.css".to_string()));
     assert!(links.contains(&"/lb/assets/favicon.svg".to_string()));
+    assert!(links.contains(&"https://github.com/o/r/blob/main/POLICY.md".to_string()));
+    assert!(links.contains(&"https://o.github.io/lb/index.html".to_string()));
+
+    let page = read(&out, "servers/good.html");
+    let links = hrefs(&page);
+    for form in ["regrade.yml", "false-positive.yml", "maintainer.yml"] {
+        let link = format!("https://github.com/o/r/issues/new?template={form}&amp;server=good");
+        assert!(links.contains(&link), "{form}");
+    }
+    assert!(page.contains("content=\"https://o.github.io/lb/og/good.png\""));
+    assert!(read(&out, "about.html").contains("https://github.com/o/r/blob/main/POLICY.md"));
 
     for bad in [
         ["--issues-url", "javascript:alert(1)"],
+        ["--issues-url", "https://h.io/a\"b"],
+        ["--site-url", "ftp://h.io/"],
+        ["--site-url", "https://u:p@h.io/"],
+        ["--site-url", "https://h.io/ x"],
+        ["--policy-url", "javascript:alert(1)"],
+        ["--policy-url", "https://h.io/'x"],
         ["--base-url", "//evil.example/"],
         ["--date", "yesterday"],
     ] {
@@ -233,16 +253,13 @@ fn hostile_server_text_is_escaped() {
 
     for path in ["index.html", "servers/evil.html"] {
         let html = read(&out, path);
-        let without_ours = html.replace("<script id=\"sort-script\">", "");
-        assert!(!without_ours.contains("<script"), "{path}: raw script tag");
+        assert_eq!(html.matches("<script").count(), 2, "{path}: script tags");
         assert!(
             !html.contains("\"onmouseover="),
             "{path}: attribute break out"
         );
-        assert!(
-            !html.contains("</td>\"") && !html.contains(" </td>"),
-            "{path}"
-        );
+        assert!(!html.contains("</td>\""), "{path}");
+        assert!(html.contains("&lt;/td&gt;"), "{path}");
         assert!(
             html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"),
             "{path}"
@@ -251,17 +268,19 @@ fn hostile_server_text_is_escaped() {
             let ours = link.starts_with("servers/")
                 || link.starts_with("../")
                 || link.starts_with("assets/")
+                || link.starts_with("https://github.com/mcpgrader/mcpgrader")
+                || link.starts_with("https://h.io/i?template=")
+                || link.starts_with("#")
                 || link == "index.html"
-                || link == "https://h.io/i?template=false-positive.yml";
+                || link == "about.html"
+                || link == "data/index.json"
+                || link.starts_with("about.html#")
+                || link.starts_with("../about.html#");
             assert!(ours, "{path}: unexpected link {link}");
         }
-        // Our own markup only: no event handler attributes or inline styles anywhere.
-        assert!(!html.contains(" on") || !html.contains(" onmouseover"));
-        assert!(!html.contains("style=\""));
+        assert!(!html.contains(" onmouseover"));
+        assert!(!html.contains("\u{1b}"));
     }
-    // The only script is ours, and it is on the leaderboard page.
-    let index = read(&out, "index.html");
-    assert_eq!(index.matches("<script").count(), 1);
     assert!(!out.join("servers").join(format!("{evil}.html")).exists());
 }
 
@@ -276,7 +295,9 @@ fn the_same_inputs_and_date_give_identical_files() {
     }
     for path in [
         "index.html",
-        "assets/style.css",
+        "about.html",
+        "assets/site.css",
+        "assets/site.js",
         "assets/favicon.svg",
         "data/index.json",
         "servers/good.html",

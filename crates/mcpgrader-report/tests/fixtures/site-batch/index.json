@@ -1,0 +1,162 @@
+[
+  {
+    "name": "github",
+    "target": {
+      "type": "stdio",
+      "command": [
+        "npx",
+        "-y",
+        "@modelcontextprotocol/server-filesystem",
+        "/tmp/example"
+      ]
+    },
+    "grade": "B",
+    "score": 84,
+    "scores": {
+      "spec": 100,
+      "quality": 52,
+      "security": 100,
+      "performance": 94
+    },
+    "era": "legacy",
+    "migration": {
+      "target": "2026-07-28",
+      "passed": 0,
+      "total": 2,
+      "era": "legacy"
+    },
+    "toolsCount": 14,
+    "tokens": {
+      "o200k_base": 2771,
+      "cl100k_base": 2672,
+      "claude_est": 2939
+    },
+    "displayName": "GitHub",
+    "vendor": "GitHub",
+    "category": "source-control",
+    "official": true,
+    "lastChecked": "2026-12-08",
+    "lastChanged": "2026-12-02",
+    "detectedVersion": "1.0.0",
+    "source": "probe",
+    "reproduce": "npx -y mcpgrader@0.3.0 -- docker run -i --rm ghcr.io/github/github-mcp-server:v1.0.0"
+  },
+  {
+    "name": "sloppy",
+    "target": {
+      "type": "stdio",
+      "command": [
+        "node",
+        "sloppy-server.js"
+      ]
+    },
+    "grade": "D",
+    "score": 68,
+    "scores": {
+      "spec": 88,
+      "quality": 0,
+      "security": 100,
+      "performance": 100
+    },
+    "era": "legacy",
+    "migration": {
+      "target": "2026-07-28",
+      "passed": 0,
+      "total": 2,
+      "era": "legacy"
+    },
+    "toolsCount": 9,
+    "tokens": {
+      "o200k_base": 535,
+      "cl100k_base": 518,
+      "claude_est": 570
+    }
+  },
+  {
+    "name": "evil",
+    "target": {
+      "type": "stdio",
+      "command": [
+        "node",
+        "evil's server.js",
+        "<img src=x onerror=alert(1)>"
+      ]
+    },
+    "grade": "F",
+    "score": 70,
+    "scores": {
+      "spec": 100,
+      "quality": 100,
+      "security": 0,
+      "performance": 100
+    },
+    "era": "legacy",
+    "migration": {
+      "target": "2026-07-28",
+      "passed": 0,
+      "total": 2,
+      "era": "legacy"
+    },
+    "toolsCount": 4,
+    "tokens": {
+      "o200k_base": 371,
+      "cl100k_base": 356,
+      "claude_est": 392
+    },
+    "displayName": "<script>alert(1)</script>",
+    "vendor": "\"onmouseover=\"alert(1)",
+    "category": "Bad Slug<",
+    "official": true,
+    "lastChecked": "2026-12-05",
+    "lastChanged": "not a date",
+    "detectedVersion": "javascript:alert(1)",
+    "source": "<b>probe</b>",
+    "reproduce": "x'; rm -rf / # <img src=x onerror=alert(1)>\u001b[2J‮"
+  },
+  {
+    "name": "linear",
+    "displayName": "Linear",
+    "vendor": "Linear",
+    "category": "project-management",
+    "target": {
+      "type": "http",
+      "url": "https://mcp.linear.app/mcp"
+    },
+    "grade": null,
+    "mode": "requires-login",
+    "note": "OAuth only: submit a snapshot"
+  },
+  {
+    "name": "hostile-login",
+    "displayName": "<script>alert(2)</script>",
+    "vendor": "\"><img src=x>",
+    "target": {
+      "type": "http",
+      "url": "https://h.io/mcp?x=1&y='\"<>"
+    },
+    "grade": null,
+    "mode": "requires-login",
+    "note": "javascript:alert(1)"
+  },
+  {
+    "name": "broken",
+    "target": {
+      "type": "stdio",
+      "command": [
+        "x"
+      ]
+    },
+    "grade": null,
+    "error": "tools/list failed: <i>timed out</i>",
+    "errorKind": "timeout"
+  },
+  {
+    "name": "legacy-sse",
+    "target": {
+      "type": "http",
+      "url": "https://h.io/sse"
+    },
+    "grade": null,
+    "note": "legacy SSE server"
+  }
+]

@@ -10,7 +10,7 @@
  * never needs `dark:` variants.
  */
 @import "tailwindcss" source(none);
-@source "./*.html";
+@source "./classes.txt";
 @source "./site.js";
 
 @font-face {

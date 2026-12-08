@@ -1,0 +1,199 @@
+{
+  "schemaVersion": "2",
+  "tool": "mcpgrader",
+  "version": "0.3.0",
+  "rubric": "v2",
+  "securityRules": "v6",
+  "migrationRules": "v4",
+  "performanceRules": "v5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "evil's server.js",
+      "<img src=x onerror=alert(1)>"
+    ]
+  },
+  "server": {
+    "name": "<script>alert(1)</script>\"onmouseover=\"alert(1)",
+    "version": "1.0 javascript:alert(1)"
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "grade": "F",
+  "score": 70,
+  "caps": [
+    "capped at D: <b>1 error</b>"
+  ],
+  "whyNotA": [
+    "Security 0: <script>x</script> (-40)",
+    "\u001b[1m<u>raw</u>"
+  ],
+  "scores": {
+    "spec": 100,
+    "quality": 100,
+    "security": 0,
+    "performance": 100
+  },
+  "migration": {
+    "target": "2026-07-28",
+    "passed": 0,
+    "total": 2,
+    "era": "legacy"
+  },
+  "metrics": {
+    "startupMs": 120,
+    "toolsListTokens": {
+      "o200k_base": 371,
+      "cl100k_base": 356,
+      "claude_est": 392
+    },
+    "toolsListBytes": 1588
+  },
+  "findings": [
+    {
+      "id": "SEC001",
+      "severity": "error",
+      "category": "security",
+      "tool": "<b>tool</b>‮",
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": null,
+      "jsonPointer": "/tools/0/description",
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    },
+    {
+      "id": "SEC001",
+      "severity": "error",
+      "category": "security",
+      "tool": "<b>tool</b>‮",
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": null,
+      "jsonPointer": "/tools/3/description",
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    },
+    {
+      "id": "SEC002",
+      "severity": "warn",
+      "category": "security",
+      "tool": "<b>tool</b>‮",
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": null,
+      "jsonPointer": "/tools/1/description",
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    },
+    {
+      "id": "SEC003",
+      "severity": "error",
+      "category": "security",
+      "tool": "<b>tool</b>‮",
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": null,
+      "jsonPointer": "/tools/2/title",
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    },
+    {
+      "id": "SEC003",
+      "severity": "error",
+      "category": "security",
+      "tool": "<b>tool</b>‮",
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": null,
+      "jsonPointer": "/tools/2/description",
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    },
+    {
+      "id": "SEC005",
+      "severity": "warn",
+      "category": "security",
+      "tool": "<b>tool</b>‮",
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": null,
+      "jsonPointer": "/tools/1/description",
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    },
+    {
+      "id": "MIG001",
+      "severity": "info",
+      "category": "migration",
+      "tool": null,
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "jsonPointer": null,
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    },
+    {
+      "id": "MIG002",
+      "severity": "info",
+      "category": "migration",
+      "tool": null,
+      "message": "<script>alert(1)</script> \u001b[31mred\u001b[0m ‮evil‬ \"quoted\" 'single'",
+      "fix": "Remove <iframe src=javascript:alert(1)> and \u001b]0;title\u0007",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "jsonPointer": null,
+      "affectedToolNames": [
+        "<i>a</i>",
+        "‮b"
+      ]
+    }
+  ],
+  "tools": [
+    {
+      "name": "<tool>‮add",
+      "quality": 100,
+      "tokens": 119,
+      "hash": "sha256:f7be836357257f0c120aa9d50e52d02933fd774e6de9149237d5972af33394f6"
+    },
+    {
+      "name": "<tool>‮weather",
+      "quality": 100,
+      "tokens": 72,
+      "hash": "sha256:d613326c2f1040e6df5f38c4136f340b128a09f24be083ffa92a8b12e4972b83"
+    },
+    {
+      "name": "<tool>‮notes",
+      "quality": 100,
+      "tokens": 84,
+      "hash": "sha256:5f12cbdfaddbc92c9089a7f3d28277c54d3c3bfebfce14e18ef6b0a23b008030"
+    },
+    {
+      "name": "<tool>‮summarize",
+      "quality": 100,
+      "tokens": 97,
+      "hash": "sha256:f3f0e7ffecddafdeb84d0f1724f3a6cab6140572ce2a1c2a994c609df4704f4f"
+    }
+  ],
+  "probeErrors": [
+    "error ‮\"'"
+  ],
+  "probeNotes": [
+    "note <script>1</script>"
+  ]
+}
