@@ -368,3 +368,108 @@ async fn a_missing_command_says_not_found() {
         "could not start definitely-not-a-real-command-mcpgrader: not found"
     );
 }
+
+/// Answers 401 to every request and keeps each request's `User-Agent` line.
+fn recording_server() -> (u16, std::sync::Arc<std::sync::Mutex<Vec<String>>>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let seen = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    let log = seen.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming().flatten() {
+            let log = log.clone();
+            std::thread::spawn(move || {
+                let mut reader = BufReader::new(stream.try_clone().unwrap());
+                let mut length = 0;
+                let mut line = String::new();
+                while reader.read_line(&mut line).is_ok_and(|n| n > 0) {
+                    if line.trim().is_empty() {
+                        break;
+                    }
+                    let lower = line.to_ascii_lowercase();
+                    if lower.starts_with("user-agent:") {
+                        log.lock().unwrap().push(lower.trim().to_string());
+                    }
+                    if let Some(value) = lower.strip_prefix("content-length:") {
+                        length = value.trim().parse().unwrap_or(0);
+                    }
+                    line.clear();
+                }
+                let mut request_body = vec![0; length];
+                let _ = reader.read_exact(&mut request_body);
+                let mut stream = stream;
+                let _ = write!(
+                    stream,
+                    "HTTP/1.1 401 Unauthorized\r\ncontent-length: 0\r\nconnection: close\r\n\r\n"
+                );
+            });
+        }
+    });
+    (port, seen)
+}
+
+#[tokio::test]
+async fn the_transport_sends_the_default_user_agent_a_custom_one_or_the_header() {
+    let (port, seen) = recording_server();
+    let url = format!("http://127.0.0.1:{port}/mcp");
+    let _ = http_failure(&url).await;
+    let default = seen.lock().unwrap().clone();
+    assert!(
+        !default.is_empty()
+            && default
+                .iter()
+                .all(|line| line.starts_with("user-agent: mcpgrader/")),
+        "{default:?}"
+    );
+
+    seen.lock().unwrap().clear();
+    let opts = ProbeOptions {
+        user_agent: Some("Custom/9".into()),
+        ..ProbeOptions::default()
+    };
+    let _ = probe_http(&url, opts).await;
+    let custom = seen.lock().unwrap().clone();
+    assert!(
+        !custom.is_empty() && custom.iter().all(|line| line == "user-agent: custom/9"),
+        "{custom:?}"
+    );
+
+    seen.lock().unwrap().clear();
+    let opts = ProbeOptions {
+        user_agent: Some("Custom/9".into()),
+        headers: vec![("User-Agent".into(), "Header/1".into())],
+        ..ProbeOptions::default()
+    };
+    let _ = probe_http(&url, opts).await;
+    let header = seen.lock().unwrap().clone();
+    assert!(
+        !header.is_empty() && header.iter().all(|line| line == "user-agent: header/1"),
+        "{header:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_401_with_only_a_user_agent_still_asks_for_credentials() {
+    let port = canned_server("401 Unauthorized", "", html_page());
+    let opts = ProbeOptions {
+        headers: vec![("User-Agent".into(), "x".into())],
+        ..ProbeOptions::default()
+    };
+    let error = probe_http(&format!("http://127.0.0.1:{port}/mcp"), opts)
+        .await
+        .expect_err("the probe should fail");
+    assert_eq!(error.to_string(), NO_HEADERS_ADVICE);
+}
+
+#[tokio::test]
+async fn a_401_with_a_non_auth_header_still_asks_for_credentials() {
+    let port = canned_server("401 Unauthorized", "", html_page());
+    let opts = ProbeOptions {
+        headers: vec![("X-Request-Id".into(), "abc".into())],
+        ..ProbeOptions::default()
+    };
+    let error = probe_http(&format!("http://127.0.0.1:{port}/mcp"), opts)
+        .await
+        .expect_err("the probe should fail");
+    assert_eq!(error.to_string(), NO_HEADERS_ADVICE);
+}

@@ -161,6 +161,25 @@ fn common_failures_read_in_plain_english() {
         "error: needs authentication: the server refused the request without credentials. Pass them with --header \"Authorization: Bearer <token>\" (or the header the server expects)\n"
     );
 
+    // User-Agent alone is not a credential, so the advice stays "needs authentication".
+    let port = canned_server("401 Unauthorized", "", html_page());
+    let url = format!("http://127.0.0.1:{port}/mcp");
+    let with_agent = stderr(&mcpgrader(&["--header", "User-Agent: x", &url]));
+    assert!(
+        with_agent.starts_with("error: needs authentication:"),
+        "{with_agent}"
+    );
+    let with_flag = stderr(&mcpgrader(&["--user-agent", "x", &url]));
+    assert!(
+        with_flag.starts_with("error: needs authentication:"),
+        "{with_flag}"
+    );
+    let with_token = stderr(&mcpgrader(&["--header", "X-Api-Key: k", &url]));
+    assert_eq!(
+        with_token,
+        "error: the server rejected the credentials that were sent (HTTP 401)\n"
+    );
+
     let port = canned_server("405 Method Not Allowed", "", html_page());
     let rejected = stderr(&mcpgrader(&[&format!("http://127.0.0.1:{port}/mcp")]));
     assert_eq!(
@@ -543,4 +562,31 @@ fn out_and_report_confirm_each_file_on_stderr() {
     );
     assert_eq!(stderr(&output), "");
     assert!(!stdout(&output).is_empty());
+}
+
+#[test]
+fn user_agent_does_not_apply_to_a_command() {
+    let output = mcpgrader(&["--user-agent", "x", "--", "sh", "-c", "exit 0"]);
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        stderr(&output),
+        "error: --user-agent only applies to HTTP targets (an http:// or https:// URL)\n"
+    );
+}
+
+#[test]
+fn an_oversized_snapshot_is_a_usage_error() {
+    let dir = scratch("oversized-snapshot");
+    let path = dir.join("big.json");
+    let file = std::fs::File::create(&path).unwrap();
+    file.set_len(65 * 1024 * 1024).unwrap();
+    let output = mcpgrader(&["check", "--snapshot", path.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        stderr(&output),
+        format!(
+            "error: {} is larger than 64 MiB, too big to be a snapshot\n",
+            path.display()
+        )
+    );
 }

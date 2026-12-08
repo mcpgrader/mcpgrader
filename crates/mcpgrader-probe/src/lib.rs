@@ -138,7 +138,8 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
 
 /// Probe a Streamable HTTP MCP server at `url` and return a [`Snapshot`].
 ///
-/// `opts.headers` are sent on every request. Same-origin 307/308 redirects are
+/// `opts.headers` are sent on every request, and `opts.user_agent` (or the default) as the `User-Agent`
+/// unless a header of that name is among them. Same-origin 307/308 redirects are
 /// followed (at most 3); the final URL is recorded in a note when it differs.
 /// There is no process to kill: the HTTP session is closed on success and
 /// dropped on error, timeout, or when Ctrl-C or SIGTERM arrives
@@ -147,7 +148,7 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
     let started = Instant::now();
     let url = Url::parse(url).map_err(|_| ProbeError::InvalidUrl)?;
     let mut signals = ShutdownSignals::install().map_err(ProbeError::Signals)?;
-    let (transport, redirects) = http::connect(&url, &opts.headers)?;
+    let (transport, redirects) = http::connect(&url, &opts.headers, opts.user_agent.as_deref())?;
 
     let outcome = tokio::select! {
         result = tokio::time::timeout(
@@ -167,7 +168,7 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
             ProbeError::Connect(failure) => ProbeError::Connect(failure.finish(
                 &Subject::Http(&url),
                 opts.connect_timeout_or_default(),
-                !opts.headers.is_empty(),
+                http::has_auth_header(&opts.headers),
                 |text| scrub(text, &url),
             )),
             other => other,
@@ -263,7 +264,12 @@ async fn warm_up(
 /// what is left of `total_timeout`) and stops at the first request that times out.
 async fn http_baseline_ms(url: &Url, opts: &ProbeOptions, started: Instant) -> Option<u64> {
     let headers = http::parse_headers(&opts.headers).ok()?;
-    let client = http::build_client(Some(&headers), &http::RedirectLog::default()).ok()?;
+    let client = http::build_client(
+        opts.user_agent.as_deref(),
+        Some(&headers),
+        &http::RedirectLog::default(),
+    )
+    .ok()?;
     let budget = BASELINE_TIMEOUT.min(opts.total_timeout.saturating_sub(started.elapsed()));
     let mut samples = Vec::new();
     let series = async {
@@ -351,8 +357,13 @@ async fn raw_http(
 ) -> Result<(RawProbe, Vec<String>), ProbeError> {
     let mut probe = RawProbe::default();
     let mut notes = Vec::new();
-    let client = http::parse_headers(&opts.headers)
-        .and_then(|headers| http::build_client(Some(&headers), &http::RedirectLog::default()));
+    let client = http::parse_headers(&opts.headers).and_then(|headers| {
+        http::build_client(
+            opts.user_agent.as_deref(),
+            Some(&headers),
+            &http::RedirectLog::default(),
+        )
+    });
     let client = match client {
         Ok(client) => client,
         Err(error) => {

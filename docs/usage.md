@@ -22,7 +22,17 @@ mcpgrader --fail-under B -- ./my-server
 HTTP targets also work with `snapshot` and `lock`. Only same-origin 307/308
 redirects (at most 3) are followed. Plain `http://` to anything but localhost
 is allowed, but SEC010 warns about it. `--env` applies to commands only and
-`--header` to URLs only.
+`--header` and `--user-agent` to URLs only.
+
+Every HTTP request mcpgrader sends (the MCP session, the raw probes and the
+`OPTIONS` timing baseline) carries `User-Agent: mcpgrader/<version> (+https://github.com/mcpgrader/mcpgrader)`,
+so a server operator can tell where the traffic comes from. `--user-agent <TEXT>`
+replaces it, for a server or proxy that filters on it. A `User-Agent` set with
+`--header` wins over both. The order is: `--header 'User-Agent: ...'`, then
+`--user-agent`, then `user_agent` in `mcpgrader.toml` (or in a `batch` server
+entry), then the default. A command (stdio) target sends no HTTP request, so
+`--user-agent` with one is a usage error. The User-Agent is not a secret, but it is
+not written to reports or snapshots.
 
 `--fail-under <A|B|C|D|F>` makes mcpgrader exit with code 1 when the grade is
 below the given letter (the letter comes from the rounded overall score). It
@@ -77,8 +87,8 @@ A failed probe says what to do about it in one line:
 
 | Situation | Message |
 |---|---|
-| HTTP 401 with no `--header` | `needs authentication: the server refused the request without credentials. Pass them with --header "Authorization: Bearer <token>" (or the header the server expects)` |
-| HTTP 401 with `--header` | `the server rejected the credentials that were sent (HTTP 401)` |
+| HTTP 401 with no auth-like `--header` | `needs authentication: the server refused the request without credentials. Pass them with --header "Authorization: Bearer <token>" (or the header the server expects)` |
+| HTTP 401 with an auth-like `--header` | `the server rejected the credentials that were sent (HTTP 401)` |
 | HTTP 403 for a missing scope | `the token was accepted but lacks the required scope` |
 | Connection refused | `connection refused at 127.0.0.1:3000, is the server running?` |
 | Name does not resolve | `could not resolve example.invalid` |
@@ -91,6 +101,11 @@ A failed probe says what to do about it in one line:
 | Another HTTP status | `HTTP 403 Forbidden` |
 | An error the server sent | `the server returned an error: <short excerpt>` |
 | Anything else | `could not talk to the server: <short cause>` |
+
+A header counts as auth-like when it is `Authorization`, `Proxy-Authorization` or
+`Cookie`, or its name contains `token`, `key`, `auth`, `secret` or `session` (any
+case). `User-Agent`, `Accept-Language` and other headers do not, so a 401 after
+only those still says "needs authentication".
 
 URL queries are never shown. `-v` adds a `detail:` line with the raw cause, cleaned
 and cut to about 1,000 characters. For a command that exits it includes the last
@@ -184,6 +199,7 @@ See [`examples/mcpgrader.toml`](https://github.com/mcpgrader/mcpgrader/blob/main
 command = ["node", "build/index.js"]   # or: url = "https://host/mcp" (not both)
 env = { API_BASE = "http://localhost:9999" }
 headers = { Authorization = "Bearer ${MCP_TOKEN}" }   # url servers only; ${VAR} as in --header
+user_agent = "my-ci/1.0"                # url servers only; --user-agent overrides it
 timeout = 60                            # seconds
 
 [grading]
@@ -323,7 +339,7 @@ to feed a leaderboard. See [`examples/servers.toml`](https://github.com/mcpgrade
 [[server]]
 name = "everything"        # unique id for the file names: a-z, 0-9 and -
 command = ["npx", "-y", "@modelcontextprotocol/server-everything"]
-# or url = "https://host/mcp"; optional: env, headers, timeout, args = { no_raw = true, no_warmup = true }
+# or url = "https://host/mcp"; optional: env, headers, user_agent, timeout, args = { no_raw = true, no_warmup = true }
 ```
 
 ```bash

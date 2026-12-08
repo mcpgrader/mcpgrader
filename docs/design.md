@@ -8,7 +8,7 @@ Spec details refer to the MCP 2026-07-28 specification. Items marked **[unverifi
 
 **US-1 Local dev (stdio).** *As a server author I run `mcpgrader -- node build/index.js` (or `mcpgrader ./server`, auto-detecting `package.json`/`pyproject.toml`/`Cargo.toml` entry points) and within ~10 s get a graded report with a fix for each finding.*
 
-**US-2 Local dev (remote).** *`mcpgrader https://api.example.com/mcp --header "Authorization: Bearer $T"` grades a deployed Streamable HTTP server. Probes are read-only by default.*
+**US-2 Local dev (remote).** *`mcpgrader https://api.example.com/mcp --header 'Authorization: Bearer ${T}'` grades a deployed Streamable HTTP server. Probes are read-only by default.*
 
 **US-3 Migration.** *`mcpgrader --target 2026-07-28 -- ./server` lists exactly what blocks my server from moving to the stateless spec, ordered by effort.*
 

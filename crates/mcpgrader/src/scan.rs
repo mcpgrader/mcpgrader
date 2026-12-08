@@ -27,8 +27,8 @@ use serde_json::{Value, json};
 use url::Url;
 
 use crate::batch::{
-    Finished, Job, NAME_WIDTH, conclude, display_width, run_jobs, skipped_entry, truncate,
-    truncate_start,
+    Finished, Job, NAME_WIDTH, apply_default_user_agent, conclude, display_width, run_jobs,
+    skipped_entry, truncate, truncate_start,
 };
 use crate::config::ServerSpec;
 use crate::tui::{self, RowUpdate};
@@ -306,6 +306,7 @@ impl Server {
             } else {
                 self.headers.clone()
             },
+            user_agent: None,
             timeout: None,
         };
         if let Some(url) = self.url.as_deref().filter(|_| !stdio)
@@ -322,6 +323,7 @@ impl Server {
                 target: spec.target(),
                 env: spec.env_pairs(),
                 headers: spec.header_lines(),
+                user_agent: None,
                 timeout: DEFAULT_TIMEOUT,
                 raw: true,
                 warmup,
@@ -1046,7 +1048,12 @@ fn print_json(servers: &[Server]) -> anyhow::Result<()> {
     Ok(())
 }
 
-pub async fn run(args: ScanArgs, verbose: bool, interactive: bool) -> anyhow::Result<u8> {
+pub async fn run(
+    args: ScanArgs,
+    user_agent: Option<String>,
+    verbose: bool,
+    interactive: bool,
+) -> anyhow::Result<u8> {
     let list = match sources(&args) {
         Ok(list) => list,
         Err(message) => {
@@ -1098,6 +1105,7 @@ pub async fn run(args: ScanArgs, verbose: bool, interactive: bool) -> anyhow::Re
             }
         }
     }
+    apply_default_user_agent(&mut jobs, user_agent.as_deref());
     if held_back > 0 {
         eprintln!(
             "note: {held_back} project-level server(s) from the current directory were listed but not started; add --project to grade them"
