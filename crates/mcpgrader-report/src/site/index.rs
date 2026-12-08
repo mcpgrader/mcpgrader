@@ -6,8 +6,8 @@ use std::fmt::Write as _;
 
 use super::html::{
     Head, Nav, band, band_label, category_label, cmd, community_tag, days_between, esc, escape,
-    fmt_int, fmt_tokens, grade_badge, human_date, icon, official_tag, plural, shell_quote,
-    token_width,
+    fmt_int, fmt_tokens, grade_badge, human_date, icon, note_line, official_tag, plural,
+    shell_quote, stale_mark, token_width,
 };
 use super::{Builder, Row, valid_site_name};
 
@@ -153,10 +153,7 @@ impl Builder<'_> {
         match days {
             0 => format!("<time datetime=\"{date}\" title=\"{human}\">today</time>"),
             1 => format!("<time datetime=\"{date}\" title=\"{human}\">1d ago</time>"),
-            n => format!(
-                "<span class=\"inline-flex items-center gap-1 text-warn\" title=\"The last check failed or is late. Showing the last good result.\">{}<time datetime=\"{date}\">{n}d ago</time><span class=\"sr-only\">, last successful check</span></span>",
-                icon("alert", "size-3.5")
-            ),
+            n => stale_mark(&format!("<time datetime=\"{date}\">{n}d ago</time>")),
         }
     }
 
@@ -198,13 +195,16 @@ impl Builder<'_> {
                 fmt_tokens(t)
             )
         });
+        let note = row.note.map_or(String::new(), |n| {
+            format!("\n        {}", note_line(n, "mt-0.5"))
+        });
         let mut out = format!(
             "<tr class=\"group border-t border-line hover:bg-subtle/60\" data-cat=\"{}\" data-official=\"{}\" data-search=\"{}\"\n        \
              data-rank=\"{}\" data-pos=\"{pos}\" data-score=\"{}\" data-name=\"{}\" data-tools=\"{}\" data-tokens=\"{}\" data-changed=\"{}\">\n      \
              <td class=\"py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5\">{rank_text}</td>\n      \
              <td class=\"px-2 py-3\">{}</td>\n      \
              <td class=\"min-w-0 px-2 py-3\">\n        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n          {name}\n          {tag}\n        </div>\n        \
-             <div class=\"mt-0.5 text-xs text-faint\">{vendor}{compact_tokens}</div>\n      </td>\n",
+             <div class=\"mt-0.5 text-xs text-faint\">{vendor}{compact_tokens}</div>{note}\n      </td>\n",
             row.category.unwrap_or_default(),
             row.official,
             esc(&search),

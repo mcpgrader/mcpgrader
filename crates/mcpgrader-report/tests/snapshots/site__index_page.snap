@@ -185,7 +185,7 @@ expression: "page(&built(true), \"index.html\")"
         </div>
       </td>
       <td class="hidden px-2 py-3 font-mono text-xs text-muted lg:table-cell">javascript:alert(1)</td>
-      <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><span class="inline-flex items-center gap-1 text-warn" title="The last check failed or is late. Showing the last good result."><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><time datetime="2026-12-05">3d ago</time><span class="sr-only">, last successful check</span></span></td>
+      <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><span class="inline-flex items-center gap-1 text-warn" title="The latest check didn't complete or is late. Showing the last good result."><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><time datetime="2026-12-05">3d ago</time><span class="sr-only">, last successful check</span></span></td>
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
     </tr>
 <tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="false" data-search="sloppy-server sloppy"

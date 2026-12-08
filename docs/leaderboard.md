@@ -107,7 +107,10 @@ directory works; the optional fields make the site richer.
 Optional row fields: `displayName`, `vendor`, `category` (a slug of `a-z`, `0-9`
 and `-`), `official` (bool), `lastChecked`, `lastChanged` (`YYYY-MM-DD`),
 `detectedVersion`, `source` (`probe` or `anonymous`), `reproduce` (a shell command
-shown on the page; without it the page shows `mcpgrader -- <target>`), `note`,
+shown on the page; without it the page shows `mcpgrader -- <target>`), `note`
+(the reason for a skipped row; on a graded row it is shown as a muted line under the name in
+the table and next to "Last checked" on the server page, cut at 200 characters, for example
+"The latest check didn't complete. Showing the last good result from 9 Dec 2026."),
 `error`, `errorKind` and `mode`. A row with `"mode": "requires-login"` and no grade
 goes in the "Requires login" section. Other rows without a grade (failed or skipped)
 are listed under "Not graded".

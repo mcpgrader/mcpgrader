@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Leaderboard site
+- `mcpgrader site` shows a graded row's `note` (for example "The latest check didn't complete. Showing the last good result") under the server name in the table and next to "Last checked" on the server page, cut at 200 characters. The server page also marks "Last checked" with the table's warning icon when it is older than `--date`.
+
 ### Fixes
 - `install.sh` and the GitHub Action find the latest CLI release among the newest 100 releases instead of 20, so a run of skill releases can no longer hide it ("no published releases found").
 

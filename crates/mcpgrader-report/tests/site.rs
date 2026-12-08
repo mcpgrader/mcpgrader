@@ -985,3 +985,69 @@ fn methodology_anchors_exist_only_when_the_page_has_them() {
     assert!(page(&rich, "servers/github.html").contains("href=\"../methodology.html#tokens\""));
     assert!(page(&built(false), "index.html").contains("href=\"about.html#tokens\""));
 }
+
+fn noted(note: &str, checked: &str) -> Site {
+    let input = input_of(
+        vec![
+            serde_json::json!({"name": "late", "displayName": "Late", "grade": "B", "score": 80,
+            "lastChecked": checked, "note": note}),
+        ],
+        vec![("late", serde_json::json!({}))],
+    );
+    build(&input)
+}
+
+const LATE: &str =
+    "The latest check didn't complete. Showing the last good result from 9 Dec 2026.";
+
+#[test]
+fn a_note_on_a_graded_row_is_shown_in_the_table() {
+    insta::assert_snapshot!(page(&noted(LATE, "2026-12-06"), "index.html"));
+}
+
+#[test]
+fn a_note_on_a_graded_row_is_shown_on_the_server_page() {
+    insta::assert_snapshot!(page(&noted(LATE, "2026-12-06"), "servers/late.html"));
+}
+
+#[test]
+fn a_hostile_note_is_escaped_and_capped() {
+    let note = format!(
+        "<img src=x onerror=alert(1)>\u{1b}[31m\u{202e}\"'&{}",
+        "z".repeat(500)
+    );
+    let site = noted(&note, "2026-12-08");
+    for path in ["index.html", "servers/late.html"] {
+        let html = page(&site, path);
+        assert!(!html.contains("<img"), "{path}");
+        assert!(
+            !html.contains('\u{1b}') && !html.contains('\u{202e}'),
+            "{path}"
+        );
+        assert!(
+            html.contains("&lt;img src=x onerror=alert(1)&gt;"),
+            "{path}"
+        );
+        assert!(!html.contains(&"z".repeat(200)), "{path}");
+        assert!(html.contains(&"z".repeat(100)), "{path}");
+    }
+}
+
+#[test]
+fn an_empty_note_is_not_shown() {
+    let site = noted("", "2026-12-08");
+    for path in ["index.html", "servers/late.html"] {
+        assert!(
+            !page(&site, path).contains("items-start gap-1 text-xs text-muted"),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn the_server_page_marks_a_late_check_only_when_it_is_late() {
+    let late = noted("", "2026-12-06");
+    assert!(page(&late, "servers/late.html").contains(", last successful check"));
+    let on_time = noted("", "2026-12-08");
+    assert!(!page(&on_time, "servers/late.html").contains("last successful check"));
+}
