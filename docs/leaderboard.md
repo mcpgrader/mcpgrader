@@ -1,5 +1,7 @@
 # Leaderboard
 
+The public leaderboard is live at [mcpgrader.github.io/leaderboard](https://mcpgrader.github.io/leaderboard/), built daily from [mcpgrader/leaderboard](https://github.com/mcpgrader/leaderboard) with the `site` command below. It is currently a demo: a selection of servers that grade A.
+
 `.github/workflows/leaderboard.yml` builds the [leaderboard site](#the-site-command) and can publish it to GitHub Pages. It only runs when started by hand (Actions, "Leaderboard", "Run workflow"). It has no push or schedule trigger.
 
 ## Inputs

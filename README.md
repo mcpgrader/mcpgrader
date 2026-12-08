@@ -6,6 +6,9 @@ A report card for MCP servers. One offline binary that grades your
 [Model Context Protocol](https://modelcontextprotocol.io) server A to F on spec
 conformance, tool quality, security and token cost, in your terminal and in CI.
 
+See it on real servers: the [leaderboard](https://mcpgrader.github.io/leaderboard/), a demo of report cards
+for a selection of popular MCP servers, re-checked daily.
+
 [![CI](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml)
 [![coverage](https://img.shields.io/codecov/c/github/mcpgrader/mcpgrader?label=coverage)](https://codecov.io/gh/mcpgrader/mcpgrader)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/mcpgrader/mcpgrader#license)
@@ -100,7 +103,7 @@ not test what a tool does when it runs.
 - [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md): inputs, outputs and examples.
 - [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md): the plugin, the fix loop and guardrails.
 - [OAuth/SSO servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grading servers behind a browser login through `mcp-remote`.
-- [Leaderboard](https://github.com/mcpgrader/mcpgrader/blob/main/docs/leaderboard.md): the `site` command and the publishing workflow.
+- [Leaderboard](https://github.com/mcpgrader/mcpgrader/blob/main/docs/leaderboard.md): the `site` command and the publishing workflow. The live demo is at [mcpgrader.github.io/leaderboard](https://mcpgrader.github.io/leaderboard/).
 - [Rubric](https://github.com/mcpgrader/mcpgrader/blob/main/docs/rubric.md), [calibration](https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md), [design](https://github.com/mcpgrader/mcpgrader/blob/main/docs/design.md), [interactive view frames](https://github.com/mcpgrader/mcpgrader/blob/main/docs/tui.md) and [releasing](https://github.com/mcpgrader/mcpgrader/blob/main/docs/releasing.md).
 
 ## Contributing
