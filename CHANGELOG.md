@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### CI
+- A `coverage` job measures Rust (`cargo-llvm-cov`) and Node test coverage, writes a table to the job summary and uploads it to Codecov, which only reports (`codecov.yml`).
+
 ## 0.3.3
 
 ### Added

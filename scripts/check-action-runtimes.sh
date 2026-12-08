@@ -24,11 +24,14 @@ astral-sh/setup-uv 7
 Swatinem/rust-cache 2
 rust-lang/crates-io-auth-action 1
 dtolnay/rust-toolchain 1
+taiki-e/install-action 2
+codecov/codecov-action 7
 '
 
 # dtolnay/rust-toolchain is a composite action selected by branch or tag (@stable), and Swatinem/rust-cache
 # and rust-lang/crates-io-auth-action use moving tags that already resolve to Node 24, so they only need
-# to be known.
+# to be known. taiki-e/install-action and codecov/codecov-action are composite actions, and the actions
+# they use internally run on Node 24 (checked 2026-12-08).
 status=0
 while IFS=: read -r file line ref; do
   ref="${ref#"${ref%%[![:space:]]*}"}"

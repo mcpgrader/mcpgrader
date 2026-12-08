@@ -41,7 +41,7 @@ cargo llvm-cov report --show-missing-lines                # after a run: the unc
 cargo llvm-cov --workspace --html --open                  # browsable report
 ```
 
-A run leaves `default_*.profraw` files in `crates/mcpgrader/` and `crates/mcpgrader-probe/` (tests that start the binary with a crate directory as the working directory write them there, and `.gitignore` does not list them). Delete them with `find crates -maxdepth 2 -name '*.profraw' -delete` before you commit. It runs the integration tests too, including the CLI tests that start the real binary. The numbers include the inline `#[cfg(test)]` modules, which are almost fully covered by definition, so they are a little higher than the production code alone.
+A run leaves `default_*.profraw` files in `crates/mcpgrader/` and `crates/mcpgrader-probe/` (tests that start the binary with a crate directory as the working directory write them there). `.gitignore` lists `*.profraw`, and `find crates -maxdepth 2 -name '*.profraw' -delete` cleans them up. It runs the integration tests too, including the CLI tests that start the real binary. The numbers include the inline `#[cfg(test)]` modules, which are almost fully covered by definition, so they are a little higher than the production code alone.
 
 Node:
 
@@ -63,6 +63,36 @@ The `npm/skill` tests start the installer as a child process, and the built-in r
 | CLI end to end | `crates/mcpgrader/tests/` (`cli.rs`, `config_batch.rs`, `errors.rs`, `http.rs`, `scan.rs`, `site.rs`, `calls.rs`), plus inline tests in `main.rs`, `config.rs`, `render.rs`, `batch.rs`, `scan.rs` |
 | TUI | `crates/mcpgrader/src/tui/tests.rs` (rendered to a ratatui test backend and snapshotted) and `model.rs` |
 | Server under test | `crates/mcpgrader-fixture-server` serves tools from a JSON file over stdio or, with `--http <port>`, Streamable HTTP. `fixtures/snapshots/` holds hand-written and real-server snapshots, `fixtures/calibration/` the calibration set |
+
+## Coverage
+
+### How it is measured
+
+The `coverage` job in `ci.yml` (Ubuntu only, not a required check) runs `cargo llvm-cov --workspace` with [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov). That is the default `cargo test` selection: unit tests, integration tests and the CLI tests that start the real binary are in, and the tests marked `#[ignore]` (the ones that need `npx` and network) are out. The job then runs the Node tests of `npm/mcpgrader` and `npm/skill` with `node --test --experimental-test-coverage` through `scripts/js-coverage.sh`, which writes an lcov file with paths relative to the repository root and drops the test files. The `npm/skill` tests start the installer as a child process that the built-in reporter does not merge, so its figure is a lower bound. Shell scripts and workflows are not measured.
+
+### Where to see it
+
+- The job summary of the `coverage` run has a table per crate (lines, functions, regions) and per Node package, made by `scripts/coverage-summary.sh`.
+- [Codecov](https://codecov.io/gh/mcpgrader/mcpgrader) has the per-file view and the history, with the flags `rust` and `js`. The README badge links there. It shows "unknown" until the first upload from `main`.
+- Pull requests from forks run the job but skip the upload, because they get no OIDC token.
+
+### Run it locally
+
+```bash
+cargo llvm-cov --workspace --summary-only     # table per file
+cargo llvm-cov --workspace --html             # then open target/llvm-cov/html/index.html
+scripts/js-coverage.sh npm/mcpgrader js-mcpgrader.lcov
+```
+
+More commands are under [Coverage commands](#coverage-commands). `lcov.info` and `*.lcov` are in `.gitignore`.
+
+### Policy
+
+`codecov.yml` makes both the `project` and the `patch` status `informational: true`, so coverage never fails or blocks a pull request, and sets `comment: false` so Codecov does not post on pull requests. The `rust` and `js` flags carry forward when one of them is not uploaded, with `crates/` and `npm/` as their paths. Ignored: the test-only `crates/mcpgrader-fixture-server`, test directories, `fixtures/`, `snapshots/`, `scripts/` and `docs/`. The upload steps use `fail_ci_if_error: false`, so a Codecov outage does not turn the job red. To make coverage a gate later, remove `informational` and set a `target`.
+
+### Codecov setup
+
+The mcpgrader org has the Codecov GitHub app installed for this repository. Uploads use OIDC (`use_oidc: true`, with `id-token: write` on the `coverage` job only), so there is no token secret.
 
 ## Coverage numbers
 
