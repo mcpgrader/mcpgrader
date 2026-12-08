@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+### Interactive view
+- Enter and Space now toggle the selected row: they open a closed row and close an open one, so there is a way to collapse after Enter. On a row without children they do nothing. Right and `l` still expand, and move to the first child of an open row. While typing a search, Space is a space and Enter keeps the search. The key line and the help say so, and the key line drops its less important hints on narrow terminals instead of cutting `q quit`.
+- Mouse support in the single-server tree and the `scan` and `batch` list: a left click selects a row and toggles it (anywhere on the row, including the marker), and the wheel moves the selection by 3 rows. Clicks outside the rows do nothing. Mouse capture is switched on with the alternate screen and switched off by the same restore path on every exit (quit, error, panic, Ctrl-C).
+- New global flag `--no-mouse`, and the environment variable `MCPGRADER_NO_MOUSE` (anything but empty, `0`, `false`, `no` or `off`), turn mouse capture off. Either one is enough. There is no config file key. With capture on, Shift-drag (Option-drag in macOS Terminal and iTerm2) still selects text, as the help and `docs/tui.md` say.
+
+## 0.3.2
+
+### Added
+- `site --page <slug>=<file>` (repeatable) renders a Markdown file to `<slug>.html` in the site layout, with raw HTML shown as text and only `http(s)`, relative and `#anchor` links kept, and links it from every footer and server page. `site --notice <text>` shows a plain-text banner on every page.
+- `site` leaves out the requires-login and not-graded sections when they have no rows.
+
 ## 0.3.1
 
 ### Changed

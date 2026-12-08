@@ -11,7 +11,7 @@ const USAGE = [
   'usage: npx @mcpgrader/skill [options]',
   '',
   'Installs the mcpgrader skill for the coding agents it detects, into a skills directory they read:',
-  '  ~/.agents/skills/mcpgrader   Codex, Copilot, OpenCode, Gemini CLI, Goose, Amp, Windsurf, Roo Code, Zed',
+  '  ~/.agents/skills/mcpgrader   Codex, Copilot, Cursor, Rovo Dev, OpenCode, Gemini CLI, Goose, Amp, Windsurf, Roo Code, Zed',
   '  ~/.claude/skills/mcpgrader   Claude Code',
   '  ~/.cline/skills/mcpgrader    Cline',
   'With no options it shows what it would do and asks before writing (use --yes in a script).',

@@ -6,7 +6,9 @@ use mcpgrader_report::Report;
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{
+    Event as Input, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
+};
 use serde_json::json;
 
 use super::draw::{self, Screen};
@@ -329,7 +331,32 @@ fn docs() -> String {
         ("Help overlay", report_frame(&report(SLOPPY), "?", 100, 30)),
     ];
     let mut out = String::from(
-        "# Interactive view\n\nText renderings of the interactive view, drawn on ratatui's `TestBackend` from the\nfixtures in `fixtures/`. `cargo test -p mcpgrader tui::tests::docs_are_current` checks that they\nare current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts with `>`.\n",
+        "# Interactive view\n\nText renderings of the interactive view, drawn on ratatui's `TestBackend` from the\nfixtures in `fixtures/`. `cargo test -p mcpgrader tui::tests::docs_are_current` checks that they\nare current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts with `>`.\n\n\
+## Keys\n\n\
+| Key | Action |\n|---|---|\n\
+| `↑` `↓` or `k` `j` | move |\n\
+| `Enter` or `Space` | expand a closed row, collapse an open one (a row without children stays as it is) |\n\
+| `→` or `l` | expand, or on an open row move to its first child |\n\
+| `←` or `h` | collapse, or go to the parent |\n\
+| `e` / `c` | expand all / collapse all |\n\
+| `f` | filter |\n\
+| `/` | search (`Space` types a space, `Enter` keeps it, `Esc` clears it) |\n\
+| `PgUp` `PgDn` `Home` `End` | jump |\n\
+| `?` | help |\n\
+| `q`, `Esc` or Ctrl-C | quit |\n\n\
+## Mouse\n\n\
+The view captures the mouse, in the single-server tree and in the `scan` and `batch` list.\n\n\
+- A left click anywhere on a row, including its `▸` or `▾` marker, selects it and toggles it.\n\
+  A click on the header, the key line, the empty space under the last row, or with the help open\n\
+  (it only closes the help) changes nothing.\n\
+- The wheel moves the selection by 3 rows, like pressing `↑` or `↓` three times, and the list\n\
+  scrolls to follow. It does not scroll the view on its own.\n\
+- With capture on, the terminal no longer selects text by dragging. Hold Shift while dragging\n\
+  (Option in macOS Terminal and iTerm2) to select as usual.\n\
+- `--no-mouse` turns capture off. So does `MCPGRADER_NO_MOUSE` set to anything but empty, `0`,\n\
+  `false`, `no` or `off`. Either one is enough, and neither can be turned back on by the other.\n\
+- Capture is switched off again however the view ends: quit, error, panic, Ctrl-C, or the end of a\n\
+  `scan` or `batch`.\n",
     );
     for (title, frame) in frames {
         out.push_str(&format!("\n## {title}\n\n```text\n{frame}```\n"));
@@ -350,12 +377,13 @@ fn docs_are_current() {
     );
 }
 
-const ALL_KEYS: [KeyCode; 15] = [
+const ALL_KEYS: [KeyCode; 16] = [
     KeyCode::Left,
     KeyCode::Char('h'),
     KeyCode::Right,
     KeyCode::Char('l'),
     KeyCode::Enter,
+    KeyCode::Char(' '),
     KeyCode::Char('c'),
     KeyCode::Char('e'),
     KeyCode::Char('f'),
@@ -428,4 +456,439 @@ fn a_failure_detail_never_shows_a_url_query_or_a_header_value() {
         assert!(!text.contains(secret), "{secret} leaked: {text}");
     }
     assert_eq!(nodes[1].kind, Kind::Detail);
+}
+
+fn key(tree: &mut Tree, code: KeyCode) {
+    tree.handle_key(KeyEvent::new(code, KeyModifiers::NONE));
+}
+
+fn mouse(tree: &mut Tree, kind: MouseEventKind, column: u16, row: u16) {
+    tree.handle_input(Input::Mouse(MouseEvent {
+        kind,
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    }));
+}
+
+fn click(tree: &mut Tree, column: u16, row: u16) {
+    mouse(tree, MouseEventKind::Down(MouseButton::Left), column, row);
+}
+
+/// Draw a single-server tree in a 100 by `height` terminal and return the frame.
+fn draw_report(report: &Report, tree: &mut Tree, height: u16) -> String {
+    let header = report_header(report, Glyphs::UNICODE);
+    let screen = Screen {
+        header: &header,
+        title: "Findings",
+        empty: "no findings match",
+        status: "",
+    };
+    draw_frame(&screen, tree, 100, height)
+}
+
+/// The terminal line a frame shows `needle` on.
+fn line_of(frame: &str, needle: &str) -> u16 {
+    let at = frame
+        .lines()
+        .position(|line| line.contains(needle))
+        .unwrap_or_else(|| panic!("{needle} is not in\n{frame}"));
+    u16::try_from(at).unwrap()
+}
+
+#[test]
+fn enter_and_space_open_and_close_the_selected_row() {
+    for toggle in [KeyCode::Enter, KeyCode::Char(' ')] {
+        let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+        let closed = tree.visible().len();
+        key(&mut tree, KeyCode::Down);
+        let at = tree.selected();
+        key(&mut tree, toggle);
+        assert!(tree.visible().len() > closed, "{toggle:?} opens it");
+        assert_eq!(tree.selected(), at, "the selection stays");
+        key(&mut tree, toggle);
+        assert_eq!(tree.visible().len(), closed, "{toggle:?} closes it");
+        assert_eq!(tree.selected(), at);
+    }
+}
+
+#[test]
+fn enter_and_space_on_a_row_without_children_do_nothing() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    keys(&mut tree, "e");
+    key(&mut tree, KeyCode::End);
+    let (rows, at) = (tree.visible(), tree.selected());
+    key(&mut tree, KeyCode::Enter);
+    key(&mut tree, KeyCode::Char(' '));
+    assert_eq!((tree.visible(), tree.selected()), (rows, at));
+}
+
+#[test]
+fn right_still_opens_and_then_enters_the_row() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    key(&mut tree, KeyCode::Right);
+    assert_eq!(tree.selected(), Some(0));
+    key(&mut tree, KeyCode::Right);
+    assert_eq!(
+        tree.selected(),
+        Some(1),
+        "an open row moves to its first child"
+    );
+}
+
+#[test]
+fn space_while_typing_a_search_is_a_space() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    let closed = tree.visible().len();
+    keys(&mut tree, "/a b");
+    assert!(tree.typing);
+    assert_eq!(tree.search, "a b");
+    key(&mut tree, KeyCode::Enter);
+    assert!(!tree.typing, "Enter keeps the search and stops typing");
+    assert_eq!(tree.search, "a b");
+    keys(&mut tree, "/");
+    key(&mut tree, KeyCode::Char(' '));
+    assert_eq!(tree.search, " ");
+    assert!(tree.visible().len() >= closed, "nothing was toggled shut");
+}
+
+#[test]
+fn the_key_line_names_the_toggle_and_fits_narrow_terminals() {
+    let report = report(SLOPPY);
+    let full = report_frame(&report, "", 100, 30);
+    assert!(
+        full.contains("Enter/Space toggle  ←→ collapse/expand  e/c all"),
+        "{full}"
+    );
+    for width in [95, 80, 60, 40, 34] {
+        let frame = report_frame(&report, "", width, 30);
+        let last = frame.trim_end().lines().last().unwrap();
+        assert!(last.contains("Enter/Space toggle"), "{width}: {last}");
+        assert!(last.contains("q quit") || width < 70, "{width}: {last}");
+        assert!(
+            last.chars().count() <= usize::from(width),
+            "{width}: {last}"
+        );
+    }
+}
+
+#[test]
+fn a_click_selects_and_toggles_the_row_under_it() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    let frame = draw_report(&report, &mut tree, 30);
+    let quality = tree.rows.area.y + 1;
+    assert!(
+        frame
+            .lines()
+            .nth(quality.into())
+            .unwrap()
+            .contains("Quality")
+    );
+    let closed = tree.visible().len();
+    // Anywhere on the row: the marker, the middle and the last column.
+    for column in [tree.rows.area.x + 2, 30, 99] {
+        click(&mut tree, column, quality);
+        assert!(tree.visible().len() > closed, "column {column} opens it");
+        assert_eq!(tree.selected(), Some(1));
+        let frame = draw_report(&report, &mut tree, 30);
+        assert!(
+            frame
+                .lines()
+                .nth(quality.into())
+                .unwrap()
+                .contains("Quality")
+        );
+        click(&mut tree, column, quality);
+        assert_eq!(tree.visible().len(), closed, "column {column} closes it");
+        draw_report(&report, &mut tree, 30);
+    }
+}
+
+#[test]
+fn a_click_on_a_row_with_no_children_only_selects_it() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    keys(&mut tree, "e");
+    draw_report(&report, &mut tree, 80);
+    let rows = tree.visible();
+    let leaf = rows
+        .iter()
+        .position(|&row| !tree.has_children(row))
+        .unwrap();
+    let above: usize = tree.rows.heights[..leaf].iter().sum();
+    let line = tree.rows.area.y + u16::try_from(above).unwrap();
+    assert_eq!(tree.list_state.offset(), 0);
+    click(&mut tree, 5, line);
+    assert_eq!(tree.selected(), Some(leaf));
+    assert_eq!(tree.visible(), rows);
+}
+
+#[test]
+fn clicks_on_the_header_the_footer_and_below_the_last_row_do_nothing() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    let height = 40;
+    draw_report(&report, &mut tree, height);
+    let area = tree.rows.area;
+    let rows = tree.visible();
+    assert!(rows.len() < usize::from(area.height), "the list is short");
+    let below = area.y + u16::try_from(rows.len()).unwrap();
+    let at = tree.selected();
+    for (column, line) in [
+        (5, 0),
+        (5, 1),
+        (5, area.y - 1),
+        (5, below),
+        (5, height - 2),
+        (5, height - 1),
+        (5, height),
+        (100, area.y),
+    ] {
+        click(&mut tree, column, line);
+        assert_eq!(tree.visible(), rows, "({column}, {line}) opened a row");
+        assert_eq!(
+            tree.selected(),
+            at,
+            "({column}, {line}) moved the selection"
+        );
+    }
+}
+
+#[test]
+fn a_click_maps_through_the_scroll_offset() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    keys(&mut tree, "e");
+    let height = 14;
+    draw_report(&report, &mut tree, height);
+    assert_eq!(tree.list_state.offset(), 0);
+    let total = tree.visible().len();
+    assert!(
+        total > usize::from(tree.rows.area.height) + 3,
+        "the list scrolls"
+    );
+    key(&mut tree, KeyCode::End);
+    let frame = draw_report(&report, &mut tree, height);
+    let offset = tree.list_state.offset();
+    assert!(offset > 0, "scrolled to the end:\n{frame}");
+    // The first drawn row is the one at the offset.
+    let top = tree.rows.area.y;
+    click(&mut tree, 10, top);
+    assert_eq!(tree.selected(), Some(offset), "{frame}");
+    // The row under the cursor line is drawn on that line.
+    let selected_node = tree.visible()[offset];
+    let shown = draw_report(&report, &mut tree, height);
+    let marked = shown
+        .lines()
+        .find(|line| line.starts_with("> "))
+        .unwrap_or_else(|| panic!("{shown}"));
+    assert!(
+        marked.contains(&node_text(&tree, selected_node)),
+        "{marked}"
+    );
+}
+
+/// The text of the first segment after the marker of a node's row.
+fn node_text(tree: &Tree, index: usize) -> String {
+    tree.node(index)
+        .segs
+        .first()
+        .map(|seg| seg.text.trim().to_string())
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_click_on_a_row_with_a_body_uses_all_its_lines() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    keys(&mut tree, "e");
+    draw_report(&report, &mut tree, 60);
+    let heights = tree.rows.heights.clone();
+    let tall = heights.iter().position(|&height| height > 1);
+    let tall = tall.expect("a finding with a fix takes several lines");
+    let before: usize = heights[..tall].iter().sum();
+    let top = tree.rows.area.y + u16::try_from(before).unwrap();
+    let last_line = top + u16::try_from(heights[tall] - 1).unwrap();
+    assert_eq!(tree.row_at(5, top), Some(tall));
+    assert_eq!(tree.row_at(5, last_line), Some(tall));
+    assert_eq!(tree.row_at(5, last_line + 1), Some(tall + 1));
+}
+
+#[test]
+fn the_wheel_moves_the_selection_by_three_rows() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    keys(&mut tree, "e");
+    draw_report(&report, &mut tree, 30);
+    mouse(&mut tree, MouseEventKind::ScrollDown, 10, 10);
+    assert_eq!(tree.selected(), Some(3));
+    mouse(&mut tree, MouseEventKind::ScrollDown, 10, 10);
+    assert_eq!(tree.selected(), Some(6));
+    mouse(&mut tree, MouseEventKind::ScrollUp, 10, 10);
+    assert_eq!(tree.selected(), Some(3));
+    mouse(&mut tree, MouseEventKind::ScrollUp, 0, 0);
+    mouse(&mut tree, MouseEventKind::ScrollUp, 0, 0);
+    assert_eq!(tree.selected(), Some(0), "stops at the first row");
+    for _ in 0..100 {
+        mouse(&mut tree, MouseEventKind::ScrollDown, 10, 10);
+    }
+    assert_eq!(tree.selected(), Some(tree.visible().len() - 1));
+}
+
+#[test]
+fn other_mouse_events_and_a_click_with_the_help_open_do_nothing_else() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    draw_report(&report, &mut tree, 30);
+    let line = tree.rows.area.y + 1;
+    let closed = tree.visible();
+    mouse(&mut tree, MouseEventKind::Down(MouseButton::Right), 5, line);
+    mouse(&mut tree, MouseEventKind::Up(MouseButton::Left), 5, line);
+    mouse(&mut tree, MouseEventKind::Moved, 5, line);
+    mouse(&mut tree, MouseEventKind::Drag(MouseButton::Left), 5, line);
+    assert_eq!(tree.visible(), closed);
+    keys(&mut tree, "?");
+    mouse(&mut tree, MouseEventKind::ScrollDown, 5, line);
+    click(&mut tree, 5, line);
+    assert!(!tree.help, "a click closes the help");
+    assert_eq!(tree.visible(), closed, "and does not toggle a row");
+    assert_eq!(tree.selected(), Some(0));
+}
+
+#[test]
+fn clicks_work_in_the_scan_list() {
+    let mut view = scan_view_with_rows();
+    let frame = scan_frame(&mut view, "", 100, 14);
+    let line = line_of(&frame, "claude-code: sloppy");
+    let closed = view.tree.visible().len();
+    click(&mut view.tree, 3, line);
+    assert!(view.tree.visible().len() > closed);
+    assert_eq!(view.tree.selected(), Some(1));
+    click(&mut view.tree, 3, line);
+    assert_eq!(view.tree.visible().len(), closed);
+}
+
+#[test]
+fn the_help_lists_the_mouse_only_while_it_is_captured() {
+    let report = report(SLOPPY);
+    let on = report_frame(&report, "?", 100, 40);
+    assert!(on.contains("Click"), "{on}");
+    assert!(on.contains("Shift-drag selects text"), "{on}");
+    assert!(on.contains("--no-mouse"), "{on}");
+    let header = report_header(&report, Glyphs::UNICODE);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    tree.mouse = false;
+    keys(&mut tree, "?");
+    let screen = Screen {
+        header: &header,
+        title: "Findings",
+        empty: "",
+        status: "",
+    };
+    let off = draw_frame(&screen, &mut tree, 100, 40);
+    assert!(
+        !off.contains("Click") && !off.contains("Shift-drag"),
+        "{off}"
+    );
+    assert!(off.contains("Enter, Space"), "{off}");
+}
+
+#[test]
+fn the_mouse_is_captured_unless_the_flag_or_the_variable_says_no() {
+    assert!(mouse_enabled(false, None));
+    assert!(!mouse_enabled(true, None));
+    assert!(
+        !mouse_enabled(true, Some("0")),
+        "the flag wins over the variable"
+    );
+    for on in ["1", "true", "yes", "anything"] {
+        assert!(!mouse_enabled(false, Some(on)), "{on}");
+    }
+    for off in ["", "0", "false", "No", " off "] {
+        assert!(mouse_enabled(false, Some(off)), "{off:?}");
+    }
+}
+
+#[test]
+fn the_restore_path_turns_mouse_capture_off_before_leaving_the_screen() {
+    const DISABLE: &str = "\x1b[?1006l";
+    const LEAVE: &str = "\x1b[?1049l";
+    let mut out = Vec::new();
+    leave_sequence(&mut out, true);
+    let out = String::from_utf8(out).unwrap();
+    let disable = out.find(DISABLE).expect("mouse capture is switched off");
+    let leave = out.find(LEAVE).expect("the alternate screen is left");
+    assert!(disable < leave, "{out:?}");
+    assert!(out.contains("\x1b[?25h"), "the cursor is shown");
+
+    let mut out = Vec::new();
+    leave_sequence(&mut out, false);
+    assert!(!String::from_utf8(out).unwrap().contains(DISABLE));
+
+    let mut entered = Vec::new();
+    enter_sequence(&mut entered, true).unwrap();
+    let entered = String::from_utf8(entered).unwrap();
+    assert!(entered.contains("\x1b[?1049h") && entered.contains("\x1b[?1006h"));
+    let mut entered = Vec::new();
+    enter_sequence(&mut entered, false).unwrap();
+    assert!(!String::from_utf8(entered).unwrap().contains("\x1b[?1006h"));
+}
+
+#[test]
+fn ignored_mouse_events_report_no_change() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    draw_report(&report, &mut tree, 30);
+    let line = tree.rows.area.y + 1;
+    let idle = |tree: &mut Tree, kind| {
+        let input = Input::Mouse(MouseEvent {
+            kind,
+            column: 5,
+            row: line,
+            modifiers: KeyModifiers::NONE,
+        });
+        tree.handle_input(input)
+    };
+    for kind in [
+        MouseEventKind::Moved,
+        MouseEventKind::Drag(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+        MouseEventKind::Down(MouseButton::Right),
+        MouseEventKind::ScrollLeft,
+    ] {
+        assert_eq!(idle(&mut tree, kind), Flow::Idle, "{kind:?}");
+    }
+    assert_eq!(
+        idle(&mut tree, MouseEventKind::Down(MouseButton::Left)),
+        Flow::Continue
+    );
+    assert_eq!(idle(&mut tree, MouseEventKind::ScrollDown), Flow::Continue);
+    let outside = Input::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 5,
+        row: 0,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(
+        tree.handle_input(outside),
+        Flow::Idle,
+        "a click on the header"
+    );
+}
+
+#[test]
+fn the_mouse_is_ignored_while_a_search_is_typed() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    draw_report(&report, &mut tree, 30);
+    let line = tree.rows.area.y + 1;
+    keys(&mut tree, "/ab");
+    let rows = tree.visible();
+    let at = tree.selected();
+    click(&mut tree, 5, line);
+    mouse(&mut tree, MouseEventKind::ScrollDown, 5, line);
+    assert!(tree.typing);
+    assert_eq!((tree.visible(), tree.selected()), (rows, at));
+    assert_eq!(tree.search, "ab");
 }

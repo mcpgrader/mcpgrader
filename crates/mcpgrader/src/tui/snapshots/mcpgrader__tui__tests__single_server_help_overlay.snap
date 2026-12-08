@@ -6,29 +6,29 @@ expression: "report_frame(&report(SLOPPY), \"?\", 100, 30)"
 
   Spec           88  ██████████████████░░  2 findings: 2 warn
   Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
-  Security      100  ████████████████████  no findings
-  Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
+  Security    ┌ Help ───────────────────────────────────────────────────────────────┐
+  Performance │Keys                                                                 │
+              │                                                                     │
+  Why not A   │Up / Down, k / j       move                                          │
+  - Quality 0:│Enter, Space           expand or collapse                            │
+  - Spec 88: S│Right, l               expand, or go to the first child              │
+  Caps        │Left, h                collapse, or go to the parent                 │
+  capped at B:│e                      expand all                                    │
+  Migration re│c                      collapse all                                  │
+  Migration re│f                      filter (errors and warnings, or failures)     │
+ Findings ────│/                      search (Enter keeps it, Esc clears it)        │───────────────
+> ▸ Spec      │PgUp, PgDn, Home, End  jump                                          │
+  ▸ Quality   │?                      this help                                     │
+    Security  │q, Esc, Ctrl-C         quit                                          │
+    Performanc│Click                  select a row and expand or collapse it        │
+  ▸ Migration │Wheel                  move the selection by 3 rows                  │
+              │                                                                     │
+              │Shift-drag selects text (Option-drag in macOS Terminal and iTerm2).  │
+              │--no-mouse turns mouse capture off.                                  │
+              │                                                                     │
+              │Press any key to close.                                              │
+              └─────────────────────────────────────────────────────────────────────┘
 
-  Why not A     ┌ Help ────────────────────────────────────────────────────────────┐
-  - Quality 0: Q│Keys                                                              │
-  - Spec 88: SPE│                                                                  │
-  Caps          │Up / Down, k / j       move                                       │
-  capped at B: 1│Enter, Right, l        expand                                     │
-  Migration read│Left, h                collapse, or go to the parent              │
-  Migration read│e                      expand all                                 │
- Findings ──────│c                      collapse all                               │────────────────
-> ▸ Spec        │f                      filter (errors and warnings, or failures)  │
-  ▸ Quality     │/                      search (Enter keeps it, Esc clears it)     │
-    Security    │PgUp, PgDn, Home, End  jump                                       │
-    Performance │?                      this help                                  │
-  ▸ Migration   │q, Esc, Ctrl-C         quit                                       │
-                │                                                                  │
-                │Press any key to close.                                           │
-                └──────────────────────────────────────────────────────────────────┘
 
 
-
-
-
-
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit

@@ -363,7 +363,6 @@ function list({ home = homeDir() } = {}) {
     ...all.map(fmt),
     '',
     'An unverified signal is not used to detect the agent. Install for it with --agent <name> or --all.',
-    'Cursor has no target of its own: it reportedly reads ~/.agents/skills (unverified), so --agent codex (or any agent that shares it) covers it.',
   ];
 }
 

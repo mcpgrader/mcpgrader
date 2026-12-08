@@ -10,11 +10,11 @@ mod model;
 #[cfg(test)]
 mod tests;
 
-use std::io::{self, IsTerminal, Stdout};
+use std::io::{self, IsTerminal, Stdout, Write};
 use std::path::PathBuf;
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use mcpgrader_checks::Grade;
@@ -22,7 +22,7 @@ use mcpgrader_core::{clean, excerpt};
 use mcpgrader_report::{Bucket, Report};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
-use ratatui::crossterm::event::{self, Event as Input, KeyEventKind};
+use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -111,16 +111,52 @@ pub fn decide(mode: Mode, env: &Env, plain_output: bool, verbose: bool) -> Resul
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static HOOK: Once = Once::new();
+/// `--no-mouse` or `MCPGRADER_NO_MOUSE` asked for no mouse capture.
+static MOUSE_OFF: AtomicBool = AtomicBool::new(false);
+/// Mouse capture was switched on, and [`restore`] has to switch it off.
+static MOUSE_ON: AtomicBool = AtomicBool::new(false);
 
-/// Leave raw mode and the alternate screen, if they are on.
+/// Whether the mouse is captured: not when `--no-mouse` is given, and not when
+/// `MCPGRADER_NO_MOUSE` is set to anything but empty, `0`, `false`, `no` or `off`.
+/// Either one turns it off; there is no way to turn it back on over the other.
+pub fn mouse_enabled(no_mouse_flag: bool, env: Option<&str>) -> bool {
+    let env_off = env.is_some_and(|value| {
+        !matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "" | "0" | "false" | "no" | "off"
+        )
+    });
+    !(no_mouse_flag || env_off)
+}
+
+/// Set once at startup, before any view opens.
+pub fn set_mouse(enabled: bool) {
+    MOUSE_OFF.store(!enabled, Ordering::SeqCst);
+}
+
+/// What opening the view writes: the alternate screen, then mouse capture.
+fn enter_sequence(out: &mut impl Write, mouse: bool) -> io::Result<()> {
+    execute!(out, EnterAlternateScreen)?;
+    if mouse {
+        execute!(out, EnableMouseCapture)?;
+    }
+    Ok(())
+}
+
+/// What closing the view writes: mouse capture off first, then the main screen
+/// and the cursor. Every step is tried even when one fails.
+fn leave_sequence(out: &mut impl Write, mouse: bool) {
+    if mouse {
+        let _ = execute!(out, DisableMouseCapture);
+    }
+    let _ = execute!(out, LeaveAlternateScreen, ratatui::crossterm::cursor::Show);
+}
+
+/// Leave raw mode, mouse capture and the alternate screen, if they are on.
 fn restore() {
     if ACTIVE.swap(false, Ordering::SeqCst) {
         let _ = disable_raw_mode();
-        let _ = execute!(
-            io::stdout(),
-            LeaveAlternateScreen,
-            ratatui::crossterm::cursor::Show
-        );
+        leave_sequence(&mut io::stdout(), MOUSE_ON.swap(false, Ordering::SeqCst));
     }
 }
 
@@ -140,7 +176,9 @@ impl TerminalGuard {
         enable_raw_mode()?;
         ACTIVE.store(true, Ordering::SeqCst);
         let guard = Self;
-        execute!(io::stdout(), EnterAlternateScreen)?;
+        let mouse = !MOUSE_OFF.load(Ordering::SeqCst);
+        MOUSE_ON.store(mouse, Ordering::SeqCst);
+        enter_sequence(&mut io::stdout(), mouse)?;
         let terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
         Ok((guard, terminal))
     }
@@ -287,14 +325,35 @@ pub fn view_report(report: &Report, utf8: bool) -> io::Result<()> {
         status: "",
     };
     let (_guard, mut terminal) = TerminalGuard::enter()?;
+    tree.mouse = MOUSE_ON.load(Ordering::SeqCst);
+    let mut dirty = true;
     loop {
-        terminal.draw(|frame| draw::render(frame, &screen, &mut tree))?;
-        if event::poll(POLL)?
-            && let Input::Key(key) = event::read()?
-            && key.kind == KeyEventKind::Press
-            && tree.handle_key(key) == Flow::Quit
-        {
-            return Ok(());
+        if dirty {
+            terminal.draw(|frame| draw::render(frame, &screen, &mut tree))?;
+            dirty = false;
+        }
+        if event::poll(POLL)? {
+            match drain_input(&mut tree)? {
+                Flow::Quit => return Ok(()),
+                Flow::Continue => dirty = true,
+                Flow::Idle => {}
+            }
+        }
+    }
+}
+
+/// Handle every queued event, so a burst of mouse moves is one wake-up. Stops
+/// at a quit; `Continue` means something may have changed.
+fn drain_input(tree: &mut Tree) -> io::Result<Flow> {
+    let mut flow = Flow::Idle;
+    loop {
+        match tree.handle_input(event::read()?) {
+            Flow::Quit => return Ok(Flow::Quit),
+            Flow::Continue => flow = Flow::Continue,
+            Flow::Idle => {}
+        }
+        if !event::poll(Duration::ZERO)? {
+            return Ok(flow);
         }
     }
 }
@@ -381,13 +440,20 @@ fn scan_view(
     utf8: bool,
 ) -> io::Result<()> {
     let mut view = ScanView::new(total, utf8);
-    let mut tick = 0;
+    view.tree.mouse = MOUSE_ON.load(Ordering::SeqCst);
+    let started = Instant::now();
+    let mut last_tick = usize::MAX;
+    let mut dirty = true;
     loop {
         let mut stopped = false;
         while let Ok(event) = events.try_recv() {
             match event {
-                Event::Row(update) => view.apply(*update),
+                Event::Row(update) => {
+                    view.apply(*update);
+                    dirty = true;
+                }
                 Event::Done { stopped: cut } => {
+                    dirty = true;
                     view.done = true;
                     stopped = cut;
                 }
@@ -396,25 +462,30 @@ fn scan_view(
         if stopped {
             return Ok(());
         }
-        let header = view.header(tick);
-        let screen = Screen {
-            header: &header,
-            title: "Servers",
-            empty: if view.done {
-                "no servers match"
-            } else {
-                "waiting for the first server to finish"
-            },
-            status: "",
-        };
-        terminal.draw(|frame| draw::render(frame, &screen, &mut view.tree))?;
-        tick += 1;
-        if event::poll(POLL)?
-            && let Input::Key(key) = event::read()?
-            && key.kind == KeyEventKind::Press
-            && view.tree.handle_key(key) == Flow::Quit
-        {
-            return Ok(());
+        // The spinner follows the clock, so input never speeds it up.
+        let tick = usize::try_from(started.elapsed().as_millis() / POLL.as_millis()).unwrap_or(0);
+        if dirty || tick != last_tick {
+            let header = view.header(tick);
+            let screen = Screen {
+                header: &header,
+                title: "Servers",
+                empty: if view.done {
+                    "no servers match"
+                } else {
+                    "waiting for the first server to finish"
+                },
+                status: "",
+            };
+            terminal.draw(|frame| draw::render(frame, &screen, &mut view.tree))?;
+            dirty = false;
+            last_tick = tick;
+        }
+        if event::poll(POLL)? {
+            match drain_input(&mut view.tree)? {
+                Flow::Quit => return Ok(()),
+                Flow::Continue => dirty = true,
+                Flow::Idle => {}
+            }
         }
     }
 }

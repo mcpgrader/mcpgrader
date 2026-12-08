@@ -53,6 +53,20 @@ npx --no-install mcpgrader-skill --agent claude --yes
 cmp "$HOME/.claude/skills/mcpgrader/SKILL.md" "$skill" || fail "~/.claude/skills/mcpgrader/SKILL.md differs from skills/mcpgrader/SKILL.md"
 [ ! -e "$HOME/.agents/skills/mcpgrader" ] || fail "--agent claude also wrote ~/.agents/skills"
 
+# 2b. --agent cursor and --agent rovodev write ~/.agents/skills, which both read.
+for agent in cursor rovodev; do
+  fresh_home
+  npx --no-install mcpgrader-skill --agent "$agent" --yes
+  cmp "$HOME/.agents/skills/mcpgrader/SKILL.md" "$skill" || fail "--agent $agent did not write ~/.agents/skills/mcpgrader/SKILL.md"
+  [ ! -e "$HOME/.claude/skills/mcpgrader" ] || fail "--agent $agent also wrote ~/.claude/skills"
+done
+
+# 2c. Detection: with ~/.cursor present, a plain run installs for it.
+fresh_home
+mkdir "$HOME/.cursor"
+npx --no-install mcpgrader-skill --yes
+cmp "$HOME/.agents/skills/mcpgrader/SKILL.md" "$skill" || fail "a detected Cursor did not get ~/.agents/skills/mcpgrader/SKILL.md"
+
 # 3. --all: every skills directory.
 fresh_home
 npx --no-install mcpgrader-skill --all --yes

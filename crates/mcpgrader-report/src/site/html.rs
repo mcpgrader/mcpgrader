@@ -320,6 +320,7 @@ pub(super) enum Nav {
     Index,
     About,
     Server,
+    Page,
 }
 
 /// What goes in the `<head>` of one page.
@@ -375,6 +376,18 @@ impl Builder<'_> {
         } else {
             format!(" &middot; rubric {}", esc(&self.rubric))
         };
+        let pages: String = self
+            .options
+            .pages
+            .iter()
+            .map(|page| {
+                format!(
+                    "\n      <a class=\"hover:text-ink\" href=\"{}\">{}</a>",
+                    self.href(depth, &format!("{}.html", page.slug)),
+                    esc(&page.title)
+                )
+            })
+            .collect();
         format!(
             "<footer class=\"border-t border-line\">\n  \
              <div class=\"mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-muted sm:px-6 md:flex-row md:items-start md:justify-between\">\n    \
@@ -386,7 +399,7 @@ impl Builder<'_> {
              <a class=\"hover:text-ink\" href=\"{policy}\">Maintainer policy</a>\n      \
              <a class=\"hover:text-ink\" href=\"{CALIBRATION_DOC}\">Calibration</a>\n      \
              <a class=\"hover:text-ink\" href=\"{}\">index.json</a>\n      \
-             <a class=\"hover:text-ink\" href=\"{REPO}\">mcpgrader on GitHub</a>\n    </nav>\n  </div>\n  \
+             <a class=\"hover:text-ink\" href=\"{REPO}\">mcpgrader on GitHub</a>{pages}\n    </nav>\n  </div>\n  \
              <div class=\"mx-auto max-w-6xl px-4 pb-8 text-xs text-faint sm:px-6\">Generated {} by mcpgrader{rubric}</div>\n</footer>\n",
             mark("size-5"),
             self.href(depth, "data/index.json"),
@@ -441,6 +454,13 @@ impl Builder<'_> {
             self.href(depth, "assets/site.js"),
         );
         out.push_str(&self.header(depth, active));
+        if let Some(notice) = &self.options.notice {
+            let _ = writeln!(
+                out,
+                "<div role=\"status\" class=\"border-b border-line bg-subtle\">\n  <p class=\"mx-auto max-w-6xl px-4 py-2.5 text-sm font-medium text-ink sm:px-6\">{}</p>\n</div>",
+                esc(notice)
+            );
+        }
         out.push_str(main);
         out.push_str(&self.footer(depth));
         out.push_str("</body>\n</html>\n");

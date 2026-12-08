@@ -24,6 +24,8 @@ const AGENTS = [
   { name: 'gemini', label: 'Gemini CLI', target: 'agents', signal: ['.gemini'], verified: true },
   { name: 'amp', label: 'Amp', target: 'agents', signal: ['.config', 'amp'], verified: true },
   { name: 'roo', label: 'Roo Code', target: 'agents', signal: ['.roo'], verified: true },
+  { name: 'cursor', label: 'Cursor', target: 'agents', signal: ['.cursor'], verified: true },
+  { name: 'rovodev', label: 'Rovo Dev', target: 'agents', signal: ['.rovodev'], verified: true },
   { name: 'cline', label: 'Cline', target: 'cline', signal: ['.cline'], verified: true },
   { name: 'goose', label: 'Goose', target: 'agents', signal: ['.config', 'goose'], verified: false },
   { name: 'windsurf', label: 'Windsurf', target: 'agents', signal: ['.codeium', 'windsurf'], verified: false },

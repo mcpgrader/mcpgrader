@@ -22,11 +22,14 @@ mod about;
 mod history;
 mod html;
 mod index;
+mod page;
 mod server;
 
 pub use history::{HistoryPoint, parse_history};
+pub use page::{PAGE_MAX_BYTES, PageSource, valid_page_slug};
 
 use html::{valid_date, valid_slug};
+use page::{ExtraPage, render_pages};
 
 const STYLE: &str = include_str!("../site/site.css");
 const SCRIPT: &str = include_str!("../site/site.js");
@@ -54,6 +57,10 @@ pub struct SiteSettings<'a> {
     pub policy_url: Option<&'a str>,
     /// `YYYY-MM-DD`.
     pub date: &'a str,
+    /// A short plain-text banner shown at the top of every page.
+    pub notice: Option<&'a str>,
+    /// Extra Markdown pages, written to `<slug>.html` in this order.
+    pub pages: &'a [PageSource<'a>],
 }
 
 /// How the site is built.
@@ -68,6 +75,18 @@ pub struct SiteOptions {
     policy_url: Option<String>,
     /// `YYYY-MM-DD`.
     date: String,
+    notice: Option<String>,
+    pages: Vec<ExtraPage>,
+}
+
+/// Longest notice, in characters.
+const NOTICE_MAX: usize = 300;
+
+/// Unicode format characters (category Cf): bidi controls, zero-width and tag characters.
+fn is_format_char(c: char) -> bool {
+    matches!(c,
+        '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+        | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0000}'..='\u{E007F}')
 }
 
 /// Longest URL option, in bytes.
@@ -141,6 +160,25 @@ impl SiteOptions {
             .map(|raw| parse_url("policy URL", raw, false))
             .transpose()?
             .map(String::from);
+        let notice = settings
+            .notice
+            .map(|raw| {
+                let text = raw.trim();
+                if text.is_empty() {
+                    return Err("notice must not be empty".to_string());
+                }
+                if text.chars().count() > NOTICE_MAX {
+                    return Err(format!("notice is longer than {NOTICE_MAX} characters"));
+                }
+                if text.chars().any(|c| c.is_control() || is_format_char(c)) {
+                    return Err(
+                        "notice must not contain control or invisible characters".to_string()
+                    );
+                }
+                Ok(text.to_string())
+            })
+            .transpose()?;
+        let pages = render_pages(settings.pages)?;
         Ok(Self {
             title: settings.title.to_string(),
             base_url,
@@ -148,6 +186,8 @@ impl SiteOptions {
             site_url,
             policy_url,
             date: date.to_string(),
+            notice,
+            pages,
         })
     }
 
@@ -493,6 +533,12 @@ pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
             content: FAVICON.as_bytes().to_vec(),
         },
     ];
+    for page in &options.pages {
+        files.push(SiteFile {
+            path: format!("{}.html", page.slug),
+            content: builder.extra_page(page).into_bytes(),
+        });
+    }
     let mut og_cards = Vec::new();
     for (&id, &row) in &builder.linked {
         files.push(SiteFile {
@@ -531,6 +577,8 @@ mod tests {
             site_url: None,
             policy_url: None,
             date: "2026-12-07",
+            notice: None,
+            pages: &[],
         }
     }
 

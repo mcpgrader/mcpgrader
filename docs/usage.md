@@ -119,19 +119,24 @@ keep the message in `error` and add `errorKind` (`auth_required`,
 
 In a terminal, the report opens as a collapsible view instead of a long printout. The header shows the server, grade, score bars, caps, "Why not A" and migration readiness. Below it is a tree you open as you need it: categories (Spec, Quality, Security, Performance, Migration), then rules (`QUAL003 × 5 tools (-12)`, coloured by severity), then findings with their fix. Everything starts collapsed. When you quit, the normal summary is printed to your scrollback, so nothing is lost. Report files (`--report`) are still written and exit codes do not change.
 
-`mcpgrader scan --grade` and `mcpgrader batch` show a live list that fills in as servers finish, with a counter such as `3/12 graded`. Enter opens a row: a graded server shows its category tree, a failed one shows the error and its detail (cleaned, at most about 1,000 characters). `f` narrows the list to failures. Quitting with `q` or Ctrl-C stops the grading the way Ctrl-C does without it: every server's process group is killed and the exit code is 130.
+`mcpgrader scan --grade` and `mcpgrader batch` show a live list that fills in as servers finish, with a counter such as `3/12 graded`. Enter or Space opens a row (and closes it again): a graded server shows its category tree, a failed one shows the error and its detail (cleaned, at most about 1,000 characters). `f` narrows the list to failures. Quitting with `q` or Ctrl-C stops the grading the way Ctrl-C does without it: every server's process group is killed and the exit code is 130.
 
 | Key | Action |
 |---|---|
 | `↑` `↓` or `k` `j` | move |
-| `Enter`, `→` or `l` | expand (on an open row, move to its first child) |
+| `Enter` or `Space` | expand a closed row, collapse an open one |
+| `→` or `l` | expand (on an open row, move to its first child) |
 | `←` or `h` | collapse, or go to the parent |
 | `e` / `c` | expand all / collapse all |
 | `f` | filter: errors and warnings only (single server), failures only (`scan`, `batch`) |
-| `/` | search (Enter keeps it, Esc clears it) |
+| `/` | search (`Space` types a space, Enter keeps it, Esc clears it) |
 | `PgUp` `PgDn` `Home` `End` | jump |
 | `?` | help |
 | `q`, `Esc` or Ctrl-C | quit |
+| left click | select the row under the pointer and expand or collapse it |
+| mouse wheel | move the selection by 3 rows |
+
+The view captures the mouse. A click on the header, the key line or the empty space under the last row does nothing. While capture is on, the terminal does not select text by dragging: hold Shift (Option in macOS Terminal and iTerm2) while dragging to select as usual. `--no-mouse` turns capture off, and so does `MCPGRADER_NO_MOUSE` set to anything but empty, `0`, `false`, `no` or `off`. Either one is enough, and there is no flag to turn capture back on over the variable. There is no config file key for it. Capture is switched off again however the view ends (quit, error, panic, Ctrl-C, or the end of a `scan` or `batch`).
 
 It opens by itself only when all of these hold: stdout and stdin are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and for a single server the format is `terminal` with no `--out`. `--interactive` forces it on (and exits with 3 if there is no terminal, the output goes to a file or another format, or `-v` is given, because the debug log would draw over the screen). `--no-interactive` turns it off. Server text in the view is cleaned and cut the same way as in the printed report. Text renderings are in [docs/tui.md](tui.md).
 

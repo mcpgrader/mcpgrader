@@ -31,4 +31,4 @@ expression: frame
         ping: Description is too short (5 characters, 1 words)
           fix: Write at least a full sentence: what the tool does, on what, and what comes back
     ▾ QUAL003 × 4 findings on 3 tools (-13)
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit   [search: qual00]
+↑↓ move  Enter/Space toggle  e/c all  f filter  / search  ? help  q quit   [search: qual00]

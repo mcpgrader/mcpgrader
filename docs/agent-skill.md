@@ -27,6 +27,8 @@ The skill is a standard [Agent Skill](https://agentskills.io/specification): a f
 | GitHub Copilot (CLI, VS Code) | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.copilot` | [docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) | yes | inferred |
 | OpenCode | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/opencode` | [docs](https://opencode.ai/docs/skills/) | yes | yes |
 | Gemini CLI | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.gemini` | [docs](https://geminicli.com/docs/cli/skills/) | yes | yes |
+| Cursor (Agents Window and editor) | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.cursor` | [docs](https://docs.grok.com/build/agents-window/skills) | yes | yes |
+| Rovo Dev CLI (`acli rovodev`) | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.rovodev` | [docs](https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/) | yes | yes |
 | Amp | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/amp` | [docs](https://ampcode.com/docs/customize/skills) | yes | yes |
 | Roo Code | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.roo` | [docs](https://roocodeinc.github.io/Roo-Code/features/skills) | yes | yes |
 | Cline | `~/.cline/skills/mcpgrader/` | `.cline/skills/mcpgrader/` | `~/.cline` | [docs](https://docs.cline.bot/customization/skills) | yes | yes |
@@ -36,7 +38,18 @@ The skill is a standard [Agent Skill](https://agentskills.io/specification): a f
 
 **Detection.** The installer treats an agent as present when its config directory exists. "yes" means the agent's docs name the directory. "inferred" means the directory is only implied (Codex's docs mention `config.toml`, and Copilot's docs name `~/.copilot` only as a skills location). Where the docs do not name a directory (Goose, Windsurf, Zed), the agent is never detected automatically, and `--list` marks it `unverified`. Install for it with `--agent goose` (or `--all`). Windows paths are `%USERPROFILE%` plus the same relative path. Only Cline and Roo Code document that form, so it is inferred for the others.
 
-**Cursor.** Cursor has no entry of its own. Its docs at cursor.com now redirect to a [docs.grok.com page](https://docs.grok.com/build/agents-window/skills) that describes `~/.agents/skills` and `~/.cursor/skills` for user skills (and `.agents/skills`, `.cursor/skills` per project), and the [skills.sh agent list](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) names `~/.cursor/skills`. We could not confirm it from a Cursor-branded page, so treat it as unverified: after `npx @mcpgrader/skill --agent codex` (which writes `~/.agents/skills`), check that Cursor lists the skill.
+**Cursor.** Cursor loads Agent Skills natively. Its documentation is now served from `docs.grok.com` (`cursor.com/docs` redirects there, and Cursor's own [llms.txt](https://cursor.com/llms.txt) names it as the official docs host). The [skills page](https://docs.grok.com/build/agents-window/skills) lists `~/.agents/skills/` and `~/.cursor/skills/` for the user and `.agents/skills/` and `.cursor/skills/` per project, and says `~/.agents/skills/` is the only directory both the Agents Window and the `grok` terminal UI read, so that is where the installer writes.
+
+- Install: `npx @mcpgrader/skill --agent cursor` (or plain `npx @mcpgrader/skill` when `~/.cursor` exists).
+- Lands in: `~/.agents/skills/mcpgrader/SKILL.md` (`--project`: `.agents/skills/mcpgrader/SKILL.md`).
+- Use it: ask the agent to "grade this MCP server with the mcpgrader skill", or name the skill (`mcpgrader`). Cursor runs terminal commands under its approval allowlist, so it asks before running `mcpgrader` unless you allow it.
+
+**Rovo Dev.** The Rovo Dev CLI loads Agent Skills natively ([docs](https://support.atlassian.com/rovo/docs/extend-rovo-dev-cli-with-agent-skills/)) from `~/.rovodev/skills/` or `~/.agents/skills/` for the user and `.rovodev/skills/` or `.agents/skills/` per project. It runs shell commands through its bash tool, under the `toolPermissions.bash` rules in `~/.rovodev/config.yml` ([docs](https://support.atlassian.com/rovo/docs/use-tools-in-rovo-dev-cli/)), so it asks before running `mcpgrader` or `npx` unless a rule allows it.
+
+- Install: `npx @mcpgrader/skill --agent rovodev` (or plain `npx @mcpgrader/skill` when `~/.rovodev` exists).
+- Lands in: `~/.agents/skills/mcpgrader/SKILL.md` (`--project`: `.agents/skills/mcpgrader/SKILL.md`).
+- Use it: ask Rovo Dev to "grade this MCP server with the mcpgrader skill". `/skills` in the CLI lists it.
+- Not verified: whether the Rovo Dev IDE extension (VS Code, JetBrains) loads skills. Atlassian's skills page covers the CLI only.
 
 **Fallbacks, not generated.** An agent without skill support can still use the text: `npx @mcpgrader/skill --print` writes `SKILL.md` to stdout. You can paste it into Copilot's `.github/copilot-instructions.md`, a Cursor `.cursor/rules/*.mdc` file or a Windsurf rule. Those formats have their own frontmatter and trigger rules and are not produced for you.
 

@@ -9,4 +9,4 @@ expression: "scan_frame(&mut view, \"\", 80, 8)"
 
 
 
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  e/c all  f filter  / search  ? help  q quit
