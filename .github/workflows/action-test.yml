@@ -314,16 +314,12 @@ jobs:
           [ "$ADDED_FAIL_OUTCOME" = failure ] || fail "added tool with fail-under B had outcome '$ADDED_FAIL_OUTCOME', expected failure"
           [ "$ADDED_FAIL_GRADE" = D ] || fail "added tool with fail-under B had grade '$ADDED_FAIL_GRADE', expected D"
 
-  # d. SARIF. The action uploads it to code scanning, which needs security-events: write,
-  # so this runs on pushes and on pull requests from this repository only. A fork gets a
-  # read-only token.
+  # d. SARIF. The file is written but never uploaded (sarif-upload: false): the sloppy
+  # fixture would put alerts on the repository's code scanning page. So this runs on every
+  # event and needs no write permission.
   sarif:
     name: sarif
-    if: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
     runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      security-events: write
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
@@ -332,12 +328,13 @@ jobs:
           shared-key: action-test
       - run: cargo build -p mcpgrader
 
-      - name: Grade a sloppy snapshot and upload SARIF
+      - name: Grade a sloppy snapshot and write SARIF
         id: sarif
         uses: ./
         with:
           snapshot: fixtures/snapshots/sloppy.json
           sarif: "true"
+          sarif-upload: "false"
           sarif-file: README.md
           comment: "false"
           binary: target/debug/mcpgrader
@@ -354,11 +351,11 @@ jobs:
           jq -e '.runs[0].results | length > 0' "$file" >/dev/null || fail "SARIF has no results"
           jq -e '[.. | .uri? // empty] | index("README.md") != null' "$file" >/dev/null || fail "SARIF results do not point at README.md"
 
-  # g. The pull request comment, on pull requests from this repository only: a fork has a
-  # read-only token and the action then skips the comment with a warning.
+  # g. The pull request comment, on pull requests from this repository only: a fork or
+  # Dependabot has a read-only token and the action then skips the comment with a warning.
   comment:
     name: pull request comment
-    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository }}
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -487,8 +484,7 @@ jobs:
           [ "$RELEASE_GRADE" = A ] || fail "grade was '$RELEASE_GRADE', expected A"
           want="$VERSION"
           if [ "$want" = latest ]; then
-            want="$(gh release list --repo mcpgrader/mcpgrader --limit 20 --json tagName,isDraft \
-              --jq '[.[] | select((.isDraft | not) and (.tagName | test("^v[0-9]")))][0].tagName')"
+            want="$(gh release view --repo mcpgrader/mcpgrader --json tagName --jq .tagName)"
           fi
           want="${want#v}"
           got="$(mcpgrader --version | tr -d '\r')"

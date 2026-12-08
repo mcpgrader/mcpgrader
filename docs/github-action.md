@@ -38,7 +38,8 @@ SARIF upload.
 
 With `sarif: true` the SARIF report is uploaded to code scanning with
 `github/codeql-action/upload-sarif` (category `mcpgrader`). That needs the
-`security-events: write` permission.
+`security-events: write` permission. Set `sarif-upload: false` to write the file
+without uploading it, for example to upload it yourself or to keep it as an artifact.
 
 ## Inputs
 
@@ -58,6 +59,7 @@ Set exactly one of `command`, `url` or `snapshot`.
 | `binary` | | Path to a prebuilt mcpgrader. Skips the download |
 | `comment` | `true` | Post or update the PR comment. Only acts on `pull_request` events |
 | `sarif` | `false` | Write SARIF and upload it to code scanning |
+| `sarif-upload` | `true` | `false` to write the SARIF file but skip the upload (no `security-events: write` needed) |
 | `sarif-file` | | Repo-relative file SARIF results point at (`--sarif-file`) |
 | `working-directory` | | Directory to run in |
 | `github-token` | `github.token` | Token for the release download and the comment |
@@ -185,7 +187,7 @@ jobs:
 
 Secrets are not available to pull requests from forks (see
 [Fork pull requests](#fork-pull-requests)), so run this on `push` and `schedule`, or
-guard it with `if: github.event.pull_request.head.repo.full_name == github.repository`.
+guard the job with `if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository` (true on push and schedule, false only for a fork pull request).
 
 ### SARIF upload to code scanning
 
@@ -298,8 +300,9 @@ jobs:
           comment: false
 ```
 
-To get one comment for the whole repository instead, grade in a single job with
-several steps and give only the last one `comment: true`.
+The comment holds the report of one run only. To get a comment, give one step
+`comment: true`: grading several servers in one job with `comment: true` on the last
+step posts the last report, and the earlier reports are only in the job summary.
 
 ## Permissions
 
@@ -310,7 +313,7 @@ every one you leave out is `none`.
 |---|---|
 | Any grading | `contents: read` (for `actions/checkout`) |
 | The pull request comment (`comment: true`, the default) | `pull-requests: write` |
-| `sarif: true` | `security-events: write`, and `actions: read` as well in a private repository |
+| `sarif: true` (without `sarif-upload: false`) | `security-events: write`, and `actions: read` as well in a private repository |
 | `locked: true`, `fail-under`, `headers`, `version` | nothing more |
 
 Set `comment: false` when you do not grant `pull-requests: write`, or the action
@@ -324,10 +327,11 @@ secrets. So on a fork pull request:
 - The comment is skipped with a warning. The report is still in the job summary,
   and the job still fails on `fail-under`.
 - The SARIF upload fails and is reported as a warning. Guard it if you prefer a
-  clean log: `sarif: ${{ github.event.pull_request.head.repo.full_name == github.repository }}`
-  (this is `false` for a fork and `true` for a branch of your own repository).
+  clean log: `sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}`
+  (`false` for a fork pull request, `true` for a branch of your own repository and for
+  push and schedule events, where there is no pull request).
 - Anything built on `secrets.*`, such as `headers` for a remote server, is empty.
-  Skip that job for forks with `if: github.event.pull_request.head.repo.full_name == github.repository`.
+  Skip that job for forks with `if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`.
 
 Do not switch to `pull_request_target` to get a write token for forks, and above
 all do not check out the pull request code in a `pull_request_target` workflow.

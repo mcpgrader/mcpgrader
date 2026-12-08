@@ -7,10 +7,11 @@
 
 ### GitHub Action
 - `docs/github-action.md` has copy-paste workflows (Node, Python with uv, a remote server with headers from secrets, SARIF, a lockfile check, a monorepo matrix) and sections on the `permissions:` each feature needs, fork pull requests (and why not to check out pull request code under `pull_request_target`), pinning (`@v0`, a release tag, a commit SHA) and troubleshooting. It links the [example repository](https://github.com/mcpgrader/action-example).
+- New input `sarif-upload` (default `true`): `false` writes the SARIF file with `sarif: true` but does not upload it, so `security-events: write` is not needed.
 - The action reads `headers` in its input check, so `headers` with a `command` or `snapshot` target is now rejected as documented (the check always read an empty value before).
 
 ### CI
-- `action-test.yml` tests the action on Linux, macOS and Windows: snapshot, `fail-under` pass and fail, `command:` against the stdio fixture server, `locked:` (SEC008 for an added tool), and installing `latest`, `v0.3.0` and `0.3.0` releases with `version:`. On Linux and macOS it also tests `url:` against the HTTP fixture server with a masked header secret that must not appear in the report files. SARIF and the single updated pull request comment run on Linux for pushes and same-repository pull requests only. The workflow has `contents: read` at the top, and only the comment and SARIF jobs get `pull-requests: write` or `security-events: write`.
+- `action-test.yml` tests the action on Linux, macOS and Windows: snapshot, `fail-under` pass and fail, `command:` against the stdio fixture server, `locked:` (SEC008 for an added tool), and installing `latest`, `v0.3.0` and `0.3.0` releases with `version:`. On Linux and macOS it also tests `url:` against the HTTP fixture server with a masked header secret that must not appear in the report files. The SARIF case writes the file with `sarif-upload: false` and never uploads it. The single updated pull request comment runs on Linux for same-repository pull requests that Dependabot did not open. The workflow has `contents: read` at the top, and only the comment job gets `pull-requests: write`.
 - `fixtures/tools/good.json`, `fixtures/tools/good_plus_tool.json` and `fixtures/locks/good.lock` are the inputs of the lockfile case.
 
 ### Docs

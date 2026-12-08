@@ -54,6 +54,10 @@ inputs:
     description: "true to write SARIF and upload it to code scanning. Needs `security-events: write`."
     required: false
     default: "false"
+  sarif-upload:
+    description: "false to write the SARIF file (with sarif: true) but not upload it to code scanning. Then security-events: write is not needed."
+    required: false
+    default: "true"
   sarif-file:
     description: Repo-relative file that SARIF results point at. Passed to --sarif-file.
     required: false
@@ -90,6 +94,7 @@ runs:
         MCPGRADER_HEADERS: ${{ inputs.headers }}
         MCPGRADER_LOCKED: ${{ inputs.locked }}
         MCPGRADER_SARIF: ${{ inputs.sarif }}
+        MCPGRADER_SARIF_UPLOAD: ${{ inputs.sarif-upload }}
         MCPGRADER_COMMENT: ${{ inputs.comment }}
       run: |
         count=0
@@ -104,7 +109,7 @@ runs:
           echo "::error::The headers input only applies to url targets."
           exit 3
         fi
-        for pair in "locked=$MCPGRADER_LOCKED" "sarif=$MCPGRADER_SARIF" "comment=$MCPGRADER_COMMENT"; do
+        for pair in "locked=$MCPGRADER_LOCKED" "sarif=$MCPGRADER_SARIF" "sarif-upload=$MCPGRADER_SARIF_UPLOAD" "comment=$MCPGRADER_COMMENT"; do
           case "${pair#*=}" in
             true|false) ;;
             *) echo "::error::Input ${pair%%=*} must be true or false."; exit 3 ;;
@@ -320,7 +325,7 @@ runs:
         fi
 
     - name: Upload SARIF
-      if: ${{ !cancelled() && inputs.sarif == 'true' && steps.mcpgrader.outputs.sarif-path != '' }}
+      if: ${{ !cancelled() && inputs.sarif == 'true' && inputs.sarif-upload == 'true' && steps.mcpgrader.outputs.sarif-path != '' }}
       # Fork PRs get a token without security-events: write; a failed upload must not
       # hide the grade or turn a passing run red.
       continue-on-error: true
