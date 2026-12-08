@@ -98,7 +98,7 @@ jobs:
         working-directory: npm/mcpgrader
         run: node --test
       - name: Version helper tests
-        run: node --test scripts/semver.test.js
+        run: node --test scripts/semver.test.js scripts/npm-lib.test.js
 
   # Static checks for the shell scripts and the workflows. shellcheck is preinstalled on ubuntu-latest and is
   # also what actionlint uses for the `run:` blocks. Names differ from the required checks on purpose.

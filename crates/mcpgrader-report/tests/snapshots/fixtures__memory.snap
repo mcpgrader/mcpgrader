@@ -132,6 +132,7 @@ expression: "report_for(\"memory.json\")"
   "rubric": "v2",
   "schemaVersion": "2",
   "score": 89,
+  "scoreExact": 88.9,
   "scores": {
     "performance": 94,
     "quality": 68,
