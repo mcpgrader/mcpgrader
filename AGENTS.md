@@ -22,6 +22,8 @@ cargo run -q -p mcpgrader -- lock --lockfile /tmp/mcpgrader.lock -- npx -y @mode
 cargo run -q -p mcpgrader -- --locked --lockfile /tmp/mcpgrader.lock -- npx -y @modelcontextprotocol/server-memory
 ```
 
+[docs/testing.md](docs/testing.md) lists every suite and how to run it, the coverage numbers, which tests cover which feature, and the open gaps.
+
 Snapshot tests use `insta`. Review the diff of every changed `.snap` file before accepting it, with `cargo insta review` or `INSTA_UPDATE=always`.
 
 ## Layout

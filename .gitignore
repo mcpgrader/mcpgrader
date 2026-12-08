@@ -7,3 +7,6 @@
 mcpgrader-report.*
 /npm-dist/
 /.mcpgrader/
+
+# Coverage runs (cargo llvm-cov)
+*.profraw
