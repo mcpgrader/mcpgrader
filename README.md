@@ -110,7 +110,7 @@ Some popular CLIs, graded with default options (the [full table](https://github.
 | `aws` 2.38 | B (89) | `aws --help` is a usage error; help is `aws help` (CLI002) |
 | `node` 22.22 | B (87) | root help costs over 4,000 tokens, many flags have no description |
 
-This is experimental: rules and scores may change. See [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md) for what is run, the sandbox and its limits.
+This is experimental: rules and scores may change. See [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md) for what is run, the sandbox and its limits. In CI, the [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md) grades a tool with `cli: node ./dist/cli.js`.
 
 ## What it checks
 

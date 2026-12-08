@@ -52,7 +52,7 @@ Output formats: terminal, json, markdown, sarif, junit.
     fail-under: B
 ```
 
-Inputs: `command`, `url`, `snapshot` (set exactly one), `headers`, `fail-under`, `locked`, `lockfile`, `args`, `version`, `binary`, `comment`, `sarif`, `sarif-file`, `working-directory`, `github-token`. Outputs: `grade`, `score`, `report-json`. A complete example: https://github.com/mcpgrader/action-example
+Inputs: `command`, `url`, `snapshot`, `cli` (set exactly one; `cli` grades a command-line tool and is experimental), `headers`, `fail-under`, `locked`, `lockfile`, `args`, `version`, `binary`, `comment`, `sarif`, `sarif-file`, `working-directory`, `github-token`. Outputs: `grade`, `score`, `report-json`. A complete example: https://github.com/mcpgrader/action-example
 
 ## More
 

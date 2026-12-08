@@ -43,17 +43,18 @@ without uploading it, for example to upload it yourself or to keep it as an arti
 
 ## Inputs
 
-Set exactly one of `command`, `url` or `snapshot`.
+Set exactly one of `command`, `url`, `snapshot` or `cli`.
 
 | Input | Default | Meaning |
 |---|---|---|
 | `command` | | Shell command for a stdio server, run as `mcpgrader -- bash -c "$command"` |
 | `url` | | Streamable HTTP server URL |
 | `snapshot` | | Saved snapshot JSON to grade offline |
+| `cli` | | Command line of a command-line tool to grade (experimental), run as `mcpgrader cli -- <words>`. See [Grade a CLI tool](#grade-a-cli-tool) |
 | `headers` | | Newline-separated `Name: Value` lines, each passed as `--header` (URL targets only) |
 | `fail-under` | | Fail when the grade is below this letter |
-| `locked` | `false` | Compare the tools with a lockfile (SEC008) |
-| `lockfile` | | Lockfile path (default `mcpgrader.lock`) |
+| `locked` | `false` | Compare the tools with a lockfile (SEC008). Not with `cli` |
+| `lockfile` | | Lockfile path (default `mcpgrader.lock`). Not with `cli` |
 | `args` | | Extra CLI arguments, one per line, with no shell word splitting |
 | `version` | `latest` | Release tag to install. `latest` is the newest published release, pre-releases included |
 | `binary` | | Path to a prebuilt mcpgrader. Skips the download |
@@ -221,6 +222,54 @@ A server has no source file, so each result points at line 1 of one repo file.
 `mcpgrader.lock` and `README.md` in the working directory. The upload runs even
 when the grade fails `fail-under`, and a failed upload (for example on a
 repository without code scanning) is a warning and does not fail the job.
+
+### Grade a CLI tool
+
+CLI grading is experimental: the rules, scores and report layout may change. See
+[CLI grading](cli-grading.md) for what is run and for the sandbox and its limits.
+`cli` runs `mcpgrader cli -- <command>` and grades the tool from its help, version and
+error behaviour. It never runs a real subcommand, but a tool that ignores `--help`
+still acts, so grade only tools you built or trust.
+
+```yaml
+name: CLI grade
+on: pull_request
+
+permissions:
+  contents: read
+  pull-requests: write      # the PR comment
+
+jobs:
+  grade:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci && npm run build
+      - uses: mcpgrader/mcpgrader@v0
+        with:
+          cli: node ./dist/cli.js   # or ./target/release/mytool after cargo build --release
+          fail-under: B
+```
+
+How `cli` differs from `command`:
+
+- `command` is run through `bash -c`, so it may use pipes, variables and quotes. `cli` is
+  never run through a shell. It is split on whitespace into the program and its fixed
+  arguments (`cli: python3 -m pip` grades `python3 -m pip`), with no quoting, no
+  variable expansion and no globbing. Put a tool whose path has a space in a wrapper script.
+- The probe runs the tool in an empty temporary directory, so the action turns each word
+  that contains a `/` and names an existing file or directory (like `./dist/cli.js`) into an
+  absolute path. Write `node ./cli.js`, not `node cli.js`. Use forward slashes on Windows.
+- Build the tool first. The tool is started in a scrubbed environment (see
+  [CLI grading](cli-grading.md#the-sandbox-and-what-it-does-not-protect-against)),
+  and `PATH` is kept.
+- `headers`, `locked` and `lockfile` do not apply and are input errors (exit code 3), like an
+  empty `cli`. `sarif` works: the SARIF file is written and uploaded as for a server.
+  `args` are passed to `mcpgrader cli` before `--`, so only its options (for example
+  `--disable`, `--max-depth`, `--env`) are valid.
+- The `grade`, `score` and `report-json` outputs, the job summary, the pull request comment
+  and `fail-under` work as for a server. The JSON report has `kind: cli` and a different
+  layout: see [CLI grading](cli-grading.md#output).
 
 ### Lockfile check
 
