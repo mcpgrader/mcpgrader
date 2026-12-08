@@ -1,3 +1,5 @@
+<p align="center"><img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-light.svg" width="280"></p>
+
 # @mcpgrader/skill
 
 Installs the [mcpgrader](https://github.com/mcpgrader/mcpgrader) agent skill: it lets an AI agent grade your MCP server with the `mcpgrader` CLI and fix the findings in your server's source.

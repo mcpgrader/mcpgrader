@@ -115,6 +115,7 @@ fn writes_the_site_in_index_order() {
     for path in [
         "index.html",
         "assets/style.css",
+        "assets/favicon.svg",
         "data/index.json",
         "servers/good.html",
         "servers/sloppy.html",
@@ -149,6 +150,7 @@ fn writes_the_site_in_index_order() {
     assert!(page.contains(finding["id"].as_str().unwrap()));
     assert!(page.contains("Fix:"));
     assert!(page.contains("../assets/style.css"));
+    assert!(page.contains("../assets/favicon.svg"));
 }
 
 #[test]
@@ -177,6 +179,7 @@ fn issues_url_and_base_url_shape_the_links() {
     );
     assert!(links.contains(&"/lb/servers/good.html".to_string()));
     assert!(links.contains(&"/lb/assets/style.css".to_string()));
+    assert!(links.contains(&"/lb/assets/favicon.svg".to_string()));
 
     for bad in [
         ["--issues-url", "javascript:alert(1)"],
@@ -274,6 +277,7 @@ fn the_same_inputs_and_date_give_identical_files() {
     for path in [
         "index.html",
         "assets/style.css",
+        "assets/favicon.svg",
         "data/index.json",
         "servers/good.html",
         "servers/sloppy.html",

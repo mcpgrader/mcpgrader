@@ -54,8 +54,8 @@ mcpgrader batch examples/servers.toml --out results
 mcpgrader site results --out site
 ```
 
-The site is plain files: `index.html`, `servers/<name>.html`, `assets/style.css`
-and a copy of the index in `data/index.json`. It needs no JavaScript (a small
+The site is plain files: `index.html`, `servers/<name>.html`, `assets/style.css`,
+`assets/favicon.svg` and a copy of the index in `data/index.json`. It needs no JavaScript (a small
 inline script only sorts the table when you click a header), and it loads
 nothing from other hosts. Text from servers is sanitized and HTML-escaped.
 
