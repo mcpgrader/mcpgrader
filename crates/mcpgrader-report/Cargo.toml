@@ -16,6 +16,7 @@ exclude = ["tests"]
 anyhow = { workspace = true }
 mcpgrader-checks = { workspace = true }
 mcpgrader-core = { workspace = true }
+pulldown-cmark = { workspace = true }
 resvg = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }

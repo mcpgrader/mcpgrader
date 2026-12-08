@@ -1,12 +1,14 @@
 //! `mcpgrader site`: turn the results of `mcpgrader batch` into a static leaderboard site.
 
 use std::collections::BTreeSet;
+use std::io::Read as _;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 use mcpgrader_report::{
-    SiteOptions, SiteSettings, build_site, load_batch, valid_site_name, write_og,
+    PAGE_MAX_BYTES, PageSource, SiteOptions, SiteSettings, build_site, load_batch, valid_page_slug,
+    valid_site_name, write_og,
 };
 
 use crate::EXIT_USAGE;
@@ -40,6 +42,14 @@ pub struct SiteArgs {
     /// Page with the maintainer policy, linked from the footer and the methodology page. The link is left out when it is not set.
     #[arg(long, value_name = "URL")]
     policy_url: Option<String>,
+
+    /// Extra page from a Markdown file, written to <SLUG>.html and linked from every footer. The first `# ` heading is the title. Repeatable; raw HTML is shown as text, and only http(s), relative and #anchor links are kept.
+    #[arg(long = "page", value_name = "SLUG=FILE")]
+    pages: Vec<String>,
+
+    /// Short plain-text banner (at most 300 characters) shown at the top of every page.
+    #[arg(long, value_name = "TEXT")]
+    notice: Option<String>,
 
     /// Date to show as the generation date (YYYY-MM-DD, UTC). Defaults to today.
     #[arg(long, value_name = "DATE")]
@@ -77,7 +87,46 @@ fn write_file(path: &Path, content: &[u8]) -> anyhow::Result<()> {
     std::fs::write(path, content).with_context(|| format!("writing {}", path.display()))
 }
 
+/// The text of a `--page` file. The error is a usage message.
+fn read_page(slug: &str, path: &Path) -> Result<String, String> {
+    let too_big = || {
+        format!(
+            "page `{slug}`: {} is larger than {} KiB",
+            path.display(),
+            PAGE_MAX_BYTES / 1024
+        )
+    };
+    let unreadable =
+        |e: &dyn std::fmt::Display| format!("page `{slug}`: cannot read {}: {e}", path.display());
+    let file = std::fs::File::open(path).map_err(|e| unreadable(&e))?;
+    let mut bytes = Vec::new();
+    file.take(PAGE_MAX_BYTES as u64 + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| unreadable(&e))?;
+    if bytes.len() > PAGE_MAX_BYTES {
+        return Err(too_big());
+    }
+    String::from_utf8(bytes).map_err(|_| unreadable(&"not valid UTF-8"))
+}
+
 pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
+    let mut texts = Vec::new();
+    for spec in &args.pages {
+        let Some((slug, file)) = spec.split_once('=') else {
+            return usage(&format!(
+                "--page `{}` must look like SLUG=FILE",
+                mcpgrader_core::clean(spec)
+            ));
+        };
+        match read_page(slug, Path::new(file)) {
+            Ok(text) => texts.push((slug, text)),
+            Err(message) => return usage(&message),
+        }
+    }
+    let sources: Vec<PageSource> = texts
+        .iter()
+        .map(|(slug, markdown)| PageSource { slug, markdown })
+        .collect();
     let date = args.date.clone().unwrap_or_else(today_utc);
     let options = match SiteOptions::new(SiteSettings {
         title: &args.title,
@@ -86,6 +135,8 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
         site_url: args.site_url.as_deref(),
         policy_url: args.policy_url.as_deref(),
         date: &date,
+        notice: args.notice.as_deref(),
+        pages: &sources,
     }) {
         Ok(options) => options,
         Err(message) => return usage(&message),
@@ -110,6 +161,23 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
         write_file(&args.out.join(&file.path), &file.content)?;
     }
     write_file(&args.out.join("data/index.json"), &input.index_bytes)?;
+
+    // Pages of the previous build that this one no longer writes. The manifest is the
+    // only record of them, so a hand-added file is never touched.
+    let manifest = args.out.join("data/pages.json");
+    let old_pages: Vec<String> = std::fs::read(&manifest)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    for slug in old_pages {
+        let path = args.out.join(format!("{slug}.html"));
+        let is_file = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file());
+        if valid_page_slug(&slug) && !sources.iter().any(|s| s.slug == slug) && is_file {
+            std::fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
+        }
+    }
+    let slugs: Vec<&str> = sources.iter().map(|s| s.slug).collect();
+    write_file(&manifest, &serde_json::to_vec(&slugs)?)?;
     for (id, card) in &site.og_cards {
         write_og(&args.out, id, card)
             .with_context(|| format!("writing the social card of {id}"))?;

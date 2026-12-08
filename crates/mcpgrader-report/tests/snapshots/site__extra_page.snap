@@ -1,0 +1,80 @@
+---
+source: crates/mcpgrader-report/tests/site.rs
+expression: "page(&with_privacy(), \"privacy.html\")"
+---
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy &amp; data · MCP server leaderboard</title>
+<meta name="description" content="Privacy &amp; data">
+<link rel="canonical" href="https://o.github.io/leaderboard/privacy.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Privacy &amp; data · MCP server leaderboard">
+<meta property="og:description" content="Privacy &amp; data">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="assets/fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="assets/site.css">
+<script>document.documentElement.classList.remove("no-js");try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(_){}</script>
+<script src="assets/site.js" defer></script>
+</head>
+<body class="min-h-dvh font-sans text-[15px] antialiased">
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow">Skip to content</a>
+<header class="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
+  <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
+    <a href="index.html" class="flex items-center gap-2 text-[17px] font-semibold tracking-tight" aria-label="mcpgrader leaderboard, home"><svg class="size-7" viewBox="6 6 52 52" aria-hidden="true"><path fill="#059669" d="M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z"/><path fill="#fff" fill-opacity=".45" d="M44 6V16A4 4 0 0 0 48 20H58Z"/><path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/></svg><span>mcpgrader</span></a>
+    <span class="hidden rounded-full border border-line px-2 py-0.5 text-xs text-faint sm:inline">leaderboard</span>
+    <nav class="ml-auto flex items-center gap-0.5 text-sm" aria-label="Main">
+      <span class="hidden sm:contents"><a href="index.html" class="rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink aria-[current=page]:text-ink aria-[current=page]:font-medium">Leaderboard</a></span>
+      <a href="about.html" class="rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink aria-[current=page]:text-ink aria-[current=page]:font-medium">Methodology</a>
+      <a href="https://github.com/mcpgrader/mcpgrader" class="hidden items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink sm:inline-flex"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span>GitHub</span></a>
+      <button type="button" id="theme-toggle" class="js-only ml-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-line text-muted hover:bg-subtle hover:text-ink" aria-label="Switch colour theme">
+        <svg class="size-4 theme-dark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="size-4 theme-light-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+<div role="status" class="border-b border-line bg-subtle">
+  <p class="mx-auto max-w-6xl px-4 py-2.5 text-sm font-medium text-ink sm:px-6">Scheduled maintenance on 2026-12-20.</p>
+</div>
+<main id="main" class="mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14">
+  <div class="max-w-2xl">
+    <h1 class="text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl">Privacy &amp; data</h1>
+  </div>
+  <div class="prose prose-md mt-10 min-w-0 max-w-3xl">
+<p>We keep <strong>nothing</strong>. See <a href="about.html#policy">the methodology</a>, <a href="index.html">home</a>, <a href="#details">jump</a> or <a href="https://example.org/a?b=1&amp;c=2">site</a>.</p>
+<h2 id="details">Details</h2>
+<table><thead><tr><th>a</th><th>b</th></tr></thead><tbody>
+<tr><td>1</td><td><del>2</del></td></tr>
+</tbody></table>
+<ul>
+<li>one</li>
+<li>two</li>
+</ul>
+<pre><code>code
+</code></pre>
+  </div>
+</main>
+<footer class="border-t border-line">
+  <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-muted sm:px-6 md:flex-row md:items-start md:justify-between">
+    <div class="max-w-sm">
+      <div class="flex items-center gap-2 font-semibold text-ink"><svg class="size-5" viewBox="6 6 52 52" aria-hidden="true"><path fill="#059669" d="M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z"/><path fill="#fff" fill-opacity=".45" d="M44 6V16A4 4 0 0 0 48 20H58Z"/><path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/></svg> mcpgrader</div>
+      <p class="mt-2 text-faint">Grades are heuristics from what a server advertises. They are not a security audit, and a finding says &ldquo;suspicious&rdquo;, never &ldquo;malicious&rdquo;.</p>
+    </div>
+    <nav aria-label="Footer" class="grid grid-cols-2 gap-x-10 gap-y-2 sm:grid-cols-3">
+      <a class="hover:text-ink" href="about.html">Methodology</a>
+      <a class="hover:text-ink" href="https://github.com/o/leaderboard/blob/main/POLICY.md">Maintainer policy</a>
+      <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md">Calibration</a>
+      <a class="hover:text-ink" href="data/index.json">index.json</a>
+      <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader">mcpgrader on GitHub</a>
+      <a class="hover:text-ink" href="privacy.html">Privacy &amp; data</a>
+      <a class="hover:text-ink" href="terms-of-use.html">Terms</a>
+    </nav>
+  </div>
+  <div class="mx-auto max-w-6xl px-4 pb-8 text-xs text-faint sm:px-6">Generated 2026-12-08 by mcpgrader &middot; rubric v2</div>
+</footer>
+</body>
+</html>

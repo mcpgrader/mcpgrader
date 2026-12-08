@@ -5,7 +5,9 @@
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 
-use mcpgrader_report::{Site, SiteInput, SiteOptions, SiteSettings, build_site, load_batch};
+use mcpgrader_report::{
+    PageSource, Site, SiteInput, SiteOptions, SiteSettings, build_site, load_batch,
+};
 
 const CLASSES: &str = include_str!("../site/classes.txt");
 const INPUT_CSS: &str = include_str!("../site/input.css");
@@ -23,12 +25,46 @@ fn options(full: bool) -> SiteOptions {
         site_url: full.then_some("https://o.github.io/leaderboard/"),
         policy_url: full.then_some("https://github.com/o/leaderboard/blob/main/POLICY.md"),
         date: "2026-12-08",
+        notice: None,
+        pages: &[],
     })
     .unwrap()
 }
 
 fn built(full: bool) -> Site {
     build_site(&options(full), &fixture())
+}
+
+const PRIVACY: &str = "# Privacy & data\n\nWe keep **nothing**. See [the methodology](about.html#policy), [home](index.html), [jump](#details) or [site](https://example.org/a?b=1&c=2).\n\n## Details\n\n| a | b |\n|---|---|\n| 1 | ~~2~~ |\n\n- one\n- two\n\n```\ncode\n```\n";
+
+const NOTICE: &str = "Scheduled maintenance on 2026-12-20.";
+
+fn extras<'a>(pages: &'a [PageSource<'a>], notice: Option<&'a str>) -> SiteOptions {
+    SiteOptions::new(SiteSettings {
+        title: "MCP server leaderboard",
+        base_url: None,
+        issues_url: Some("https://github.com/o/leaderboard/issues/new"),
+        site_url: Some("https://o.github.io/leaderboard/"),
+        policy_url: Some("https://github.com/o/leaderboard/blob/main/POLICY.md"),
+        date: "2026-12-08",
+        notice,
+        pages,
+    })
+    .unwrap()
+}
+
+fn with_privacy() -> Site {
+    let pages = [
+        PageSource {
+            slug: "privacy",
+            markdown: PRIVACY,
+        },
+        PageSource {
+            slug: "terms-of-use",
+            markdown: "# Terms\n\nBe nice.\n",
+        },
+    ];
+    build_site(&extras(&pages, Some(NOTICE)), &fixture())
 }
 
 fn page<'a>(site: &'a Site, path: &str) -> &'a str {
@@ -52,6 +88,180 @@ fn server_page() {
 #[test]
 fn about_page() {
     insta::assert_snapshot!(page(&built(true), "about.html"));
+}
+
+#[test]
+fn extra_page() {
+    insta::assert_snapshot!(page(&with_privacy(), "privacy.html"));
+}
+
+#[test]
+fn notice_and_footer_links_are_on_every_page() {
+    let site = with_privacy();
+    let paths = [
+        "index.html",
+        "about.html",
+        "servers/github.html",
+        "privacy.html",
+        "terms-of-use.html",
+    ];
+    for path in paths {
+        let html = page(&site, path);
+        assert!(html.contains(NOTICE), "{path}: notice");
+        let prefix = if path.starts_with("servers/") {
+            "../"
+        } else {
+            ""
+        };
+        for link in ["privacy.html", "terms-of-use.html"] {
+            assert!(
+                html.contains(&format!("href=\"{prefix}{link}\"")),
+                "{path}: {link}"
+            );
+        }
+        assert!(html.contains(">Privacy &amp; data</a>"), "{path}: title");
+    }
+    assert!(page(&site, "servers/github.html").contains("About this leaderboard"));
+    let plain = built(true);
+    for path in ["index.html", "servers/github.html"] {
+        assert!(!page(&plain, path).contains("role=\"status\""), "{path}");
+    }
+}
+
+#[test]
+fn extra_pages_follow_the_base_url() {
+    let pages = [PageSource {
+        slug: "privacy",
+        markdown: PRIVACY,
+    }];
+    let options = SiteOptions::new(SiteSettings {
+        title: "t",
+        base_url: Some("/lb/"),
+        issues_url: None,
+        site_url: None,
+        policy_url: None,
+        date: "2026-12-08",
+        notice: None,
+        pages: &pages,
+    })
+    .unwrap();
+    let site = build_site(&options, &fixture());
+    for path in ["index.html", "servers/github.html", "privacy.html"] {
+        assert!(
+            page(&site, path).contains("href=\"/lb/privacy.html\""),
+            "{path}"
+        );
+    }
+}
+
+#[test]
+fn markdown_is_sanitized() {
+    let md = "# T\n\n<script>alert(1)</script>\n\n<div onclick=\"x()\">raw</div>\n\ninline <img src=x onerror=y> done\n\n[js](javascript:alert(1)) [JS](JaVaScript:alert(1)) [data](data:text/html;base64,AAA) [mail](mailto:a@b.io) <mailto:c@d.io> <a@b.io> [ent](&#106;avascript:alert(1)) [web](https://h.io/p) [rel](other.html) [anchor](#t)\n\n![alt words](https://h.io/i.png) ![x](javascript:alert(1))\n\n## <script>x</script> \"q\"\n";
+    let pages = [PageSource {
+        slug: "hostile",
+        markdown: md,
+    }];
+    let site = build_site(&extras(&pages, None), &fixture());
+    let html = page(&site, "hostile.html");
+    let body = html.split("<main").nth(1).unwrap();
+    assert!(!body.contains("<script"), "{body}");
+    assert!(!body.contains("<div onclick"));
+    assert!(!body.contains("<img"));
+    assert!(!body.contains("onerror=y>"));
+    for bad in ["javascript:", "data:", "mailto:", "JaVaScript"] {
+        assert!(!body.contains(&format!("href=\"{bad}")), "{bad}");
+    }
+    assert!(body.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert!(body.contains("alt words"));
+    assert!(body.contains("mail mailto:c@d.io"));
+    assert!(body.contains("href=\"https://h.io/p\""));
+    assert!(body.contains("href=\"other.html\""));
+    assert!(body.contains("href=\"#t\""));
+}
+
+#[test]
+fn a_hostile_notice_is_escaped() {
+    let notice = "<script>alert(1)</script> \"x\" & <img src=x>";
+    let site = build_site(&extras(&[], Some(notice)), &fixture());
+    for file in site.files.iter().filter(|f| f.path.ends_with(".html")) {
+        assert!(!file.text().contains("<script>alert"), "{}", file.path);
+        assert!(!file.text().contains("<img src=x>"), "{}", file.path);
+        assert!(
+            file.text().contains(
+                "&lt;script&gt;alert(1)&lt;/script&gt; &quot;x&quot; &amp; &lt;img src=x&gt;"
+            ),
+            "{}",
+            file.path
+        );
+    }
+}
+
+#[test]
+fn notice_and_page_options_are_validated() {
+    let try_with = |notice: Option<&str>, pages: &[PageSource]| {
+        SiteOptions::new(SiteSettings {
+            title: "t",
+            base_url: None,
+            issues_url: None,
+            site_url: None,
+            policy_url: None,
+            date: "2026-12-08",
+            notice,
+            pages,
+        })
+        .err()
+    };
+    let md = "# T\n";
+    let page = |slug| PageSource { slug, markdown: md };
+    assert!(try_with(Some(&"a".repeat(300)), &[]).is_none());
+    assert!(try_with(Some(&"a".repeat(301)), &[]).is_some());
+    assert!(try_with(Some("a\nb"), &[]).is_some());
+    assert!(try_with(Some("a\u{7}b"), &[]).is_some());
+    assert!(try_with(Some("  "), &[]).is_some());
+    for c in ["\u{202E}", "\u{2066}", "\u{200B}", "\u{FEFF}", "\u{200F}"] {
+        assert!(try_with(Some(&format!("a{c}b")), &[]).is_some(), "{c:?}");
+    }
+    let long = "a".repeat(41);
+    for slug in [
+        "", "Bad", "a_b", "-a", "a-", "a--b", "a b", "a/b", "../x", &long,
+    ] {
+        assert!(try_with(None, &[page(slug)]).is_some(), "{slug:?}");
+    }
+    for slug in ["index", "about", "servers", "assets", "og", "data"] {
+        let error = try_with(None, &[page(slug)]).unwrap();
+        assert!(error.contains("reserved"), "{slug}: {error}");
+    }
+    let twice = try_with(None, &[page("a"), page("a")]).unwrap();
+    assert!(twice.contains("twice"));
+    assert!(try_with(None, &[page(&"a".repeat(40))]).is_none());
+    let none = PageSource {
+        slug: "a",
+        markdown: "no heading\n\n## sub",
+    };
+    assert!(try_with(None, &[none]).unwrap().contains("heading"));
+    let big = "# T\n".to_string() + &"x".repeat(mcpgrader_report::PAGE_MAX_BYTES);
+    let huge = PageSource {
+        slug: "a",
+        markdown: &big,
+    };
+    assert!(try_with(None, &[huge]).unwrap().contains("larger"));
+}
+
+#[test]
+fn empty_sections_are_not_rendered() {
+    let input = SiteInput {
+        index: vec![serde_json::json!({"name": "a", "grade": "A", "score": 95})],
+        reports: std::collections::BTreeMap::from([("a".to_string(), serde_json::json!({}))]),
+        ..SiteInput::default()
+    };
+    let site = build_site(&options(false), &input);
+    let index = page(&site, "index.html");
+    assert!(!index.contains("requires-login"));
+    assert!(!index.contains("Requires login"));
+    assert!(!index.contains("Not graded"));
+    let site = built(false);
+    let full = page(&site, "index.html");
+    assert!(full.contains("Requires login") && full.contains("Not graded"));
 }
 
 #[test]
@@ -205,8 +415,17 @@ fn every_class_is_in_the_allowlist() {
         ]
         .map(String::from),
     );
-    for full in [false, true] {
-        let site = built(full);
+    let pages = [PageSource {
+        slug: "privacy",
+        markdown: PRIVACY,
+    }];
+    let sites = [
+        built(false),
+        built(true),
+        with_privacy(),
+        build_site(&extras(&pages, Some(NOTICE)), &fixture()),
+    ];
+    for site in sites {
         for file in site.files.iter().filter(|f| f.path.ends_with(".html")) {
             for value in file.text().split("class=\"").skip(1) {
                 let value = value.split('"').next().unwrap();
@@ -382,6 +601,8 @@ fn option_urls_are_not_truncated_and_have_a_length_limit() {
         site_url: None,
         policy_url: Some(&policy),
         date: "2026-12-08",
+        notice: None,
+        pages: &[],
     };
     let site = build_site(&SiteOptions::new(s).unwrap(), &SiteInput::default());
     assert!(page(&site, "about.html").contains(&format!("href=\"{policy}\"")));

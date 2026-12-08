@@ -220,6 +220,30 @@ fn reproduce_command(target: &Value) -> Option<String> {
 }
 
 impl Builder<'_> {
+    /// Links to the methodology, the maintainer policy and every extra page.
+    fn policy_links(&self) -> String {
+        let policy = match &self.options.policy_url {
+            Some(url) => escape(url),
+            None => format!("{}#policy", self.href(1, "about.html")),
+        };
+        let mut items = format!(
+            "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">Methodology</a></li>\n          \
+             <li><a class=\"text-accent hover:underline\" href=\"{policy}\">Maintainer policy</a></li>",
+            self.href(1, "about.html")
+        );
+        for page in &self.options.pages {
+            let _ = write!(
+                items,
+                "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">{}</a></li>",
+                self.href(1, &format!("{}.html", page.slug)),
+                esc(&page.title)
+            );
+        }
+        format!(
+            "\n      <nav class=\"{CARD} p-5\" aria-labelledby=\"policies-title\">\n        <h2 id=\"policies-title\" class=\"font-semibold\">About this leaderboard</h2>\n        <ul class=\"mt-3 space-y-1 text-sm\">{items}\n        </ul>\n      </nav>"
+        )
+    }
+
     fn issue_action(
         &self,
         form: &str,
@@ -726,7 +750,7 @@ impl Builder<'_> {
              <dl class=\"mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4\">{facts}\n        </dl>\n      </div>\n      \
              <ul class=\"space-y-4 lg:border-l lg:border-line lg:pl-10\" aria-label=\"Category scores\">\n        {bars}\n      </ul>\n    </div>\n  </section>\n\n  \
              <div class=\"mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\">\n    <div class=\"min-w-0 space-y-6\">\n      \
-             {why}{findings}{probe}{reproduce}\n    </div>\n\n    <aside class=\"space-y-6\">\n      {history}{tokens}{help}\n    </aside>\n  </div>\n</main>\n",
+             {why}{findings}{probe}{reproduce}\n    </div>\n\n    <aside class=\"space-y-6\">\n      {history}{tokens}{help}{policies}\n    </aside>\n  </div>\n</main>\n",
             home = self.href(1, "index.html"),
             back = icon("arrow-left", "size-3.5"),
             bars = self.category_bars(&report["scores"]),
@@ -734,6 +758,7 @@ impl Builder<'_> {
             findings = self.findings(report),
             probe = self.probe_notes(report),
             tokens = self.token_card(row, report),
+            policies = self.policy_links(),
         );
 
         let description = format!(
