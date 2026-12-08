@@ -27,6 +27,7 @@ fn options(full: bool) -> SiteOptions {
         date: "2026-12-08",
         notice: None,
         pages: &[],
+        hide_distribution: false,
     })
     .unwrap()
 }
@@ -49,6 +50,7 @@ fn extras<'a>(pages: &'a [PageSource<'a>], notice: Option<&'a str>) -> SiteOptio
         date: "2026-12-08",
         notice,
         pages,
+        hide_distribution: false,
     })
     .unwrap()
 }
@@ -143,6 +145,7 @@ fn extra_pages_follow_the_base_url() {
         date: "2026-12-08",
         notice: None,
         pages: &pages,
+        hide_distribution: false,
     })
     .unwrap();
     let site = build_site(&options, &fixture());
@@ -208,6 +211,7 @@ fn notice_and_page_options_are_validated() {
             date: "2026-12-08",
             notice,
             pages,
+            hide_distribution: false,
         })
         .err()
     };
@@ -603,10 +607,313 @@ fn option_urls_are_not_truncated_and_have_a_length_limit() {
         date: "2026-12-08",
         notice: None,
         pages: &[],
+        hide_distribution: false,
     };
     let site = build_site(&SiteOptions::new(s).unwrap(), &SiteInput::default());
     assert!(page(&site, "about.html").contains(&format!("href=\"{policy}\"")));
     let too_long = format!("https://h.io/{}", "p".repeat(2000));
     s.policy_url = Some(&too_long);
     assert!(SiteOptions::new(s).is_err());
+}
+
+fn tied(name: &str, exact: f64, counts: [u64; 3], tokens: u64) -> serde_json::Value {
+    serde_json::json!({
+        "name": name, "grade": "A", "score": exact.round() as u64, "scoreExact": exact,
+        "findingCounts": {"error": counts[0], "warning": counts[1], "info": counts[2]},
+        "tokens": {"o200k_base": tokens},
+    })
+}
+
+fn ranked_site(rows: Vec<serde_json::Value>) -> Site {
+    let reports = rows
+        .iter()
+        .map(|r| {
+            (
+                r["name"].as_str().unwrap().to_string(),
+                serde_json::json!({}),
+            )
+        })
+        .collect::<Vec<_>>();
+    let input = input_of(
+        rows,
+        reports
+            .iter()
+            .map(|(n, r)| (n.as_str(), r.clone()))
+            .collect(),
+    );
+    build(&input)
+}
+
+/// The server ids in table order.
+fn table_order(site: &Site) -> Vec<String> {
+    page(site, "index.html")
+        .split("data-name=\"")
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap().to_string())
+        .collect()
+}
+
+#[test]
+fn each_tie_break_step_decides_when_the_earlier_ones_are_level() {
+    // The better server is named last, so a name order would put it second.
+    let cases = [
+        (
+            tied("zeta", 95.4, [0, 1, 2], 700),
+            tied("alpha", 95.2, [0, 0, 0], 100),
+            "unrounded score 95.4 vs 95.2",
+        ),
+        (
+            tied("zeta", 95.0, [0, 3, 3], 700),
+            tied("alpha", 95.0, [1, 0, 0], 100),
+            "fewer errors (0 vs 1)",
+        ),
+        (
+            tied("zeta", 95.0, [1, 1, 3], 700),
+            tied("alpha", 95.0, [1, 2, 0], 100),
+            "fewer warnings (1 vs 2)",
+        ),
+        (
+            tied("zeta", 95.0, [1, 2, 1], 700),
+            tied("alpha", 95.0, [1, 2, 4], 100),
+            "fewer info findings (1 vs 4)",
+        ),
+        (
+            tied("zeta", 95.0, [1, 2, 4], 626),
+            tied("alpha", 95.0, [1, 2, 4], 655),
+            "lower token cost (626 vs 655)",
+        ),
+    ];
+    for (better, worse, signal) in cases {
+        let site = ranked_site(vec![worse, better]);
+        assert_eq!(table_order(&site), ["zeta", "alpha"], "{signal}");
+        let html = page(&site, "servers/zeta.html");
+        assert!(
+            html.contains(&format!("Ranked above alpha on: {signal}")),
+            "{signal}"
+        );
+        assert!(html.contains("<span class=\"tabular-nums\">1 of 2</span>"));
+        let html = page(&site, "servers/alpha.html");
+        assert!(
+            html.contains(&format!("Ranked below zeta on: {signal}")),
+            "{signal}"
+        );
+        assert!(html.contains("<span class=\"tabular-nums\">2 of 2</span>"));
+    }
+}
+
+#[test]
+fn a_different_integer_score_needs_no_explanation() {
+    let site = ranked_site(vec![
+        tied("a", 96.0, [0, 0, 0], 1),
+        tied("b", 90.0, [0, 0, 0], 1),
+    ]);
+    assert!(!page(&site, "servers/a.html").contains("Ranked above"));
+    assert!(!page(&site, "servers/b.html").contains("Ranked below"));
+}
+
+#[test]
+fn servers_level_on_every_signal_share_a_rank() {
+    let site = ranked_site(vec![
+        tied("top", 99.0, [0, 0, 0], 10),
+        tied("second", 98.0, [0, 0, 0], 10),
+        tied("c-server", 90.0, [0, 1, 2], 500),
+        tied("b-server", 90.0, [0, 1, 2], 500),
+        tied("last", 80.0, [0, 0, 0], 10),
+    ]);
+    // Name sets the display order inside the shared rank, and never the rank.
+    assert_eq!(
+        table_order(&site),
+        ["top", "second", "b-server", "c-server", "last"]
+    );
+    let index = page(&site, "index.html");
+    let ranks: Vec<&str> = index
+        .split("data-rank=\"")
+        .skip(1)
+        .map(|rest| rest.split('"').next().unwrap())
+        .collect();
+    assert_eq!(ranks, ["1", "2", "3", "3", "5"]);
+    for (cell, rank) in [("=3", 2), ("5", 1)] {
+        assert_eq!(
+            index.matches(&format!("sm:pl-5\">{cell}</td>")).count(),
+            rank
+        );
+    }
+    assert!(index.contains("sm:pl-5\">1</td>") && index.contains("sm:pl-5\">2</td>"));
+    let b = page(&site, "servers/b-server.html");
+    assert!(b.contains("Shares rank 3 with c-server"));
+    assert!(b.contains("<span class=\"tabular-nums\">=3 of 5</span>"));
+    assert!(page(&site, "servers/c-server.html").contains("Shares rank 3 with b-server"));
+    assert!(
+        page(&site, "servers/last.html").contains("<span class=\"tabular-nums\">5 of 5</span>")
+    );
+    assert!(!page(&site, "servers/last.html").contains("Shares rank"));
+}
+
+#[test]
+fn a_tie_note_escapes_the_neighbour_name() {
+    let mut a = tied("a", 95.0, [0, 0, 0], 1);
+    a["displayName"] = serde_json::json!("<b>x</b>");
+    let site = ranked_site(vec![a, tied("b", 95.0, [0, 0, 1], 1)]);
+    let html = page(&site, "servers/b.html");
+    assert!(html.contains("Ranked below &lt;b&gt;x&lt;/b&gt; on:"));
+    assert!(!html.contains("<b>x</b>"));
+}
+
+#[test]
+fn old_reports_without_score_exact_are_ranked_from_their_category_scores() {
+    let report = |performance: u64, warnings: usize| {
+        serde_json::json!({
+            "scores": {"spec": 100, "quality": 100, "security": 100, "performance": performance},
+            "findings": vec![serde_json::json!({"severity": "warn", "ruleId": "X"}); warnings],
+        })
+    };
+    // 89.5 and 90.0 both round to 90.
+    let input = input_of(
+        vec![
+            serde_json::json!({"name": "a", "grade": "A", "score": 90}),
+            serde_json::json!({"name": "b", "grade": "A", "score": 90}),
+            serde_json::json!({"name": "c", "grade": "A", "score": 90}),
+        ],
+        vec![
+            ("a", report(58, 0)),
+            ("b", report(60, 3)),
+            ("c", report(60, 1)),
+        ],
+    );
+    let site = build(&input);
+    assert_eq!(table_order(&site), ["c", "b", "a"]);
+    assert!(page(&site, "servers/c.html").contains("Ranked above b on: fewer warnings (1 vs 3)"));
+    assert!(
+        page(&site, "servers/b.html").contains("Ranked above a on: unrounded score 90 vs 89.5")
+    );
+    // Without scores, the integer score stands in and the rows tie.
+    let bare = ranked_site(vec![
+        serde_json::json!({"name": "p", "grade": "A", "score": 90}),
+        serde_json::json!({"name": "q", "grade": "A", "score": 90}),
+    ]);
+    assert!(page(&bare, "servers/p.html").contains("Shares rank 1 with q"));
+}
+
+#[test]
+fn data_index_carries_the_ranking_keys() {
+    let report = serde_json::json!({
+        "scores": {"spec": 80, "quality": 60, "security": 100, "performance": 50},
+        "findings": [{"severity": "error"}, {"severity": "warn"}, {"severity": "info"}, {"severity": "info"}],
+    });
+    let input = input_of(
+        vec![
+            serde_json::json!({"name": "a", "grade": "B", "score": 73}),
+            serde_json::json!({"name": "gone", "grade": null}),
+        ],
+        vec![("a", report)],
+    );
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_slice(&mcpgrader_report::data_index(&input)).unwrap();
+    assert_eq!(rows[0]["scoreExact"], 72.5);
+    assert_eq!(
+        rows[0]["findingCounts"],
+        serde_json::json!({"error": 1, "warning": 1, "info": 2})
+    );
+    assert!(rows[1].get("scoreExact").is_none());
+
+    let done = ranked_site_input(vec![tied("a", 95.0, [0, 0, 0], 1)]);
+    assert_eq!(mcpgrader_report::data_index(&done), done.index_bytes);
+}
+
+fn ranked_site_input(rows: Vec<serde_json::Value>) -> SiteInput {
+    let mut input = input_of(rows, vec![("a", serde_json::json!({}))]);
+    input.index_bytes = serde_json::to_vec(&input.index).unwrap();
+    input
+}
+
+#[test]
+fn a_methodology_page_replaces_about() {
+    let pages = [
+        PageSource {
+            slug: "privacy",
+            markdown: PRIVACY,
+        },
+        PageSource {
+            slug: "methodology",
+            markdown: "# How we grade\n\nText.\n",
+        },
+    ];
+    let site = build_site(&extras(&pages, None), &fixture());
+    assert!(site.files.iter().all(|f| f.path != "about.html"));
+    for path in [
+        "index.html",
+        "servers/github.html",
+        "privacy.html",
+        "methodology.html",
+    ] {
+        let html = page(&site, path);
+        let prefix = if path.starts_with("servers/") {
+            "../"
+        } else {
+            ""
+        };
+        let chrome = format!(
+            "{}{}",
+            html.split("<main").next().unwrap(),
+            html.rsplit("</main>").next().unwrap()
+        );
+        assert!(!chrome.contains("about.html"), "{path}");
+        assert!(
+            html.contains(&format!("href=\"{prefix}methodology.html\"")),
+            "{path}"
+        );
+        let footer = html.split("<footer").nth(1).unwrap();
+        assert_eq!(footer.matches("methodology.html").count(), 1, "{path}");
+        assert_eq!(footer.matches(">How we grade</a>").count(), 1, "{path}");
+        assert!(!footer.contains(">Methodology</a>"), "{path}");
+        assert!(footer.contains("Maintainer policy") && footer.contains("Calibration"));
+        assert!(footer.contains("index.json") && footer.contains("mcpgrader on GitHub"));
+    }
+    let header = page(&site, "methodology.html")
+        .split("</header>")
+        .next()
+        .unwrap();
+    assert!(header.contains("aria-current=\"page\" class=\"rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink aria-[current=page]:text-ink aria-[current=page]:font-medium\">Methodology"));
+    let plain = built(true);
+    assert!(page(&plain, "index.html").contains("href=\"about.html\""));
+    assert!(plain.files.iter().any(|f| f.path == "about.html"));
+}
+
+#[test]
+fn hide_distribution_leaves_out_the_grade_summary() {
+    let settings = |hide| SiteSettings {
+        title: "t",
+        base_url: None,
+        issues_url: None,
+        site_url: None,
+        policy_url: None,
+        date: "2026-12-08",
+        notice: None,
+        pages: &[],
+        hide_distribution: hide,
+    };
+    let shown = build_site(&SiteOptions::new(settings(false)).unwrap(), &fixture());
+    let hidden = build_site(&SiteOptions::new(settings(true)).unwrap(), &fixture());
+    let (shown, hidden) = (page(&shown, "index.html"), page(&hidden, "index.html"));
+    for text in [
+        "Grade distribution",
+        "Servers per grade",
+        "Median score",
+        "lg:grid-cols-[1.1fr_1fr]",
+    ] {
+        assert!(shown.contains(text), "{text}");
+        assert!(!hidden.contains(text), "{text}");
+    }
+    assert!(hidden.contains("id=\"lb-table\""));
+}
+
+#[test]
+fn counts_are_pluralised() {
+    let site = ranked_site(vec![serde_json::json!({
+        "name": "one", "grade": "A", "score": 90, "tokens": {"o200k_base": 1}
+    })]);
+    let index = page(&site, "index.html");
+    assert!(!index.contains("1 servers tracked") && index.contains("1 server tracked"));
+    assert!(index.contains(">1 server</span>"));
+    assert!(index.contains("title=\"1 token (o200k_base)"));
 }

@@ -232,6 +232,7 @@ expression: "report_for(\"false_positives.json\")"
   "rubric": "v2",
   "schemaVersion": "2",
   "score": 87,
+  "scoreExact": 86.8,
   "scores": {
     "performance": 94,
     "quality": 61,

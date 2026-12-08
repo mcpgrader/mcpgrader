@@ -9,9 +9,9 @@ use serde_json::Value;
 use super::history::{self, HistoryPoint, changes};
 use super::html::{
     CHECKS_DOC, Head, Nav, band, band_label, category_label, cmd, days_between, esc, escape,
-    fmt_int, grade_of, human_date, icon, official_tag, shell_quote, token_width,
+    fmt_int, grade_of, human_date, icon, official_tag, plural, shell_quote, token_width,
 };
-use super::{Builder, MAX_FINDING_GROUPS, Row};
+use super::{Builder, MAX_FINDING_GROUPS, Row, Signal, decide};
 use crate::og_card::OgCard;
 
 const CARD: &str = "rounded-(--radius-card) border border-line bg-surface";
@@ -42,6 +42,39 @@ const CATEGORIES: [(&str, &str, &str, &str); 4] = [
         "performance",
     ),
 ];
+
+/// The signal that put `winner` ahead of `loser`, with both values, the winner's first.
+fn signal_text(signal: Signal, winner: &Row, loser: &Row) -> String {
+    let count = |row: &Row, pick: fn((u64, u64, u64)) -> u64| row.counts.map_or(0, pick);
+    let fewer = |what: &str, pick: fn((u64, u64, u64)) -> u64| {
+        format!(
+            "fewer {what} ({} vs {})",
+            count(winner, pick),
+            count(loser, pick)
+        )
+    };
+    match signal {
+        Signal::Score => format!(
+            "unrounded score {} vs {}",
+            exact_text(winner.exact),
+            exact_text(loser.exact)
+        ),
+        Signal::Errors => fewer("errors", |c| c.0),
+        Signal::Warnings => fewer("warnings", |c| c.1),
+        Signal::Info => fewer("info findings", |c| c.2),
+        Signal::Tokens => format!(
+            "lower token cost ({} vs {})",
+            winner.tokens.map_or("unknown".to_string(), fmt_int),
+            loser.tokens.map_or("unknown".to_string(), fmt_int)
+        ),
+    }
+}
+
+/// A score to at most 4 decimals, without trailing zeros.
+fn exact_text(exact: f64) -> String {
+    let text = format!("{exact:.4}");
+    text.trim_end_matches('0').trim_end_matches('.').to_string()
+}
 
 fn score(value: &Value) -> Option<u32> {
     value.as_u64().filter(|s| *s <= 100).map(|s| s as u32)
@@ -185,12 +218,13 @@ fn sparkline(points: &[u32]) -> String {
     }
     let (lx, ly) = pts[pts.len() - 1];
     format!(
-        "<svg viewBox=\"0 0 {w} {h}\" class=\"h-auto w-full\" role=\"img\" aria-label=\"Score over the last {} checks: from {} to {}\">\n      \
+        "<svg viewBox=\"0 0 {w} {h}\" class=\"h-auto w-full\" role=\"img\" aria-label=\"Score over the last {} {}: from {} to {}\">\n      \
          <defs><linearGradient id=\"spark-fill\" x1=\"0\" x2=\"0\" y1=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"var(--color-accent-solid)\" stop-opacity=\".22\"/><stop offset=\"1\" stop-color=\"var(--color-accent-solid)\" stop-opacity=\"0\"/></linearGradient></defs>\n      \
          {guides}\n      <path d=\"{area}\" fill=\"url(#spark-fill)\"/>\n      \
          <polyline points=\"{line}\" fill=\"none\" stroke=\"var(--color-accent-solid)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>\n      \
          {dots}\n      <circle cx=\"{lx:.1}\" cy=\"{ly:.1}\" r=\"4\" fill=\"var(--color-accent-solid)\"/>\n    </svg>",
         points.len(),
+        plural(points.len() as u64, "check"),
         points[0],
         points[points.len() - 1],
         w = w as u32,
@@ -224,14 +258,21 @@ impl Builder<'_> {
     fn policy_links(&self) -> String {
         let policy = match &self.options.policy_url {
             Some(url) => escape(url),
-            None => format!("{}#policy", self.href(1, "about.html")),
+            None => format!("{}#policy", self.about_href(1)),
         };
         let mut items = format!(
-            "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">Methodology</a></li>\n          \
+            "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">{}</a></li>\n          \
              <li><a class=\"text-accent hover:underline\" href=\"{policy}\">Maintainer policy</a></li>",
-            self.href(1, "about.html")
+            self.about_href(1),
+            self.methodology()
+                .map_or("Methodology".to_string(), |page| esc(&page.title)),
         );
-        for page in &self.options.pages {
+        for page in self
+            .options
+            .pages
+            .iter()
+            .filter(|page| !self.is_methodology(page))
+        {
             let _ = write!(
                 items,
                 "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">{}</a></li>",
@@ -381,8 +422,9 @@ impl Builder<'_> {
             };
             let times = if group.findings.len() > 1 {
                 format!(
-                    "<span class=\"text-xs tabular-nums text-faint\">{} findings</span>",
-                    group.findings.len()
+                    "<span class=\"text-xs tabular-nums text-faint\">{} {}</span>",
+                    group.findings.len(),
+                    plural(group.findings.len() as u64, "finding")
                 )
             } else {
                 String::new()
@@ -403,7 +445,8 @@ impl Builder<'_> {
         let hidden = groups.len().saturating_sub(MAX_FINDING_GROUPS);
         let footer = if hidden > 0 {
             format!(
-                "\n        <p class=\"border-t border-line px-5 py-3 text-sm text-muted sm:px-6\">{hidden} more rules are not shown.</p>"
+                "\n        <p class=\"border-t border-line px-5 py-3 text-sm text-muted sm:px-6\">{hidden} more {} not shown.</p>",
+                if hidden == 1 { "rule is" } else { "rules are" }
             )
         } else {
             String::new()
@@ -416,9 +459,11 @@ impl Builder<'_> {
         format!(
             "<section class=\"{CARD} overflow-hidden\" aria-labelledby=\"findings-title\">\n        \
              <div class=\"flex flex-wrap items-baseline justify-between gap-3 px-5 pb-3 pt-5 sm:px-6\">\n          <h2 id=\"findings-title\" class=\"text-lg font-semibold tracking-tight\">Findings</h2>\n          \
-             <p class=\"text-xs text-faint\"><span class=\"tabular-nums\">{}</span> errors &middot; <span class=\"tabular-nums\">{}</span> warnings &middot; <span class=\"tabular-nums\">{}</span> info</p>\n        </div>{body}\n      </section>",
+             <p class=\"text-xs text-faint\"><span class=\"tabular-nums\">{}</span> {} &middot; <span class=\"tabular-nums\">{}</span> {} &middot; <span class=\"tabular-nums\">{}</span> info</p>\n        </div>{body}\n      </section>",
             count(0),
+            plural(count(0) as u64, "error"),
             count(1),
+            plural(count(1) as u64, "warning"),
             count(2),
         )
     }
@@ -494,9 +539,10 @@ impl Builder<'_> {
             .collect();
         format!(
             "<section class=\"{CARD} p-5\" aria-labelledby=\"hist-title\">\n        \
-             <div class=\"flex items-baseline justify-between\"><h2 id=\"hist-title\" class=\"font-semibold\">Grade history</h2><span class=\"text-xs text-faint\">{} checks</span></div>{chart}\n        \
+             <div class=\"flex items-baseline justify-between\"><h2 id=\"hist-title\" class=\"font-semibold\">Grade history</h2><span class=\"text-xs text-faint\">{} {}</span></div>{chart}\n        \
              <ol class=\"mt-2 divide-y divide-line border-t border-line\">{rows}\n        </ol>\n      </section>\n\n      ",
             points.len(),
+            plural(points.len() as u64, "check"),
         )
     }
 
@@ -559,11 +605,54 @@ impl Builder<'_> {
              <p class=\"text-xs text-faint\">{sub}</p>\n        \
              <span class=\"meter meter-lg mt-4\" aria-hidden=\"true\"><span data-band=\"{b}\" style=\"width:{}%\"></span></span>\n        \
              <p class=\"mt-1.5 text-xs text-faint\">Band: {}</p>{top}\n      </section>\n\n      ",
-            self.href(1, "about.html"),
+            self.about_href(1),
             fmt_int(tokens),
             token_width(tokens),
             band_label(b),
         )
+    }
+
+    /// A line saying how the server at `pos` in `ranked` was placed against its neighbours, when
+    /// a tie-break or a shared rank decided it. Empty when the score alone did.
+    fn rank_note(&self, pos: usize) -> String {
+        let row = &self.rows[self.ranked[pos]];
+        let other = |p: usize| &self.rows[self.ranked[p]];
+        let line =
+            |text: String| format!("\n        <p class=\"mt-3 text-xs text-faint\">{text}</p>");
+        let rank = self.ranks[pos];
+        if rank.shared {
+            let with = if pos + 1 < self.ranked.len() && self.ranks[pos + 1].number == rank.number {
+                other(pos + 1)
+            } else {
+                other(pos - 1)
+            };
+            return line(format!(
+                "Shares rank {} with {}, level on score, findings and token cost.",
+                rank.number,
+                esc(with.name)
+            ));
+        }
+        if pos + 1 < self.ranked.len() && other(pos + 1).score == row.score {
+            let below = other(pos + 1);
+            if let Some((signal, _)) = decide(row, below) {
+                return line(format!(
+                    "Ranked above {} on: {}",
+                    esc(below.name),
+                    signal_text(signal, row, below)
+                ));
+            }
+        }
+        if pos > 0 && other(pos - 1).score == row.score {
+            let above = other(pos - 1);
+            if let Some((signal, _)) = decide(above, row) {
+                return line(format!(
+                    "Ranked below {} on: {}",
+                    esc(above.name),
+                    signal_text(signal, above, row)
+                ));
+            }
+        }
+        String::new()
     }
 
     pub(super) fn server_page(&self, index: usize) -> String {
@@ -573,11 +662,12 @@ impl Builder<'_> {
         let letter = row.grade.unwrap_or('F');
         let name = esc(row.name);
         let score_text = row.score.map_or("-".to_string(), |s| s.to_string());
-        let rank = self
-            .ranked
-            .iter()
-            .position(|&i| i == index)
-            .map_or(0, |p| p + 1);
+        let position = self.ranked.iter().position(|&i| i == index);
+        let rank = position.map_or("0".to_string(), |p| {
+            let rank = self.ranks[p];
+            format!("{}{}", if rank.shared { "=" } else { "" }, rank.number)
+        });
+        let rank_note = position.map_or(String::new(), |p| self.rank_note(p));
         let today = &self.options.date;
 
         let time = |date: Option<&str>| match date {
@@ -747,7 +837,7 @@ impl Builder<'_> {
              <div class=\"grade-tile size-24 rounded-2xl text-6xl sm:size-28 sm:text-7xl\" data-grade=\"{letter}\" role=\"img\" aria-label=\"Grade {letter}\"><span aria-hidden=\"true\">{letter}</span></div>\n        \
              <div class=\"lg:text-center\"><div class=\"text-3xl font-semibold tabular-nums tracking-tight\">{score_text}<span class=\"text-base font-normal text-faint\"> / 100</span></div>{rubric}</div>\n      </div>\n      \
              <div class=\"min-w-0\">\n        <div class=\"flex flex-wrap items-center gap-2\">\n          <h1 id=\"server-title\" class=\"text-3xl font-semibold tracking-tight sm:text-4xl [overflow-wrap:anywhere]\">{name}</h1>\n          {official}\n        </div>{vendor}\n        \
-             <dl class=\"mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4\">{facts}\n        </dl>\n      </div>\n      \
+             <dl class=\"mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4\">{facts}\n        </dl>{rank_note}\n      </div>\n      \
              <ul class=\"space-y-4 lg:border-l lg:border-line lg:pl-10\" aria-label=\"Category scores\">\n        {bars}\n      </ul>\n    </div>\n  </section>\n\n  \
              <div class=\"mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\">\n    <div class=\"min-w-0 space-y-6\">\n      \
              {why}{findings}{probe}{reproduce}\n    </div>\n\n    <aside class=\"space-y-6\">\n      {history}{tokens}{help}{policies}\n    </aside>\n  </div>\n</main>\n",

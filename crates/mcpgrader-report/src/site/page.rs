@@ -255,7 +255,12 @@ impl Builder<'_> {
             path: format!("{}.html", page.slug),
             og_image: None,
         };
-        self.page(0, &head, Nav::Page, &main)
+        let nav = if self.is_methodology(page) {
+            Nav::About
+        } else {
+            Nav::Page
+        };
+        self.page(0, &head, nav, &main)
     }
 }
 
