@@ -206,23 +206,7 @@ jobs:
           done
           ls -l npm-tarballs
       - name: Smoke test the packed tarballs
-        run: |
-          version="${TAG#v}"
-          smoke="$(mktemp -d)"
-          cd "$smoke"
-          # Anonymous install: setup-node's user config carries a placeholder auth token.
-          : > npmrc
-          export NPM_CONFIG_USERCONFIG="$smoke/npmrc"
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund \
-            "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-$version.tgz" \
-            "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-linux-x64-$version.tgz"
-          out="$(npx --no-install mcpgrader --version)"
-          echo "$out"
-          case "$out" in
-            *"$version"*) ;;
-            *) echo "::error::expected the version output to contain $version"; exit 1 ;;
-          esac
+        run: scripts/npm-smoke.sh "${TAG#v}" "$GITHUB_WORKSPACE/npm-tarballs"
       # Publishes the tarballs that were smoke tested, not a fresh pack. Every staged package is
       # published (win32-x64 is absent when its build failed, see scripts/npm-stage.sh), the platform
       # packages first so the main package never points at a version that is not there yet.

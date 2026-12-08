@@ -96,6 +96,40 @@ jobs:
       - name: Version helper tests
         run: node --test scripts/semver.test.js
 
+  # Stages, packs and smoke tests the npm packages from a local linux build, the same way
+  # release.yml does from the release archives. Other platforms get placeholder archives
+  # (only their packaging is exercised).
+  npm-packages:
+    name: npm packages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: cargo build --release --locked -p mcpgrader
+      - name: Stage, pack and smoke test
+        run: |
+          version="$(cargo metadata --no-deps --format-version 1 | jq -r '.packages[] | select(.name == "mcpgrader") | .version')"
+          assets="$RUNNER_TEMP/assets"
+          mkdir -p "$assets/real" "$assets/fake"
+          cp target/release/mcpgrader "$assets/real/"
+          tar -czf "$assets/mcpgrader-x86_64-unknown-linux-gnu.tar.gz" -C "$assets/real" mcpgrader
+          printf '#!/bin/sh\necho placeholder\n' > "$assets/fake/mcpgrader"
+          for target in aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-gnu; do
+            tar -czf "$assets/mcpgrader-$target.tar.gz" -C "$assets/fake" mcpgrader
+          done
+          cp "$assets/fake/mcpgrader" "$assets/fake/mcpgrader.exe"
+          (cd "$assets/fake" && zip -q "$assets/mcpgrader-x86_64-pc-windows-msvc.zip" mcpgrader.exe)
+          scripts/npm-stage.sh "$version" "$assets"
+          mkdir -p "$RUNNER_TEMP/npm-tarballs"
+          for dir in npm-dist/*/; do
+            (cd "$dir" && npm pack --pack-destination "$RUNNER_TEMP/npm-tarballs" >/dev/null)
+          done
+          scripts/npm-smoke.sh "$version" "$RUNNER_TEMP/npm-tarballs"
+
   # The agent skill: the installer, and the plugin copy of SKILL.md that must not drift from skills/mcpgrader.
   skill:
     name: skill (${{ matrix.os }})
@@ -117,3 +151,11 @@ jobs:
       - name: Plugin copy is in sync with the skill
         if: runner.os != 'Windows'
         run: scripts/sync-skill.sh --check
+      # The same smoke test release-skill.yml runs before publishing, on the packed tarball.
+      - name: Smoke test the packed tarball
+        if: runner.os != 'Windows'
+        run: |
+          node npm/skill/scripts/stage.js npm-dist/skill
+          mkdir -p "$RUNNER_TEMP/npm-tarballs"
+          (cd npm-dist/skill && npm pack --pack-destination "$RUNNER_TEMP/npm-tarballs" >/dev/null)
+          scripts/skill-smoke.sh "$RUNNER_TEMP"/npm-tarballs/mcpgrader-skill-*.tgz

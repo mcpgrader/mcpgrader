@@ -17,6 +17,7 @@
 - `npx @mcpgrader/skill` installs the skill for every supported coding agent, not just Claude Code: it detects them, shows a plan, asks, and writes to `~/.agents/skills`, `~/.claude/skills` or `~/.cline/skills` (`--agent`, `--all`, `--project`, `--list`, `--uninstall`, `--yes`). See `docs/agent-skill.md`.
 
 ### CI
+- The npm smoke tests (`scripts/skill-smoke.sh` and `scripts/npm-smoke.sh`) run on every PR as well as before publishing: the `skill` job packs and smoke tests the skill installer, and a new `npm packages` job stages, packs and smoke tests the CLI packages from a local build. The skill smoke test covers the multi-agent installer (no agent detected, `--agent`, `--all`, a re-run and `--uninstall`).
 - After a stable release publishes to npm, the `npm` jobs of `release.yml` and `release-skill.yml` move the `next` dist-tag to the new version when it is missing or lower, so `next` is the newest version including pre-releases. A failure is only a warning. Each npm trusted publisher needs "Allow npm dist-tag" ticked, and the pinned npm is now 11.21.0. See `docs/releasing.md`.
 
 ## 0.3.0

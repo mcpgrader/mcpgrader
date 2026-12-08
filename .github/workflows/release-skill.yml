@@ -139,18 +139,7 @@ jobs:
       - name: Smoke test the packed tarball
         run: |
           version="${TAG#skill-v}"
-          smoke="$(mktemp -d)"
-          cd "$smoke"
-          # Anonymous install: setup-node's user config carries a placeholder auth token.
-          : > npmrc
-          export NPM_CONFIG_USERCONFIG="$smoke/npmrc"
-          export HOME="$smoke/home"
-          mkdir "$HOME"
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-skill-$version.tgz"
-          npx --no-install mcpgrader-skill
-          test -f "$HOME/.claude/skills/mcpgrader/SKILL.md"
-          cmp "$HOME/.claude/skills/mcpgrader/SKILL.md" "$GITHUB_WORKSPACE/skills/mcpgrader/SKILL.md"
+          scripts/skill-smoke.sh "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-skill-$version.tgz"
       # Publishes the tarball that was smoke tested, not a fresh pack.
       - name: Publish
         run: |
