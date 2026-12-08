@@ -8,6 +8,7 @@
 //! allow-listed words (grade letters, category slugs) or from a name that passed
 //! [`valid_site_name`]. The only inline style is a meter width computed from a number.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
@@ -28,6 +29,7 @@ mod server;
 pub use history::{HistoryPoint, parse_history};
 pub use page::{PAGE_MAX_BYTES, PageSource, valid_page_slug};
 
+pub(crate) use html::plural;
 use html::{valid_date, valid_slug};
 use page::{ExtraPage, render_pages};
 
@@ -61,6 +63,8 @@ pub struct SiteSettings<'a> {
     pub notice: Option<&'a str>,
     /// Extra Markdown pages, written to `<slug>.html` in this order.
     pub pages: &'a [PageSource<'a>],
+    /// Leave the grade distribution (servers per grade) off the index page.
+    pub hide_distribution: bool,
 }
 
 /// How the site is built.
@@ -77,7 +81,11 @@ pub struct SiteOptions {
     date: String,
     notice: Option<String>,
     pages: Vec<ExtraPage>,
+    hide_distribution: bool,
 }
+
+/// Slug of the extra page that replaces the built-in methodology page.
+const METHODOLOGY: &str = "methodology";
 
 /// Longest notice, in characters.
 const NOTICE_MAX: usize = 300;
@@ -188,6 +196,7 @@ impl SiteOptions {
             date: date.to_string(),
             notice,
             pages,
+            hide_distribution: settings.hide_distribution,
         })
     }
 
@@ -346,6 +355,98 @@ struct Row<'a> {
     tools: Option<u64>,
     tokens: Option<u64>,
     target: &'a Value,
+    /// The score before rounding, to 4 decimals. The integer score when nothing better is known.
+    exact: f64,
+    /// Findings by severity: errors, warnings, info. `None` when neither the row nor a report has them.
+    counts: Option<(u64, u64, u64)>,
+}
+
+/// What separated two rows of the same integer score, in the order the ranking applies them.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Signal {
+    Score,
+    Errors,
+    Warnings,
+    Info,
+    Tokens,
+}
+
+/// `exact` as whole ten-thousandths, so equal scores compare equal.
+fn milli(exact: f64) -> i64 {
+    (exact * 10_000.0).round() as i64
+}
+
+/// Which signal puts the row `a` ahead of or behind `b`, and whether `a` is ahead. `None` when
+/// they are level on every signal: unrounded score (higher), errors, warnings, info (fewer),
+/// then tools/list tokens (fewer). A value that is not known counts as the worst.
+fn decide(a: &Row, b: &Row) -> Option<(Signal, bool)> {
+    let unknown = (u64::MAX, u64::MAX, u64::MAX);
+    let (ca, cb) = (a.counts.unwrap_or(unknown), b.counts.unwrap_or(unknown));
+    let (ta, tb) = (a.tokens.unwrap_or(u64::MAX), b.tokens.unwrap_or(u64::MAX));
+    let steps = [
+        (Signal::Score, milli(b.exact).cmp(&milli(a.exact))),
+        (Signal::Errors, ca.0.cmp(&cb.0)),
+        (Signal::Warnings, ca.1.cmp(&cb.1)),
+        (Signal::Info, ca.2.cmp(&cb.2)),
+        (Signal::Tokens, ta.cmp(&tb)),
+    ];
+    steps
+        .into_iter()
+        .find(|(_, order)| order.is_ne())
+        .map(|(signal, order)| (signal, order.is_lt()))
+}
+
+fn exact_of(entry: &Value, report: &Value) -> f64 {
+    let scores = &report["scores"];
+    let part = |key: &str| scores[key].as_u64().and_then(|v| u32::try_from(v).ok());
+    let computed = || {
+        Some(mcpgrader_checks::exact_score(
+            &mcpgrader_checks::CategoryScores {
+                spec: part("spec")?,
+                quality: part("quality"),
+                security: part("security")?,
+                performance: part("performance")?,
+            },
+        ))
+    };
+    let score = score_of(&entry["score"]).or_else(|| score_of(&report["score"]));
+    // A stored value is used only when it is a plausible unrounded `score`: it rounds to it
+    // (the 4 decimals allow a hair over a half).
+    let stored = |value: &Value| {
+        value.as_f64().filter(|x| {
+            x.is_finite()
+                && (0.0..=100.0).contains(x)
+                && score.is_none_or(|s| (x - f64::from(s)).abs() <= 0.5001)
+        })
+    };
+    stored(&entry["scoreExact"])
+        .or_else(|| stored(&report["scoreExact"]))
+        .or_else(computed)
+        .or_else(|| score.map(f64::from))
+        .unwrap_or(0.0)
+}
+
+fn counts_of(entry: &Value, report: &Value) -> Option<(u64, u64, u64)> {
+    let counts = &entry["findingCounts"];
+    if let (Some(e), Some(w), Some(i)) = (
+        counts["error"].as_u64(),
+        counts["warning"].as_u64(),
+        counts["info"].as_u64(),
+    ) {
+        return Some((e, w, i));
+    }
+    let findings = report["findings"].as_array()?;
+    let count = |rank: u8| {
+        findings
+            .iter()
+            .filter(|f| match f["severity"].as_str() {
+                Some("error") => rank == 0,
+                Some("warn") => rank == 1,
+                _ => rank == 2,
+            })
+            .count() as u64
+    };
+    Some((count(0), count(1), count(2)))
 }
 
 fn grade_letter(value: &Value) -> Option<char> {
@@ -411,8 +512,18 @@ impl<'a> Row<'a> {
             } else {
                 &entry["target"]
             },
+            exact: exact_of(entry, report),
+            counts: counts_of(entry, report),
         })
     }
+}
+
+/// A place on the leaderboard: rows level on every signal share one number, and the next
+/// row's number skips the places they take (1, =2, =2, 4).
+#[derive(Debug, Clone, Copy)]
+struct Rank {
+    number: usize,
+    shared: bool,
 }
 
 struct Builder<'a> {
@@ -421,6 +532,8 @@ struct Builder<'a> {
     rows: Vec<Row<'a>>,
     /// Graded rows, best first (score, then name): their position is the rank.
     ranked: Vec<usize>,
+    /// The rank of each entry of `ranked`.
+    ranks: Vec<Rank>,
     /// Rows that need a login, in index order.
     login: Vec<usize>,
     /// Failed, skipped and otherwise ungraded rows, in index order.
@@ -442,9 +555,12 @@ impl<'a> Builder<'a> {
             .filter(|&i| rows[i].grade.is_some())
             .collect();
         ranked.sort_by(|&a, &b| {
-            rows[b]
-                .score
-                .cmp(&rows[a].score)
+            let order = match decide(&rows[a], &rows[b]) {
+                Some((_, true)) => Ordering::Less,
+                Some((_, false)) => Ordering::Greater,
+                None => Ordering::Equal,
+            };
+            order
                 .then_with(|| {
                     rows[a]
                         .name
@@ -453,6 +569,18 @@ impl<'a> Builder<'a> {
                 })
                 .then_with(|| a.cmp(&b))
         });
+        let mut ranks: Vec<Rank> = Vec::with_capacity(ranked.len());
+        for (pos, &i) in ranked.iter().enumerate() {
+            let tied = pos > 0 && decide(&rows[ranked[pos - 1]], &rows[i]).is_none();
+            let number = if tied { ranks[pos - 1].number } else { pos + 1 };
+            if tied {
+                ranks[pos - 1].shared = true;
+            }
+            ranks.push(Rank {
+                number,
+                shared: tied,
+            });
+        }
         let login = (0..rows.len())
             .filter(|&i| rows[i].grade.is_none() && rows[i].requires_login)
             .collect();
@@ -477,11 +605,41 @@ impl<'a> Builder<'a> {
             input,
             rows,
             ranked,
+            ranks,
             login,
             other,
             linked,
             rubric: rubric.into_iter().collect::<Vec<_>>().join(", "),
         }
+    }
+
+    /// The extra page that replaces `about.html`, when one is named `methodology`.
+    fn methodology(&self) -> Option<&ExtraPage> {
+        self.options.pages.iter().find(|p| p.slug == METHODOLOGY)
+    }
+
+    fn is_methodology(&self, page: &ExtraPage) -> bool {
+        page.slug == METHODOLOGY
+    }
+
+    /// A link into the methodology with `#anchor`. A `methodology` page gets the anchor only
+    /// when it has a heading with that id.
+    fn about_anchor(&self, depth: usize, anchor: &str) -> String {
+        let href = self.about_href(depth);
+        match self.methodology() {
+            Some(page) if !page.body.contains(&format!("id=\"{anchor}\"")) => href,
+            _ => format!("{href}#{anchor}"),
+        }
+    }
+
+    /// A link to the methodology: `about.html`, or the `methodology` page that replaces it.
+    fn about_href(&self, depth: usize) -> String {
+        let file = if self.methodology().is_some() {
+            format!("{METHODOLOGY}.html")
+        } else {
+            "about.html".to_string()
+        };
+        self.href(depth, &file)
     }
 
     /// Whether `row` is the one that owns the server page of its id.
@@ -503,7 +661,8 @@ impl<'a> Builder<'a> {
 /// Build every file of the site except `data/index.json`, which the caller copies from
 /// [`SiteInput::index_bytes`].
 ///
-/// Rows are ranked by score, then name. A server page is written only for a graded row
+/// Rows are ranked by unrounded score, then fewer errors, warnings and info findings, then fewer
+/// `tools/list` tokens. Rows level on all of them share a rank and are listed by name. A server page is written only for a graded row
 /// whose name passes [`valid_site_name`] and that has a report.
 pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
     let builder = Builder::new(options, input);
@@ -511,10 +670,6 @@ pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
         SiteFile {
             path: "index.html".into(),
             content: builder.index_page().into_bytes(),
-        },
-        SiteFile {
-            path: "about.html".into(),
-            content: builder.about_page().into_bytes(),
         },
         SiteFile {
             path: "assets/site.css".into(),
@@ -533,6 +688,15 @@ pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
             content: FAVICON.as_bytes().to_vec(),
         },
     ];
+    if builder.methodology().is_none() {
+        files.insert(
+            1,
+            SiteFile {
+                path: "about.html".into(),
+                content: builder.about_page().into_bytes(),
+            },
+        );
+    }
     for page in &options.pages {
         files.push(SiteFile {
             path: format!("{}.html", page.slug),
@@ -550,6 +714,39 @@ pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
         }
     }
     Site { files, og_cards }
+}
+
+/// The bytes of `data/index.json`: [`SiteInput::index_bytes`], with `scoreExact` and
+/// `findingCounts` added to each graded row that has a report and lacks them, so every row
+/// carries the keys the ranking uses. The bytes are returned as read when no row needs them.
+pub fn data_index(input: &SiteInput) -> Vec<u8> {
+    let mut rows = input.index.clone();
+    let mut changed = false;
+    for entry in &mut rows {
+        let Some(report) = entry["name"].as_str().and_then(|n| input.reports.get(n)) else {
+            continue;
+        };
+        if entry["grade"].is_null() || !entry.is_object() {
+            continue;
+        }
+        if entry["scoreExact"].is_null() {
+            entry["scoreExact"] = serde_json::json!(exact_of(entry, report));
+            changed = true;
+        }
+        if entry["findingCounts"].is_null()
+            && let Some((error, warning, info)) = counts_of(entry, report)
+        {
+            entry["findingCounts"] =
+                serde_json::json!({"error": error, "warning": warning, "info": info});
+            changed = true;
+        }
+    }
+    if !changed {
+        return input.index_bytes.clone();
+    }
+    let mut bytes = serde_json::to_vec_pretty(&rows).unwrap_or_else(|_| input.index_bytes.clone());
+    bytes.push(b'\n');
+    bytes
 }
 
 /// Write the social card `og/<id>.png` of a server below `out`. Dark is the card X shows.
@@ -579,6 +776,7 @@ mod tests {
             date: "2026-12-07",
             notice: None,
             pages: &[],
+            hide_distribution: false,
         }
     }
 

@@ -83,7 +83,10 @@
     });
     catBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.filterCat === state.cat)); });
     if (offBtn) offBtn.setAttribute("aria-pressed", String(state.official));
-    if (countEl) countEl.textContent = shown === rows.length ? rows.length + " servers" : shown + " of " + rows.length + " servers";
+    if (countEl) {
+      var noun = rows.length === 1 ? " server" : " servers";
+      countEl.textContent = shown === rows.length ? rows.length + noun : shown + " of " + rows.length + noun;
+    }
     if (emptyEl) emptyEl.classList.toggle("hidden", shown !== 0);
     syncUrl();
   }
@@ -94,7 +97,7 @@
     rows.sort(function (a, b) {
       var x = a.dataset[key], y = b.dataset[key];
       var cmp = (key === "name" || key === "changed") ? x.localeCompare(y) : Number(x) - Number(y);
-      return cmp * mult || Number(a.dataset.rank) - Number(b.dataset.rank);
+      return cmp * mult || Number(a.dataset.pos) - Number(b.dataset.pos);
     });
     rows.forEach(function (r) { tbody.appendChild(r); });
     table.querySelectorAll("th").forEach(function (th) {
