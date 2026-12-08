@@ -259,7 +259,7 @@ t_eq "release/v0.3.3" "$(branch_now)"
 t_eq "chore: release 0.3.3" "$(git_w log -1 --format=%s)"
 t_eq "CHANGELOG.md
 Cargo.lock
-Cargo.toml" "$(git_w show --name-only --format= HEAD | sort)" "the commit must hold exactly these files"
+Cargo.toml" "$(git_w show --name-only --format= HEAD | LC_ALL=C sort)" "the commit must hold exactly these files"
 cargo_toml="$(cat "$W/Cargo.toml")"
 t_contains "$cargo_toml" 'version = "0.3.3"
 edition' "workspace version"
@@ -312,7 +312,7 @@ t_contains "$(cat "$W/skills/mcpgrader/CHANGELOG.md")" "## Unreleased
 - a skill change"
 t_eq "plugins/mcpgrader/.claude-plugin/plugin.json
 skills/mcpgrader/CHANGELOG.md
-skills/mcpgrader/package.json" "$(git_w show --name-only --format= HEAD | sort)"
+skills/mcpgrader/package.json" "$(git_w show --name-only --format= HEAD | LC_ALL=C sort)"
 t_not_contains "$(calls)" "cargo" "the skill stream must not run cargo"
 t_contains "$(calls)" "[--head] [release/skill-v0.2.2] [--title] [chore: release skill 0.2.2]"
 t_run bash -c "cd '$W' && scripts/sync-skill.sh --check"
