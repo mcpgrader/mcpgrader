@@ -111,23 +111,37 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
             .with_context(|| format!("writing the social card of {id}"))?;
     }
 
-    // Pages of servers that left the batch must not stay in the site.
-    let servers = args.out.join("servers");
-    if was_site && servers.is_dir() {
-        let written: BTreeSet<PathBuf> = files.iter().map(|f| args.out.join(&f.path)).collect();
-        for item in
-            std::fs::read_dir(&servers).with_context(|| format!("reading {}", servers.display()))?
-        {
-            let path = item?.path();
-            if path.extension().is_some_and(|e| e == "html")
-                && path.is_file()
-                && !written.contains(&path)
+    // Pages and social cards of servers that left the batch must not stay in the site.
+    if was_site {
+        let mut written: BTreeSet<PathBuf> = files.iter().map(|f| args.out.join(&f.path)).collect();
+        written.extend(
+            site.og_cards
+                .iter()
+                .map(|(id, _)| args.out.join("og").join(format!("{id}.png"))),
+        );
+        for (dir, ext) in [("servers", "html"), ("og", "png")] {
+            let dir = args.out.join(dir);
+            if !dir.is_dir() {
+                continue;
+            }
+            for item in
+                std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))?
             {
-                std::fs::remove_file(&path)
-                    .with_context(|| format!("removing {}", path.display()))?;
+                let path = item?.path();
+                if path.extension().is_some_and(|e| e == ext)
+                    && path.is_file()
+                    && !written.contains(&path)
+                {
+                    std::fs::remove_file(&path)
+                        .with_context(|| format!("removing {}", path.display()))?;
+                }
             }
         }
     }
-    eprintln!("wrote {} files to {}", files.len() + 1, args.out.display());
+    eprintln!(
+        "wrote {} files to {}",
+        files.len() + 1 + site.og_cards.len(),
+        args.out.display()
+    );
     Ok(crate::EXIT_OK)
 }

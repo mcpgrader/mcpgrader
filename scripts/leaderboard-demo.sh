@@ -7,7 +7,7 @@
 #   python3 -m http.server -d leaderboard-demo/site
 #
 # MCPGRADER=/path/to/mcpgrader uses a built binary instead of `cargo run`.
-# BASE_URL, ISSUES_URL and SITE_DATE (YYYY-MM-DD) are passed on to `site` when set.
+# BASE_URL, ISSUES_URL, SITE_URL, POLICY_URL and SITE_DATE (YYYY-MM-DD) are passed on to `site` when set.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -46,5 +46,7 @@ done
 site_args=(--out "$out/site" --title "mcpgrader leaderboard (demo data from test fixtures, not real servers)")
 [ -z "${BASE_URL:-}" ] || site_args+=(--base-url "$BASE_URL")
 [ -z "${ISSUES_URL:-}" ] || site_args+=(--issues-url "$ISSUES_URL")
+[ -z "${SITE_URL:-}" ] || site_args+=(--site-url "$SITE_URL")
+[ -z "${POLICY_URL:-}" ] || site_args+=(--policy-url "$POLICY_URL")
 [ -z "${SITE_DATE:-}" ] || site_args+=(--date "$SITE_DATE")
 "${run[@]}" site "$out/batch" "${site_args[@]}"

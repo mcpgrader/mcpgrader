@@ -486,9 +486,14 @@ pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
     Site { files, og_cards }
 }
 
-/// Write the social card `og/<id>.png` of a server below `out`.
-pub fn write_og(_out: &Path, _id: &str, _card: &OgCard) -> std::io::Result<()> {
-    // The renderer goes here: og::render_png(card, Theme::Dark), written to out/og/<id>.png.
+/// Write the social card `og/<id>.png` of a server below `out`. Dark is the card X shows.
+/// `id` must already have passed [`valid_site_name`].
+pub fn write_og(out: &Path, id: &str, card: &OgCard) -> anyhow::Result<()> {
+    anyhow::ensure!(valid_site_name(id), "invalid server id for a social card");
+    let png = crate::og::render_png(card, crate::og::Theme::Dark)?;
+    let dir = out.join("og");
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join(format!("{id}.png")), png)?;
     Ok(())
 }
 

@@ -16,6 +16,7 @@ use serde::Serialize;
 
 mod junit;
 mod markdown;
+pub mod og;
 mod og_card;
 mod sarif;
 mod site;

@@ -26,7 +26,7 @@ MCPGRADER=target/debug/mcpgrader scripts/leaderboard-demo.sh leaderboard-demo
 python3 -m http.server -d leaderboard-demo/site
 ```
 
-Without `MCPGRADER` the script builds and uses the debug binary itself. `BASE_URL`, `ISSUES_URL` and `SITE_DATE` are passed on to `mcpgrader site` when set. The same thing by hand:
+Without `MCPGRADER` the script builds and uses the debug binary itself. `BASE_URL`, `ISSUES_URL`, `SITE_URL`, `POLICY_URL` and `SITE_DATE` are passed on to `mcpgrader site` when set. The same thing by hand:
 
 ```bash
 mcpgrader batch --regrade leaderboard-demo/batch
