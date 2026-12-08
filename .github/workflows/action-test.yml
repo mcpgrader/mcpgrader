@@ -29,6 +29,7 @@ jobs:
   snapshot:
     name: snapshot and fail-under (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -115,6 +116,7 @@ jobs:
   stdio:
     name: command mode (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -174,6 +176,7 @@ jobs:
   http:
     name: url mode with headers (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -246,6 +249,7 @@ jobs:
   locked:
     name: lockfile (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -320,6 +324,7 @@ jobs:
   sarif:
     name: sarif
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -374,6 +379,7 @@ jobs:
   input-failures:
     name: input failures and working-directory
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -566,6 +572,7 @@ jobs:
     name: pull request comment
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       contents: read
       pull-requests: write
@@ -690,6 +697,7 @@ jobs:
     name: comment on push is a no-op
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -717,6 +725,7 @@ jobs:
   version:
     name: version ${{ matrix.version }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -758,6 +767,7 @@ jobs:
     if: always()
     needs: [snapshot, stdio, http, locked, sarif, input-failures, comment, comment-push, version]
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Every Action self-test passed
         env:

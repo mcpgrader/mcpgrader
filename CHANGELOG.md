@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### GitHub Action
+- The release download uses `curl` with a connect timeout, a 5-minute cap and retries, and the binary cache gives up on a stalled download after 2 minutes, so a stuck network connection no longer hangs the job.
+
 ### CI
 - A `coverage` job measures Rust (`cargo-llvm-cov`) and Node test coverage, writes a table to the job summary and uploads it to Codecov, which only reports (`codecov.yml`).
 
