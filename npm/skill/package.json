@@ -17,7 +17,12 @@
     "mcp",
     "model-context-protocol",
     "agent-skill",
+    "agent-skills",
     "claude-code",
+    "codex",
+    "copilot",
+    "gemini-cli",
+    "opencode",
     "mcpgrader"
   ],
   "bin": {
