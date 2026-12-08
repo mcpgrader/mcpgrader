@@ -98,7 +98,7 @@ jobs:
         working-directory: npm/mcpgrader
         run: node --test
       - name: Version helper tests
-        run: node --test scripts/semver.test.js
+        run: node --test scripts/semver.test.js scripts/npm-lib.test.js
 
   # Stages, packs and smoke tests the npm packages from a local linux build, the same way
   # release.yml does from the release archives. Other platforms get placeholder archives
