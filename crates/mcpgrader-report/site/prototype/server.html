@@ -1,0 +1,295 @@
+<!doctype html>
+<html lang="en" class="no-js">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GitHub MCP server: B (80) · mcpgrader</title>
+<meta name="description" content="GitHub MCP server report card: grade B, score 80/100. Findings, fixes and grade history, re-checked daily.">
+<link rel="canonical" href="https://mcpgrader.github.io/leaderboard/servers/github.html">
+<meta property="og:type" content="website">
+<meta property="og:title" content="GitHub MCP server: B (80) · mcpgrader">
+<meta property="og:description" content="GitHub MCP server report card: grade B, score 80/100. Findings, fixes and grade history, re-checked daily.">
+<meta property="og:image" content="https://mcpgrader.github.io/leaderboard/og/github.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 6 52 52'%3E%3Cpath fill='%23059669' d='M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z'/%3E%3Cpath fill='%23fff' fill-opacity='.45' d='M44 6V16A4 4 0 0 0 48 20H58Z'/%3E%3Cpath fill='%23fff' fill-rule='evenodd' d='M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z'/%3E%3C/svg%3E">
+<link rel="preload" href="fonts/geist-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="site.css">
+<script>document.documentElement.classList.remove("no-js");try{var t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(_){}</script>
+<script src="site.js" defer></script>
+</head>
+<body class="min-h-dvh font-sans text-[15px] antialiased">
+<a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-3 focus:top-3 focus:z-50 focus:rounded-md focus:bg-surface focus:px-3 focus:py-2 focus:text-sm focus:shadow">Skip to content</a>
+
+<header class="sticky top-0 z-30 border-b border-line bg-canvas/80 backdrop-blur-md">
+  <div class="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:px-6">
+    <a href="index.html" class="flex items-center gap-2 text-[17px] font-semibold tracking-tight" aria-label="mcpgrader leaderboard, home"><svg class="size-7" viewBox="6 6 52 52" aria-hidden="true"><path fill="#059669" d="M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z"/><path fill="#fff" fill-opacity=".45" d="M44 6V16A4 4 0 0 0 48 20H58Z"/><path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/></svg><span>mcpgrader</span></a>
+    <span class="hidden rounded-full border border-line px-2 py-0.5 text-xs text-faint sm:inline">leaderboard</span>
+    <nav class="ml-auto flex items-center gap-0.5 text-sm" aria-label="Main">
+      <span class="hidden sm:contents"><a href="index.html" class="rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink aria-[current=page]:text-ink aria-[current=page]:font-medium">Leaderboard</a></span>
+      <a href="about.html" class="rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink aria-[current=page]:text-ink aria-[current=page]:font-medium">Methodology</a>
+      <a href="https://github.com/mcpgrader/mcpgrader" class="hidden items-center gap-1.5 rounded-md px-2.5 py-1.5 text-muted hover:bg-subtle hover:text-ink sm:inline-flex"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/></svg><span>GitHub</span></a>
+      <button type="button" id="theme-toggle" class="js-only ml-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-line text-muted hover:bg-subtle hover:text-ink" aria-label="Switch colour theme">
+        <svg class="size-4 theme-dark-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5Z"/></svg><svg class="size-4 theme-light-icon hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </div>
+</header>
+
+<main id="main" class="mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6">
+  <nav aria-label="Breadcrumb" class="text-sm">
+    <ol class="flex items-center gap-1.5 text-faint">
+      <li><a href="index.html" class="inline-flex items-center gap-1 hover:text-ink"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Leaderboard</a></li>
+      <li aria-hidden="true">/</li>
+      <li>Source control</li>
+      <li aria-hidden="true">/</li>
+      <li aria-current="page" class="text-muted">GitHub</li>
+    </ol>
+  </nav>
+
+  <section class="relative mt-4 overflow-hidden rounded-(--radius-card) border border-line bg-surface" aria-labelledby="server-title">
+    <div class="glow pointer-events-none absolute inset-0" aria-hidden="true"></div>
+    <div class="relative grid gap-8 p-5 sm:p-8 lg:grid-cols-[auto_1fr_minmax(0,22rem)] lg:items-center lg:gap-10">
+      <div class="flex items-center gap-5 lg:flex-col lg:items-center lg:gap-3">
+        <div class="grade-tile size-24 rounded-2xl text-6xl sm:size-28 sm:text-7xl" data-grade="B" role="img" aria-label="Grade B"><span aria-hidden="true">B</span></div>
+        <div class="lg:text-center"><div class="text-3xl font-semibold tabular-nums tracking-tight">80<span class="text-base font-normal text-faint"> / 100</span></div><div class="text-xs text-faint">rubric v2</div></div>
+      </div>
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 id="server-title" class="text-3xl font-semibold tracking-tight sm:text-4xl">GitHub</h1>
+          <span class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>official</span>
+        </div>
+        <p class="mt-1 text-muted">by GitHub &middot; <a class="text-accent hover:underline underline-offset-4" href="https://github.com/github/github-mcp-server">github.com/github/github-mcp-server</a></p>
+        <dl class="mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4">
+          <div><dt class="text-xs text-faint">Version</dt><dd class="mt-0.5 font-mono text-[13px]">1.0.0</dd></div>
+          <div><dt class="text-xs text-faint">Last checked</dt><dd class="mt-0.5"><time datetime="2026-12-08T06:14:00Z">Today, 06:09</time></dd></div>
+          <div><dt class="text-xs text-faint">Last changed</dt><dd class="mt-0.5"><time datetime="2026-12-02">2 Dec</time></dd></div>
+          <div><dt class="text-xs text-faint">Transport</dt><dd class="mt-0.5">stdio</dd></div>
+          <div><dt class="text-xs text-faint">Tools</dt><dd class="mt-0.5 tabular-nums">41</dd></div>
+          <div><dt class="text-xs text-faint">Token cost</dt><dd class="mt-0.5 tabular-nums">8,940</dd></div>
+          <div><dt class="text-xs text-faint">Rank</dt><dd class="mt-0.5 tabular-nums">8 of 16</dd></div>
+          <div><dt class="text-xs text-faint">Cap</dt><dd class="mt-0.5 text-muted">none</dd></div>
+        </dl>
+      </div>
+      <ul class="space-y-4 lg:border-l lg:border-line lg:pl-10" aria-label="Category scores">
+        <li>
+          <div class="flex items-baseline justify-between gap-3 text-sm">
+            <span class="font-medium">Spec <span class="text-xs font-normal text-faint">15%</span></span>
+            <span class="tabular-nums"><span class="font-semibold">100</span><span class="text-faint"> /100</span> <span data-grade="A" class="ml-1 text-xs font-semibold text-(--g)">A</span></span>
+          </div>
+          <span class="meter meter-lg mt-1.5" data-grade="A" aria-hidden="true"><span style="width:100%"></span></span>
+          <p class="mt-1 text-xs text-faint">Tool names and schemas</p>
+        </li><li>
+          <div class="flex items-baseline justify-between gap-3 text-sm">
+            <span class="font-medium">Quality <span class="text-xs font-normal text-faint">30%</span></span>
+            <span class="tabular-nums"><span class="font-semibold">71</span><span class="text-faint"> /100</span> <span data-grade="C" class="ml-1 text-xs font-semibold text-(--g)">C</span></span>
+          </div>
+          <span class="meter meter-lg mt-1.5" data-grade="C" aria-hidden="true"><span style="width:71%"></span></span>
+          <p class="mt-1 text-xs text-faint">Descriptions and parameters</p>
+        </li><li>
+          <div class="flex items-baseline justify-between gap-3 text-sm">
+            <span class="font-medium">Security <span class="text-xs font-normal text-faint">30%</span></span>
+            <span class="tabular-nums"><span class="font-semibold">85</span><span class="text-faint"> /100</span> <span data-grade="B" class="ml-1 text-xs font-semibold text-(--g)">B</span></span>
+          </div>
+          <span class="meter meter-lg mt-1.5" data-grade="B" aria-hidden="true"><span style="width:85%"></span></span>
+          <p class="mt-1 text-xs text-faint">Injection and exfiltration heuristics</p>
+        </li><li>
+          <div class="flex items-baseline justify-between gap-3 text-sm">
+            <span class="font-medium">Performance <span class="text-xs font-normal text-faint">25%</span></span>
+            <span class="tabular-nums"><span class="font-semibold">72</span><span class="text-faint"> /100</span> <span data-grade="C" class="ml-1 text-xs font-semibold text-(--g)">C</span></span>
+          </div>
+          <span class="meter meter-lg mt-1.5" data-grade="C" aria-hidden="true"><span style="width:72%"></span></span>
+          <p class="mt-1 text-xs text-faint">Token cost and latency</p>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
+    <div class="min-w-0 space-y-6">
+      <section class="rounded-(--radius-card) border border-line bg-surface p-5 sm:p-6" aria-labelledby="why-title">
+        <div class="flex items-baseline justify-between gap-3">
+          <h2 id="why-title" class="text-lg font-semibold tracking-tight">Why not A</h2>
+          <span class="text-xs text-faint">Biggest point costs</span>
+        </div>
+        <ol class="mt-2 divide-y divide-line"><li class="flex items-start gap-3 py-3">
+          <span class="mt-0.5 w-20 shrink-0 text-xs font-medium text-faint sm:w-24">Quality <span class="tabular-nums text-muted">71</span></span>
+          <span class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]"><code class="code">QUAL005</code> Parameters without a description on 14 of 41 tools</span>
+          <span class="shrink-0 font-mono text-sm tabular-nums text-(--g)" data-grade="D">-17</span>
+        </li><li class="flex items-start gap-3 py-3">
+          <span class="mt-0.5 w-20 shrink-0 text-xs font-medium text-faint sm:w-24">Performance <span class="tabular-nums text-muted">72</span></span>
+          <span class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]"><code class="code">PERF004</code> tools/list is 8,940 tokens, in the 5,000–10,000 band</span>
+          <span class="shrink-0 font-mono text-sm tabular-nums text-(--g)" data-grade="D">-28</span>
+        </li><li class="flex items-start gap-3 py-3">
+          <span class="mt-0.5 w-20 shrink-0 text-xs font-medium text-faint sm:w-24">Security <span class="tabular-nums text-muted">85</span></span>
+          <span class="min-w-0 flex-1 text-sm [overflow-wrap:anywhere]"><code class="code">SEC006</code> Free-form code string in create_or_update_file.content</span>
+          <span class="shrink-0 font-mono text-sm tabular-nums text-(--g)" data-grade="D">-15</span>
+        </li></ol>
+      </section>
+
+      <section class="rounded-(--radius-card) border border-line bg-surface overflow-hidden" aria-labelledby="findings-title">
+        <div class="flex flex-wrap items-baseline justify-between gap-3 px-5 pb-3 pt-5 sm:px-6">
+          <h2 id="findings-title" class="text-lg font-semibold tracking-tight">Top findings</h2>
+          <p class="text-xs text-faint"><span class="tabular-nums">0</span> errors &middot; <span class="tabular-nums">3</span> warnings &middot; <span class="tabular-nums">6</span> info</p>
+        </div>
+        <div class="border-t border-line"><details class="group border-t border-line first:border-t-0" open>
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-subtle/50 [&::-webkit-details-marker]:hidden">
+            <span data-grade="D" class="inline-flex items-center gap-1 rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-medium text-(--g)"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Warning</span>
+            <a href="about.html#rules" class="font-mono text-xs font-medium text-accent hover:underline">SEC006</a>
+            <span class="min-w-0 flex-1 text-sm font-medium">Unconstrained string parameter that looks like code</span>
+            <span class="text-faint transition-transform group-open:rotate-180"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></span>
+          </summary>
+          <div class="space-y-3 px-5 pb-4 pl-5 sm:pl-[6.75rem]">
+            <div><h4 class="text-xs font-medium text-faint">Tools</h4><ul class="mt-1.5 flex flex-wrap gap-1.5"><li><code class="code text-xs">create_or_update_file.content</code></li><li><code class="code text-xs">push_files.files[].content</code></li></ul></div>
+            <div><h4 class="text-xs font-medium text-faint">Fix</h4><p class="mt-1 text-sm text-muted">Describe what the parameter accepts and add a maxLength or contentEncoding, so clients can tell file content from a command.</p></div>
+          </div>
+        </details><details class="group border-t border-line first:border-t-0" open>
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-subtle/50 [&::-webkit-details-marker]:hidden">
+            <span data-grade="D" class="inline-flex items-center gap-1 rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-medium text-(--g)"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Warning</span>
+            <a href="about.html#rules" class="font-mono text-xs font-medium text-accent hover:underline">QUAL005</a>
+            <span class="min-w-0 flex-1 text-sm font-medium">Parameter has no description</span>
+            <span class="text-faint transition-transform group-open:rotate-180"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></span>
+          </summary>
+          <div class="space-y-3 px-5 pb-4 pl-5 sm:pl-[6.75rem]">
+            <div><h4 class="text-xs font-medium text-faint">Tools</h4><ul class="mt-1.5 flex flex-wrap gap-1.5"><li><code class="code text-xs">list_issues.state</code></li><li><code class="code text-xs">list_issues.labels</code></li><li><code class="code text-xs">search_code.q</code></li><li><code class="code text-xs">get_commit.sha</code></li><li><code class="code text-xs">list_branches.page</code></li><li><code class="code text-xs">update_issue.milestone</code></li><li class="text-xs text-faint">+8 more</li></ul></div>
+            <div><h4 class="text-xs font-medium text-faint">Fix</h4><p class="mt-1 text-sm text-muted">Add a one-line description to every parameter. Say the format for ids, dates and enums.</p></div>
+          </div>
+        </details><details class="group border-t border-line first:border-t-0" open>
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-subtle/50 [&::-webkit-details-marker]:hidden">
+            <span data-grade="D" class="inline-flex items-center gap-1 rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-medium text-(--g)"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>Warning</span>
+            <a href="about.html#rules" class="font-mono text-xs font-medium text-accent hover:underline">PERF004</a>
+            <span class="min-w-0 flex-1 text-sm font-medium">tools/list costs 8,940 tokens (o200k_base)</span>
+            <span class="text-faint transition-transform group-open:rotate-180"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></span>
+          </summary>
+          <div class="space-y-3 px-5 pb-4 pl-5 sm:pl-[6.75rem]">
+            <div><h4 class="text-xs font-medium text-faint">Tools</h4><ul class="mt-1.5 flex flex-wrap gap-1.5"><li><code class="code text-xs">create_pull_request (612)</code></li><li><code class="code text-xs">search_issues (548)</code></li><li><code class="code text-xs">update_issue (531)</code></li><li><code class="code text-xs">create_issue (497)</code></li><li><code class="code text-xs">list_issues (462)</code></li></ul></div>
+            <div><h4 class="text-xs font-medium text-faint">Fix</h4><p class="mt-1 text-sm text-muted">Trim repeated schema text, move long examples into docs, or let clients load toolsets on demand.</p></div>
+          </div>
+        </details><details class="group border-t border-line first:border-t-0">
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-subtle/50 [&::-webkit-details-marker]:hidden">
+            <span class="inline-flex items-center gap-1 rounded-md bg-subtle px-1.5 py-0.5 text-xs font-medium text-muted"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>Info</span>
+            <a href="about.html#rules" class="font-mono text-xs font-medium text-accent hover:underline">QUAL013</a>
+            <span class="min-w-0 flex-1 text-sm font-medium">Description does not say what the tool returns</span>
+            <span class="text-faint transition-transform group-open:rotate-180"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></span>
+          </summary>
+          <div class="space-y-3 px-5 pb-4 pl-5 sm:pl-[6.75rem]">
+            <div><h4 class="text-xs font-medium text-faint">Tools</h4><ul class="mt-1.5 flex flex-wrap gap-1.5"><li><code class="code text-xs">get_me</code></li><li><code class="code text-xs">list_tags</code></li><li><code class="code text-xs">get_tag</code></li><li><code class="code text-xs">list_branches</code></li><li><code class="code text-xs">get_file_contents</code></li><li class="text-xs text-faint">+4 more</li></ul></div>
+            <div><h4 class="text-xs font-medium text-faint">Fix</h4><p class="mt-1 text-sm text-muted">End each read tool’s description with what it returns, for example “Returns the file content and its SHA.”</p></div>
+          </div>
+        </details><details class="group border-t border-line first:border-t-0">
+          <summary class="flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-subtle/50 [&::-webkit-details-marker]:hidden">
+            <span class="inline-flex items-center gap-1 rounded-md bg-subtle px-1.5 py-0.5 text-xs font-medium text-muted"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 16v-4M12 8h.01"/></svg>Info</span>
+            <a href="about.html#rules" class="font-mono text-xs font-medium text-accent hover:underline">QUAL011</a>
+            <span class="min-w-0 flex-1 text-sm font-medium">Tool is missing a title or annotations</span>
+            <span class="text-faint transition-transform group-open:rotate-180"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 10 5 5 5-5"/></svg></span>
+          </summary>
+          <div class="space-y-3 px-5 pb-4 pl-5 sm:pl-[6.75rem]">
+            <div><h4 class="text-xs font-medium text-faint">Tools</h4><ul class="mt-1.5 flex flex-wrap gap-1.5"><li><code class="code text-xs">fork_repository</code></li><li><code class="code text-xs">create_branch</code></li><li><code class="code text-xs">merge_pull_request</code></li><li class="text-xs text-faint">+3 more</li></ul></div>
+            <div><h4 class="text-xs font-medium text-faint">Fix</h4><p class="mt-1 text-sm text-muted">Add a human-readable title and readOnlyHint / destructiveHint annotations.</p></div>
+          </div>
+        </details></div>
+        <div class="flex flex-wrap gap-x-5 gap-y-2 border-t border-line px-5 py-3 text-sm sm:px-6">
+          <a class="inline-flex items-center gap-1.5 text-accent hover:underline underline-offset-4" href="servers/github/report.json"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg> report.json</a>
+          <a class="inline-flex items-center gap-1.5 text-accent hover:underline underline-offset-4" href="servers/github/report.md"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg> report.md</a>
+        </div>
+      </section>
+
+      <section class="rounded-(--radius-card) border border-line bg-surface p-5 sm:p-6" aria-labelledby="repro-title">
+        <h2 id="repro-title" class="flex items-center gap-2 text-lg font-semibold tracking-tight"><svg class="size-5 text-faint" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m4 17 6-5-6-5M12 19h8"/></svg> Reproduce</h2>
+        <p class="mt-1 text-sm text-muted">Same binary, same server version. No credentials: tools are listed, never called.</p>
+        <div class="mt-4"><div class="cmd cmd-wrap"><code id="cmd-repro">npx -y mcpgrader@0.3.1 -- docker run -i --rm -e GITHUB_PERSONAL_ACCESS_TOKEN=mcpgrader-no-credentials ghcr.io/github/github-mcp-server:v1.0.0</code><button type="button" class="js-only inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint hover:bg-subtle hover:text-ink" data-copy="cmd-repro" aria-label="Copy command"><svg class="size-4 copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="size-4 hidden text-accent done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div></div>
+      </section>
+    </div>
+
+    <aside class="space-y-6">
+      <section class="rounded-(--radius-card) border border-line bg-surface p-5" aria-labelledby="hist-title">
+        <div class="flex items-baseline justify-between"><h2 id="hist-title" class="font-semibold">Grade history</h2><span class="text-xs text-faint">30 days</span></div>
+        <div class="mt-3"><svg viewBox="0 0 320 96" class="h-auto w-full" role="img" aria-label="Score over the last 30 days: from 74 to 80">
+      <defs><linearGradient id="spark-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" style="stop-color:var(--color-accent-solid);stop-opacity:.22"/><stop offset="1" style="stop-color:var(--color-accent-solid);stop-opacity:0"/></linearGradient></defs>
+      <line x1="6" x2="314" y1="31.2" y2="31.2" stroke="var(--color-line)" stroke-dasharray="3 4"/><text x="6" y="27.2" text-anchor="start" font-size="10" fill="var(--color-faint)">B 80</text><line x1="6" x2="314" y1="73.2" y2="73.2" stroke="var(--color-line)" stroke-dasharray="3 4"/><text x="6" y="69.2" text-anchor="start" font-size="10" fill="var(--color-faint)">C 70</text>
+      <path d="M6.0,90 L6.0,56.4 L16.6,56.4 L27.2,56.4 L37.9,56.4 L48.5,56.4 L59.1,56.4 L69.7,56.4 L80.3,52.2 L91.0,52.2 L101.6,52.2 L112.2,52.2 L122.8,43.8 L133.4,43.8 L144.1,43.8 L154.7,43.8 L165.3,43.8 L175.9,43.8 L186.6,43.8 L197.2,43.8 L207.8,43.8 L218.4,43.8 L229.0,43.8 L239.7,43.8 L250.3,43.8 L260.9,31.2 L271.5,31.2 L282.1,31.2 L292.8,31.2 L303.4,31.2 L314.0,31.2 L314.0,90 Z" fill="url(#spark-fill)"/>
+      <polyline points="6.0,56.4 16.6,56.4 27.2,56.4 37.9,56.4 48.5,56.4 59.1,56.4 69.7,56.4 80.3,52.2 91.0,52.2 101.6,52.2 112.2,52.2 122.8,43.8 133.4,43.8 144.1,43.8 154.7,43.8 165.3,43.8 175.9,43.8 186.6,43.8 197.2,43.8 207.8,43.8 218.4,43.8 229.0,43.8 239.7,43.8 250.3,43.8 260.9,31.2 271.5,31.2 282.1,31.2 292.8,31.2 303.4,31.2 314.0,31.2" fill="none" stroke="var(--color-accent-solid)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+      <circle cx="260.9" cy="31.2" r="3.5" fill="var(--color-surface)" stroke="var(--color-accent-solid)" stroke-width="2"/>
+      <circle cx="314.0" cy="31.2" r="4" fill="var(--color-accent-solid)"/>
+    </svg></div>
+        <ol class="mt-2 divide-y divide-line border-t border-line"><li class="flex items-start gap-3 py-2 text-sm">
+          <time class="w-14 shrink-0 text-xs text-faint" datetime="2026-12-02">2 Dec</time>
+          <span class="flex-1"><span class="tabular-nums text-muted">C 77</span> <span class="text-faint">&rarr;</span> <span class="font-medium tabular-nums">B 80</span><span class="block text-xs text-faint">v0.33.1 → v1.0.0, 6 tools changed</span></span>
+        </li><li class="flex items-start gap-3 py-2 text-sm">
+          <time class="w-14 shrink-0 text-xs text-faint" datetime="2026-11-20">20 Nov</time>
+          <span class="flex-1"><span class="tabular-nums text-muted">C 75</span> <span class="text-faint">&rarr;</span> <span class="font-medium tabular-nums">C 77</span><span class="block text-xs text-faint">v0.32.0 → v0.33.1</span></span>
+        </li><li class="flex items-start gap-3 py-2 text-sm">
+          <time class="w-14 shrink-0 text-xs text-faint" datetime="2026-11-15">15 Nov</time>
+          <span class="flex-1"><span class="tabular-nums text-muted">C 74</span> <span class="text-faint">&rarr;</span> <span class="font-medium tabular-nums">C 75</span><span class="block text-xs text-faint">mcpgrader 0.3.0 regrade</span></span>
+        </li></ol>
+      </section>
+
+      <section class="rounded-(--radius-card) border border-line bg-surface p-5" aria-labelledby="tok-title">
+        <div class="flex items-baseline justify-between"><h2 id="tok-title" class="font-semibold">Token cost</h2><a href="about.html#tokens" class="text-xs text-accent hover:underline">bands</a></div>
+        <p class="mt-2 text-2xl font-semibold tabular-nums tracking-tight">8,940 <span class="text-sm font-normal text-faint">o200k tokens</span></p>
+        <p class="text-xs text-faint">&asymp; 9,830 Claude (est.) &middot; 218 per tool</p>
+        <div class="relative mt-4" aria-hidden="true">
+          <div class="flex h-2 gap-0.5 overflow-hidden rounded-full"><span data-band="lean" class="h-full bg-(--band) opacity-80" style="flex:1500"></span><span data-band="ok" class="h-full bg-(--band) opacity-80" style="flex:3500"></span><span data-band="heavy" class="h-full bg-(--band) opacity-80" style="flex:5000"></span><span data-band="heavy" class="h-full bg-(--band) opacity-80" style="flex:10000"></span><span data-band="huge" class="h-full bg-(--band) opacity-80" style="flex:10000"></span></div>
+          <span class="absolute -top-1 h-4 w-0.5 rounded bg-ink" style="left:29.8%"></span>
+          <div class="relative mt-1.5 h-3 text-[10px] tabular-nums text-faint"><span class="absolute left-0">0</span><span class="absolute -translate-x-1/2" style="left:16.7%">5k</span><span class="absolute -translate-x-1/2" style="left:33.3%">10k</span><span class="absolute -translate-x-1/2" style="left:66.7%">20k</span><span class="absolute right-0">30k+</span></div>
+        </div>
+        <h3 class="mt-5 text-xs font-medium text-faint">Most expensive tools</h3>
+        <ul class="mt-2 space-y-2.5"><li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+          <code class="truncate font-mono text-xs">create_pull_request</code><span class="text-xs tabular-nums text-muted">612</span>
+          <span class="meter col-span-2" aria-hidden="true"><span data-band="heavy" style="width:100%"></span></span>
+        </li><li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+          <code class="truncate font-mono text-xs">search_issues</code><span class="text-xs tabular-nums text-muted">548</span>
+          <span class="meter col-span-2" aria-hidden="true"><span data-band="heavy" style="width:90%"></span></span>
+        </li><li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+          <code class="truncate font-mono text-xs">update_issue</code><span class="text-xs tabular-nums text-muted">531</span>
+          <span class="meter col-span-2" aria-hidden="true"><span data-band="heavy" style="width:87%"></span></span>
+        </li><li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+          <code class="truncate font-mono text-xs">create_issue</code><span class="text-xs tabular-nums text-muted">497</span>
+          <span class="meter col-span-2" aria-hidden="true"><span data-band="heavy" style="width:81%"></span></span>
+        </li><li class="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm">
+          <code class="truncate font-mono text-xs">list_issues</code><span class="text-xs tabular-nums text-muted">462</span>
+          <span class="meter col-span-2" aria-hidden="true"><span data-band="heavy" style="width:75%"></span></span>
+        </li></ul>
+      </section>
+
+      <section class="rounded-(--radius-card) border border-line bg-surface p-5" aria-labelledby="maint-title">
+        <h2 id="maint-title" class="font-semibold">Something wrong?</h2>
+        <p class="mt-1 text-xs text-faint">Maintainers get a reply within 7 days.</p>
+        <div class="mt-3 space-y-1">
+          <a href="https://github.com/mcpgrader/leaderboard/issues/new?template=regrade.yml&amp;server=github" class="group flex items-start gap-3 rounded-lg p-2.5 -mx-2.5 hover:bg-subtle">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted group-hover:text-accent"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg></span>
+          <span><span class="block text-sm font-medium">Request a re-grade</span><span class="block text-xs text-faint">After a release, or if the check looks stale</span></span>
+        </a>
+          <a href="https://github.com/mcpgrader/leaderboard/issues/new?template=false-positive.yml&amp;server=github" class="group flex items-start gap-3 rounded-lg p-2.5 -mx-2.5 hover:bg-subtle">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted group-hover:text-accent"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 22V4M4 4h13l-2 4 2 4H4"/></svg></span>
+          <span><span class="block text-sm font-medium">Dispute a finding</span><span class="block text-xs text-faint">Tell us which rule misfired and why</span></span>
+        </a>
+          <a href="https://github.com/mcpgrader/leaderboard/issues/new?template=maintainer.yml&amp;server=github" class="group flex items-start gap-3 rounded-lg p-2.5 -mx-2.5 hover:bg-subtle">
+          <span class="grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted group-hover:text-accent"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+          <span><span class="block text-sm font-medium">I maintain this</span><span class="block text-xs text-faint">Claim the listing, fix details or opt out</span></span>
+        </a>
+        </div>
+      </section>
+    </aside>
+  </div>
+</main>
+<footer class="border-t border-line">
+  <div class="mx-auto flex max-w-6xl flex-col gap-6 px-4 py-10 text-sm text-muted sm:px-6 md:flex-row md:items-start md:justify-between">
+    <div class="max-w-sm">
+      <div class="flex items-center gap-2 font-semibold text-ink"><svg class="size-5" viewBox="6 6 52 52" aria-hidden="true"><path fill="#059669" d="M16 6H44L58 20V48A10 10 0 0 1 48 58H16A10 10 0 0 1 6 48V16A10 10 0 0 1 16 6Z"/><path fill="#fff" fill-opacity=".45" d="M44 6V16A4 4 0 0 0 48 20H58Z"/><path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/></svg> mcpgrader</div>
+      <p class="mt-2 text-faint">Grades are heuristics from what a server advertises. They are not a security audit, and a finding says &ldquo;suspicious&rdquo;, never &ldquo;malicious&rdquo;.</p>
+    </div>
+    <nav aria-label="Footer" class="grid grid-cols-2 gap-x-10 gap-y-2 sm:grid-cols-3">
+      <a class="hover:text-ink" href="about.html">Methodology</a>
+      <a class="hover:text-ink" href="about.html#policy">Maintainer policy</a>
+      <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md">Calibration</a>
+      <a class="hover:text-ink" href="https://github.com/mcpgrader/leaderboard">Leaderboard repo</a>
+      <a class="hover:text-ink" href="data/index.json">index.json</a>
+      <a class="hover:text-ink" href="https://github.com/mcpgrader/mcpgrader">mcpgrader on GitHub</a>
+    </nav>
+  </div>
+  <div class="mx-auto max-w-6xl px-4 pb-8 text-xs text-faint sm:px-6">Generated 8 Dec 2026, 06:14 UTC by mcpgrader 0.3.1 &middot; rubric v2 &middot; Prototype with sample data.</div>
+</footer>
+</body>
+</html>
