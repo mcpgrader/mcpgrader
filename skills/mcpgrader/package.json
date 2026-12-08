@@ -1,6 +1,6 @@
 {
   "name": "@mcpgrader/skill",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Agent skill that grades an MCP server with the mcpgrader CLI and fixes the findings in the server's source.",
   "license": "MIT OR Apache-2.0",
   "repository": {

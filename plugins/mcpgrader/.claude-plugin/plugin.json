@@ -1,6 +1,6 @@
 {
   "name": "mcpgrader",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "description": "Grade an MCP server with the mcpgrader CLI and fix the findings in its source",
   "author": {
     "name": "mcpgrader",

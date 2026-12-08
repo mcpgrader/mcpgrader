@@ -6,6 +6,8 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+## 0.2.0
+
 - The skill is agent-neutral: the wording no longer assumes Claude Code, and the frontmatter names any agent that supports Agent Skills and has shell access. The checks and guardrails are unchanged.
 - `npx @mcpgrader/skill` installs for every coding agent it detects (Codex, GitHub Copilot, OpenCode, Gemini CLI, Amp, Roo Code and others via `~/.agents/skills`, Claude Code via `~/.claude/skills`, Cline via `~/.cline/skills`). New flags `--agent`, `--all`, `--list`, `--uninstall` and `--yes`; it shows a plan and asks before writing, and `--project` now uses `.agents/skills`, `.claude/skills` and `.cline/skills` under the git root.
 
