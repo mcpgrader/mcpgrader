@@ -5,11 +5,11 @@ Every way to get the `mcpgrader` binary. The [README](../README.md#quick-start) 
 ## npm
 
 ```bash
-npx mcpgrader@next --help
-npm i -g mcpgrader@next
+npx mcpgrader --help
+npm i -g mcpgrader
 ```
 
-Until the first stable release, `mcpgrader` without `@next` installs an empty placeholder. Drop `@next` once a stable version is out.
+Stable releases are published under `latest` (the default). Pre-releases are published under `next`: `npx mcpgrader@next` gets the newest pre-release, which can be older than the latest stable release.
 
 The package downloads nothing and runs no install script. It depends on a prebuilt binary package for your platform (macOS arm64 and x64, Linux arm64 and x64 with glibc, Windows x64), so `--omit=optional` breaks it. On Alpine or other musl systems, use `cargo install`.
 
@@ -70,7 +70,7 @@ The install script does this check itself and stops when it fails.
 brew install mcpgrader/tap/mcpgrader
 ```
 
-The tap follows stable releases only, so this works from the first stable release. Each release also attaches the formula (`mcpgrader.rb`) to its [Releases](https://github.com/mcpgrader/mcpgrader/releases) page.
+The tap follows stable releases only. Each release also attaches the formula (`mcpgrader.rb`) to its [Releases](https://github.com/mcpgrader/mcpgrader/releases) page.
 
 ## Build from source
 

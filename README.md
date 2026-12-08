@@ -28,14 +28,14 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 Pick one way to get the binary (all of them are described in [Installation](https://github.com/mcpgrader/mcpgrader/blob/main/docs/installation.md)):
 
 ```bash
-# npm (no install script, prebuilt binary). Use @next until the first stable release
-npx mcpgrader@next --help
-npm i -g mcpgrader@next
+# npm (no install script, prebuilt binary)
+npx mcpgrader --help
+npm i -g mcpgrader
 
 # macOS and Linux install script
 curl -fsSL https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/install.sh | sh
 
-# Homebrew: stable releases only, so not available before the first stable release
+# Homebrew (stable releases)
 brew install mcpgrader/tap/mcpgrader
 
 # Rust (add --version <x.y.z-alpha.n> for a pre-release; see crates.io for published versions)
