@@ -25,16 +25,18 @@ defaults:
     shell: bash
 
 jobs:
+  # macOS runs only where the platform matters (stdio process handling, one release install),
+  # because public repositories get few macOS runners and queued jobs time out.
   # a. snapshot mode, f. fail-under pass and fail.
   snapshot:
     name: snapshot and fail-under (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, exe: "" }
-          - { os: macos-latest, exe: "" }
           - { os: windows-latest, exe: ".exe" }
     steps:
       - uses: actions/checkout@v7
@@ -115,6 +117,7 @@ jobs:
   stdio:
     name: command mode (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -174,10 +177,11 @@ jobs:
   http:
     name: url mode with headers (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        os: [ubuntu-latest]
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -246,12 +250,12 @@ jobs:
   locked:
     name: lockfile (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
           - { os: ubuntu-latest, exe: "" }
-          - { os: macos-latest, exe: "" }
           - { os: windows-latest, exe: ".exe" }
     steps:
       - uses: actions/checkout@v7
@@ -320,6 +324,7 @@ jobs:
   sarif:
     name: sarif
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -374,6 +379,7 @@ jobs:
   input-failures:
     name: input failures and working-directory
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -566,6 +572,7 @@ jobs:
     name: pull request comment
     if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     permissions:
       contents: read
       pull-requests: write
@@ -690,6 +697,7 @@ jobs:
     name: comment on push is a no-op
     if: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -717,6 +725,7 @@ jobs:
   version:
     name: version ${{ matrix.version }} (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -724,6 +733,9 @@ jobs:
         version: [latest, v0.3.0]
         include:
           - { os: ubuntu-latest, version: "0.3.0" }
+        exclude:
+          # macOS runners are scarce on public repositories: one macOS install case is enough.
+          - { os: macos-latest, version: v0.3.0 }
     steps:
       - uses: actions/checkout@v7
 
@@ -758,6 +770,7 @@ jobs:
     if: always()
     needs: [snapshot, stdio, http, locked, sarif, input-failures, comment, comment-push, version]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Every Action self-test passed
         env:
