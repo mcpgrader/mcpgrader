@@ -3,7 +3,7 @@ description: Grade an MCP server A to F, comment the report on pull requests, an
 author: mcpgrader
 branding:
   icon: check-circle
-  color: blue
+  color: green
 
 inputs:
   command:
