@@ -52,8 +52,10 @@ if command -v gh >/dev/null 2>&1 && gh auth status --hostname github.com >/dev/n
     VERSION="$(gh release list --repo "$REPO" --limit 20 --json tagName,isDraft --jq '[.[] | select((.isDraft | not) and (.tagName | test("^v[0-9]")))][0].tagName // empty')"
     [ -n "$VERSION" ] || err "no published releases found"
   fi
+  # gh draws a spinner on a terminal that shows up as repeated lines, so keep its output.
   gh release download "$VERSION" --repo "$REPO" --dir "$tmp" \
-    --pattern "$asset" --pattern "$asset.sha256" || err "download failed"
+    --pattern "$asset" --pattern "$asset.sha256" >"$tmp/gh.log" 2>&1 \
+    || { cat "$tmp/gh.log" >&2; err "download failed"; }
 else
   command -v curl >/dev/null 2>&1 || err "need gh (logged in) or curl"
   if [ "$VERSION" = "latest" ]; then
@@ -65,7 +67,12 @@ else
     [ -n "$VERSION" ] || err "could not find a release of $REPO"
   fi
   base="https://github.com/$REPO/releases/download/$VERSION"
-  curl -fsSL "$base/$asset" -o "$tmp/$asset" || err "download failed"
+  if [ -t 2 ]; then
+    # --progress-bar redraws one line on stderr.
+    curl -fL --progress-bar "$base/$asset" -o "$tmp/$asset" || err "download failed"
+  else
+    curl -fsSL "$base/$asset" -o "$tmp/$asset" || err "download failed"
+  fi
   curl -fsSL "$base/$asset.sha256" -o "$tmp/$asset.sha256" || err "checksum download failed"
 fi
 

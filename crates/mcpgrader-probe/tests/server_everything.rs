@@ -12,7 +12,7 @@ async fn probes_server_everything() {
         .to_vec();
     // npx may need to download the package first, so allow a long connect.
     let opts = ProbeOptions {
-        connect_timeout: std::time::Duration::from_secs(90),
+        connect_timeout: Some(std::time::Duration::from_secs(90)),
         ..ProbeOptions::default()
     };
 
