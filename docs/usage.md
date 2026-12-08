@@ -524,6 +524,15 @@ the token in `--header` or `--env`.
 
 `mcpgrader cli [OPTIONS] -- <COMMAND> [ARGS...]` grades a command-line tool instead of an MCP server, for example `mcpgrader cli -- gh` or `mcpgrader cli -- python3 -m pip`. It takes `--format` (terminal, json, markdown, sarif), `--out`, `--report`, `--disable`, `--fail-under` and `--sarif-file` like the other commands, plus `--max-depth`, `--max-commands`, `--invocation-timeout`, `--timeout` and `--env`. It never opens the interactive view and has no junit format. See [CLI grading](cli-grading.md).
 
+```bash
+mcpgrader cli -- gh                                          # grade an installed CLI
+mcpgrader cli -- python3 -m pip                              # a command with a fixed prefix
+mcpgrader cli --format json --out cli-report.json -- uv      # save a JSON report
+mcpgrader cli --format markdown --out cli-report.md -- jq    # a Markdown report
+mcpgrader cli --fail-under B -- ./target/release/mytool      # CI: exit 1 when below B
+mcpgrader cli --max-commands 200 --max-depth 3 -- kubectl    # crawl more of a large tree
+```
+
 ## Exit codes
 
 | Code | Meaning |

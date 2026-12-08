@@ -2,9 +2,12 @@
   <img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-card.svg" width="360">
 </h1>
 
-A report card for MCP servers. One offline binary that grades your
+Report cards for MCP servers and CLIs. One offline binary that grades your
 [Model Context Protocol](https://modelcontextprotocol.io) server A to F on spec
 conformance, tool quality, security and token cost, in your terminal and in CI.
+It also grades command-line tools (experimental) on help, version and error
+conventions, help quality and the token cost of learning them, the things people
+and coding agents rely on.
 
 See it on real servers: the [leaderboard](https://mcpgrader.github.io/leaderboard/), a demo of report cards
 for a selection of popular MCP servers, re-checked daily.
@@ -69,11 +72,43 @@ mcpgrader starts the command you give it, reads what the server advertises and g
 
 ## Grade a CLI (experimental)
 
-The same A to F grade works for a command-line tool, judged on how people and coding agents can use it: help, version, error behaviour and help text size. Only parser-level invocations are run (help, version, one unknown flag), never a real subcommand.
+The same A to F grade works for a command-line tool, judged on how people and coding agents can use it: help, version and error conventions, help text quality, and how many tokens an agent spends reading the help. Only parser-level invocations are run (help, version, one unknown flag), never a real subcommand, with stdin closed, a scrubbed environment and a throwaway HOME.
 
 ```bash
-mcpgrader cli -- gh
+# Grade an installed CLI
+npx -y mcpgrader cli -- gh
+
+# Save a JSON report
+mcpgrader cli --format json --out cli-report.json -- uv
+
+# A CLI you are developing
+mcpgrader cli -- ./target/release/mytool
+
+# In CI: exit with code 1 when the grade is below B
+mcpgrader cli --fail-under B -- ./target/release/mytool
 ```
+
+```text
+  gh version 2.69.0 (2025-03-19) | CLI grade A  (97)  (experimental)
+
+  Conventions   100  ####################  1 info
+  Quality        90  ##################..  7 warn, 6 info
+  Security      100  ####################  no findings
+  Performance   100  ####################  root help = 504 tokens (o200k), 1 info
+
+  warn  CLI102 Quality
+      issue: 3 of 15 listed commands have a one-word or very short description: close, edit, pin
+      fix: Describe what each command does in a short sentence.
+```
+
+Some popular CLIs, graded with default options (the [full table](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md#sample-grades) has more):
+
+| CLI | Grade | Why not A |
+|---|---|---|
+| `gh` 2.69 | A (97) | a few very short command descriptions |
+| `npm` 10.9 | B (91) | `npm --help` exits 1 (CLI002), and an unknown flag prints its error on stdout, not stderr (CLI005) |
+| `aws` 2.38 | B (89) | `aws --help` is a usage error; help is `aws help` (CLI002) |
+| `node` 22.22 | B (87) | root help costs over 4,000 tokens, many flags have no description |
 
 This is experimental: rules and scores may change. See [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md) for what is run, the sandbox and its limits.
 

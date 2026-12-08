@@ -6,6 +6,8 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+- Note: the CLI now has an experimental `mcpgrader cli -- <command>` that grades command-line tools. The skill does not use it yet.
+
 ## 0.3.0
 
 - The installer knows Cursor and Rovo Dev: `--agent cursor` and `--agent rovodev` install into `~/.agents/skills`, which both read natively, and plain `npx @mcpgrader/skill` detects them from `~/.cursor` and `~/.rovodev`. No change to the skill text.
