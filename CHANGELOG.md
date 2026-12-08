@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.3
+
 ### Added
 - `site --hide-distribution` leaves the grade distribution card off the index page.
 - Leaderboard ranking: by unrounded score, then fewer errors, warnings and info findings, then lower token count; servers level on all of these share a rank (`=3`, then 5), ordered by name. Server pages say which signal decided a tie. `report.json` has a new `scoreExact` field (`schemaVersion` is unchanged), and the rows of `batch`'s `index.json` and the site's `data/index.json` have `scoreExact` and `findingCounts` (`error`, `warning`, `info`).
