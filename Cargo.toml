@@ -22,6 +22,8 @@ jsonschema = { version = "0.64", default-features = false }
 process-wrap = { version = "11", features = ["tokio1"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
 regex = "1"
+# Social cards: SVG to PNG with only the embedded font (no system fonts, no raster images).
+resvg = { version = "0.51", default-features = false, features = ["fontdb"] }
 # `reqwest` selects rustls for TLS, so release builds need no system OpenSSL.
 rmcp = { version = "3.12.1", default-features = false, features = ["client", "transport-child-process", "transport-streamable-http-client-reqwest", "reqwest"] }
 # Used directly only to build the HTTP client (redirect policy). Same major as rmcp's.
@@ -36,6 +38,7 @@ thiserror = "2"
 toml = "1"
 tokio = { version = "1", features = ["macros", "process", "rt-multi-thread", "signal", "sync", "time", "io-util"] }
 tiktoken-rs = "0.12"
+ttf-parser = "0.25"
 tracing = "0.1"
 tracing-subscriber = "0.3"
 url = "2"

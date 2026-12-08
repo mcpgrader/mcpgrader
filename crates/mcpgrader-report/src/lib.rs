@@ -16,9 +16,12 @@ use serde::Serialize;
 
 mod junit;
 mod markdown;
+pub mod og;
+pub mod og_card;
 mod sarif;
 mod site;
 
+pub use og_card::OgCard;
 pub use site::{SiteFile, SiteOptions, build_site, valid_site_name};
 
 /// GitHub rejects comments over 65,536 characters; stay well under.
