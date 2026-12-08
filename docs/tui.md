@@ -4,6 +4,37 @@ Text renderings of the interactive view, drawn on ratatui's `TestBackend` from t
 fixtures in `fixtures/`. `cargo test -p mcpgrader tui::tests::docs_are_current` checks that they
 are current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts with `>`.
 
+## Keys
+
+| Key | Action |
+|---|---|
+| `↑` `↓` or `k` `j` | move |
+| `Enter` or `Space` | expand a closed row, collapse an open one (a row without children stays as it is) |
+| `→` or `l` | expand, or on an open row move to its first child |
+| `←` or `h` | collapse, or go to the parent |
+| `e` / `c` | expand all / collapse all |
+| `f` | filter |
+| `/` | search (`Space` types a space, `Enter` keeps it, `Esc` clears it) |
+| `PgUp` `PgDn` `Home` `End` | jump |
+| `?` | help |
+| `q`, `Esc` or Ctrl-C | quit |
+
+## Mouse
+
+The view captures the mouse, in the single-server tree and in the `scan` and `batch` list.
+
+- A left click anywhere on a row, including its `▸` or `▾` marker, selects it and toggles it.
+A click on the header, the key line, the empty space under the last row, or with the help open
+(it only closes the help) changes nothing.
+- The wheel moves the selection by 3 rows, like pressing `↑` or `↓` three times, and the list
+scrolls to follow. It does not scroll the view on its own.
+- With capture on, the terminal no longer selects text by dragging. Hold Shift while dragging
+(Option in macOS Terminal and iTerm2) to select as usual.
+- `--no-mouse` turns capture off. So does `MCPGRADER_NO_MOUSE` set to anything but empty, `0`,
+`false`, `no` or `off`. Either one is enough, and neither can be turned back on by the other.
+- Capture is switched off again however the view ends: quit, error, panic, Ctrl-C, or the end of a
+`scan` or `batch`.
+
 ## Single server, collapsed (`mcp-atlassian`)
 
 ```text
@@ -34,7 +65,7 @@ are current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts wit
 
 
 
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
 ```
 
 ## Single server, Quality opened down to one rule (`jlj`)
@@ -67,7 +98,7 @@ are current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts wit
     Security    100  no findings
   ▸ Performance  30  2 findings: 1 error, 1 info
   ▸ Migration   n/a  0/3 ready for 2026-07-28, 3 findings: 3 info
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
 ```
 
 ## `scan --grade`, mixed results, with the error row opened
@@ -86,7 +117,7 @@ are current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts wit
 
 
 
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
 ```
 
 ## Help overlay
@@ -96,30 +127,30 @@ are current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts wit
 
   Spec           88  ██████████████████░░  2 findings: 2 warn
   Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
-  Security      100  ████████████████████  no findings
-  Performance   100  ████████████████████  tools/list = 535 tokens (o200k)
+  Security    ┌ Help ───────────────────────────────────────────────────────────────┐
+  Performance │Keys                                                                 │
+              │                                                                     │
+  Why not A   │Up / Down, k / j       move                                          │
+  - Quality 0:│Enter, Space           expand or collapse                            │
+  - Spec 88: S│Right, l               expand, or go to the first child              │
+  Caps        │Left, h                collapse, or go to the parent                 │
+  capped at B:│e                      expand all                                    │
+  Migration re│c                      collapse all                                  │
+  Migration re│f                      filter (errors and warnings, or failures)     │
+ Findings ────│/                      search (Enter keeps it, Esc clears it)        │───────────────
+> ▸ Spec      │PgUp, PgDn, Home, End  jump                                          │
+  ▸ Quality   │?                      this help                                     │
+    Security  │q, Esc, Ctrl-C         quit                                          │
+    Performanc│Click                  select a row and expand or collapse it        │
+  ▸ Migration │Wheel                  move the selection by 3 rows                  │
+              │                                                                     │
+              │Shift-drag selects text (Option-drag in macOS Terminal and iTerm2).  │
+              │--no-mouse turns mouse capture off.                                  │
+              │                                                                     │
+              │Press any key to close.                                              │
+              └─────────────────────────────────────────────────────────────────────┘
 
-  Why not A     ┌ Help ────────────────────────────────────────────────────────────┐
-  - Quality 0: Q│Keys                                                              │
-  - Spec 88: SPE│                                                                  │
-  Caps          │Up / Down, k / j       move                                       │
-  capped at B: 1│Enter, Right, l        expand                                     │
-  Migration read│Left, h                collapse, or go to the parent              │
-  Migration read│e                      expand all                                 │
- Findings ──────│c                      collapse all                               │────────────────
-> ▸ Spec        │f                      filter (errors and warnings, or failures)  │
-  ▸ Quality     │/                      search (Enter keeps it, Esc clears it)     │
-    Security    │PgUp, PgDn, Home, End  jump                                       │
-    Performance │?                      this help                                  │
-  ▸ Migration   │q, Esc, Ctrl-C         quit                                       │
-                │                                                                  │
-                │Press any key to close.                                           │
-                └──────────────────────────────────────────────────────────────────┘
 
 
-
-
-
-
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
 ```

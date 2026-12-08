@@ -1058,3 +1058,18 @@ fn interactive_errors_without_a_terminal_and_the_flags_conflict() {
     assert_eq!(output.status.code(), Some(0), "{output:?}");
     assert!(String::from_utf8_lossy(&output.stdout).contains("Grade"));
 }
+
+#[test]
+fn no_mouse_is_a_global_flag_and_changes_nothing_in_the_printed_report() {
+    let snapshot = fixture("sloppy.json");
+    let snapshot = snapshot.to_str().unwrap();
+    let plain = mcpgrader(&["check", "--snapshot", snapshot]);
+    for args in [
+        vec!["--no-mouse", "check", "--snapshot", snapshot],
+        vec!["check", "--snapshot", snapshot, "--no-mouse"],
+    ] {
+        let output = mcpgrader(&args);
+        assert_eq!(output.status.code(), plain.status.code(), "{output:?}");
+        assert_eq!(output.stdout, plain.stdout);
+    }
+}
