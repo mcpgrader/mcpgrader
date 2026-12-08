@@ -776,9 +776,20 @@ fn a_rebuild_with_fewer_servers_leaves_no_link_to_a_removed_page() {
     assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
     assert!(!out.join("servers/sloppy.html").exists());
     assert!(!out.join("og/sloppy.png").exists());
+    // The data file follows the new index: the same servers, in the same order. The site adds
+    // derived fields (such as finding counts), so compare the names, not the whole text.
+    let names = |text: &str| -> Vec<String> {
+        serde_json::from_str::<serde_json::Value>(text)
+            .unwrap()
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e["name"].as_str().unwrap_or_default().to_string())
+            .collect()
+    };
     assert_eq!(
-        read(&out, "data/index.json"),
-        std::fs::read_to_string(batch.join("index.json")).unwrap(),
+        names(&read(&out, "data/index.json")),
+        names(&std::fs::read_to_string(batch.join("index.json")).unwrap()),
         "the data file follows the new index"
     );
     for page in html_files(&out) {
