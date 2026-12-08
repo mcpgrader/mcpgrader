@@ -5,17 +5,24 @@ name: Action test
 # `version` job, which installs real releases. No case uses a repository secret, so pull
 # requests from forks run the same cases, minus the ones that need a write token.
 
+# macOS runs only in the nightly run, on workflow_dispatch and on release tags: public
+# repositories get few macOS runners, and a pull request must not wait on one. A macOS failure
+# fails that run (the nightly shows red in Actions).
 on:
   pull_request:
   push:
     branches: [main]
+    tags: ["v*"]
+  schedule:
+    - cron: "17 5 * * *"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: action-test-${{ github.ref }}
-  cancel-in-progress: true
+  group: action-test-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -25,8 +32,6 @@ defaults:
     shell: bash
 
 jobs:
-  # macOS runs only where the platform matters (stdio process handling, one release install),
-  # because public repositories get few macOS runners and queued jobs time out.
   # a. snapshot mode, f. fail-under pass and fail.
   snapshot:
     name: snapshot and fail-under (${{ matrix.os }})
@@ -121,10 +126,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - { os: ubuntu-latest, exe: "" }
-          - { os: macos-latest, exe: "" }
-          - { os: windows-latest, exe: ".exe" }
+        # macOS only in the nightly, manual and release-tag runs (see the top of the file).
+        include: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && '[{"os":"ubuntu-latest","exe":""},{"os":"windows-latest","exe":".exe"},{"os":"macos-latest","exe":""}]' || '[{"os":"ubuntu-latest","exe":""},{"os":"windows-latest","exe":".exe"}]') }}
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
@@ -729,13 +732,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
-        version: [latest, v0.3.0]
-        include:
-          - { os: ubuntu-latest, version: "0.3.0" }
-        exclude:
-          # macOS runners are scarce on public repositories: one macOS install case is enough.
-          - { os: macos-latest, version: v0.3.0 }
+        # macOS (one install case) only in the nightly, manual and release-tag runs.
+        include: ${{ fromJSON((github.event_name == 'schedule' || github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')) && '[{"os":"ubuntu-latest","version":"latest"},{"os":"ubuntu-latest","version":"v0.3.0"},{"os":"ubuntu-latest","version":"0.3.0"},{"os":"windows-latest","version":"latest"},{"os":"windows-latest","version":"v0.3.0"},{"os":"macos-latest","version":"latest"}]' || '[{"os":"ubuntu-latest","version":"latest"},{"os":"ubuntu-latest","version":"v0.3.0"},{"os":"ubuntu-latest","version":"0.3.0"},{"os":"windows-latest","version":"latest"},{"os":"windows-latest","version":"v0.3.0"}]') }}
     steps:
       - uses: actions/checkout@v7
 
