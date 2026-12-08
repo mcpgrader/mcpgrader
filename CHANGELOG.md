@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### CI
+- The macOS Action self-tests (command mode and one release install) run nightly, on manual dispatch and on release tags, no longer on every pull request, so a pull request never waits for a macOS runner. A failure fails the nightly run. The required macOS build and test job is unchanged.
+
 ### Leaderboard site
 - `mcpgrader site` shows a graded row's `note` (for example "The latest check didn't complete. Showing the last good result") under the server name in the table and next to "Last checked" on the server page, cut at 200 characters. The server page also marks "Last checked" with the table's warning icon when it is older than `--date`.
 

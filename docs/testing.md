@@ -29,7 +29,11 @@ How mcpgrader is tested, what the tests cover today, and what is missing. The nu
 | The composite Action | `.github/workflows/action-test.yml`, on every pull request and push to `main`. It builds mcpgrader from the checkout and passes it in with `binary:`; only the `version` job installs real releases | GitHub Actions | yes |
 | Rule by test table | `python3 -I scripts/rule-coverage.py` (add `--md` for a Markdown table) | Python 3 | no |
 
-### Coverage commands
+### Action self-tests on macOS
+
+`.github/workflows/action-test.yml` runs on Linux and Windows for every pull request and push to `main`. The macOS cases (command mode against the stdio fixture server, and installing the latest release) run only in the nightly run (05:17 UTC), on `workflow_dispatch` and on `v*` release tags, because public repositories get few macOS runners and a queued job would block the required `test` check. A macOS failure fails that run, so check the nightly in the Actions tab. Run it by hand with `gh workflow run action-test.yml`.
+
+## Coverage commands
 
 Rust, with [`cargo-llvm-cov`](https://github.com/taiki-e/cargo-llvm-cov):
 
