@@ -88,9 +88,21 @@ pub fn build_client(
 }
 
 /// Whether one of `headers` probably carries credentials: `Cookie`, or a name containing
-/// `auth`, `token`, `key`, `secret` or `session` (case-insensitive). `User-Agent` alone never does.
+/// `auth`, `token`, `key`, `secret`, `session`, `bearer`, `credential`, `jwt`, `signature` or `password` (case-insensitive). `User-Agent` alone never does.
 pub fn has_auth_header(headers: &[(String, String)]) -> bool {
-    const MARKERS: [&str; 6] = ["cookie", "auth", "token", "key", "secret", "session"];
+    const MARKERS: [&str; 11] = [
+        "cookie",
+        "auth",
+        "token",
+        "key",
+        "secret",
+        "session",
+        "bearer",
+        "credential",
+        "jwt",
+        "signature",
+        "password",
+    ];
     headers.iter().any(|(name, _)| {
         let name = name.to_ascii_lowercase();
         MARKERS.iter().any(|marker| name.contains(marker))
@@ -155,6 +167,11 @@ mod tests {
         assert!(has(&["X-Access-Token"]));
         assert!(has(&["X-Client-SECRET"]));
         assert!(has(&["Mcp-Session-Id"]));
+        assert!(has(&["X-Bearer"]));
+        assert!(has(&["X-Credentials"]));
+        assert!(has(&["X-JWT"]));
+        assert!(has(&["X-Signature"]));
+        assert!(has(&["X-Password"]));
         assert!(!has(&["User-Agent"]));
         assert!(!has(&["User-Agent", "Accept-Language", "X-Request-Id"]));
         assert!(!has(&[]));

@@ -29,8 +29,9 @@ Every HTTP request mcpgrader sends (the MCP session, the raw probes and the
 so a server operator can tell where the traffic comes from. `--user-agent <TEXT>`
 replaces it, for a server or proxy that filters on it. A `User-Agent` set with
 `--header` wins over both. The order is: `--header 'User-Agent: ...'`, then
-`--user-agent`, then `user_agent` in `mcpgrader.toml` (or in a `batch` server
-entry), then the default. A command (stdio) target sends no HTTP request, so
+`--user-agent` (also over a `batch` entry's own `user_agent`), then `user_agent` in
+`mcpgrader.toml` or a `batch` server entry, then the default. An empty value or one
+with control characters is a usage error, and `check` and `site` reject the flag. A command (stdio) target sends no HTTP request, so
 `--user-agent` with one is a usage error. The User-Agent is not a secret, but it is
 not written to reports or snapshots.
 
@@ -103,7 +104,7 @@ A failed probe says what to do about it in one line:
 | Anything else | `could not talk to the server: <short cause>` |
 
 A header counts as auth-like when it is `Authorization`, `Proxy-Authorization` or
-`Cookie`, or its name contains `token`, `key`, `auth`, `secret` or `session` (any
+`Cookie`, or its name contains `token`, `key`, `auth`, `secret`, `session`, `bearer`, `credential`, `jwt`, `signature` or `password` (any
 case). `User-Agent`, `Accept-Language` and other headers do not, so a 401 after
 only those still says "needs authentication".
 

@@ -6,7 +6,7 @@
 - Every HTTP request (the MCP session, the raw probes and the `OPTIONS` baseline) sends `User-Agent: mcpgrader/<version> (+https://github.com/mcpgrader/mcpgrader)`. `--user-agent <TEXT>` (a global flag), `user_agent` in `[server]` and `user_agent` in a `batch` server entry replace it. A `User-Agent` set with `--header` wins over all of them. Not used for commands: `--user-agent` with a command target is a usage error.
 
 ### Fixes
-- A 401 says "the server rejected the credentials that were sent" only when an auth-like header was sent (`Authorization`, `Proxy-Authorization`, `Cookie`, or a name containing `token`, `key`, `auth`, `secret` or `session`). With only other headers, such as a `User-Agent`, it says "needs authentication".
+- A 401 says "the server rejected the credentials that were sent" only when an auth-like header was sent (`Authorization`, `Proxy-Authorization`, `Cookie`, or a name containing `token`, `key`, `auth`, `secret`, `session`, `bearer`, `credential`, `jwt`, `signature` or `password`). With only other headers, such as a `User-Agent`, it says "needs authentication".
 - A snapshot file over 64 MiB is refused with a usage error (exit 3) before it is read into memory (`check --snapshot`, `lock --snapshot` and `batch --regrade`).
 - A command with an `mcp-remote` argument waits for the server to start for as long as `--timeout` (default 120s) instead of 15s, so a first-time browser login can finish. Other commands keep 15s.
 - A command with an `mcp-remote` argument gets no raw probe session (a probe note says so), so `scan --grade` and `batch` no longer start a second login session. `--no-raw` is not needed for it.

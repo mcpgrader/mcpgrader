@@ -46,6 +46,14 @@ pub struct ConfigArgs {
     pub no_config: bool,
 }
 
+/// A User-Agent is non-empty, ASCII and has no control characters (a tab is fine).
+pub fn valid_user_agent(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii() && (!c.is_control() || c == '\t'))
+}
+
 /// The server to grade: a command or a URL, with what it needs. Used for `[server]`
 /// in `mcpgrader.toml` and for each entry of a batch file.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -88,10 +96,7 @@ impl ServerSpec {
             return Err("`user_agent` only applies to a `url` server".into());
         }
         if let Some(user_agent) = &self.user_agent
-            && (user_agent.is_empty()
-                || user_agent
-                    .chars()
-                    .any(|c| !c.is_ascii() || (c.is_control() && c != '\t')))
+            && !valid_user_agent(user_agent)
         {
             return Err("`user_agent` must be a non-empty single-line text".into());
         }

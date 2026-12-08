@@ -786,15 +786,13 @@ pub async fn run(
     conclude(Some(&out), finished, verbose)
 }
 
-/// Give every HTTP job that has no `user_agent` of its own the `--user-agent` flag. Commands never get one.
+/// Give every HTTP job the `--user-agent` flag, over its own `user_agent`: a flag always wins. Commands never get one.
 pub(crate) fn apply_default_user_agent(jobs: &mut [Job], user_agent: Option<&str>) {
     let Some(user_agent) = user_agent else {
         return;
     };
     for job in jobs {
-        if matches!(job.request.target, crate::ProbeTarget::Http(_))
-            && job.request.user_agent.is_none()
-        {
+        if matches!(job.request.target, crate::ProbeTarget::Http(_)) {
             job.request.user_agent = Some(user_agent.to_string());
         }
     }
@@ -876,6 +874,33 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_user_agent_flag_overrides_an_entry_and_skips_commands() {
+        let entries: BatchFile = toml::from_str(
+            r#"
+            [[server]]
+            name = "own"
+            url = "https://h/mcp"
+            user_agent = "entry/1"
+            [[server]]
+            name = "plain"
+            url = "https://h/mcp"
+            [[server]]
+            name = "cmd"
+            command = ["x"]
+            "#,
+        )
+        .unwrap();
+        let mut jobs: Vec<Job> = entries.server.iter().map(BatchServer::job).collect();
+        apply_default_user_agent(&mut jobs, None);
+        assert_eq!(jobs[0].request.user_agent.as_deref(), Some("entry/1"));
+        assert_eq!(jobs[1].request.user_agent, None);
+        apply_default_user_agent(&mut jobs, Some("flag/2"));
+        assert_eq!(jobs[0].request.user_agent.as_deref(), Some("flag/2"));
+        assert_eq!(jobs[1].request.user_agent.as_deref(), Some("flag/2"));
+        assert_eq!(jobs[2].request.user_agent, None);
+    }
 
     #[test]
     fn names_are_lowercase_ids() {

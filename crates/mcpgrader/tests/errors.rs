@@ -575,6 +575,37 @@ fn user_agent_does_not_apply_to_a_command() {
 }
 
 #[test]
+fn a_bad_user_agent_is_a_usage_error() {
+    let url = "http://127.0.0.1:9/mcp";
+    for bad in ["", "a\u{1}b"] {
+        let output = mcpgrader(&["--user-agent", bad, url]);
+        assert_eq!(output.status.code(), Some(3));
+        assert!(
+            stderr(&output).starts_with("error: --user-agent must be"),
+            "{}",
+            stderr(&output)
+        );
+    }
+}
+
+#[test]
+fn user_agent_does_not_apply_to_check() {
+    let snapshot = fixture("good.json");
+    let output = mcpgrader(&[
+        "check",
+        "--snapshot",
+        snapshot.to_str().unwrap(),
+        "--user-agent",
+        "x",
+    ]);
+    assert_eq!(output.status.code(), Some(3));
+    assert_eq!(
+        stderr(&output),
+        "error: --user-agent does not apply to this command: nothing is probed\n"
+    );
+}
+
+#[test]
 fn an_oversized_snapshot_is_a_usage_error() {
     let dir = scratch("oversized-snapshot");
     let path = dir.join("big.json");

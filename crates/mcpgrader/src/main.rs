@@ -29,7 +29,9 @@ use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::prelude::*;
 use url::Url;
 
-use crate::config::{Config, ConfigArgs, ConfigSource, ConfigUse, merge_env, merge_headers};
+use crate::config::{
+    Config, ConfigArgs, ConfigSource, ConfigUse, merge_env, merge_headers, valid_user_agent,
+};
 
 // Exit codes. When more than one could apply, the most serious wins:
 // a failed probe (2) beats a grade below `--fail-under` (1), because a probe
@@ -494,6 +496,19 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
             Err(EXIT_USAGE)
         }
     };
+    if let Some(user_agent) = &cli.user_agent
+        && !valid_user_agent(user_agent)
+    {
+        eprintln!(
+            "error: --user-agent must be a non-empty single-line text (ASCII, no control characters)"
+        );
+        return Ok(EXIT_USAGE);
+    }
+    if cli.user_agent.is_some() && matches!(cli.command, Some(Command::Check(_) | Command::Site(_)))
+    {
+        eprintln!("error: --user-agent does not apply to this command: nothing is probed");
+        return Ok(EXIT_USAGE);
+    }
     match cli.command {
         Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_)) if cli.interactive => {
             eprintln!("error: --interactive does not apply to this command");
