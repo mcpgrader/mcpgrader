@@ -1,0 +1,65 @@
+name: Bug report
+description: mcpgrader crashed, exited with the wrong code or printed something wrong
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        For a finding or grade that looks wrong for a server, use the "False positive" form instead.
+        For a security vulnerability, do not open an issue: see the security policy.
+  - type: input
+    id: version
+    attributes:
+      label: mcpgrader version
+      description: Output of `mcpgrader --version`.
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system
+      description: For example macOS 15 arm64, Ubuntu 24.04 x86_64, Windows 11.
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How you installed it
+      options:
+        - npm / npx
+        - install.sh
+        - Homebrew
+        - cargo install
+        - Release download
+        - GitHub Action
+        - Built from source
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: command
+    attributes:
+      label: Command
+      description: The full command you ran, or the relevant part of `mcpgrader.toml`. Replace tokens and other secrets with placeholders.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behaviour
+      description: What happened, including the exit code and any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report JSON excerpt (optional)
+      description: The relevant part of `--format json` output. Remove tokens, header values and anything private before you paste it.
+      render: json

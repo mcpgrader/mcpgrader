@@ -6,6 +6,7 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 
 [![CI](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
+[![npm (next)](https://img.shields.io/npm/v/mcpgrader/next?label=npm%20next)](https://www.npmjs.com/package/mcpgrader)
 
 ![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/docs/demo.svg)
 
@@ -14,6 +15,58 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 - **Offline, single binary.** No account, no service, no network during grading. Checks are pure functions of what the server advertises, and mcpgrader never calls a tool unless you list fixtures in a config file ([see below](#measuring-call-latency-opt-in)).
 - **An A to F report card.** Spec conformance, tool quality, security and token cost roll up into one letter, with the findings and fixes behind it.
 - **CI native.** Exit codes, `--fail-under`, markdown, SARIF and JUnit output, a lockfile for changed tools, and a GitHub Action that comments on pull requests.
+
+## Quick start
+
+Pick one way to get the binary (all of them are described under [Install](#install)):
+
+```bash
+# npm (no install script, prebuilt binary). Use @next until the first stable release
+npx mcpgrader@next --help
+npm i -g mcpgrader@next
+
+# macOS and Linux install script
+curl -fsSL https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/install.sh | sh
+
+# Homebrew: stable releases only, so not available before the first stable release
+brew install mcpgrader/tap/mcpgrader
+
+# Rust (add --version <x.y.z-alpha.n> for a pre-release; see crates.io for published versions)
+cargo install mcpgrader --locked
+```
+
+Or download a binary from [Releases](https://github.com/mcpgrader/mcpgrader/releases).
+
+Then grade a server:
+
+```bash
+# A local stdio server
+mcpgrader -- npx -y @modelcontextprotocol/server-everything
+
+# A remote Streamable HTTP server
+# (single quotes: mcpgrader reads MCP_TOKEN itself and never prints it)
+mcpgrader --header 'Authorization: Bearer ${MCP_TOKEN}' https://example.com/mcp
+
+# In CI: exit with code 1 when the grade is below B
+mcpgrader --fail-under B -- node build/index.js
+```
+
+mcpgrader starts the command you give it, reads what the server advertises and grades it. It does not call tools unless you configure fixtures. Every finding comes with a fix. Exit codes are listed under [Exit codes](#exit-codes).
+
+**Contents:**
+[Fix your server with an agent](#fix-your-server-with-an-agent) ·
+[Install](#install) ·
+[What it checks](#what-it-checks) ·
+[How grading works](#how-grading-works) ·
+[Usage](#usage) ·
+[Interactive view](#interactive-view) ·
+[Leaderboard site](#leaderboard-site) ·
+[GitHub Action](#github-action) ·
+[How it compares](#how-it-compares) ·
+[Contributing](#contributing) ·
+[License](#license)
+
+What it checks, in short: spec conformance, tool quality, security heuristics, performance and token cost, and readiness for MCP 2026-07-28. The rules are listed under [What it checks](#what-it-checks), the weights and caps in [docs/rubric.md](docs/rubric.md), and the design in [docs/design.md](docs/design.md).
 
 ## Fix your server with an agent
 
@@ -77,7 +130,7 @@ cargo install mcpgrader --locked
 ```
 
 Pre-releases are skipped by `cargo install` unless you pass an explicit
-version, e.g. `cargo install mcpgrader --version 0.2.0-alpha.5 --locked`
+version, e.g. `cargo install mcpgrader --version <version> --locked` with a version listed on [crates.io](https://crates.io/crates/mcpgrader/versions) (crates.io can lag behind Releases)
 (see [releases](https://github.com/mcpgrader/mcpgrader/releases) for the latest). The `--git` form still works:
 
 ```bash
@@ -111,19 +164,6 @@ The tap follows stable releases only, so this works from the first stable releas
 ```bash
 git clone https://github.com/mcpgrader/mcpgrader && cd mcpgrader
 cargo install --path crates/mcpgrader --locked
-```
-
-## Quick start
-
-```bash
-# A local stdio server
-mcpgrader -- npx -y @modelcontextprotocol/server-everything
-
-# A remote Streamable HTTP server
-mcpgrader --header "Authorization: Bearer ${MCP_TOKEN}" https://example.com/mcp
-
-# In CI: exit with code 1 when the grade is below B
-mcpgrader --fail-under B -- node build/index.js
 ```
 
 ## What it checks
@@ -164,8 +204,9 @@ The weights, bands, caps and how they were tuned against real servers are in [do
 ## Usage
 
 ```bash
-# `${VAR}` in a header is read from the environment. Header values are never printed
-mcpgrader --header "Authorization: Bearer ${MCP_TOKEN}" https://example.com/mcp
+# `${VAR}` in a header is read from the environment (single quotes keep the shell from
+# expanding it first). Header values are never printed
+mcpgrader --header 'Authorization: Bearer ${MCP_TOKEN}' https://example.com/mcp
 
 # Save a raw snapshot, then grade it offline later
 mcpgrader snapshot --out snap.json -- node build/index.js
@@ -719,11 +760,11 @@ A remote server that answers 401 needs credentials. Pass a header:
 
 ```bash
 export MCP_TOKEN=...
-mcpgrader --header "Authorization: Bearer ${MCP_TOKEN}" https://example.com/mcp
+mcpgrader --header 'Authorization: Bearer ${MCP_TOKEN}' https://example.com/mcp
 ```
 
-`${VAR}` is read from the environment when mcpgrader starts, so the token stays out of
-your shell history and the command line. The header value is a secret: it is never
+`${VAR}` is read from the environment when mcpgrader starts. Keep the single quotes:
+with double quotes the shell expands the token first and it lands on the command line. The header value is a secret: it is never
 printed or written to a report. The same works in a config file (`headers = {
 Authorization = "Bearer ${MCP_TOKEN}" }`) and in `batch`.
 
@@ -849,8 +890,9 @@ not test what a tool does when it runs.
 
 ## Contributing
 
-Issues and pull requests are welcome. See [AGENTS.md](https://github.com/mcpgrader/mcpgrader/blob/main/AGENTS.md) for the build
-and test commands, the layout of the workspace and the rules the code follows.
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the dev setup and how to add a rule, and
+[AGENTS.md](AGENTS.md) for the build and test commands, the layout of the workspace and the rules the code follows. To report
+a wrong finding, open a "False positive" issue. To report a vulnerability, see [SECURITY.md](SECURITY.md).
 
 ## License
 

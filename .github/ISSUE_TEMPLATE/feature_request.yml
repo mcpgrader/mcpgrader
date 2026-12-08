@@ -1,0 +1,23 @@
+name: Feature request
+description: Suggest a new check, option or output
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What are you trying to do, and what gets in the way? A real server or workflow helps.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed change
+      description: What you would like mcpgrader to do. For a new rule, say what it should catch and give a server or snapshot that shows it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Other ways to get the result, including today's workaround.
