@@ -143,6 +143,7 @@ The header shows the CLI name and version, `CLI grade` with the letter and score
 
 ## Limitations
 
+- Reports show the command as you typed it, with an absolute path to the tool or an argument shown relative to the current directory or by its file name. A path inside an argument such as `--config=/home/me/x` is shown as typed, so avoid such arguments when a report will be public.
 - Heuristics read help text only. A tool with unusual help formatting is graded with low confidence, and the report says so.
 - Help read through `help <name>` can be a manual page (git does this), which is long, so its token cost is high and the layout is not parsed. Such commands are not crawled further.
 - Aliases, hidden commands and commands that only exist after configuration are not seen.

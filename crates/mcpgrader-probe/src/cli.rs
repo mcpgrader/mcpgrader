@@ -506,7 +506,8 @@ impl Probe<'_> {
                 Err(CliProbeError::Interrupted)
             }
             Err(error) if self.first_run => Err(CliProbeError::NotStarted {
-                command: self.runner.program.clone(),
+                // The command as the user typed it, never the resolved absolute path.
+                command: display_arg(&self.runner.program),
                 source: error,
             }),
             Err(error) => {
