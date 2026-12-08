@@ -63,7 +63,14 @@ while [ $# -gt 0 ]; do
   esac
 done
 case "$url" in
-  https://api.github.com/repos/mcpgrader/mcpgrader/releases*) src="$FAKE_RELEASE/api-releases.json" ;;
+  https://api.github.com/repos/mcpgrader/mcpgrader/releases*)
+    src="$FAKE_RELEASE/api-releases.json"
+    # Like the API: only per_page releases (default 30) come back.
+    per_page=30
+    case "$url" in *per_page=*) per_page="${url##*per_page=}"; per_page="${per_page%%&*}" ;; esac
+    if command -v jq >/dev/null 2>&1; then
+      jq ".[:$per_page]" "$src" >"$FAKE_RELEASE/api-page.json"; src="$FAKE_RELEASE/api-page.json"
+    fi ;;
   https://github.com/mcpgrader/mcpgrader/releases/download/*) src="$FAKE_RELEASE/${url#https://github.com/mcpgrader/mcpgrader/releases/download/}" ;;
   *) echo "curl stub: unexpected url $url" >&2; exit 22 ;;
 esac
@@ -76,12 +83,14 @@ echo "gh $*" >>"$FAKE_LOG"
 case "$1 $2" in
   "auth status") [ "${FAKE_GH_AUTH:-1}" = 1 ]; exit $? ;;
   "release list")
-    expr=""
+    expr=""; limit=30
     while [ $# -gt 0 ]; do
       [ "$1" = "--jq" ] && expr="$2"
+      [ "$1" = "--limit" ] && limit="$2"
       shift
     done
-    jq -r "$expr" "$FAKE_RELEASE/gh-releases.json" ;;
+    # Like gh: only the newest --limit releases (default 30) are listed.
+    jq -r ".[:$limit] | $expr" "$FAKE_RELEASE/gh-releases.json" ;;
   "release download")
     tag="$3"; dir=""; patterns=""
     shift 3
@@ -308,6 +317,23 @@ if [ "$have_jq" = 1 ]; then
   t_rc 0
   t_contains "$T_OUT" "Installed mcpgrader-fake x86_64-unknown-linux-gnu v0.3.3-alpha.1"
   t_eq "mcpgrader-fake x86_64-unknown-linux-gnu v0.3.3-alpha.1" "$("$SB/$default_bin")"
+
+  t_case "latest (gh) finds the CLI release behind 30 newer skill releases"
+  new_sandbox; mkrelease v0.3.2
+  many=""; i=1; while [ $i -le 30 ]; do many="$many skill-v0.9.$i"; i=$((i + 1)); done
+  # shellcheck disable=SC2086 # word splitting is the point: one argument per tag
+  releases_json $many v0.3.2
+  run_install
+  t_rc 0
+  t_contains "$T_OUT" "Installed mcpgrader-fake x86_64-unknown-linux-gnu v0.3.2"
+
+  t_case "latest (curl) finds the CLI release behind 30 newer skill releases"
+  new_sandbox; mkrelease v0.3.2
+  # shellcheck disable=SC2086
+  releases_json $many v0.3.2
+  GH_AUTH=0 run_install
+  t_rc 0
+  t_contains "$T_OUT" "Installed mcpgrader-fake x86_64-unknown-linux-gnu v0.3.2"
 
   t_case "latest (gh) with only skill releases and drafts is an error"
   new_sandbox; releases_json skill-v0.2.2 v0.4.0:draft

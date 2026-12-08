@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- `install.sh` and the GitHub Action find the latest CLI release among the newest 100 releases instead of 20, so a run of skill releases can no longer hide it ("no published releases found").
+
 ### Interactive view
 - Enter and Space now toggle the selected row: they open a closed row and close an open one, so there is a way to collapse after Enter. On a row without children they do nothing. Right and `l` still expand, and move to the first child of an open row. While typing a search, Space is a space and Enter keeps the search. The key line and the help say so, and the key line drops its less important hints on narrow terminals instead of cutting `q quit`.
 - Mouse support in the single-server tree and the `scan` and `batch` list: a left click selects a row and toggles it (anywhere on the row, including the marker), and the wheel moves the selection by 3 rows. Clicks outside the rows do nothing. Mouse capture is switched on with the alternate screen and switched off by the same restore path on every exit (quit, error, panic, Ctrl-C).
