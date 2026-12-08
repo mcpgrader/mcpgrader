@@ -351,6 +351,215 @@ jobs:
           jq -e '.runs[0].results | length > 0' "$file" >/dev/null || fail "SARIF has no results"
           jq -e '[.. | .uri? // empty] | index("README.md") != null' "$file" >/dev/null || fail "SARIF results do not point at README.md"
 
+      # Not assertable from here: whether the upload step ran. The steps of a composite action
+      # are not visible to the calling job (only the one `uses:` step is), and the upload step
+      # has continue-on-error. So this checks the one thing that keeps it from running: the
+      # step's condition names sarif-upload. Removing it would upload the sloppy fixture's
+      # alerts to this repository's code scanning page.
+      - name: Check the upload step is gated by sarif-upload
+        run: |
+          ruby -ryaml -e '
+            steps = YAML.load_file("action.yml").dig("runs", "steps")
+            upload = steps.find { |step| step["uses"].to_s.start_with?("github/codeql-action/upload-sarif@") }
+            abort "action.yml has no upload-sarif step" unless upload
+            condition = upload["if"].to_s
+            ["inputs.sarif == '"'"'true'"'"'", "inputs.sarif-upload == '"'"'true'"'"'"].each do |part|
+              abort "the upload step condition does not contain #{part}: #{condition}" unless condition.include?(part)
+            end
+          '
+
+  # i. Failure paths and working-directory. Every case that must fail has continue-on-error, so
+  # the job can read its outcome. A run that fails before mcpgrader grades anything writes no
+  # report, so its grade output is empty; a fail-under that trips still sets the outputs.
+  input-failures:
+    name: input failures and working-directory
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader
+
+      # A directory with its own mcpgrader.toml: it only takes effect when the action runs in it.
+      - name: Prepare a working directory
+        run: |
+          mkdir -p action-test-wd/sub
+          cp fixtures/snapshots/sloppy.json action-test-wd/sub/sloppy.json
+          cp fixtures/snapshots/good.json action-test-wd/sub/good.json
+          printf '[grading]\nfail_under = "A"\n' > action-test-wd/sub/mcpgrader.toml
+
+      - name: Grade a snapshot that is in the working directory
+        id: wd-good
+        uses: ./
+        with:
+          snapshot: good.json
+          working-directory: action-test-wd/sub
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: The config of the working directory applies there
+        id: wd-config
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: sloppy.json
+          working-directory: action-test-wd/sub
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: The same snapshot from the repository root has no config
+        id: wd-root
+        uses: ./
+        with:
+          snapshot: action-test-wd/sub/sloppy.json
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: A snapshot path is relative to the working directory
+        id: wd-relative
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          working-directory: action-test-wd/sub
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: A working directory that does not exist
+        id: wd-missing
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          working-directory: action-test-wd/missing
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: fail-under that is not a grade
+        id: bad-grade
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          fail-under: Z
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: fail-under F never trips
+        id: under-f
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/sloppy.json
+          fail-under: F
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: No target
+        id: no-target
+        continue-on-error: true
+        uses: ./
+        with:
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: Two targets
+        id: two-targets
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          command: "true"
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: Headers without a url
+        id: headers-only
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          headers: "X-Test: value"
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: A boolean input that is not true or false
+        id: bad-boolean
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          sarif-upload: maybe
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: A binary that does not exist
+        id: no-binary
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          comment: "false"
+          binary: target/debug/no-such-mcpgrader
+
+      - name: Check the outputs and outcomes
+        env:
+          WD_GOOD_OUTCOME: ${{ steps.wd-good.outcome }}
+          WD_GOOD_GRADE: ${{ steps.wd-good.outputs.grade }}
+          WD_GOOD_REPORT: ${{ steps.wd-good.outputs.report-json }}
+          WD_CONFIG_OUTCOME: ${{ steps.wd-config.outcome }}
+          WD_CONFIG_GRADE: ${{ steps.wd-config.outputs.grade }}
+          WD_ROOT_OUTCOME: ${{ steps.wd-root.outcome }}
+          WD_ROOT_GRADE: ${{ steps.wd-root.outputs.grade }}
+          WD_RELATIVE_OUTCOME: ${{ steps.wd-relative.outcome }}
+          WD_RELATIVE_GRADE: ${{ steps.wd-relative.outputs.grade }}
+          WD_MISSING_OUTCOME: ${{ steps.wd-missing.outcome }}
+          WD_MISSING_GRADE: ${{ steps.wd-missing.outputs.grade }}
+          BAD_GRADE_OUTCOME: ${{ steps.bad-grade.outcome }}
+          BAD_GRADE_GRADE: ${{ steps.bad-grade.outputs.grade }}
+          UNDER_F_OUTCOME: ${{ steps.under-f.outcome }}
+          UNDER_F_GRADE: ${{ steps.under-f.outputs.grade }}
+          NO_TARGET_OUTCOME: ${{ steps.no-target.outcome }}
+          NO_TARGET_GRADE: ${{ steps.no-target.outputs.grade }}
+          TWO_TARGETS_OUTCOME: ${{ steps.two-targets.outcome }}
+          TWO_TARGETS_GRADE: ${{ steps.two-targets.outputs.grade }}
+          HEADERS_ONLY_OUTCOME: ${{ steps.headers-only.outcome }}
+          HEADERS_ONLY_GRADE: ${{ steps.headers-only.outputs.grade }}
+          BAD_BOOLEAN_OUTCOME: ${{ steps.bad-boolean.outcome }}
+          BAD_BOOLEAN_GRADE: ${{ steps.bad-boolean.outputs.grade }}
+          NO_BINARY_OUTCOME: ${{ steps.no-binary.outcome }}
+          NO_BINARY_GRADE: ${{ steps.no-binary.outputs.grade }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          # Ran in the working directory, and wrote no SARIF because sarif is off.
+          [ "$WD_GOOD_OUTCOME" = success ] || fail "working-directory case had outcome '$WD_GOOD_OUTCOME'"
+          [ "$WD_GOOD_GRADE" = A ] || fail "working-directory grade was '$WD_GOOD_GRADE', expected A"
+          [ -f "$WD_GOOD_REPORT" ] || fail "working-directory report-json is not a file"
+          [ ! -e "$(dirname "$WD_GOOD_REPORT")/mcpgrader.sarif" ] || fail "a SARIF file was written with sarif off"
+          # fail_under = "A" in the config of that directory trips on the sloppy snapshot, and the outputs are still set.
+          [ "$WD_CONFIG_OUTCOME" = failure ] || fail "config of the working directory: outcome '$WD_CONFIG_OUTCOME', expected failure"
+          [ "$WD_CONFIG_GRADE" = D ] || fail "config of the working directory: grade '$WD_CONFIG_GRADE', expected D"
+          # The same file from the root has no config, so nothing trips.
+          [ "$WD_ROOT_OUTCOME" = success ] || fail "root run had outcome '$WD_ROOT_OUTCOME'"
+          [ "$WD_ROOT_GRADE" = D ] || fail "root run grade was '$WD_ROOT_GRADE', expected D"
+          # A relative path is resolved inside the working directory, where this file is not.
+          [ "$WD_RELATIVE_OUTCOME" = failure ] || fail "relative path case: outcome '$WD_RELATIVE_OUTCOME', expected failure"
+          [ -z "$WD_RELATIVE_GRADE" ] || fail "relative path case has a grade '$WD_RELATIVE_GRADE'"
+          [ "$WD_MISSING_OUTCOME" = failure ] || fail "missing directory: outcome '$WD_MISSING_OUTCOME', expected failure"
+          [ -z "$WD_MISSING_GRADE" ] || fail "missing directory has a grade '$WD_MISSING_GRADE'"
+          # Usage and input errors fail the step and grade nothing.
+          [ "$BAD_GRADE_OUTCOME" = failure ] || fail "fail-under Z: outcome '$BAD_GRADE_OUTCOME', expected failure"
+          [ -z "$BAD_GRADE_GRADE" ] || fail "fail-under Z has a grade '$BAD_GRADE_GRADE'"
+          [ "$UNDER_F_OUTCOME" = success ] || fail "fail-under F: outcome '$UNDER_F_OUTCOME', expected success"
+          [ "$UNDER_F_GRADE" = D ] || fail "fail-under F: grade '$UNDER_F_GRADE', expected D"
+          for case in NO_TARGET TWO_TARGETS HEADERS_ONLY BAD_BOOLEAN NO_BINARY; do
+            outcome="${case}_OUTCOME"
+            grade="${case}_GRADE"
+            [ "${!outcome}" = failure ] || fail "$case: outcome '${!outcome}', expected failure"
+            [ -z "${!grade}" ] || fail "$case has a grade '${!grade}'"
+          done
+
   # g. The pull request comment, on pull requests from this repository only: a fork or
   # Dependabot has a read-only token and the action then skips the comment with a warning.
   comment:
@@ -421,6 +630,59 @@ jobs:
           [ "$(jq -s 'length' "$RUNNER_TEMP/second.json")" = 1 ] || fail "expected exactly one mcpgrader comment after the second run"
           [ "$(jq -r .id "$RUNNER_TEMP/second.json")" = "$FIRST_ID" ] || fail "the comment was replaced, not updated"
           [ "$(jq -r .body "$RUNNER_TEMP/second.json")" != "$(jq -r .body "$RUNNER_TEMP/first.json")" ] || fail "the comment body did not change"
+
+      # A token that does not work must cost a warning, never the job, and must not touch the comment.
+      - name: Third run with a token that is not valid
+        id: bad-token
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          comment: "true"
+          github-token: not-a-valid-token
+          binary: target/debug/mcpgrader
+
+      - name: Check the comment was left alone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          FIRST_ID: ${{ steps.first.outputs.id }}
+          BAD_OUTCOME: ${{ steps.bad-token.outcome }}
+          BAD_GRADE: ${{ steps.bad-token.outputs.grade }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          [ "$BAD_OUTCOME" = success ] || fail "a bad token made the action fail (outcome '$BAD_OUTCOME')"
+          [ "$BAD_GRADE" = A ] || fail "the grade output was '$BAD_GRADE', expected A"
+          gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select((.body | startswith("<!-- mcpgrader-report -->")) and .user.login == "github-actions[bot]") | {id, body}' \
+            > "$RUNNER_TEMP/third.json"
+          [ "$(jq -s 'length' "$RUNNER_TEMP/third.json")" = 1 ] || fail "expected exactly one mcpgrader comment"
+          [ "$(jq -r .id "$RUNNER_TEMP/third.json")" = "$FIRST_ID" ] || fail "the comment was replaced"
+          [ "$(jq -r .body "$RUNNER_TEMP/third.json")" = "$(jq -r .body "$RUNNER_TEMP/second.json")" ] || fail "a bad token changed the comment"
+
+      # The github-token input, passed explicitly, posts the comment as the default token does.
+      - name: Fourth run with the token passed explicitly
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          comment: "true"
+          github-token: ${{ github.token }}
+          binary: target/debug/mcpgrader
+
+      - name: Check the comment was updated with the explicit token
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          FIRST_ID: ${{ steps.first.outputs.id }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select((.body | startswith("<!-- mcpgrader-report -->")) and .user.login == "github-actions[bot]") | {id, body}' \
+            > "$RUNNER_TEMP/fourth.json"
+          [ "$(jq -s 'length' "$RUNNER_TEMP/fourth.json")" = 1 ] || fail "expected exactly one mcpgrader comment"
+          [ "$(jq -r .id "$RUNNER_TEMP/fourth.json")" = "$FIRST_ID" ] || fail "the comment was replaced, not updated"
+          [ "$(jq -r .body "$RUNNER_TEMP/fourth.json")" != "$(jq -r .body "$RUNNER_TEMP/second.json")" ] || fail "the explicit token did not update the comment"
 
   # g (cont.). Outside a pull request the comment input does nothing: the action skips the
   # comment step on any event other than pull_request, so nothing is created and the job passes.
@@ -494,7 +756,7 @@ jobs:
   # passed or was skipped on purpose (comment jobs on events they do not apply to).
   test:
     if: always()
-    needs: [snapshot, stdio, http, locked, sarif, comment, comment-push, version]
+    needs: [snapshot, stdio, http, locked, sarif, input-failures, comment, comment-push, version]
     runs-on: ubuntu-latest
     steps:
       - name: Every Action self-test passed
