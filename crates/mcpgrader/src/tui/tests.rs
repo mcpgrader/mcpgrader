@@ -834,3 +834,61 @@ fn the_restore_path_turns_mouse_capture_off_before_leaving_the_screen() {
     enter_sequence(&mut entered, false).unwrap();
     assert!(!String::from_utf8(entered).unwrap().contains("\x1b[?1006h"));
 }
+
+#[test]
+fn ignored_mouse_events_report_no_change() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    draw_report(&report, &mut tree, 30);
+    let line = tree.rows.area.y + 1;
+    let idle = |tree: &mut Tree, kind| {
+        let input = Input::Mouse(MouseEvent {
+            kind,
+            column: 5,
+            row: line,
+            modifiers: KeyModifiers::NONE,
+        });
+        tree.handle_input(input)
+    };
+    for kind in [
+        MouseEventKind::Moved,
+        MouseEventKind::Drag(MouseButton::Left),
+        MouseEventKind::Up(MouseButton::Left),
+        MouseEventKind::Down(MouseButton::Right),
+        MouseEventKind::ScrollLeft,
+    ] {
+        assert_eq!(idle(&mut tree, kind), Flow::Idle, "{kind:?}");
+    }
+    assert_eq!(
+        idle(&mut tree, MouseEventKind::Down(MouseButton::Left)),
+        Flow::Continue
+    );
+    assert_eq!(idle(&mut tree, MouseEventKind::ScrollDown), Flow::Continue);
+    let outside = Input::Mouse(MouseEvent {
+        kind: MouseEventKind::Down(MouseButton::Left),
+        column: 5,
+        row: 0,
+        modifiers: KeyModifiers::NONE,
+    });
+    assert_eq!(
+        tree.handle_input(outside),
+        Flow::Idle,
+        "a click on the header"
+    );
+}
+
+#[test]
+fn the_mouse_is_ignored_while_a_search_is_typed() {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    draw_report(&report, &mut tree, 30);
+    let line = tree.rows.area.y + 1;
+    keys(&mut tree, "/ab");
+    let rows = tree.visible();
+    let at = tree.selected();
+    click(&mut tree, 5, line);
+    mouse(&mut tree, MouseEventKind::ScrollDown, 5, line);
+    assert!(tree.typing);
+    assert_eq!((tree.visible(), tree.selected()), (rows, at));
+    assert_eq!(tree.search, "ab");
+}

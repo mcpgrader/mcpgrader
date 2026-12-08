@@ -145,7 +145,10 @@ impl FilterKind {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Flow {
+    /// The input may have changed what is drawn.
     Continue,
+    /// The input was ignored: nothing to redraw.
+    Idle,
     Quit,
 }
 
@@ -442,11 +445,9 @@ impl Tree {
     pub fn handle_input(&mut self, input: Input) -> Flow {
         match input {
             Input::Key(key) if key.kind == KeyEventKind::Press => self.handle_key(key),
-            Input::Mouse(mouse) => {
-                self.handle_mouse(mouse);
-                Flow::Continue
-            }
-            _ => Flow::Continue,
+            Input::Mouse(mouse) if self.handle_mouse(mouse) => Flow::Continue,
+            Input::Resize(..) => Flow::Continue,
+            _ => Flow::Idle,
         }
     }
 
@@ -475,23 +476,31 @@ impl Tree {
 
     /// A left click selects the row under it and toggles it. The wheel moves
     /// the selection by [`WHEEL`] rows, like that many presses of Up or Down.
-    /// With the help open, a click only closes it.
-    fn handle_mouse(&mut self, mouse: MouseEvent) {
+    /// With the help open, a click only closes it. While a search is being
+    /// typed the mouse is ignored, as the other keys are. Returns whether the
+    /// event changed anything.
+    fn handle_mouse(&mut self, mouse: MouseEvent) -> bool {
+        if self.typing {
+            return false;
+        }
         match mouse.kind {
             MouseEventKind::Down(MouseButton::Left) if self.help => self.help = false,
             MouseEventKind::Down(MouseButton::Left) => {
-                if let Some(at) = self.row_at(mouse.column, mouse.row)
-                    && let Some(&row) = self.visible().get(at)
-                {
-                    self.cursor = row;
-                    self.toggle();
-                }
+                let Some(at) = self.row_at(mouse.column, mouse.row) else {
+                    return false;
+                };
+                let Some(&row) = self.visible().get(at) else {
+                    return false;
+                };
+                self.cursor = row;
+                self.toggle();
             }
             MouseEventKind::ScrollUp if !self.help => self.step(false, WHEEL),
             MouseEventKind::ScrollDown if !self.help => self.step(true, WHEEL),
-            _ => {}
+            _ => return false,
         }
         self.settle();
+        true
     }
 
     fn type_search(&mut self, key: KeyEvent) {

@@ -14,7 +14,7 @@ use std::io::{self, IsTerminal, Stdout, Write};
 use std::path::PathBuf;
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use mcpgrader_checks::Grade;
@@ -326,10 +326,34 @@ pub fn view_report(report: &Report, utf8: bool) -> io::Result<()> {
     };
     let (_guard, mut terminal) = TerminalGuard::enter()?;
     tree.mouse = MOUSE_ON.load(Ordering::SeqCst);
+    let mut dirty = true;
     loop {
-        terminal.draw(|frame| draw::render(frame, &screen, &mut tree))?;
-        if event::poll(POLL)? && tree.handle_input(event::read()?) == Flow::Quit {
-            return Ok(());
+        if dirty {
+            terminal.draw(|frame| draw::render(frame, &screen, &mut tree))?;
+            dirty = false;
+        }
+        if event::poll(POLL)? {
+            match drain_input(&mut tree)? {
+                Flow::Quit => return Ok(()),
+                Flow::Continue => dirty = true,
+                Flow::Idle => {}
+            }
+        }
+    }
+}
+
+/// Handle every queued event, so a burst of mouse moves is one wake-up. Stops
+/// at a quit; `Continue` means something may have changed.
+fn drain_input(tree: &mut Tree) -> io::Result<Flow> {
+    let mut flow = Flow::Idle;
+    loop {
+        match tree.handle_input(event::read()?) {
+            Flow::Quit => return Ok(Flow::Quit),
+            Flow::Continue => flow = Flow::Continue,
+            Flow::Idle => {}
+        }
+        if !event::poll(Duration::ZERO)? {
+            return Ok(flow);
         }
     }
 }
@@ -417,13 +441,19 @@ fn scan_view(
 ) -> io::Result<()> {
     let mut view = ScanView::new(total, utf8);
     view.tree.mouse = MOUSE_ON.load(Ordering::SeqCst);
-    let mut tick = 0;
+    let started = Instant::now();
+    let mut last_tick = usize::MAX;
+    let mut dirty = true;
     loop {
         let mut stopped = false;
         while let Ok(event) = events.try_recv() {
             match event {
-                Event::Row(update) => view.apply(*update),
+                Event::Row(update) => {
+                    view.apply(*update);
+                    dirty = true;
+                }
                 Event::Done { stopped: cut } => {
+                    dirty = true;
                     view.done = true;
                     stopped = cut;
                 }
@@ -432,21 +462,30 @@ fn scan_view(
         if stopped {
             return Ok(());
         }
-        let header = view.header(tick);
-        let screen = Screen {
-            header: &header,
-            title: "Servers",
-            empty: if view.done {
-                "no servers match"
-            } else {
-                "waiting for the first server to finish"
-            },
-            status: "",
-        };
-        terminal.draw(|frame| draw::render(frame, &screen, &mut view.tree))?;
-        tick += 1;
-        if event::poll(POLL)? && view.tree.handle_input(event::read()?) == Flow::Quit {
-            return Ok(());
+        // The spinner follows the clock, so input never speeds it up.
+        let tick = usize::try_from(started.elapsed().as_millis() / POLL.as_millis()).unwrap_or(0);
+        if dirty || tick != last_tick {
+            let header = view.header(tick);
+            let screen = Screen {
+                header: &header,
+                title: "Servers",
+                empty: if view.done {
+                    "no servers match"
+                } else {
+                    "waiting for the first server to finish"
+                },
+                status: "",
+            };
+            terminal.draw(|frame| draw::render(frame, &screen, &mut view.tree))?;
+            dirty = false;
+            last_tick = tick;
+        }
+        if event::poll(POLL)? {
+            match drain_input(&mut view.tree)? {
+                Flow::Quit => return Ok(()),
+                Flow::Continue => dirty = true,
+                Flow::Idle => {}
+            }
         }
     }
 }
