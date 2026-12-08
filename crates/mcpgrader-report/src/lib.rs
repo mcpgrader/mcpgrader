@@ -24,7 +24,7 @@ mod site;
 pub use og_card::OgCard;
 pub use site::{
     HistoryPoint, PAGE_MAX_BYTES, PageSource, Site, SiteFile, SiteInput, SiteOptions, SiteSettings,
-    build_site, load_batch, parse_history, valid_site_name, write_og,
+    build_site, load_batch, parse_history, valid_page_slug, valid_site_name, write_og,
 };
 
 /// GitHub rejects comments over 65,536 characters; stay well under.

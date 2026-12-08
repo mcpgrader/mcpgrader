@@ -453,3 +453,22 @@ fn bad_page_and_notice_arguments_are_usage_errors() {
         assert_eq!(output.status.code(), Some(3), "{output:?}");
     }
 }
+
+#[test]
+fn a_dropped_page_is_removed_and_other_files_stay() {
+    let batch = batch("site-pages-drop-batch");
+    let dir = scratch("site-pages-drop-files");
+    let md = dir.join("p.md");
+    std::fs::write(&md, "# P\n").unwrap();
+    let out = scratch("site-pages-drop-out");
+    let arg = format!("privacy={}", md.display());
+    let first = site(&batch, &out, &["--page", &arg, "--date", "2026-12-07"]);
+    assert_eq!(first.status.code(), Some(0), "{first:?}");
+    assert!(out.join("privacy.html").is_file());
+    std::fs::write(out.join("extra.html"), "mine").unwrap();
+    let second = site(&batch, &out, &["--date", "2026-12-07"]);
+    assert_eq!(second.status.code(), Some(0), "{second:?}");
+    assert!(!out.join("privacy.html").exists());
+    assert_eq!(read(&out, "extra.html"), "mine");
+    assert_eq!(read(&out, "data/pages.json"), "[]");
+}

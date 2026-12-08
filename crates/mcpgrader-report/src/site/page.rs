@@ -36,7 +36,7 @@ pub(super) struct ExtraPage {
 }
 
 /// Whether `slug` is `a-z0-9` words joined by single hyphens, at most [`SLUG_MAX`] long.
-fn valid_page_slug(slug: &str) -> bool {
+pub fn valid_page_slug(slug: &str) -> bool {
     slug.len() <= SLUG_MAX
         && slug.split('-').all(|word| {
             !word.is_empty()
@@ -87,7 +87,8 @@ fn link_allowed(dest: &str) -> bool {
     if dest.is_empty() || dest.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return false;
     }
-    if dest.starts_with("//") || dest.starts_with('\\') {
+    // Browsers read `\` as `/`, and a root-relative link breaks under a sub-path.
+    if dest.starts_with('/') || dest.contains('\\') || dest.to_ascii_lowercase().contains("%5c") {
         return false;
     }
     let scheme_end = dest.find(|c: char| !(c.is_ascii_alphanumeric() || "+-.".contains(c)));
@@ -98,7 +99,7 @@ fn link_allowed(dest: &str) -> bool {
                 && dest[end..].starts_with("://")
                 && dest.len() > end + 3
         }
-        _ => !dest.contains(':') || dest.starts_with('#') || dest.starts_with('/'),
+        _ => !dest.contains(':') || dest.starts_with('#'),
     }
 }
 
@@ -274,7 +275,6 @@ mod tests {
             "#top",
             "other.html",
             "docs/a.html#x",
-            "/abs",
         ] {
             assert!(link_allowed(ok), "{ok}");
         }
@@ -284,6 +284,13 @@ mod tests {
             "data:text/html,x",
             "mailto:a@b.io",
             "//evil.io",
+            "/abs",
+            "/\\evil.io",
+            "/%5cevil.io",
+            "/%5Cevil.io",
+            "a%5Cb",
+            "/%2fevil.io",
+            "\\\\evil.io",
             "ftp://h.io",
             "https:",
             "https:foo",

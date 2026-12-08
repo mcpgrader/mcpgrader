@@ -218,6 +218,9 @@ fn notice_and_page_options_are_validated() {
     assert!(try_with(Some("a\nb"), &[]).is_some());
     assert!(try_with(Some("a\u{7}b"), &[]).is_some());
     assert!(try_with(Some("  "), &[]).is_some());
+    for c in ["\u{202E}", "\u{2066}", "\u{200B}", "\u{FEFF}", "\u{200F}"] {
+        assert!(try_with(Some(&format!("a{c}b")), &[]).is_some(), "{c:?}");
+    }
     let long = "a".repeat(41);
     for slug in [
         "", "Bad", "a_b", "-a", "a-", "a--b", "a b", "a/b", "../x", &long,

@@ -7,8 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 use mcpgrader_report::{
-    PAGE_MAX_BYTES, PageSource, SiteOptions, SiteSettings, build_site, load_batch, valid_site_name,
-    write_og,
+    PAGE_MAX_BYTES, PageSource, SiteOptions, SiteSettings, build_site, load_batch, valid_page_slug,
+    valid_site_name, write_og,
 };
 
 use crate::EXIT_USAGE;
@@ -161,6 +161,23 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
         write_file(&args.out.join(&file.path), &file.content)?;
     }
     write_file(&args.out.join("data/index.json"), &input.index_bytes)?;
+
+    // Pages of the previous build that this one no longer writes. The manifest is the
+    // only record of them, so a hand-added file is never touched.
+    let manifest = args.out.join("data/pages.json");
+    let old_pages: Vec<String> = std::fs::read(&manifest)
+        .ok()
+        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .unwrap_or_default();
+    for slug in old_pages {
+        let path = args.out.join(format!("{slug}.html"));
+        let is_file = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file());
+        if valid_page_slug(&slug) && !sources.iter().any(|s| s.slug == slug) && is_file {
+            std::fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
+        }
+    }
+    let slugs: Vec<&str> = sources.iter().map(|s| s.slug).collect();
+    write_file(&manifest, &serde_json::to_vec(&slugs)?)?;
     for (id, card) in &site.og_cards {
         write_og(&args.out, id, card)
             .with_context(|| format!("writing the social card of {id}"))?;

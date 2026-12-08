@@ -26,7 +26,7 @@ mod page;
 mod server;
 
 pub use history::{HistoryPoint, parse_history};
-pub use page::{PAGE_MAX_BYTES, PageSource};
+pub use page::{PAGE_MAX_BYTES, PageSource, valid_page_slug};
 
 use html::{valid_date, valid_slug};
 use page::{ExtraPage, render_pages};
@@ -81,6 +81,13 @@ pub struct SiteOptions {
 
 /// Longest notice, in characters.
 const NOTICE_MAX: usize = 300;
+
+/// Unicode format characters (category Cf): bidi controls, zero-width and tag characters.
+fn is_format_char(c: char) -> bool {
+    matches!(c,
+        '\u{00AD}' | '\u{061C}' | '\u{180E}' | '\u{200B}'..='\u{200F}' | '\u{202A}'..='\u{202E}'
+        | '\u{2060}'..='\u{206F}' | '\u{FEFF}' | '\u{FFF9}'..='\u{FFFB}' | '\u{E0000}'..='\u{E007F}')
+}
 
 /// Longest URL option, in bytes.
 const URL_MAX: usize = 2000;
@@ -163,8 +170,10 @@ impl SiteOptions {
                 if text.chars().count() > NOTICE_MAX {
                     return Err(format!("notice is longer than {NOTICE_MAX} characters"));
                 }
-                if text.chars().any(char::is_control) {
-                    return Err("notice must not contain control characters".to_string());
+                if text.chars().any(|c| c.is_control() || is_format_char(c)) {
+                    return Err(
+                        "notice must not contain control or invisible characters".to_string()
+                    );
                 }
                 Ok(text.to_string())
             })
