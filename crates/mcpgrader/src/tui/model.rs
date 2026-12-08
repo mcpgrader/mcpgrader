@@ -8,7 +8,11 @@
 use mcpgrader_core::{Era, Finding, Severity, clean, excerpt, redact_text};
 use mcpgrader_probe::DETAIL_CHARS;
 use mcpgrader_report::{Bucket, Report};
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use ratatui::crossterm::event::{
+    Event as Input, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEvent,
+    MouseEventKind,
+};
+use ratatui::layout::{Position, Rect};
 use ratatui::widgets::ListState;
 use serde_json::Value;
 
@@ -23,6 +27,8 @@ const MESSAGE_CHARS: usize = 240;
 const NAMED_TOOLS: usize = 3;
 /// Rows a page key moves.
 const PAGE: usize = 10;
+/// Rows a turn of the mouse wheel moves.
+const WHEEL: usize = 3;
 
 /// How a piece of text is styled. Mapped to colours when drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -143,6 +149,15 @@ pub enum Flow {
     Quit,
 }
 
+/// Where the last frame drew the rows, so a click can be mapped back to one.
+#[derive(Debug, Clone, Default)]
+pub struct RowsView {
+    /// The area the list items were drawn in: inside the pane's border and title.
+    pub area: Rect,
+    /// Lines of each row on screen, in order. A row with a body takes several.
+    pub heights: Vec<usize>,
+}
+
 pub struct Tree {
     nodes: Vec<Node>,
     expanded: Vec<bool>,
@@ -155,6 +170,9 @@ pub struct Tree {
     pub typing: bool,
     pub help: bool,
     pub list_state: ListState,
+    pub rows: RowsView,
+    /// Whether mouse capture is on, for the help.
+    pub mouse: bool,
     /// Width the server names of a scan are padded to.
     pub name_width: usize,
     pub glyphs: Glyphs,
@@ -172,6 +190,8 @@ impl Tree {
             typing: false,
             help: false,
             list_state: ListState::default(),
+            rows: RowsView::default(),
+            mouse: true,
             name_width: 0,
             glyphs,
         }
@@ -348,6 +368,15 @@ impl Tree {
         }
     }
 
+    /// Open a closed row, close an open one. A row without children stays as it is.
+    fn toggle(&mut self) {
+        if self.has_children(self.cursor)
+            && let Some(open) = self.expanded.get_mut(self.cursor)
+        {
+            *open = !*open;
+        }
+    }
+
     fn collapse_or_leave(&mut self) {
         let open = self.expanded.get(self.cursor).copied().unwrap_or(false);
         if open && self.has_children(self.cursor) {
@@ -392,7 +421,8 @@ impl Tree {
             KeyCode::PageDown => self.step(true, PAGE),
             KeyCode::Home => self.step(false, usize::MAX),
             KeyCode::End => self.step(true, usize::MAX),
-            KeyCode::Enter | KeyCode::Right | KeyCode::Char('l') => self.expand_or_enter(),
+            KeyCode::Enter | KeyCode::Char(' ') => self.toggle(),
+            KeyCode::Right | KeyCode::Char('l') => self.expand_or_enter(),
             KeyCode::Left | KeyCode::Char('h') => self.collapse_or_leave(),
             KeyCode::Char('e') => self.expand_all(),
             KeyCode::Char('c') => self.collapse_all(),
@@ -406,6 +436,62 @@ impl Tree {
         }
         self.settle();
         Flow::Continue
+    }
+
+    /// React to one terminal event: a key press, a left click or the wheel.
+    pub fn handle_input(&mut self, input: Input) -> Flow {
+        match input {
+            Input::Key(key) if key.kind == KeyEventKind::Press => self.handle_key(key),
+            Input::Mouse(mouse) => {
+                self.handle_mouse(mouse);
+                Flow::Continue
+            }
+            _ => Flow::Continue,
+        }
+    }
+
+    /// The position among the rows on screen of the row drawn at this cell.
+    pub fn row_at(&self, column: u16, line: u16) -> Option<usize> {
+        let area = self.rows.area;
+        if !area.contains(Position::new(column, line)) {
+            return None;
+        }
+        let line = usize::from(line - area.y);
+        let mut top = 0;
+        for (at, height) in self
+            .rows
+            .heights
+            .iter()
+            .enumerate()
+            .skip(self.list_state.offset())
+        {
+            top += height;
+            if line < top {
+                return Some(at);
+            }
+        }
+        None
+    }
+
+    /// A left click selects the row under it and toggles it. The wheel moves
+    /// the selection by [`WHEEL`] rows, like that many presses of Up or Down.
+    /// With the help open, a click only closes it.
+    fn handle_mouse(&mut self, mouse: MouseEvent) {
+        match mouse.kind {
+            MouseEventKind::Down(MouseButton::Left) if self.help => self.help = false,
+            MouseEventKind::Down(MouseButton::Left) => {
+                if let Some(at) = self.row_at(mouse.column, mouse.row)
+                    && let Some(&row) = self.visible().get(at)
+                {
+                    self.cursor = row;
+                    self.toggle();
+                }
+            }
+            MouseEventKind::ScrollUp if !self.help => self.step(false, WHEEL),
+            MouseEventKind::ScrollDown if !self.help => self.step(true, WHEEL),
+            _ => {}
+        }
+        self.settle();
     }
 
     fn type_search(&mut self, key: KeyEvent) {

@@ -15,4 +15,4 @@ expression: "scan_frame(&mut view, \"cf\", 100, 14)"
 
 
 
-↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit   [filter: failures]
+↑↓ move  Enter/Space toggle  e/c all  f filter  / search  ? help  q quit   [filter: failures]

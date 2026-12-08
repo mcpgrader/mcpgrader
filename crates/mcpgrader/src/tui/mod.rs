@@ -10,7 +10,7 @@ mod model;
 #[cfg(test)]
 mod tests;
 
-use std::io::{self, IsTerminal, Stdout};
+use std::io::{self, IsTerminal, Stdout, Write};
 use std::path::PathBuf;
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -22,7 +22,7 @@ use mcpgrader_core::{clean, excerpt};
 use mcpgrader_report::{Bucket, Report};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
-use ratatui::crossterm::event::{self, Event as Input, KeyEventKind};
+use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture};
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{
     EnterAlternateScreen, LeaveAlternateScreen, disable_raw_mode, enable_raw_mode,
@@ -111,16 +111,52 @@ pub fn decide(mode: Mode, env: &Env, plain_output: bool, verbose: bool) -> Resul
 
 static ACTIVE: AtomicBool = AtomicBool::new(false);
 static HOOK: Once = Once::new();
+/// `--no-mouse` or `MCPGRADER_NO_MOUSE` asked for no mouse capture.
+static MOUSE_OFF: AtomicBool = AtomicBool::new(false);
+/// Mouse capture was switched on, and [`restore`] has to switch it off.
+static MOUSE_ON: AtomicBool = AtomicBool::new(false);
 
-/// Leave raw mode and the alternate screen, if they are on.
+/// Whether the mouse is captured: not when `--no-mouse` is given, and not when
+/// `MCPGRADER_NO_MOUSE` is set to anything but empty, `0`, `false`, `no` or `off`.
+/// Either one turns it off; there is no way to turn it back on over the other.
+pub fn mouse_enabled(no_mouse_flag: bool, env: Option<&str>) -> bool {
+    let env_off = env.is_some_and(|value| {
+        !matches!(
+            value.trim().to_ascii_lowercase().as_str(),
+            "" | "0" | "false" | "no" | "off"
+        )
+    });
+    !(no_mouse_flag || env_off)
+}
+
+/// Set once at startup, before any view opens.
+pub fn set_mouse(enabled: bool) {
+    MOUSE_OFF.store(!enabled, Ordering::SeqCst);
+}
+
+/// What opening the view writes: the alternate screen, then mouse capture.
+fn enter_sequence(out: &mut impl Write, mouse: bool) -> io::Result<()> {
+    execute!(out, EnterAlternateScreen)?;
+    if mouse {
+        execute!(out, EnableMouseCapture)?;
+    }
+    Ok(())
+}
+
+/// What closing the view writes: mouse capture off first, then the main screen
+/// and the cursor. Every step is tried even when one fails.
+fn leave_sequence(out: &mut impl Write, mouse: bool) {
+    if mouse {
+        let _ = execute!(out, DisableMouseCapture);
+    }
+    let _ = execute!(out, LeaveAlternateScreen, ratatui::crossterm::cursor::Show);
+}
+
+/// Leave raw mode, mouse capture and the alternate screen, if they are on.
 fn restore() {
     if ACTIVE.swap(false, Ordering::SeqCst) {
         let _ = disable_raw_mode();
-        let _ = execute!(
-            io::stdout(),
-            LeaveAlternateScreen,
-            ratatui::crossterm::cursor::Show
-        );
+        leave_sequence(&mut io::stdout(), MOUSE_ON.swap(false, Ordering::SeqCst));
     }
 }
 
@@ -140,7 +176,9 @@ impl TerminalGuard {
         enable_raw_mode()?;
         ACTIVE.store(true, Ordering::SeqCst);
         let guard = Self;
-        execute!(io::stdout(), EnterAlternateScreen)?;
+        let mouse = !MOUSE_OFF.load(Ordering::SeqCst);
+        MOUSE_ON.store(mouse, Ordering::SeqCst);
+        enter_sequence(&mut io::stdout(), mouse)?;
         let terminal = Terminal::new(CrosstermBackend::new(io::stdout()))?;
         Ok((guard, terminal))
     }
@@ -287,13 +325,10 @@ pub fn view_report(report: &Report, utf8: bool) -> io::Result<()> {
         status: "",
     };
     let (_guard, mut terminal) = TerminalGuard::enter()?;
+    tree.mouse = MOUSE_ON.load(Ordering::SeqCst);
     loop {
         terminal.draw(|frame| draw::render(frame, &screen, &mut tree))?;
-        if event::poll(POLL)?
-            && let Input::Key(key) = event::read()?
-            && key.kind == KeyEventKind::Press
-            && tree.handle_key(key) == Flow::Quit
-        {
+        if event::poll(POLL)? && tree.handle_input(event::read()?) == Flow::Quit {
             return Ok(());
         }
     }
@@ -381,6 +416,7 @@ fn scan_view(
     utf8: bool,
 ) -> io::Result<()> {
     let mut view = ScanView::new(total, utf8);
+    view.tree.mouse = MOUSE_ON.load(Ordering::SeqCst);
     let mut tick = 0;
     loop {
         let mut stopped = false;
@@ -409,11 +445,7 @@ fn scan_view(
         };
         terminal.draw(|frame| draw::render(frame, &screen, &mut view.tree))?;
         tick += 1;
-        if event::poll(POLL)?
-            && let Input::Key(key) = event::read()?
-            && key.kind == KeyEventKind::Press
-            && view.tree.handle_key(key) == Flow::Quit
-        {
+        if event::poll(POLL)? && view.tree.handle_input(event::read()?) == Flow::Quit {
             return Ok(());
         }
     }

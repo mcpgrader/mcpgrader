@@ -7,7 +7,7 @@ use ratatui::text::{Line, Span};
 use ratatui::widgets::{Block, Borders, Clear, HighlightSpacing, List, ListItem, Paragraph};
 use unicode_width::UnicodeWidthChar;
 
-use super::model::{Kind, Seg, Tone, Tree};
+use super::model::{Kind, RowsView, Seg, Tone, Tree};
 use crate::render::Glyphs;
 
 /// Columns taken by the selection marker in front of every row.
@@ -17,7 +17,8 @@ const HEADER_PERCENT: u16 = 55;
 
 const HELP: &[(&str, &str)] = &[
     ("Up / Down, k / j", "move"),
-    ("Enter, Right, l", "expand"),
+    ("Enter, Space", "expand or collapse"),
+    ("Right, l", "expand, or go to the first child"),
     ("Left, h", "collapse, or go to the parent"),
     ("e", "expand all"),
     ("c", "collapse all"),
@@ -26,6 +27,24 @@ const HELP: &[(&str, &str)] = &[
     ("PgUp, PgDn, Home, End", "jump"),
     ("?", "this help"),
     ("q, Esc, Ctrl-C", "quit"),
+];
+
+/// Added to the help while mouse capture is on.
+const HELP_MOUSE: &[(&str, &str)] = &[
+    ("Click", "select a row and expand or collapse it"),
+    ("Wheel", "move the selection by 3 rows"),
+];
+const HELP_MOUSE_NOTES: &[&str] = &[
+    "Shift-drag selects text (Option-drag in macOS Terminal and iTerm2).",
+    "--no-mouse turns mouse capture off.",
+];
+
+/// The key line, longest first. The first that fits is drawn.
+const HINTS: &[&str] = &[
+    "↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit",
+    "↑↓ move  Enter/Space toggle  e/c all  f filter  / search  ? help  q quit",
+    "Enter/Space toggle  f filter  / search  ? help  q quit",
+    "Enter/Space toggle  ? help  q quit",
 ];
 
 fn style(tone: Tone) -> Style {
@@ -159,7 +178,7 @@ fn header_lines(header: &[Vec<Seg>], width: usize) -> Vec<Line<'static>> {
         .collect()
 }
 
-fn footer(tree: &Tree, extra: &str) -> Line<'static> {
+fn footer(tree: &Tree, extra: &str, width: usize) -> Line<'static> {
     if tree.typing {
         return Line::from(vec![
             Span::styled("/", style(Tone::Bold)),
@@ -168,41 +187,58 @@ fn footer(tree: &Tree, extra: &str) -> Line<'static> {
             Span::styled("   Enter keep  Esc clear", style(Tone::Dim)),
         ]);
     }
-    let mut spans = vec![Span::styled(
-        "↑↓ move  Enter expand  e/c all  f filter  / search  ? help  q quit",
-        style(Tone::Dim),
-    )];
+    let mut tags = Vec::new();
     if tree.filter_on {
-        spans.push(Span::styled(
+        tags.push(Span::styled(
             format!("   [filter: {}]", tree.filter_kind.label()),
             style(Tone::Warn),
         ));
     }
     if tree.searching() {
-        spans.push(Span::styled(
+        tags.push(Span::styled(
             format!("   [search: {}]", tree.search),
             style(Tone::Warn),
         ));
     }
     if !extra.is_empty() {
-        spans.push(Span::styled(format!("   {extra}"), style(Tone::Dim)));
+        tags.push(Span::styled(format!("   {extra}"), style(Tone::Dim)));
     }
+    let tags_width: usize = tags.iter().map(Span::width).sum();
+    let room = width.saturating_sub(tags_width);
+    let hint = HINTS
+        .iter()
+        .find(|hint| width_of(hint) <= room)
+        .unwrap_or(&HINTS[HINTS.len() - 1]);
+    let mut spans = vec![Span::styled(*hint, style(Tone::Dim))];
+    spans.extend(tags);
     Line::from(spans)
 }
 
-fn help_overlay(frame: &mut Frame, area: Rect) {
-    let key_width = HELP.iter().map(|(key, _)| key.len()).max().unwrap_or(0);
+fn help_overlay(frame: &mut Frame, area: Rect, mouse: bool) {
     let mut lines = vec![
         Line::from(Span::styled("Keys", style(Tone::Bold))),
         Line::raw(""),
     ];
-    for (key, action) in HELP {
+    let mouse_rows = if mouse { HELP_MOUSE } else { &[] };
+    let key_width = HELP
+        .iter()
+        .chain(mouse_rows)
+        .map(|(key, _)| key.len())
+        .max()
+        .unwrap_or(0);
+    for (key, action) in HELP.iter().chain(mouse_rows) {
         lines.push(Line::from(vec![
             Span::styled(format!("{key:<key_width$}"), style(Tone::Bold)),
             Span::raw(format!("  {action}")),
         ]));
     }
     lines.push(Line::raw(""));
+    if mouse {
+        for note in HELP_MOUSE_NOTES {
+            lines.push(Line::from(Span::styled(*note, style(Tone::Dim))));
+        }
+        lines.push(Line::raw(""));
+    }
     lines.push(Line::from(Span::styled(
         "Press any key to close.",
         style(Tone::Dim),
@@ -244,10 +280,15 @@ pub struct Screen<'a> {
     pub status: &'a str,
 }
 
-/// Draw the header, the tree, the key line and, when asked for, the help.
-pub fn render(frame: &mut Frame, screen: &Screen, tree: &mut Tree) {
-    let area = frame.area();
-    let header_height = u16::try_from(screen.header.len()).unwrap_or(u16::MAX).min(
+/// Where the screen puts its header, tree pane and key line.
+struct Panes {
+    header: Rect,
+    body: Rect,
+    keys: Rect,
+}
+
+fn panes(area: Rect, header_len: usize) -> Panes {
+    let header_height = u16::try_from(header_len).unwrap_or(u16::MAX).min(
         u16::try_from(u32::from(area.height) * u32::from(HEADER_PERCENT) / 100).unwrap_or(u16::MAX),
     );
     let [header, body, keys] = Layout::vertical([
@@ -256,16 +297,30 @@ pub fn render(frame: &mut Frame, screen: &Screen, tree: &mut Tree) {
         Constraint::Length(1),
     ])
     .areas(area);
+    Panes { header, body, keys }
+}
+
+/// The tree pane: a top border carrying the title.
+fn body_block(title: &str) -> Block<'static> {
+    Block::new()
+        .borders(Borders::TOP)
+        .title(format!(" {title} "))
+        .border_style(style(Tone::Dim))
+}
+
+/// Draw the header, the tree, the key line and, when asked for, the help. The
+/// area and heights the rows were drawn in are kept on the tree for mouse clicks.
+pub fn render(frame: &mut Frame, screen: &Screen, tree: &mut Tree) {
+    let area = frame.area();
+    let Panes { header, body, keys } = panes(area, screen.header.len());
     let width = usize::from(area.width);
     frame.render_widget(Paragraph::new(header_lines(screen.header, width)), header);
 
-    let block = Block::new()
-        .borders(Borders::TOP)
-        .title(format!(" {} ", screen.title))
-        .border_style(style(Tone::Dim));
+    let block = body_block(screen.title);
     let inner = block.inner(body);
     let rows = tree.visible();
     if rows.is_empty() {
+        tree.rows = RowsView::default();
         frame.render_widget(
             Paragraph::new(Line::from(Span::styled(
                 format!("  {}", screen.empty),
@@ -277,6 +332,10 @@ pub fn render(frame: &mut Frame, screen: &Screen, tree: &mut Tree) {
     } else {
         let room = usize::from(inner.width).saturating_sub(MARKER_WIDTH);
         let items: Vec<ListItem> = rows.iter().map(|&row| row_item(tree, row, room)).collect();
+        tree.rows = RowsView {
+            area: inner,
+            heights: items.iter().map(ListItem::height).collect(),
+        };
         let selected = tree.selected();
         tree.list_state.select(selected);
         let list = List::new(items)
@@ -286,9 +345,9 @@ pub fn render(frame: &mut Frame, screen: &Screen, tree: &mut Tree) {
             .highlight_style(Style::new().add_modifier(Modifier::REVERSED));
         frame.render_stateful_widget(list, body, &mut tree.list_state);
     }
-    frame.render_widget(Paragraph::new(footer(tree, screen.status)), keys);
+    frame.render_widget(Paragraph::new(footer(tree, screen.status, width)), keys);
     if tree.help {
-        help_overlay(frame, area);
+        help_overlay(frame, area, tree.mouse);
     }
 }
 

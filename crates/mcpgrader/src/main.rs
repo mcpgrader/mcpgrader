@@ -79,6 +79,12 @@ struct Cli {
     #[arg(long, global = true)]
     no_interactive: bool,
 
+    /// Do not capture the mouse in the interactive view, so the terminal selects text as usual.
+    /// The environment variable `MCPGRADER_NO_MOUSE` (anything but empty, 0, false, no or off) does
+    /// the same.
+    #[arg(long, global = true)]
+    no_mouse: bool,
+
     #[command(flatten)]
     output: OutputArgs,
 
@@ -489,6 +495,10 @@ fn init_tracing(verbose: u8) {
 /// Run the chosen command and return its exit code.
 async fn run(cli: Cli) -> anyhow::Result<u8> {
     let mode = tui::Mode::from_flags(cli.interactive, cli.no_interactive);
+    tui::set_mouse(tui::mouse_enabled(
+        cli.no_mouse,
+        std::env::var("MCPGRADER_NO_MOUSE").ok().as_deref(),
+    ));
     let live_list = |mode| match tui::decide(mode, &tui::Env::current(), true, cli.verbose > 0) {
         Ok(interactive) => Ok(interactive),
         Err(message) => {
