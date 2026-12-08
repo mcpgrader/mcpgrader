@@ -1,0 +1,44 @@
+{
+  "lockfileVersion": 1,
+  "hashInput": "mcpgrader-tool-v1",
+  "server": {
+    "name": "fixture-server",
+    "version": "0.0.0"
+  },
+  "tools": [
+    {
+      "name": "create_issue",
+      "hash": "sha256:f7bdcec751d0b92ec1b3e4c0f3e63bee8878750073bbf2949c74ee0bf751a76f",
+      "fields": {
+        "annotations": "sha256:d72d3cb182e3d7fcf0b1c6782251eee772cdf2a99470e1a4bd6a006b5c8f4e25",
+        "description": "sha256:c77ee5196cc2cac56b333f87ef240c67bbd4e17a0ea1399cc5490a2b13226a5f",
+        "inputSchema": "sha256:55a346f74fb7ebd74502789894a9114f9e19ce37ed991958a5c76845e8e3fb7c",
+        "name": "sha256:11a8c4bfbb4cbb93476b6656bcd40520a50ff52b7f7c862eaf3efe54e5f92533",
+        "title": "sha256:b5584c90b82b8c8f0de91f91ba1f85eda7a1eae9662fe1e42adbe471809afbc1"
+      }
+    },
+    {
+      "name": "get_server_status",
+      "hash": "sha256:6bd45e3abcb9e6ef26829b7715d247edb70aa62d43bcf9a75bb1ab868c350ca4",
+      "fields": {
+        "annotations": "sha256:ae78503371695cf7d7b89784165a967b2135219ecf6527f06a2c1c73d05c6ae6",
+        "description": "sha256:7e7bf06a507147ce73671c42dbdb0e6a03d0856bd033e3db622672b7b26c0b7d",
+        "inputSchema": "sha256:cd1a463c46d6264134447db17a8c3c7abe5b9a2488c6d759fea66da1f96b133e",
+        "name": "sha256:6aaea1943dea36cbd2284088a733c3e4d310202ce0ea400c2dd4bba62f9b1a8f",
+        "title": "sha256:6d9cab72309b4958b4822f6058062faa76a1fe6b309e515d341b2203d817ae09"
+      }
+    },
+    {
+      "name": "search_issues",
+      "hash": "sha256:535e89bb01536421e8d1301957eef5398d1947c56e0b6cca85a47a2e77faa304",
+      "fields": {
+        "annotations": "sha256:ae78503371695cf7d7b89784165a967b2135219ecf6527f06a2c1c73d05c6ae6",
+        "description": "sha256:51f648cbd13b17a24649c74b8f4d4d20ab3b3d928927d63b1caa36d0b3794f24",
+        "inputSchema": "sha256:b99b0103117653fdea9f1b840dec416c7ff6701eb7b5303327a96726a0b7f929",
+        "name": "sha256:8d394b44e131a3199b64fdc274337b1d0af383fccc1b69672e13a015b962b602",
+        "outputSchema": "sha256:38d173471972815bfa77634badd32568eb4328aa46f18cf44476c9528a932888",
+        "title": "sha256:864ef1854ffb9d05f88f176e8a75ecbb1895163eb0ae747d9f351ea44aaf9a57"
+      }
+    }
+  ]
+}
