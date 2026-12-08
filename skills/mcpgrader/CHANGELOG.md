@@ -6,6 +6,10 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+## 0.1.2
+
+- Install suggestions use the stable npm package (`npm i -g mcpgrader`, `npx mcpgrader`) and the Homebrew tap (`brew install mcpgrader/tap/mcpgrader`) instead of `@next` and a downloaded formula.
+
 ## 0.1.1
 
 - Published from CI (`release-skill.yml`) with npm provenance. The skill's instructions are unchanged from 0.1.0.
