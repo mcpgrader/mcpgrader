@@ -14,7 +14,7 @@ use mcpgrader_core::{
 use serde::Serialize;
 use serde_json::{Value, json};
 
-use crate::markdown::escape;
+use crate::markdown::{MARKER, escape};
 use crate::{MARKDOWN_MAX_CHARS, TokenCounts, severity_word};
 
 /// Version of the JSON layout of a CLI report.
@@ -217,6 +217,7 @@ impl CliReport {
 
     pub fn to_markdown_with_limit(&self, max_chars: usize) -> String {
         let mut out = String::new();
+        let _ = writeln!(out, "{MARKER}");
         let _ = writeln!(
             out,
             "## mcpgrader cli: {} grade {} ({}/100)",
@@ -423,6 +424,12 @@ mod tests {
     use mcpgrader_core::{CliSnapshot, Invocation};
 
     use super::*;
+
+    #[test]
+    fn the_markdown_starts_with_the_marker_the_action_looks_for() {
+        assert!(report().to_markdown().starts_with(MARKER));
+        assert!(report().to_markdown_with_limit(300).starts_with(MARKER));
+    }
 
     fn report() -> CliReport {
         let failed = Invocation {

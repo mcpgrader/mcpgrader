@@ -35,6 +35,10 @@ scrolls to follow. It does not scroll the view on its own.
 - Capture is switched off again however the view ends: quit, error, panic, Ctrl-C, or the end of a
 `scan` or `batch`.
 
+## `mcpgrader cli`
+
+`mcpgrader cli` opens the same view, under the same rules, with the keys and mouse above. The header has the CLI name and version, the grade with an `(experimental)` tag, four score bars (the Performance line shows the root help tokens), the `Why not A` and `Caps` lines and the probe notes. The tree has the categories (Conventions, Quality, Security, Performance, and Agent hints for the unscored `CLI4xx` rules), each with its score and finding counts. Under a category are the command paths that have findings, with their help tokens (o200k), and under a path its findings, each with its fix. A last node, `Commands (N probed)`, lists every probed command with its tokens, framework or parse confidence and quality, most tokens first. `f` narrows the tree to errors and warnings.
+
 ## Single server, collapsed (`mcp-atlassian`)
 
 ```text
@@ -116,6 +120,113 @@ scrolls to follow. It does not scroll the view on its own.
 
 
 
+
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+```
+
+## CLI report, collapsed
+
+```text
+  gh version 2.4.0   CLI grade  C  (74)  (experimental)
+
+  Conventions    62  ████████████░░░░░░░░  1 finding: 1 error
+  Quality        70  ██████████████░░░░░░  2 findings: 2 warn
+  Security      100  ████████████████████  no findings
+  Performance    91  ██████████████████░░  root help = 1,204 tokens (o200k), 1 finding: 1 info
+
+  Why not A
+  - Conventions 62: CLI004 (-20)
+  - Quality 70: CLI103 on 2 of 3 commands (-24)
+  Caps
+  - capped at C: 1 error (CLI004)
+  note: Stopped at 50 commands (6 not probed).
+ Findings ──────────────────────────────────────────────────────────────────────────────────────────
+> ▸ Conventions  62  1 finding: 1 error
+  ▸ Quality      70  2 findings: 2 warn
+    Security    100  no findings
+  ▸ Performance  91  1 finding: 1 info
+  ▸ Agent hints n/a  1 finding: 1 info, not scored
+  ▸ Commands (3 probed)  most help tokens first
+
+
+
+
+
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+```
+
+## CLI report, Quality opened down to one command (`jlj`)
+
+```text
+  gh version 2.4.0   CLI grade  C  (74)  (experimental)
+
+  Conventions    62  ████████████░░░░░░░░  1 finding: 1 error
+  Quality        70  ██████████████░░░░░░  2 findings: 2 warn
+  Security      100  ████████████████████  no findings
+  Performance    91  ██████████████████░░  root help = 1,204 tokens (o200k), 1 finding: 1 info
+
+  Why not A
+  - Conventions 62: CLI004 (-20)
+  - Quality 70: CLI103 on 2 of 3 commands (-24)
+  Caps
+  - capped at C: 1 error (CLI004)
+  note: Stopped at 50 commands (6 not probed).
+ Findings ──────────────────────────────────────────────────────────────────────────────────────────
+  ▸ Conventions  62  1 finding: 1 error
+  ▾ Quality      70  2 findings: 2 warn
+>   ▸ gh issue  · 612 tokens
+    ▸ gh pr  · 305 tokens
+    Security    100  no findings
+  ▸ Performance  91  1 finding: 1 info
+  ▸ Agent hints n/a  1 finding: 1 info, not scored
+  ▸ Commands (3 probed)  most help tokens first
+
+
+
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+```
+
+## CLI report, everything expanded (`e`)
+
+```text
+  gh version 2.4.0   CLI grade  C  (74)  (experimental)
+
+  Conventions    62  ████████████░░░░░░░░  1 finding: 1 error
+  Quality        70  ██████████████░░░░░░  2 findings: 2 warn
+  Security      100  ████████████████████  no findings
+  Performance    91  ██████████████████░░  root help = 1,204 tokens (o200k), 1 finding: 1 info
+
+  Why not A
+  - Conventions 62: CLI004 (-20)
+  - Quality 70: CLI103 on 2 of 3 commands (-24)
+  Caps
+  - capped at C: 1 error (CLI004)
+  note: Stopped at 50 commands (6 not probed).
+ Findings ──────────────────────────────────────────────────────────────────────────────────────────
+> ▾ Conventions  62  1 finding: 1 error
+    ▾ gh  · 1,204 tokens
+        error CLI004 An unknown flag exits 0, so a typo in a flag looks like success.
+          fix: Reject unknown flags with a non-zero exit code.
+  ▾ Quality      70  2 findings: 2 warn
+    ▾ gh issue  · 612 tokens
+        warn  CLI103 3 of 5 listed options have no description: --web, --jq, -L
+          fix: Describe every option in one line.
+    ▾ gh pr  · 305 tokens
+        warn  CLI103 1 of 4 listed options have no description: --web
+          fix: Describe every option in one line.
+    Security    100  no findings
+  ▾ Performance  91  1 finding: 1 info
+    ▾ gh  · 1,204 tokens
+        info  CLI302 Root help is 1,204 tokens
+          fix: Move detail into subcommand help.
+  ▾ Agent hints n/a  1 finding: 1 info, not scored
+    ▾ gh issue  · 612 tokens
+        info  CLI403 No machine readable output option is listed
+          fix: Offer a `--json` flag.
+  ▾ Commands (3 probed)  most help tokens first
+      gh  · 1,204 tokens · cobra (high confidence) · quality 88
+      gh issue  · 612 tokens · cobra (high confidence) · quality 64
+      gh pr  · 305 tokens · low confidence · quality 70
 
 ↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
 ```

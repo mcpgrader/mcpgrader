@@ -1,5 +1,5 @@
 //! `mcpgrader cli`: grade a command-line tool from its help, version and error behaviour.
-//! Experimental. It never opens the interactive view.
+//! Experimental. The interactive view opens under the same rules as for an MCP grade.
 
 use std::fmt::Write as _;
 use std::io::Write;
@@ -16,7 +16,7 @@ use mcpgrader_report::CliReport;
 use crate::render::{Glyphs, bar, fg, grade_style, group_thousands, paint, score_style};
 use crate::{
     ColorMode, EXIT_BELOW_THRESHOLD, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED, EXIT_USAGE,
-    Format, LINE_CHARS, OutputArgs, batch, create_parent_dirs, parse_env, sarif_file,
+    Format, LINE_CHARS, OutputArgs, batch, create_parent_dirs, parse_env, sarif_file, tui,
     write_report_file,
 };
 
@@ -85,7 +85,23 @@ async fn shutdown_signal() {
     let _ = tokio::signal::ctrl_c().await;
 }
 
-pub async fn run(args: CliArgs, color: ColorMode) -> anyhow::Result<u8> {
+/// Whether the report opens in the interactive view: the rules of an MCP grade.
+fn decide_interactive(
+    mode: tui::Mode,
+    env: &tui::Env,
+    output: &OutputArgs,
+    verbose: bool,
+) -> Result<bool, String> {
+    let plain_output = output.format == Format::Terminal && output.out.is_none();
+    tui::decide(mode, env, plain_output, verbose)
+}
+
+pub async fn run(
+    args: CliArgs,
+    color: ColorMode,
+    mode: tui::Mode,
+    verbose: bool,
+) -> anyhow::Result<u8> {
     let output = args.output;
     if let Some(id) = output.disable.iter().find(|id| !is_known_cli_rule(id)) {
         eprintln!("error: unknown CLI rule id `{id}` for --disable");
@@ -95,6 +111,13 @@ pub async fn run(args: CliArgs, color: ColorMode) -> anyhow::Result<u8> {
         eprintln!("error: the junit format is not supported by `mcpgrader cli`");
         return Ok(EXIT_USAGE);
     }
+    let interactive = match decide_interactive(mode, &tui::Env::current(), &output, verbose) {
+        Ok(interactive) => interactive,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return Ok(EXIT_USAGE);
+        }
+    };
 
     let cancel = Arc::new(AtomicBool::new(false));
     let options = CliProbeOptions {
@@ -128,7 +151,7 @@ pub async fn run(args: CliArgs, color: ColorMode) -> anyhow::Result<u8> {
 
     let grading = grade_cli(&snapshot, &output.disable);
     let report = CliReport::new(&snapshot, grading, &output.disable);
-    emit(&report, &output, color)?;
+    emit(&report, &output, color, interactive)?;
     Ok(match output.fail_under {
         Some(threshold) if report.grade.is_below(threshold) => EXIT_BELOW_THRESHOLD,
         _ => EXIT_OK,
@@ -162,10 +185,22 @@ fn confirm_written(path: &std::path::Path, report: &CliReport) {
     );
 }
 
-fn emit(report: &CliReport, output: &OutputArgs, color: ColorMode) -> anyhow::Result<()> {
+fn emit(
+    report: &CliReport,
+    output: &OutputArgs,
+    color: ColorMode,
+    interactive: bool,
+) -> anyhow::Result<()> {
     for (format, path) in &output.report {
         write_report_file(path, &render(report, *format, output)?)?;
         confirm_written(path, report);
+    }
+    if interactive {
+        // The normal report is printed below, once the view is closed.
+        let utf8 = batch::utf8_locale(|key| std::env::var(key).ok());
+        if let Err(error) = tui::view_cli_report(report, utf8) {
+            eprintln!("warning: interactive view failed: {error}");
+        }
     }
     let text = render(report, output.format, output)?;
     match &output.out {
@@ -392,4 +427,85 @@ pub fn terminal(report: &CliReport, utf8: bool) -> String {
     );
     let _ = writeln!(out, "  {}", paint(dim, SANDBOX_NOTE));
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn output(format: Format, out: Option<&str>) -> OutputArgs {
+        OutputArgs {
+            format,
+            out: out.map(Into::into),
+            sarif_file: None,
+            report: Vec::new(),
+            disable: Vec::new(),
+            fail_under: None,
+        }
+    }
+
+    const TTY: tui::Env = tui::Env {
+        stdout_tty: true,
+        stdin_tty: true,
+        ci: false,
+        term_dumb: false,
+    };
+
+    fn decide(mode: tui::Mode, env: &tui::Env, output: &OutputArgs, verbose: bool) -> bool {
+        decide_interactive(mode, env, output, verbose).unwrap()
+    }
+
+    #[test]
+    fn the_view_opens_on_a_terminal_with_the_terminal_report() {
+        let plain = output(Format::Terminal, None);
+        assert!(decide(tui::Mode::Auto, &TTY, &plain, false));
+    }
+
+    #[test]
+    fn the_view_does_not_open_for_another_format_or_a_file() {
+        for format in [Format::Json, Format::Markdown, Format::Sarif] {
+            assert!(!decide(tui::Mode::Auto, &TTY, &output(format, None), false));
+        }
+        let to_file = output(Format::Terminal, Some("report.txt"));
+        assert!(!decide(tui::Mode::Auto, &TTY, &to_file, false));
+    }
+
+    #[test]
+    fn the_view_does_not_open_without_a_terminal_or_in_ci_or_with_verbose() {
+        let plain = output(Format::Terminal, None);
+        for env in [
+            tui::Env {
+                stdout_tty: false,
+                ..TTY
+            },
+            tui::Env {
+                stdin_tty: false,
+                ..TTY
+            },
+            tui::Env { ci: true, ..TTY },
+            tui::Env {
+                term_dumb: true,
+                ..TTY
+            },
+        ] {
+            assert!(!decide(tui::Mode::Auto, &env, &plain, false));
+        }
+        assert!(!decide(tui::Mode::Auto, &TTY, &plain, true));
+    }
+
+    #[test]
+    fn the_flags_force_the_view_on_or_off() {
+        let plain = output(Format::Terminal, None);
+        let no_tty = tui::Env {
+            stdout_tty: false,
+            ..TTY
+        };
+        assert!(!decide(tui::Mode::Off, &TTY, &plain, false));
+        assert!(decide(tui::Mode::On, &TTY, &plain, false));
+        assert!(decide_interactive(tui::Mode::On, &no_tty, &plain, false).is_err());
+        assert!(
+            decide_interactive(tui::Mode::On, &TTY, &output(Format::Json, None), false).is_err()
+        );
+        assert!(decide_interactive(tui::Mode::On, &TTY, &plain, true).is_err());
+    }
 }

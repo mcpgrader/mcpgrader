@@ -5,6 +5,7 @@
 //! and gives the terminal back through [`TerminalGuard`] however it ends. The
 //! caller prints the normal summary afterwards, so nothing is lost.
 
+mod cli;
 mod draw;
 mod model;
 #[cfg(test)]
@@ -19,7 +20,7 @@ use std::time::{Duration, Instant};
 use anyhow::Context;
 use mcpgrader_checks::Grade;
 use mcpgrader_core::{clean, excerpt};
-use mcpgrader_report::{Bucket, Report};
+use mcpgrader_report::{Bucket, CliReport, Report};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture};
@@ -32,6 +33,7 @@ use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::batch::{self, Finished, Job, Status};
 use crate::render::{Glyphs, bar, cap_lines, performance_detail};
+pub use cli::cli_header;
 use draw::Screen;
 use model::{FilterKind, Flow, Seg, Tone, Tree, server_nodes};
 
@@ -316,10 +318,24 @@ pub fn report_header(report: &Report, glyphs: Glyphs) -> Vec<Vec<Seg>> {
 /// Show one server's report until the user quits.
 pub fn view_report(report: &Report, utf8: bool) -> io::Result<()> {
     let glyphs = Glyphs::new(utf8);
-    let header = report_header(report, glyphs);
-    let mut tree = Tree::for_report(report, glyphs);
+    show(
+        &report_header(report, glyphs),
+        Tree::for_report(report, glyphs),
+    )
+}
+
+/// Show the report of a `cli` run until the user quits.
+pub fn view_cli_report(report: &CliReport, utf8: bool) -> io::Result<()> {
+    let glyphs = Glyphs::new(utf8);
+    show(
+        &cli_header(report, glyphs),
+        Tree::for_cli_report(report, glyphs),
+    )
+}
+
+fn show(header: &[Vec<Seg>], mut tree: Tree) -> io::Result<()> {
     let screen = Screen {
-        header: &header,
+        header,
         title: "Findings",
         empty: "no findings match",
         status: "",

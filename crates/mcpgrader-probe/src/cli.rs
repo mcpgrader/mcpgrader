@@ -395,6 +395,34 @@ fn mentions_flag(text: &str, flag: &str) -> bool {
         .any(|word| word == flag)
 }
 
+/// An argument as it is shown: as typed, except that an absolute path is shown relative to the
+/// current directory when it is under it, else by its file name. Resolved paths stay out of reports.
+fn display_arg(arg: &str) -> String {
+    let path = Path::new(arg);
+    if !path.is_absolute() {
+        return arg.to_string();
+    }
+    if let Ok(cwd) = std::env::current_dir()
+        && let Ok(relative) = path.strip_prefix(&cwd)
+        && !relative.as_os_str().is_empty()
+        && relative
+            .components()
+            .all(|part| matches!(part, std::path::Component::Normal(_)))
+    {
+        return relative.to_string_lossy().into_owned();
+    }
+    path.file_name().map_or_else(
+        || arg.to_string(),
+        |name| name.to_string_lossy().into_owned(),
+    )
+}
+
+/// The command as shown in reports, with secret-looking arguments redacted.
+fn display_command(command: &[String]) -> Vec<String> {
+    let shown: Vec<String> = command.iter().map(|arg| display_arg(arg)).collect();
+    redact_args(&shown)
+}
+
 /// The name shown for a command: the base name of the program, then its prefix arguments.
 fn display_name(command: &[String]) -> String {
     let program = command.first().map(String::as_str).unwrap_or_default();
@@ -403,7 +431,7 @@ fn display_name(command: &[String]) -> String {
         |name| name.to_string_lossy().into_owned(),
     );
     let mut parts = vec![base];
-    parts.extend(command.iter().skip(1).cloned());
+    parts.extend(command.iter().skip(1).map(|arg| display_arg(arg)));
     clean(&redact_args(&parts).join(" "))
 }
 
@@ -551,7 +579,7 @@ pub fn probe_cli(
         snapshot: CliSnapshot {
             mcpgrader_version: env!("CARGO_PKG_VERSION").to_string(),
             kind: "cli".to_string(),
-            command: redact_args(&command),
+            command: display_command(&command),
             name: display_name(&command),
             ..CliSnapshot::default()
         },
@@ -786,4 +814,29 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
             .push("the overall time limit passed: the remaining commands were skipped".to_string());
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod display_tests {
+    use super::*;
+
+    #[test]
+    fn an_absolute_path_is_shown_by_its_file_name_or_relative_to_the_current_directory() {
+        assert_eq!(display_arg("gh"), "gh");
+        assert_eq!(display_arg("./tool"), "./tool");
+        assert_eq!(display_arg("--config=/etc/x"), "--config=/etc/x");
+        #[cfg(unix)]
+        {
+            assert_eq!(display_arg("/home/runner/work/app/dist/cli.js"), "cli.js");
+            let cwd = std::env::current_dir().unwrap();
+            let under = cwd.join("dist/cli.js");
+            assert_eq!(display_arg(&under.to_string_lossy()), "dist/cli.js");
+            let command = vec![
+                "node".to_string(),
+                "/home/runner/work/app/dist/cli.js".to_string(),
+            ];
+            assert_eq!(display_name(&command), "node cli.js");
+            assert_eq!(display_command(&command), ["node", "cli.js"]);
+        }
+    }
 }

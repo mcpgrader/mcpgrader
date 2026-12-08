@@ -99,7 +99,7 @@ Below A, the report gives up to three reasons, biggest first, with rule ids, the
 
 ## Output
 
-`--format terminal|json|markdown|sarif`, `--out`, `--report FORMAT=PATH` and `--sarif-file` behave as for the other commands. There is no junit format and the interactive view is never opened.
+`--format terminal|json|markdown|sarif`, `--out`, `--report FORMAT=PATH` and `--sarif-file` behave as for the other commands. There is no junit format.
 
 The JSON report (`schemaVersion` `1`, `kind` `cli`, `experimental` true) has these fields:
 
@@ -112,6 +112,12 @@ The JSON report (`schemaVersion` `1`, `kind` `cli`, `experimental` true) has the
 - `probeErrors` and `probeNotes`.
 
 All text that came from the tool is cleaned before it is written.
+
+## Interactive view
+
+`mcpgrader cli` opens the same interactive view as an MCP grade, under the same rules: stdin and stdout are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and the report goes to the terminal (the `terminal` format, no `--out`). `--interactive` forces it on, and exits with 3 when those do not hold. `--no-interactive` prints the plain report. `--no-mouse` and `MCPGRADER_NO_MOUSE` turn mouse capture off. The tool is probed first and the view opens on the finished report, so it is only a viewer: `--report` files are still written, the plain report is printed after you quit, and the exit code and `--fail-under` do not change. Keys and mouse are listed in [the interactive view](tui.md).
+
+The header shows the CLI name and version, `CLI grade` with the letter and score and an `(experimental)` tag, the Conventions, Quality, Security and Performance bars (Performance with the root help tokens, o200k), the `Why not A` and `Caps` lines and the probe notes, such as a truncated probe. The tree has one node per category (Conventions, Quality, Security, Performance, and Agent hints for the `CLI4xx` rules, which are not scored). Under a category are the command paths that have findings, such as `gh issue  · 612 tokens`, with the root named by the CLI's own name, and under each path its findings with the severity, rule id, message and fix. A last node, `Commands (N probed)`, lists every probed command with its help tokens, framework or parse confidence and quality, most tokens first, so the cost of a command is visible even when it has no findings.
 
 ## Sample grades
 

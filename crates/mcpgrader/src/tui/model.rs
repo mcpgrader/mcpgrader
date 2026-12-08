@@ -53,7 +53,7 @@ impl Tone {
         }
     }
 
-    fn of_severity(severity: Severity) -> Self {
+    pub(super) fn of_severity(severity: Severity) -> Self {
         match severity {
             Severity::Error => Self::Bad,
             Severity::Warn => Self::Warn,
@@ -87,6 +87,8 @@ pub enum Kind {
     Category,
     Rule,
     Finding,
+    /// A probed command of a CLI report, listed with its cost. Never filtered in.
+    Command,
     /// Error text or a note. Only its body lines are shown.
     Detail,
 }
@@ -102,11 +104,11 @@ pub struct Node {
     /// The worst severity of a rule or finding, for the filter and its colour.
     pub severity: Option<Severity>,
     /// Lower case text the search looks in.
-    search: String,
+    pub(super) search: String,
 }
 
 impl Node {
-    fn new(depth: usize, kind: Kind, segs: Vec<Seg>, body: Vec<Seg>) -> Self {
+    pub(super) fn new(depth: usize, kind: Kind, segs: Vec<Seg>, body: Vec<Seg>) -> Self {
         let search = segs
             .iter()
             .chain(&body)
@@ -207,7 +209,7 @@ impl Tree {
         tree
     }
 
-    fn extend(&mut self, nodes: Vec<Node>) {
+    pub(super) fn extend(&mut self, nodes: Vec<Node>) {
         self.expanded.extend(nodes.iter().map(|_| false));
         self.nodes.extend(nodes);
     }

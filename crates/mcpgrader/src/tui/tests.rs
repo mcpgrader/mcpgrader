@@ -2,7 +2,11 @@
 
 use mcpgrader_checks::{run_checks, score_quality};
 use mcpgrader_core::Snapshot;
-use mcpgrader_report::Report;
+use mcpgrader_core::{Category, Confidence, Finding, Severity};
+use mcpgrader_report::{
+    CliCommandReport, CliInfo, CliReport, CliReportMetrics, CliReportScores, CliTarget, Report,
+    TokenCounts,
+};
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::buffer::Buffer;
@@ -76,6 +80,156 @@ fn report_frame(report: &Report, input: &str, width: u16, height: u16) -> String
         &format!("mcpgrader {}", env!("CARGO_PKG_VERSION")),
         "mcpgrader <version>",
     )
+}
+
+fn counts(n: usize) -> TokenCounts {
+    TokenCounts {
+        o200k_base: n,
+        cl100k_base: n,
+        claude_est: n,
+        approximate: false,
+    }
+}
+
+fn command(
+    path: &[&str],
+    tokens: usize,
+    framework: Option<&str>,
+    quality: u32,
+) -> CliCommandReport {
+    CliCommandReport {
+        path: path.iter().map(ToString::to_string).collect(),
+        description: String::new(),
+        tokens,
+        framework: framework.map(str::to_string),
+        confidence: if framework.is_some() {
+            Confidence::High
+        } else {
+            Confidence::Low
+        },
+        quality,
+    }
+}
+
+/// A report in the shape `mcpgrader cli` builds for a tool with subcommands, by hand so the
+/// frames do not depend on a fixture script or on the rubric.
+fn cli_report() -> CliReport {
+    let at = |id: &str, severity, category, tool: &str, message: &str, fix: &str| {
+        Finding::new(id, severity, category, message)
+            .with_tool(tool)
+            .with_fix(fix)
+    };
+    CliReport {
+        schema_version: "1".to_string(),
+        tool: "mcpgrader".to_string(),
+        kind: "cli".to_string(),
+        experimental: true,
+        version: "1.0.0".to_string(),
+        rubric: "cli-v0".to_string(),
+        target: CliTarget {
+            command: vec!["gh".to_string()],
+        },
+        cli: CliInfo {
+            name: "gh".to_string(),
+            version: Some("gh version 2.4.0".to_string()),
+        },
+        grade: Grade::C,
+        score: 74,
+        score_exact: 74.2,
+        caps: vec!["capped at C: 1 error (CLI004)".to_string()],
+        why_not_a: vec![
+            "Conventions 62: CLI004 (-20)".to_string(),
+            "Quality 70: CLI103 on 2 of 3 commands (-24)".to_string(),
+        ],
+        scores: CliReportScores {
+            conventions: 62,
+            quality: 70,
+            security: 100,
+            performance: 91,
+        },
+        metrics: CliReportMetrics {
+            root_help_tokens: counts(1204),
+            help_tree_tokens: counts(2020),
+            root_help_ms: Some(12),
+            commands_probed: 3,
+            commands_discovered: 9,
+            commands_skipped: 6,
+            truncated: true,
+        },
+        findings: vec![
+            at(
+                "CLI004",
+                Severity::Error,
+                Category::Spec,
+                "gh",
+                "An unknown flag exits 0, so a typo in a flag looks like success.",
+                "Reject unknown flags with a non-zero exit code.",
+            ),
+            at(
+                "CLI103",
+                Severity::Warn,
+                Category::Quality,
+                "issue",
+                "3 of 5 listed options have no description: --web, --jq, -L",
+                "Describe every option in one line.",
+            ),
+            at(
+                "CLI103",
+                Severity::Warn,
+                Category::Quality,
+                "pr",
+                "1 of 4 listed options have no description: --web",
+                "Describe every option in one line.",
+            ),
+            at(
+                "CLI302",
+                Severity::Info,
+                Category::Performance,
+                "gh",
+                "Root help is 1,204 tokens",
+                "Move detail into subcommand help.",
+            ),
+            at(
+                "CLI403",
+                Severity::Info,
+                Category::Quality,
+                "issue",
+                "No machine readable output option is listed",
+                "Offer a `--json` flag.",
+            ),
+        ],
+        commands: vec![
+            command(&[], 1204, Some("cobra"), 88),
+            command(&["issue"], 612, Some("cobra"), 64),
+            command(&["pr"], 305, None, 70),
+        ],
+        probe_errors: Vec::new(),
+        probe_notes: vec!["Stopped at 50 commands (6 not probed).".to_string()],
+        disabled_rules: Vec::new(),
+    }
+}
+
+fn cli_frame(report: &CliReport, input: &str, width: u16, height: u16) -> String {
+    let glyphs = Glyphs::UNICODE;
+    let header = cli_header(report, glyphs);
+    let mut tree = Tree::for_cli_report(report, glyphs);
+    keys(&mut tree, input);
+    let screen = Screen {
+        header: &header,
+        title: "Findings",
+        empty: "no findings match",
+        status: "",
+    };
+    draw_frame(&screen, &mut tree, width, height)
+}
+
+fn cli_collapsed() -> String {
+    cli_frame(&cli_report(), "", 100, 26)
+}
+
+/// Quality opened, and its first command opened.
+fn cli_expanded() -> String {
+    cli_frame(&cli_report(), "jlj", 100, 26)
 }
 
 fn atlassian_collapsed() -> String {
@@ -162,6 +316,100 @@ fn single_server_collapsed() {
 #[test]
 fn single_server_expanded() {
     insta::assert_snapshot!(atlassian_expanded());
+}
+
+#[test]
+fn cli_collapsed_view() {
+    insta::assert_snapshot!(cli_collapsed());
+}
+
+#[test]
+fn cli_expanded_view() {
+    insta::assert_snapshot!(cli_expanded());
+}
+
+fn row_full_text(tree: &Tree, index: usize) -> String {
+    let node = tree.node(index);
+    node.segs
+        .iter()
+        .chain(&node.body)
+        .map(|seg| seg.text.as_str())
+        .collect()
+}
+
+#[test]
+fn the_cli_tree_has_the_categories_then_the_commands_by_tokens() {
+    let mut tree = Tree::for_cli_report(&cli_report(), Glyphs::UNICODE);
+    let labels: Vec<String> = tree
+        .visible()
+        .iter()
+        .map(|&row| node_text(&tree, row))
+        .collect();
+    let starts = [
+        "Conventions",
+        "Quality",
+        "Security",
+        "Performance",
+        "Agent hints",
+        "Commands",
+    ];
+    assert_eq!(labels.len(), starts.len());
+    for (label, start) in labels.iter().zip(starts) {
+        assert!(label.starts_with(start), "{label}");
+    }
+    keys(&mut tree, "e");
+    let commands: Vec<String> = tree
+        .visible()
+        .iter()
+        .filter(|&&row| tree.node(row).kind == Kind::Command)
+        .map(|&row| row_full_text(&tree, row))
+        .collect();
+    assert_eq!(commands.len(), 3);
+    assert!(
+        commands[0].starts_with("gh  \u{b7} 1,204 tokens"),
+        "{commands:?}"
+    );
+    assert!(commands[2].starts_with("gh pr"), "{commands:?}");
+}
+
+#[test]
+fn the_cli_filter_keeps_findings_of_errors_and_warnings_only() {
+    let mut tree = Tree::for_cli_report(&cli_report(), Glyphs::UNICODE);
+    keys(&mut tree, "ef");
+    let rows = tree.visible();
+    assert!(rows.iter().all(|&row| {
+        let node = tree.node(row);
+        node.kind == Kind::Category
+            || matches!(node.severity, Some(Severity::Error | Severity::Warn))
+    }));
+    assert!(rows.iter().all(|&row| tree.node(row).kind != Kind::Command));
+}
+
+#[test]
+fn control_characters_from_a_cli_never_reach_a_row() {
+    let mut report = cli_report();
+    report.cli.name = "g\u{1b}[31mh".to_string();
+    report.findings[0].message = "bad \u{1b}]0;title\u{7} \u{202e}text".to_string();
+    report.findings[0].tool = Some("g\u{1b}[31mh".to_string());
+    report.findings[0].fix = Some("fix \u{1b}[2J".to_string());
+    report.commands[1].path = vec!["is\u{7}sue".to_string()];
+    report.probe_notes = vec!["note \u{1b}[2J".to_string()];
+    report.probe_errors = vec!["err \u{1b}[2J".to_string()];
+    let mut text: String = cli_header(&report, Glyphs::UNICODE)
+        .iter()
+        .flatten()
+        .map(|seg| seg.text.as_str())
+        .collect();
+    let mut tree = Tree::for_cli_report(&report, Glyphs::UNICODE);
+    keys(&mut tree, "e");
+    for row in tree.visible() {
+        text.push_str(&row_full_text(&tree, row));
+    }
+    assert!(
+        !text.chars().any(|c| c.is_control() || c == '\u{202e}'),
+        "{text:?}"
+    );
+    assert!(text.contains("\\x1b"));
 }
 
 #[test]
@@ -328,6 +576,15 @@ fn docs() -> String {
             "`scan --grade`, mixed results, with the error row opened",
             scan_frame(&mut view, "jjl", 100, 14),
         ),
+        ("CLI report, collapsed", cli_collapsed()),
+        (
+            "CLI report, Quality opened down to one command (`jlj`)",
+            cli_expanded(),
+        ),
+        (
+            "CLI report, everything expanded (`e`)",
+            cli_frame(&cli_report(), "e", 100, 40),
+        ),
         ("Help overlay", report_frame(&report(SLOPPY), "?", 100, 30)),
     ];
     let mut out = String::from(
@@ -356,7 +613,16 @@ The view captures the mouse, in the single-server tree and in the `scan` and `ba
 - `--no-mouse` turns capture off. So does `MCPGRADER_NO_MOUSE` set to anything but empty, `0`,\n\
   `false`, `no` or `off`. Either one is enough, and neither can be turned back on by the other.\n\
 - Capture is switched off again however the view ends: quit, error, panic, Ctrl-C, or the end of a\n\
-  `scan` or `batch`.\n",
+  `scan` or `batch`.\n\n\
+## `mcpgrader cli`\n\n\
+`mcpgrader cli` opens the same view, under the same rules, with the keys and mouse above. The header \
+has the CLI name and version, the grade with an `(experimental)` tag, four score bars (the Performance \
+line shows the root help tokens), the `Why not A` and `Caps` lines and the probe notes. The tree has the \
+categories (Conventions, Quality, Security, Performance, and Agent hints for the unscored `CLI4xx` rules), \
+each with its score and finding counts. Under a category are the command paths that have findings, with \
+their help tokens (o200k), and under a path its findings, each with its fix. A last node, `Commands (N \
+probed)`, lists every probed command with its tokens, framework or parse confidence and quality, most \
+tokens first. `f` narrows the tree to errors and warnings.\n",
     );
     for (title, frame) in frames {
         out.push_str(&format!("\n## {title}\n\n```text\n{frame}```\n"));
