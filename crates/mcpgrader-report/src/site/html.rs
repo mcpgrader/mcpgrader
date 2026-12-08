@@ -9,6 +9,9 @@ use super::Builder;
 /// Longest text from a server that is placed in a page, in characters.
 const TEXT_MAX: usize = 600;
 
+/// Longest note shown under a graded server, in characters.
+const NOTE_MAX: usize = 200;
+
 pub(super) const REPO: &str = "https://github.com/mcpgrader/mcpgrader";
 pub(super) const CHECKS_DOC: &str =
     "https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md";
@@ -18,8 +21,12 @@ pub(super) const CALIBRATION_DOC: &str =
 /// `text` from a server or a file: made one line, bounded, cleaned of control
 /// and invisible characters, and escaped for element text and quoted attributes.
 pub(super) fn esc(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in excerpt(text, TEXT_MAX).chars() {
+    esc_max(text, TEXT_MAX)
+}
+
+fn esc_max(text: &str, max: usize) -> String {
+    let mut out = String::with_capacity(text.len().min(max));
+    for c in excerpt(text, max).chars() {
         match c {
             '&' => out.push_str("&amp;"),
             '<' => out.push_str("&lt;"),
@@ -150,6 +157,23 @@ fn day_number((year, month, day): (i64, i64, i64)) -> i64 {
     let doy = (153 * mp + 2) / 5 + day - 1;
     let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
     era * 146_097 + doe - 719_468
+}
+
+/// A graded row's `note` (the last good result is shown): a muted line with the stale-check icon.
+pub(super) fn note_line(note: &str, class: &str) -> String {
+    format!(
+        "<p class=\"{class} flex items-start gap-1 text-xs text-muted\"><span class=\"mt-px shrink-0\">{}</span><span class=\"min-w-0 [overflow-wrap:anywhere]\">{}</span></p>",
+        icon("alert", "size-3.5"),
+        esc_max(note, NOTE_MAX)
+    )
+}
+
+/// The warning icon and sr-only text that mark a last check older than the run date.
+pub(super) fn stale_mark(inner: &str) -> String {
+    format!(
+        "<span class=\"inline-flex items-center gap-1 text-warn\" title=\"The latest check didn't complete or is late. Showing the last good result.\">{}{inner}<span class=\"sr-only\">, last successful check</span></span>",
+        icon("alert", "size-3.5")
+    )
 }
 
 /// Whole days from `from` to `to`, when both are valid dates.
