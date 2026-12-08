@@ -38,6 +38,18 @@
 //! `--startup-delay-ms <n>` makes a stdio server sleep that long before the startup log and before reading stdin.
 //! `--response-delay-ms <n>` makes an HTTP server wait that long before answering every request.
 //! `--hang-options` makes an HTTP server accept `OPTIONS` requests and never answer them.
+//!
+//! The tools file may also carry `fixturePrompts`, `fixtureResources` and `fixtureResourceTemplates` arrays (in the
+//! object form). Each one advertises its capability and is served by the matching list method.
+//! `--page-size <n>` serves every list in pages of `n` with a `nextCursor` (the cursor is the
+//! offset). `--endless-cursor` never stops paging (one item per page, a new cursor each time)
+//! and `--repeat-cursor` answers every `tools/list` page with the same cursor.
+//! `--fail-list <method>` (repeatable) answers that method with an internal error.
+//! `--oversize-reply <method>` adds 11 MiB of padding to the reply to that method.
+//! Over HTTP, `--redirect-hops <n>` redirects `/hop/0` to `/hop/1` and so on up to `/hop/<n>`
+//! (which is served normally), with `--redirect-status` (default 307); `--redirect-to <url>`
+//! redirects every `/hop/...` request to that URL instead. Every HTTP request is logged to
+//! stderr as `request <METHOD> <path>` (path only, never the query).
 
 use std::io::{BufRead, Write};
 use std::path::PathBuf;
@@ -48,7 +60,10 @@ use serde_json::{Value, json};
 
 const METHOD_NOT_FOUND: i64 = -32601;
 const INVALID_PARAMS: i64 = -32602;
+const INTERNAL_ERROR: i64 = -32603;
 const HEADER_MISMATCH: i64 = -32020;
+/// How much `--oversize-reply` adds: more than the probe's 10 MiB cap.
+const OVERSIZE_BYTES: usize = 11 * 1024 * 1024;
 /// The pre-2026-07-28 resource-not-found code, which a modern server must not emit.
 const OLD_RESOURCE_NOT_FOUND: i64 = -32002;
 const META_PROTOCOL_VERSION: &str = "io.modelcontextprotocol/protocolVersion";
@@ -127,20 +142,65 @@ struct Args {
     /// With `--http`: accept `OPTIONS` requests but never answer them.
     #[arg(long, requires = "http")]
     hang_options: bool,
+
+    /// Serve every list in pages of this many items, with a `nextCursor` until the last page.
+    #[arg(long, value_name = "N")]
+    page_size: Option<usize>,
+
+    /// Never stop paging `tools/list`: one tool per page and a new cursor every time.
+    #[arg(long)]
+    endless_cursor: bool,
+
+    /// Answer every `tools/list` page with the same `nextCursor`.
+    #[arg(long)]
+    repeat_cursor: bool,
+
+    /// Answer this list method with an internal error (repeatable).
+    #[arg(long, value_name = "METHOD")]
+    fail_list: Vec<String>,
+
+    /// Pad the reply to this method with 11 MiB.
+    #[arg(long, value_name = "METHOD")]
+    oversize_reply: Option<String>,
+
+    /// With `--http`: redirect `/hop/<k>` to `/hop/<k+1>` while `k` is below this.
+    #[arg(long, value_name = "N", requires = "http")]
+    redirect_hops: Option<usize>,
+
+    /// With `--http`: the status of the redirects.
+    #[arg(long, value_name = "CODE", default_value_t = 307, requires = "http")]
+    redirect_status: u16,
+
+    /// With `--http`: redirect every `/hop/...` request to this URL.
+    #[arg(long, value_name = "URL", requires = "http")]
+    redirect_to: Option<String>,
 }
 
-fn load_tools(path: &PathBuf) -> Result<Vec<Value>, String> {
+/// What the tools file holds.
+struct Content {
+    tools: Vec<Value>,
+    prompts: Option<Vec<Value>>,
+    resources: Option<Vec<Value>>,
+    templates: Option<Vec<Value>>,
+}
+
+fn load_content(path: &PathBuf) -> Result<Content, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("cannot read {}: {e}", path.display()))?;
     let root: Value = serde_json::from_str(&text).map_err(|e| format!("invalid JSON: {e}"))?;
-    let list = if root.is_array() {
-        Some(&root)
+    let list = |key: &str| root.get(key).and_then(Value::as_array).cloned();
+    let tools = if root.is_array() {
+        root.as_array().cloned()
     } else {
-        root.get("tools")
+        list("tools")
     };
-    list.and_then(Value::as_array)
-        .cloned()
-        .ok_or_else(|| "expected a JSON array or an object with a `tools` array".to_string())
+    Ok(Content {
+        tools: tools
+            .ok_or_else(|| "expected a JSON array or an object with a `tools` array".to_string())?,
+        prompts: list("fixturePrompts"),
+        resources: list("fixtureResources"),
+        templates: list("fixtureResourceTemplates"),
+    })
 }
 
 fn error(id: &Value, code: i64, message: &str) -> Value {
@@ -154,6 +214,14 @@ fn result(id: &Value, result: Value) -> Value {
 /// How the server behaves, plus the little state it keeps.
 struct Fixture {
     tools: Vec<Value>,
+    prompts: Option<Vec<Value>>,
+    resource_list: Option<Vec<Value>>,
+    templates: Option<Vec<Value>>,
+    page_size: Option<usize>,
+    endless_cursor: bool,
+    repeat_cursor: bool,
+    fail_list: Vec<String>,
+    oversize_reply: Option<String>,
     modern: bool,
     sloppy: bool,
     resources: bool,
@@ -168,9 +236,17 @@ struct Fixture {
 }
 
 impl Fixture {
-    fn new(tools: Vec<Value>, args: &Args) -> Self {
+    fn new(content: Content, args: &Args) -> Self {
         Self {
-            tools,
+            tools: content.tools,
+            prompts: content.prompts,
+            resource_list: content.resources,
+            templates: content.templates,
+            page_size: args.page_size,
+            endless_cursor: args.endless_cursor,
+            repeat_cursor: args.repeat_cursor,
+            fail_list: args.fail_list.clone(),
+            oversize_reply: args.oversize_reply.clone(),
             modern: args.modern || args.modern_sloppy,
             sloppy: args.modern_sloppy,
             resources: args.resources,
@@ -184,12 +260,52 @@ impl Fixture {
         }
     }
 
+    fn has_resources(&self) -> bool {
+        self.resources || self.resource_list.is_some() || self.templates.is_some()
+    }
+
     fn capabilities(&self) -> Value {
-        if self.resources {
-            json!({ "tools": {}, "resources": {} })
-        } else {
-            json!({ "tools": {} })
+        let mut capabilities = json!({ "tools": {} });
+        if self.has_resources() {
+            capabilities["resources"] = json!({});
         }
+        if self.prompts.is_some() {
+            capabilities["prompts"] = json!({});
+        }
+        capabilities
+    }
+
+    /// One page of `items` for the request in `message`, and its `nextCursor`. The cursor is
+    /// the offset of the next page.
+    fn page(&self, items: &[Value], message: &Value) -> (Vec<Value>, Option<String>) {
+        let offset = message
+            .pointer("/params/cursor")
+            .and_then(Value::as_str)
+            .and_then(|cursor| cursor.parse::<usize>().ok())
+            .unwrap_or(0);
+        if self.repeat_cursor {
+            return (items.to_vec(), Some("same".to_string()));
+        }
+        if self.endless_cursor {
+            let item = items.get(offset % items.len().max(1)).cloned();
+            return (item.into_iter().collect(), Some((offset + 1).to_string()));
+        }
+        let Some(size) = self.page_size.filter(|size| *size > 0) else {
+            return (items.to_vec(), None);
+        };
+        let end = (offset + size).min(items.len());
+        let page = items.get(offset..end).unwrap_or_default().to_vec();
+        (page, (end < items.len()).then(|| end.to_string()))
+    }
+
+    /// The body of a list reply: `key` holds one page, plus `nextCursor` when there is more.
+    fn list_body(&self, key: &str, items: &[Value], message: &Value) -> Value {
+        let (page, next) = self.page(items, message);
+        let mut body = json!({ key: page });
+        if let Some(next) = next {
+            body["nextCursor"] = json!(next);
+        }
+        body
     }
 
     /// A modern result: `resultType`, and the cache fields unless sloppy. The
@@ -234,7 +350,11 @@ impl Fixture {
         }
         let needs_meta = matches!(
             method,
-            "tools/list" | "resources/list" | "resources/templates/list" | "resources/read"
+            "tools/list"
+                | "prompts/list"
+                | "resources/list"
+                | "resources/templates/list"
+                | "resources/read"
         );
         if self.modern && !self.sloppy && needs_meta && !Self::has_meta(message) {
             return Some(error(
@@ -243,7 +363,10 @@ impl Fixture {
                 "Missing required _meta keys: protocolVersion and clientCapabilities",
             ));
         }
-        let reply = match method {
+        if self.fail_list.iter().any(|failing| failing == method) {
+            return Some(error(id, INTERNAL_ERROR, "Internal error"));
+        }
+        let mut reply = match method {
             "server/discover" if self.modern => result(
                 id,
                 self.modern_result(
@@ -276,16 +399,34 @@ impl Fixture {
                 if self.sloppy && self.tools_lists & 1 == 0 {
                     tools.reverse();
                 }
-                result(id, self.modern_result(json!({ "tools": tools }), false))
+                result(
+                    id,
+                    self.modern_result(self.list_body("tools", &tools, message), false),
+                )
             }
-            "tools/list" => result(id, json!({ "tools": self.tools })),
-            "resources/list" if self.resources => {
-                result(id, self.with_cache(json!({ "resources": [] })))
+            "tools/list" => result(id, self.list_body("tools", &self.tools, message)),
+            "prompts/list" if self.prompts.is_some() => {
+                let items = self.prompts.as_deref().unwrap_or_default();
+                result(
+                    id,
+                    self.with_cache(self.list_body("prompts", items, message)),
+                )
             }
-            "resources/templates/list" if self.resources => {
-                result(id, self.with_cache(json!({ "resourceTemplates": [] })))
+            "resources/list" if self.has_resources() => {
+                let items = self.resource_list.as_deref().unwrap_or_default();
+                result(
+                    id,
+                    self.with_cache(self.list_body("resources", items, message)),
+                )
             }
-            "resources/read" if self.resources => {
+            "resources/templates/list" if self.has_resources() => {
+                let items = self.templates.as_deref().unwrap_or_default();
+                result(
+                    id,
+                    self.with_cache(self.list_body("resourceTemplates", items, message)),
+                )
+            }
+            "resources/read" if self.has_resources() => {
                 let code = if !self.modern || self.sloppy {
                     OLD_RESOURCE_NOT_FOUND
                 } else {
@@ -298,6 +439,14 @@ impl Fixture {
             "ping" => result(id, json!({})),
             _ => error(id, METHOD_NOT_FOUND, "Method not found"),
         };
+        if self.oversize_reply.as_deref() == Some(method) {
+            let padding = json!("x".repeat(OVERSIZE_BYTES));
+            if reply.get("error").is_some() {
+                reply["error"]["data"] = padding;
+            } else {
+                reply["result"]["padding"] = padding;
+            }
+        }
         Some(reply)
     }
 
@@ -343,6 +492,25 @@ impl Fixture {
     }
 }
 
+/// The redirect flags of an HTTP server.
+struct Redirects {
+    hops: Option<usize>,
+    status: u16,
+    to: Option<String>,
+}
+
+impl Redirects {
+    /// Where a request for `path` is sent, if it is redirected.
+    fn location(&self, path: &str, query: Option<&str>) -> Option<String> {
+        let hop: usize = path.strip_prefix("/hop/")?.parse().ok()?;
+        let query = query.map_or_else(String::new, |query| format!("?{query}"));
+        if let Some(to) = &self.to {
+            return Some(format!("{to}{query}"));
+        }
+        (hop < self.hops?).then(|| format!("/hop/{}{query}", hop + 1))
+    }
+}
+
 /// Serve `Fixture::handle` over Streamable HTTP until the process is killed.
 fn serve_http(
     port: u16,
@@ -351,6 +519,7 @@ fn serve_http(
     hang_options: bool,
     accept_mismatched_method_header: bool,
     response_delay: Option<std::time::Duration>,
+    redirects: Redirects,
 ) -> ExitCode {
     use tiny_http::{Header, Method, Response, Server};
 
@@ -376,6 +545,20 @@ fn serve_http(
                 "fixture-server: header {}",
                 header.field.as_str().as_str().to_ascii_lowercase()
             );
+        }
+        // The path only: a query can hold a secret.
+        let url = request.url().to_string();
+        let (path, query) = url
+            .split_once('?')
+            .map_or((url.as_str(), None), |(p, q)| (p, Some(q)));
+        eprintln!("fixture-server: request {} {path}", request.method());
+        if let Some(location) = redirects.location(path, query) {
+            let mut sink = String::new();
+            let _ = request.as_reader().read_to_string(&mut sink);
+            let response = Response::empty(redirects.status)
+                .with_header(Header::from_bytes("Location", location).expect("valid header"));
+            let _ = request.respond(response);
+            continue;
         }
         if hang || (hang_options && *request.method() == Method::Options) {
             held.push(request);
@@ -458,8 +641,8 @@ fn serve_http(
 
 fn main() -> ExitCode {
     let args = Args::parse();
-    let tools = match load_tools(&args.tools) {
-        Ok(tools) => tools,
+    let content = match load_content(&args.tools) {
+        Ok(content) => content,
         Err(message) => {
             eprintln!("fixture-server: {message}");
             return ExitCode::FAILURE;
@@ -469,15 +652,20 @@ fn main() -> ExitCode {
     if let Some(port) = args.http {
         return serve_http(
             port,
-            Fixture::new(tools, &args),
+            Fixture::new(content, &args),
             args.hang,
             args.hang_options,
             args.accept_mismatched_method_header,
             args.response_delay_ms.map(std::time::Duration::from_millis),
+            Redirects {
+                hops: args.redirect_hops,
+                status: args.redirect_status,
+                to: args.redirect_to.clone(),
+            },
         );
     }
 
-    let mut fixture = Fixture::new(tools, &args);
+    let mut fixture = Fixture::new(content, &args);
     let mut stdout = std::io::stdout().lock();
     if let Some(ms) = args.startup_delay_ms {
         std::thread::sleep(std::time::Duration::from_millis(ms));
@@ -533,7 +721,13 @@ mod tests {
     fn fixture(flags: &[&str]) -> Fixture {
         let mut argv = vec!["fixture-server", "--tools", "unused.json"];
         argv.extend_from_slice(flags);
-        Fixture::new(tools(), &Args::parse_from(argv))
+        let content = Content {
+            tools: tools(),
+            prompts: None,
+            resources: None,
+            templates: None,
+        };
+        Fixture::new(content, &Args::parse_from(argv))
     }
 
     fn request(id: u64, method: &str, with_meta: bool) -> Value {
@@ -651,5 +845,114 @@ mod tests {
         assert_eq!(list["result"]["tools"][0]["name"], "a");
         let notification = json!({ "jsonrpc": "2.0", "method": "notifications/initialized" });
         assert!(legacy.handle(&notification).is_none());
+    }
+
+    fn numbered(count: usize) -> Content {
+        let tools = (0..count)
+            .map(|n| json!({ "name": format!("t{n}"), "inputSchema": { "type": "object" } }))
+            .collect();
+        Content {
+            tools,
+            prompts: Some(vec![json!({ "name": "p" })]),
+            resources: None,
+            templates: None,
+        }
+    }
+
+    fn page_of(fixture: &mut Fixture, cursor: Option<&str>) -> Value {
+        let mut message = request(1, "tools/list", false);
+        if let Some(cursor) = cursor {
+            message["params"] = json!({ "cursor": cursor });
+        }
+        fixture.handle(&message).unwrap()
+    }
+
+    #[test]
+    fn page_size_serves_pages_with_offset_cursors_until_the_last() {
+        let args = Args::parse_from(["fixture-server", "--tools", "x", "--page-size", "2"]);
+        let mut fixture = Fixture::new(numbered(5), &args);
+        let first = page_of(&mut fixture, None);
+        assert_eq!(names(&first), ["t0", "t1"]);
+        assert_eq!(first["result"]["nextCursor"], "2");
+        let last = page_of(&mut fixture, Some("4"));
+        assert_eq!(names(&last), ["t4"]);
+        assert!(last["result"].get("nextCursor").is_none());
+        let past_the_end = page_of(&mut fixture, Some("99"));
+        assert!(names(&past_the_end).is_empty());
+    }
+
+    #[test]
+    fn endless_and_repeated_cursors_never_end() {
+        let endless = Args::parse_from(["fixture-server", "--tools", "x", "--endless-cursor"]);
+        let mut fixture = Fixture::new(numbered(3), &endless);
+        let reply = page_of(&mut fixture, Some("7"));
+        assert_eq!(names(&reply), ["t1"]);
+        assert_eq!(reply["result"]["nextCursor"], "8");
+        let repeat = Args::parse_from(["fixture-server", "--tools", "x", "--repeat-cursor"]);
+        let mut fixture = Fixture::new(numbered(3), &repeat);
+        let reply = page_of(&mut fixture, Some("same"));
+        assert_eq!(reply["result"]["nextCursor"], "same");
+    }
+
+    #[test]
+    fn prompts_and_resources_are_advertised_only_when_the_file_has_them() {
+        let plain = fixture(&[]);
+        assert_eq!(plain.capabilities(), json!({ "tools": {} }));
+        let args = Args::parse_from(["fixture-server", "--tools", "x"]);
+        let mut with = Fixture::new(numbered(1), &args);
+        assert_eq!(with.capabilities(), json!({ "tools": {}, "prompts": {} }));
+        let reply = with.handle(&request(1, "prompts/list", false)).unwrap();
+        assert_eq!(reply["result"]["prompts"][0]["name"], "p");
+        let missing = with.handle(&request(2, "resources/list", false)).unwrap();
+        assert_eq!(missing["error"]["code"], METHOD_NOT_FOUND);
+    }
+
+    #[test]
+    fn fail_list_and_oversize_reply_change_only_the_named_method() {
+        let args = Args::parse_from([
+            "fixture-server",
+            "--tools",
+            "x",
+            "--fail-list",
+            "prompts/list",
+            "--oversize-reply",
+            "tools/list",
+        ]);
+        let mut fixture = Fixture::new(numbered(1), &args);
+        let failed = fixture.handle(&request(1, "prompts/list", false)).unwrap();
+        assert_eq!(failed["error"]["code"], INTERNAL_ERROR);
+        let big = page_of(&mut fixture, None);
+        assert_eq!(
+            big["result"]["padding"].as_str().unwrap().len(),
+            OVERSIZE_BYTES
+        );
+        let ping = fixture.handle(&request(3, "ping", false)).unwrap();
+        assert!(ping["result"].get("padding").is_none());
+    }
+
+    #[test]
+    fn redirects_walk_the_hops_keep_the_query_and_can_leave_the_origin() {
+        let hops = Redirects {
+            hops: Some(2),
+            status: 307,
+            to: None,
+        };
+        assert_eq!(
+            hops.location("/hop/0", Some("a=b")).as_deref(),
+            Some("/hop/1?a=b")
+        );
+        assert_eq!(hops.location("/hop/1", None).as_deref(), Some("/hop/2"));
+        assert_eq!(hops.location("/hop/2", None), None);
+        assert_eq!(hops.location("/mcp", None), None);
+        let away = Redirects {
+            hops: None,
+            status: 308,
+            to: Some("http://other/x".into()),
+        };
+        assert_eq!(
+            away.location("/hop/0", Some("q=1")).as_deref(),
+            Some("http://other/x?q=1")
+        );
+        assert_eq!(away.location("/mcp", None), None);
     }
 }
