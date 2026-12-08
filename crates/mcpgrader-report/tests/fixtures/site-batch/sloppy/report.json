@@ -1,0 +1,521 @@
+{
+  "schemaVersion": "2",
+  "tool": "mcpgrader",
+  "version": "0.3.0",
+  "rubric": "v2",
+  "securityRules": "v6",
+  "migrationRules": "v4",
+  "performanceRules": "v5",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "sloppy-server.js"
+    ]
+  },
+  "server": {
+    "name": "sloppy-server",
+    "version": "0.3.1"
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "grade": "D",
+  "score": 68,
+  "caps": [
+    "capped at B: 1 error (QUAL001 on getData)"
+  ],
+  "whyNotA": [
+    "Quality 0: QUAL002 on 4 of 9 tools (-16), QUAL011 on 9 of 9 tools (-15)",
+    "Spec 88: SPEC005 on get data, run (-12)"
+  ],
+  "scores": {
+    "spec": 88,
+    "quality": 0,
+    "security": 100,
+    "performance": 100
+  },
+  "migration": {
+    "target": "2026-07-28",
+    "passed": 0,
+    "total": 2,
+    "era": "legacy"
+  },
+  "metrics": {
+    "startupMs": 120,
+    "toolsListTokens": {
+      "o200k_base": 535,
+      "cl100k_base": 518,
+      "claude_est": 570
+    },
+    "toolsListBytes": 2681
+  },
+  "findings": [
+    {
+      "id": "SPEC005",
+      "severity": "warn",
+      "category": "spec",
+      "tool": "get data",
+      "message": "Tool name `get data` has characters outside A-Z a-z 0-9 _ . -",
+      "fix": "Remove spaces, commas and other special characters from the name",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "jsonPointer": "/tools/2/name"
+    },
+    {
+      "id": "SPEC005",
+      "severity": "warn",
+      "category": "spec",
+      "tool": "run",
+      "message": "Tool name `run` is also used by tools[3]",
+      "fix": "Give every tool a unique name",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "jsonPointer": "/tools/4/name"
+    },
+    {
+      "id": "QUAL001",
+      "severity": "error",
+      "category": "quality",
+      "tool": "getData",
+      "message": "Tool has no description",
+      "fix": "Add a `description` saying what the tool does and when to use it",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/1",
+      "deduction": 13
+    },
+    {
+      "id": "QUAL002",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "do_stuff",
+      "message": "Description is too short (10 characters, 2 words)",
+      "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
+      "specUrl": null,
+      "jsonPointer": "/tools/0/description",
+      "deduction": 16
+    },
+    {
+      "id": "QUAL002",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "get data",
+      "message": "Description is too short (9 characters, 2 words)",
+      "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
+      "specUrl": null,
+      "jsonPointer": "/tools/2/description",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL002",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "run",
+      "message": "Description is too short (17 characters, 3 words)",
+      "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
+      "specUrl": null,
+      "jsonPointer": "/tools/4/description",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL002",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "ping",
+      "message": "Description is too short (5 characters, 1 words)",
+      "fix": "Write at least a full sentence: what the tool does, on what, and what comes back",
+      "specUrl": null,
+      "jsonPointer": "/tools/8/description",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL003",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "do_stuff",
+      "message": "Description is vague: it restates the name or says little",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
+      "specUrl": null,
+      "jsonPointer": "/tools/0/description",
+      "deduction": 13
+    },
+    {
+      "id": "QUAL003",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "get data",
+      "message": "Description is vague: it restates the name or says little",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
+      "specUrl": null,
+      "jsonPointer": "/tools/2/description",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL003",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "run",
+      "message": "Description is vague: it restates the name or says little",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
+      "specUrl": null,
+      "jsonPointer": "/tools/3/description",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL003",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "run",
+      "message": "Description is vague: it restates the name or says little",
+      "fix": "Say what the tool does with a verb and an object: what it acts on and what changes",
+      "specUrl": null,
+      "jsonPointer": "/tools/4/description",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL004",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "lookup_records",
+      "message": "Description is 1252 characters long",
+      "fix": "Shorten the description to the essentials. Long descriptions cost tokens on every request",
+      "specUrl": null,
+      "jsonPointer": "/tools/7/description",
+      "deduction": 4
+    },
+    {
+      "id": "QUAL005",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "do_stuff",
+      "message": "3 param(s) without description (input, mode, opts)",
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/0/inputSchema/properties",
+      "deduction": 10
+    },
+    {
+      "id": "QUAL005",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "getData",
+      "message": "1 param(s) without description (id)",
+      "fix": "Add a \"description\" to each property in inputSchema",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/1/inputSchema/properties",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL006",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "do_stuff",
+      "message": "2 param(s) without a usable type (input, opts)",
+      "fix": "Give each property a \"type\", and list \"properties\" for object params",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/0/inputSchema/properties",
+      "deduction": 7
+    },
+    {
+      "id": "QUAL006",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "run",
+      "message": "1 param(s) without a usable type (config)",
+      "fix": "Give each property a \"type\", and list \"properties\" for object params",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/3/inputSchema/properties",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL007",
+      "severity": "info",
+      "category": "quality",
+      "tool": "run",
+      "message": "Param `mode` lists its options in text",
+      "fix": "Declare the allowed values with \"enum\" in the property schema",
+      "specUrl": null,
+      "jsonPointer": "/tools/3/inputSchema/properties/mode",
+      "deduction": 2
+    },
+    {
+      "id": "QUAL008",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "search_items",
+      "message": "`required` lists unknown properties (page)",
+      "fix": "Remove the names from `required` or add them to `properties`",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/5/inputSchema/required",
+      "deduction": 3
+    },
+    {
+      "id": "QUAL009",
+      "severity": "info",
+      "category": "quality",
+      "tool": "run",
+      "message": "Tool takes no params but its schema allows any",
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/4/inputSchema",
+      "deduction": 1
+    },
+    {
+      "id": "QUAL009",
+      "severity": "info",
+      "category": "quality",
+      "tool": "ping",
+      "message": "Tool takes no params but its schema allows any",
+      "fix": "Use {\"type\": \"object\", \"additionalProperties\": false} as inputSchema",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/8/inputSchema",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL010",
+      "severity": "info",
+      "category": "quality",
+      "tool": null,
+      "message": "Naming: mixed conventions (snake_case, camelCase); generic names (run, run); near-duplicate names (getData / get data)",
+      "fix": "Pick one naming convention, prefix generic names with the product or domain they belong to, and make similar names clearly different",
+      "specUrl": null,
+      "jsonPointer": "/tools",
+      "deduction": 2
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "do_stuff",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/0",
+      "deduction": 15
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "getData",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/1",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "get data",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/2",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "run",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/3",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "run",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/4",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "search_items",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/5",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "search_item",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/6",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "lookup_records",
+      "message": "Tool is missing title and annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/7",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL011",
+      "severity": "info",
+      "category": "quality",
+      "tool": "ping",
+      "message": "Tool is missing annotations",
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "jsonPointer": "/tools/8",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL012",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "search_items",
+      "message": "Description is nearly identical to `search_item`, so agents cannot tell them apart",
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "specUrl": null,
+      "jsonPointer": "/tools/5/description",
+      "deduction": 7
+    },
+    {
+      "id": "QUAL012",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "search_item",
+      "message": "Description is nearly identical to `search_items`, so agents cannot tell them apart",
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "specUrl": null,
+      "jsonPointer": "/tools/6/description",
+      "deduction": 0
+    },
+    {
+      "id": "QUAL013",
+      "severity": "info",
+      "category": "quality",
+      "tool": null,
+      "message": "4 tools do not say what they return: get data, search_items, search_item, lookup_records",
+      "fix": "Say what the tool returns, e.g. the fields or the shape of the result",
+      "specUrl": null,
+      "jsonPointer": "/tools",
+      "deduction": 5,
+      "affectedTools": [
+        "get data",
+        "search_items",
+        "search_item",
+        "lookup_records"
+      ]
+    },
+    {
+      "id": "QUAL014",
+      "severity": "info",
+      "category": "quality",
+      "tool": "summarize",
+      "message": "Prompt `summarize` has 3 argument(s) without description (text, style, length)",
+      "fix": "Add a \"description\" to each prompt argument",
+      "specUrl": null,
+      "jsonPointer": "/prompts/0/arguments",
+      "deduction": 2
+    },
+    {
+      "id": "QUAL014",
+      "severity": "info",
+      "category": "quality",
+      "tool": "translate",
+      "message": "Prompt `translate` has 5 argument(s) without description (text, language, tone, audience, glossary)",
+      "fix": "Add a \"description\" to each prompt argument",
+      "specUrl": null,
+      "jsonPointer": "/prompts/1/arguments",
+      "deduction": 0
+    },
+    {
+      "id": "MIG001",
+      "severity": "info",
+      "category": "migration",
+      "tool": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "jsonPointer": null
+    },
+    {
+      "id": "MIG002",
+      "severity": "info",
+      "category": "migration",
+      "tool": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "jsonPointer": null
+    }
+  ],
+  "tools": [
+    {
+      "name": "do_stuff",
+      "quality": 0,
+      "tokens": 40,
+      "hash": "sha256:011d5845a31f3296e7e5eeb86c3964d3f9d73bc70aa1856ce2f236e7859181f7"
+    },
+    {
+      "name": "getData",
+      "quality": 12,
+      "tokens": 23,
+      "hash": "sha256:b0c80afac4e839aa540981e24666aa1d308e11031049d8f858fba4df82b38898"
+    },
+    {
+      "name": "get data",
+      "quality": 24,
+      "tokens": 38,
+      "hash": "sha256:3faa21ba49fa8efe3dfeee89cd4b35aa101508f6e361e46f0ab7721126923e4a"
+    },
+    {
+      "name": "run",
+      "quality": 37,
+      "tokens": 56,
+      "hash": "sha256:9a0792e12f4340e8a531d81acfd1d39b34f525e03418e62c66d87b4d0e4206cb"
+    },
+    {
+      "name": "run",
+      "quality": 29,
+      "tokens": 19,
+      "hash": "sha256:30ddba41f856483669ab5eb53dccc0f68dff39f6f32bc4eb74ff818669f280b3"
+    },
+    {
+      "name": "search_items",
+      "quality": 44,
+      "tokens": 51,
+      "hash": "sha256:7d569477364c71719aa2e07bb157a63ac33ec1e6e75d59d96387dc597c2f3129"
+    },
+    {
+      "name": "search_item",
+      "quality": 56,
+      "tokens": 49,
+      "hash": "sha256:2506d7ece2ebccc77eae79746bffbd8fef6ef522e734812532957eb3d7bfa6d2"
+    },
+    {
+      "name": "lookup_records",
+      "quality": 62,
+      "tokens": 243,
+      "hash": "sha256:96633a46f4a7230ef3a16aae2c267d5510b334d8970ac83e8d430f66c2796afa"
+    },
+    {
+      "name": "ping",
+      "quality": 51,
+      "tokens": 22,
+      "hash": "sha256:2d3abb66e1ef7dc020af10f6761cfd3d910ce210fa3f1fc5116191633ce68a0c"
+    }
+  ],
+  "probeErrors": [],
+  "probeNotes": []
+}

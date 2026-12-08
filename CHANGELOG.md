@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed
+- `site` has a new design: hero with grade distribution, a sortable and filterable table, a requires-login section, an `about.html` methodology page, and report cards with category meters, why not A, findings grouped by rule, grade history with a sparkline and a reproduce command. The CSS (Tailwind, compiled ahead of time), the script and the Geist font are embedded and written to `assets/`; `assets/style.css` is now `assets/site.css`. Rows are ranked by score.
+
+### Added
+- `site --site-url` (canonical links and `og:image` URLs) and `site --policy-url`. With `--issues-url`, server pages link to the `regrade.yml`, `false-positive.yml` and `maintainer.yml` issue forms, and requires-login cards to `snapshot.yml`.
+- `site` reads optional row fields (`displayName`, `vendor`, `category`, `official`, `lastChecked`, `lastChanged`, `detectedVersion`, `source`, `reproduce`, `errorKind`, `mode`) and `<id>/history.jsonl`.
+- `scripts/build-site-css.sh` rebuilds `site.css` with a pinned Tailwind CLI (`--check` verifies it).
+- `site` writes a 1200x630 social card per graded server to `og/<id>.png`, rendered with resvg and an embedded Geist subset, and removes cards of servers that left the batch.
+
 ### Agent skill
 - `npx @mcpgrader/skill` installs the skill for every supported coding agent, not just Claude Code: it detects them, shows a plan, asks, and writes to `~/.agents/skills`, `~/.claude/skills` or `~/.cline/skills` (`--agent`, `--all`, `--project`, `--list`, `--uninstall`, `--yes`). See `docs/agent-skill.md`.
 

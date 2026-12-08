@@ -1,0 +1,785 @@
+//! `servers/<id>.html`: the report card of one graded server, and its social card data.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use mcpgrader_core::excerpt;
+use serde_json::Value;
+
+use super::history::{self, HistoryPoint, changes};
+use super::html::{
+    CHECKS_DOC, Head, Nav, band, band_label, category_label, cmd, days_between, esc, escape,
+    fmt_int, grade_of, human_date, icon, official_tag, shell_quote, token_width,
+};
+use super::{Builder, MAX_FINDING_GROUPS, Row};
+use crate::og_card::OgCard;
+
+const CARD: &str = "rounded-(--radius-card) border border-line bg-surface";
+/// How many tools a finding lists before "+N more".
+const MAX_TOOLS_PER_FINDING: usize = 12;
+/// Points the sparkline draws, from the end of the history.
+const MAX_SPARK_POINTS: usize = 90;
+/// Rows of the grade history table, newest first.
+const MAX_HISTORY_ROWS: usize = 8;
+
+/// Longest text on a social card, in characters.
+const OG_TEXT_MAX: usize = 200;
+
+/// Category, weight, what it measures, and the key in `scores`.
+const CATEGORIES: [(&str, &str, &str, &str); 4] = [
+    ("Spec", "15%", "Tool names and schemas", "spec"),
+    ("Quality", "30%", "Descriptions and parameters", "quality"),
+    (
+        "Security",
+        "30%",
+        "Injection and exfiltration heuristics",
+        "security",
+    ),
+    (
+        "Performance",
+        "25%",
+        "Token cost and latency",
+        "performance",
+    ),
+];
+
+fn score(value: &Value) -> Option<u32> {
+    value.as_u64().filter(|s| *s <= 100).map(|s| s as u32)
+}
+
+/// `error`, `warn` or `info`: anything else counts as info.
+fn severity_rank(finding: &Value) -> usize {
+    match finding["severity"].as_str() {
+        Some("error") => 0,
+        Some("warn") => 1,
+        _ => 2,
+    }
+}
+
+fn sev_pill(rank: usize) -> String {
+    match rank {
+        0 => format!(
+            "<span data-grade=\"F\" class=\"inline-flex items-center gap-1 rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-medium text-(--g)\">{}Error</span>",
+            icon("x", "size-3.5")
+        ),
+        1 => format!(
+            "<span data-grade=\"D\" class=\"inline-flex items-center gap-1 rounded-md bg-(--g-soft) px-1.5 py-0.5 text-xs font-medium text-(--g)\">{}Warning</span>",
+            icon("alert", "size-3.5")
+        ),
+        _ => format!(
+            "<span class=\"inline-flex items-center gap-1 rounded-md bg-subtle px-1.5 py-0.5 text-xs font-medium text-muted\">{}Info</span>",
+            icon("info", "size-3.5")
+        ),
+    }
+}
+
+/// A rule id such as `SEC006` or `QUAL013`.
+fn is_rule_id(id: &str) -> bool {
+    let letters = id.chars().take_while(char::is_ascii_uppercase).count();
+    (2..=5).contains(&letters)
+        && id.len() == letters + 3
+        && id[letters..].chars().all(|c| c.is_ascii_digit())
+}
+
+/// All findings of one rule.
+struct Group<'a> {
+    id: &'a str,
+    rank: usize,
+    findings: Vec<&'a Value>,
+}
+
+fn groups(report: &Value) -> Vec<Group<'_>> {
+    let mut by_rule: BTreeMap<&str, Group> = BTreeMap::new();
+    for finding in report["findings"].as_array().into_iter().flatten() {
+        let id = finding["id"].as_str().unwrap_or("unknown");
+        let group = by_rule.entry(id).or_insert(Group {
+            id,
+            rank: 2,
+            findings: Vec::new(),
+        });
+        group.rank = group.rank.min(severity_rank(finding));
+        group.findings.push(finding);
+    }
+    let mut groups: Vec<Group> = by_rule.into_values().collect();
+    groups.sort_by(|a, b| {
+        a.rank
+            .cmp(&b.rank)
+            .then_with(|| b.findings.len().cmp(&a.findings.len()))
+            .then_with(|| a.id.cmp(b.id))
+    });
+    groups
+}
+
+/// The tools a group of findings is about, each once, in order of appearance.
+fn group_tools<'a>(group: &Group<'a>) -> Vec<&'a str> {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut tools = Vec::new();
+    for finding in &group.findings {
+        let named: Vec<&str> = match finding["affectedToolNames"].as_array() {
+            Some(names) if !names.is_empty() => names.iter().filter_map(Value::as_str).collect(),
+            _ => finding["tool"].as_str().into_iter().collect(),
+        };
+        for name in named {
+            if seen.insert(name) {
+                tools.push(name);
+            }
+        }
+    }
+    tools
+}
+
+fn sparkline(points: &[u32]) -> String {
+    let (w, h, pad) = (320.0_f64, 96.0_f64, 6.0_f64);
+    let lo = f64::from(points.iter().copied().min().unwrap_or(0)) - 8.0;
+    let hi = f64::from(points.iter().copied().max().unwrap_or(100)) + 6.0;
+    let last_index = (points.len() - 1).max(1) as f64;
+    let xy = |i: usize, v: f64| {
+        (
+            pad + (w - 2.0 * pad) * i as f64 / last_index,
+            pad + (h - 2.0 * pad) * (hi - v) / (hi - lo),
+        )
+    };
+    let pts: Vec<(f64, f64)> = points
+        .iter()
+        .enumerate()
+        .map(|(i, &v)| xy(i, f64::from(v)))
+        .collect();
+    let line = pts
+        .iter()
+        .map(|(x, y)| format!("{x:.1},{y:.1}"))
+        .collect::<Vec<_>>()
+        .join(" ");
+    let area = format!(
+        "M{:.1},{} L{} L{:.1},{} Z",
+        pts[0].0,
+        h - pad,
+        pts.iter()
+            .map(|(x, y)| format!("{x:.1},{y:.1}"))
+            .collect::<Vec<_>>()
+            .join(" L"),
+        pts[pts.len() - 1].0,
+        h - pad
+    );
+    let mut guides = String::new();
+    for (v, g) in [(90.0, 'A'), (80.0, 'B'), (70.0, 'C'), (60.0, 'D')] {
+        if lo < v && v < hi {
+            let (_, y) = xy(0, v);
+            let _ = write!(
+                guides,
+                "<line x1=\"{pad}\" x2=\"{}\" y1=\"{y:.1}\" y2=\"{y:.1}\" stroke=\"var(--color-line)\" stroke-dasharray=\"3 4\"/>\
+                 <text x=\"{pad}\" y=\"{:.1}\" text-anchor=\"start\" font-size=\"10\" fill=\"var(--color-faint)\">{g} {v}</text>",
+                w - pad,
+                y - 4.0,
+            );
+        }
+    }
+    let mut dots = String::new();
+    for i in 1..points.len() {
+        if grade_of(points[i]) != grade_of(points[i - 1]) {
+            let (x, y) = pts[i];
+            let _ = write!(
+                dots,
+                "<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"3.5\" fill=\"var(--color-surface)\" stroke=\"var(--color-accent-solid)\" stroke-width=\"2\"/>"
+            );
+        }
+    }
+    let (lx, ly) = pts[pts.len() - 1];
+    format!(
+        "<svg viewBox=\"0 0 {w} {h}\" class=\"h-auto w-full\" role=\"img\" aria-label=\"Score over the last {} checks: from {} to {}\">\n      \
+         <defs><linearGradient id=\"spark-fill\" x1=\"0\" x2=\"0\" y1=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"var(--color-accent-solid)\" stop-opacity=\".22\"/><stop offset=\"1\" stop-color=\"var(--color-accent-solid)\" stop-opacity=\"0\"/></linearGradient></defs>\n      \
+         {guides}\n      <path d=\"{area}\" fill=\"url(#spark-fill)\"/>\n      \
+         <polyline points=\"{line}\" fill=\"none\" stroke=\"var(--color-accent-solid)\" stroke-width=\"2\" stroke-linejoin=\"round\" stroke-linecap=\"round\"/>\n      \
+         {dots}\n      <circle cx=\"{lx:.1}\" cy=\"{ly:.1}\" r=\"4\" fill=\"var(--color-accent-solid)\"/>\n    </svg>",
+        points.len(),
+        points[0],
+        points[points.len() - 1],
+        w = w as u32,
+        h = h as u32,
+    )
+}
+
+/// The command that grades the same target, from the report's target.
+fn reproduce_command(target: &Value) -> Option<String> {
+    match target["type"].as_str()? {
+        "stdio" => {
+            let parts: Vec<String> = target["command"]
+                .as_array()?
+                .iter()
+                .filter_map(Value::as_str)
+                .take(64)
+                .map(shell_quote)
+                .collect();
+            (!parts.is_empty()).then(|| format!("mcpgrader -- {}", parts.join(" ")))
+        }
+        "http" => Some(format!(
+            "mcpgrader {}",
+            shell_quote(target["url"].as_str()?)
+        )),
+        _ => None,
+    }
+}
+
+impl Builder<'_> {
+    fn issue_action(
+        &self,
+        form: &str,
+        id: &str,
+        icon_name: &str,
+        title: &str,
+        hint: &str,
+    ) -> String {
+        let Some(link) = self.options.issue_link(form, id) else {
+            return String::new();
+        };
+        format!(
+            "\n          <a href=\"{}\" class=\"group flex items-start gap-3 rounded-lg p-2.5 -mx-2.5 hover:bg-subtle\">\n            \
+             <span class=\"grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted group-hover:text-accent\">{}</span>\n            \
+             <span><span class=\"block text-sm font-medium\">{title}</span><span class=\"block text-xs text-faint\">{hint}</span></span>\n          </a>",
+            escape(&link),
+            icon(icon_name, "size-4"),
+        )
+    }
+
+    fn category_bars(&self, scores: &Value) -> String {
+        let mut out = String::new();
+        for (name, weight, what, key) in CATEGORIES {
+            match score(&scores[key]) {
+                Some(value) => {
+                    let g = grade_of(value);
+                    let _ = write!(
+                        out,
+                        "<li>\n          <div class=\"flex items-baseline justify-between gap-3 text-sm\">\n            \
+                         <span class=\"font-medium\">{name} <span class=\"text-xs font-normal text-faint\">{weight}</span></span>\n            \
+                         <span class=\"tabular-nums\"><span class=\"font-semibold\">{value}</span><span class=\"text-faint\"> /100</span> <span data-grade=\"{g}\" class=\"ml-1 text-xs font-semibold text-(--g)\">{g}</span></span>\n          </div>\n          \
+                         <span class=\"meter meter-lg mt-1.5\" data-grade=\"{g}\" aria-hidden=\"true\"><span style=\"width:{value}%\"></span></span>\n          \
+                         <p class=\"mt-1 text-xs text-faint\">{what}</p>\n        </li>"
+                    );
+                }
+                None => {
+                    let _ = write!(
+                        out,
+                        "<li>\n          <div class=\"flex items-baseline justify-between gap-3 text-sm\">\n            \
+                         <span class=\"font-medium\">{name} <span class=\"text-xs font-normal text-faint\">{weight}</span></span>\n            \
+                         <span class=\"text-faint\">-</span>\n          </div>\n          \
+                         <p class=\"mt-1 text-xs text-faint\">Not scored: no tools</p>\n        </li>"
+                    );
+                }
+            }
+        }
+        out
+    }
+
+    fn why_not_a(&self, report: &Value) -> String {
+        let reasons: Vec<&str> = report["whyNotA"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .take(5)
+            .collect();
+        if reasons.is_empty() {
+            return String::new();
+        }
+        let mut items = String::new();
+        for reason in reasons {
+            let (label, text) = match reason.split_once(": ") {
+                Some((label, rest)) if label.chars().count() <= 24 => (Some(label), rest),
+                _ => (None, reason),
+            };
+            let label = label.map_or(String::new(), |l| {
+                format!(
+                    "<span class=\"mt-0.5 w-20 shrink-0 text-xs font-medium text-faint sm:w-24\">{}</span>\n          ",
+                    esc(l)
+                )
+            });
+            let _ = write!(
+                items,
+                "<li class=\"flex items-start gap-3 py-3\">\n          {label}<span class=\"min-w-0 flex-1 text-sm [overflow-wrap:anywhere]\">{}</span>\n        </li>",
+                esc(text)
+            );
+        }
+        format!(
+            "<section class=\"{CARD} p-5 sm:p-6\" aria-labelledby=\"why-title\">\n        \
+             <div class=\"flex items-baseline justify-between gap-3\">\n          <h2 id=\"why-title\" class=\"text-lg font-semibold tracking-tight\">Why not A</h2>\n          <span class=\"text-xs text-faint\">Biggest point costs</span>\n        </div>\n        \
+             <ol class=\"mt-2 divide-y divide-line\">{items}</ol>\n      </section>\n\n      "
+        )
+    }
+
+    fn findings(&self, report: &Value) -> String {
+        let all = report["findings"].as_array().map_or(&[][..], Vec::as_slice);
+        let count = |rank: usize| all.iter().filter(|f| severity_rank(f) == rank).count();
+        let groups = groups(report);
+        let mut items = String::new();
+        for (n, group) in groups.iter().take(MAX_FINDING_GROUPS).enumerate() {
+            let title = group
+                .findings
+                .iter()
+                .find_map(|f| f["message"].as_str())
+                .unwrap_or_default();
+            let fix = group.findings.iter().find_map(|f| non_empty(&f["fix"]));
+            let tools = group_tools(group);
+            let tool_items: String = tools
+                .iter()
+                .take(MAX_TOOLS_PER_FINDING)
+                .map(|t| format!("<li><code class=\"code text-xs\">{}</code></li>", esc(t)))
+                .collect();
+            let more = if tools.len() > MAX_TOOLS_PER_FINDING {
+                format!(
+                    "<li class=\"text-xs text-faint\">+{} more</li>",
+                    tools.len() - MAX_TOOLS_PER_FINDING
+                )
+            } else {
+                String::new()
+            };
+            let tools_block = if tools.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "\n            <div><h4 class=\"text-xs font-medium text-faint\">Tools</h4><ul class=\"mt-1.5 flex flex-wrap gap-1.5\">{tool_items}{more}</ul></div>"
+                )
+            };
+            let fix_block = fix.map_or(String::new(), |fix| {
+                format!(
+                    "\n            <div><h4 class=\"text-xs font-medium text-faint\">Fix</h4><p class=\"mt-1 text-sm text-muted\">{}</p></div>",
+                    esc(fix)
+                )
+            });
+            let rule = if is_rule_id(group.id) {
+                format!(
+                    "<a href=\"{CHECKS_DOC}\" class=\"font-mono text-xs font-medium text-accent hover:underline\">{}</a>",
+                    esc(group.id)
+                )
+            } else {
+                format!(
+                    "<span class=\"font-mono text-xs font-medium text-muted\">{}</span>",
+                    esc(group.id)
+                )
+            };
+            let times = if group.findings.len() > 1 {
+                format!(
+                    "<span class=\"text-xs tabular-nums text-faint\">{} findings</span>",
+                    group.findings.len()
+                )
+            } else {
+                String::new()
+            };
+            let open = if n < 3 { " open" } else { "" };
+            let _ = write!(
+                items,
+                "\n        <details class=\"group border-t border-line first:border-t-0\"{open}>\n          \
+                 <summary class=\"flex cursor-pointer list-none items-center gap-3 px-5 py-3.5 hover:bg-subtle/50 [&::-webkit-details-marker]:hidden\">\n            \
+                 {} {rule}\n            <span class=\"min-w-0 flex-1 text-sm font-medium\">{}</span>{times}\n            \
+                 <span class=\"text-faint transition-transform group-open:rotate-180\">{}</span>\n          </summary>\n          \
+                 <div class=\"space-y-3 px-5 pb-4 pl-5 sm:pl-[6.75rem]\">{tools_block}{fix_block}\n          </div>\n        </details>",
+                sev_pill(group.rank),
+                esc(title),
+                icon("sort", "size-4"),
+            );
+        }
+        let hidden = groups.len().saturating_sub(MAX_FINDING_GROUPS);
+        let footer = if hidden > 0 {
+            format!(
+                "\n        <p class=\"border-t border-line px-5 py-3 text-sm text-muted sm:px-6\">{hidden} more rules are not shown.</p>"
+            )
+        } else {
+            String::new()
+        };
+        let body = if groups.is_empty() {
+            "\n        <p class=\"border-t border-line px-5 py-4 text-sm text-muted sm:px-6\">No findings.</p>".to_string()
+        } else {
+            format!("\n        <div class=\"border-t border-line\">{items}\n        </div>{footer}")
+        };
+        format!(
+            "<section class=\"{CARD} overflow-hidden\" aria-labelledby=\"findings-title\">\n        \
+             <div class=\"flex flex-wrap items-baseline justify-between gap-3 px-5 pb-3 pt-5 sm:px-6\">\n          <h2 id=\"findings-title\" class=\"text-lg font-semibold tracking-tight\">Findings</h2>\n          \
+             <p class=\"text-xs text-faint\"><span class=\"tabular-nums\">{}</span> errors &middot; <span class=\"tabular-nums\">{}</span> warnings &middot; <span class=\"tabular-nums\">{}</span> info</p>\n        </div>{body}\n      </section>",
+            count(0),
+            count(1),
+            count(2),
+        )
+    }
+
+    fn probe_notes(&self, report: &Value) -> String {
+        let mut out = String::new();
+        for (key, label) in [
+            ("probeErrors", "Probe errors"),
+            ("probeNotes", "Probe notes"),
+        ] {
+            let items: Vec<&str> = report[key]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(Value::as_str)
+                .take(20)
+                .collect();
+            if items.is_empty() {
+                continue;
+            }
+            let list: String = items
+                .iter()
+                .map(|i| format!("<li class=\"[overflow-wrap:anywhere]\">{}</li>", esc(i)))
+                .collect();
+            let _ = write!(
+                out,
+                "\n\n      <section class=\"{CARD} p-5 sm:p-6\">\n        <h2 class=\"text-lg font-semibold tracking-tight\">{label}</h2>\n        <ul class=\"mt-2 space-y-1 text-sm text-muted\">{list}</ul>\n      </section>"
+            );
+        }
+        out
+    }
+
+    fn history_card(&self, points: &[HistoryPoint]) -> String {
+        let scores: Vec<u32> = points
+            .iter()
+            .filter(|p| p.ok)
+            .filter_map(|p| p.score)
+            .collect();
+        let tail = &scores[scores.len().saturating_sub(MAX_SPARK_POINTS)..];
+        let chart = if tail.len() >= 2 {
+            format!("\n        <div class=\"mt-3\">{}</div>", sparkline(tail))
+        } else {
+            String::new()
+        };
+        let rows: String = changes(points)
+            .iter()
+            .rev()
+            .take(MAX_HISTORY_ROWS)
+            .map(|c| {
+                let side = |v: Option<(char, u32)>| v.map_or("-".to_string(), |(g, s)| format!("{g} {s}"));
+                let note = if c.note.is_empty() {
+                    String::new()
+                } else {
+                    format!("<span class=\"block text-xs text-faint\">{}</span>", esc(&c.note))
+                };
+                let arrow = if c.from.is_some() {
+                    format!(
+                        "<span class=\"tabular-nums text-muted\">{}</span> <span class=\"text-faint\">&rarr;</span> ",
+                        side(c.from)
+                    )
+                } else {
+                    String::new()
+                };
+                format!(
+                    "\n          <li class=\"flex items-start gap-3 py-2 text-sm\">\n            \
+                     <time class=\"w-14 shrink-0 text-xs text-faint\" datetime=\"{}\">{}</time>\n            \
+                     <span class=\"flex-1\">{arrow}<span class=\"font-medium tabular-nums\">{}</span>{note}</span>\n          </li>",
+                    c.date,
+                    human_date(&c.date, &self.options.date),
+                    side(c.to),
+                )
+            })
+            .collect();
+        format!(
+            "<section class=\"{CARD} p-5\" aria-labelledby=\"hist-title\">\n        \
+             <div class=\"flex items-baseline justify-between\"><h2 id=\"hist-title\" class=\"font-semibold\">Grade history</h2><span class=\"text-xs text-faint\">{} checks</span></div>{chart}\n        \
+             <ol class=\"mt-2 divide-y divide-line border-t border-line\">{rows}\n        </ol>\n      </section>\n\n      ",
+            points.len(),
+        )
+    }
+
+    fn token_card(&self, row: &Row, report: &Value) -> String {
+        let Some(tokens) = row.tokens else {
+            return String::new();
+        };
+        let b = band(tokens);
+        let claude = report["metrics"]["toolsListTokens"]["claude_est"]
+            .as_u64()
+            .map_or(String::new(), |c| {
+                format!("&asymp; {} Claude (est.)", fmt_int(c))
+            });
+        let per_tool = row.tools.filter(|t| *t > 0).map_or(String::new(), |t| {
+            format!(
+                "{} per tool",
+                fmt_int(
+                    u64::try_from((u128::from(tokens) + u128::from(t) / 2) / u128::from(t))
+                        .unwrap_or(u64::MAX)
+                )
+            )
+        });
+        let sub = [claude, per_tool]
+            .into_iter()
+            .filter(|s| !s.is_empty())
+            .collect::<Vec<_>>()
+            .join(" &middot; ");
+        let mut tools: Vec<(&str, u64)> = report["tools"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|t| Some((t["name"].as_str()?, t["tokens"].as_u64()?)))
+            .collect();
+        tools.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        let max = tools.first().map_or(1, |t| t.1.max(1));
+        let top: String = tools
+            .iter()
+            .take(5)
+            .map(|(name, n)| {
+                format!(
+                    "\n          <li class=\"grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1 text-sm\">\n            \
+                     <code class=\"truncate font-mono text-xs\">{}</code><span class=\"text-xs tabular-nums text-muted\">{n}</span>\n            \
+                     <span class=\"meter col-span-2\" aria-hidden=\"true\"><span data-band=\"heavy\" style=\"width:{}%\"></span></span>\n          </li>",
+                    esc(name),
+                    ((u128::from(*n) * 100 + u128::from(max) / 2) / u128::from(max)).min(100),
+                )
+            })
+            .collect();
+        let top = if top.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "\n        <h3 class=\"mt-5 text-xs font-medium text-faint\">Most expensive tools</h3>\n        <ul class=\"mt-2 space-y-2.5\">{top}\n        </ul>"
+            )
+        };
+        format!(
+            "<section class=\"{CARD} p-5\" aria-labelledby=\"tok-title\">\n        \
+             <div class=\"flex items-baseline justify-between\"><h2 id=\"tok-title\" class=\"font-semibold\">Token cost</h2><a href=\"{}#tokens\" class=\"text-xs text-accent hover:underline\">bands</a></div>\n        \
+             <p class=\"mt-2 text-2xl font-semibold tabular-nums tracking-tight\">{} <span class=\"text-sm font-normal text-faint\">o200k tokens</span></p>\n        \
+             <p class=\"text-xs text-faint\">{sub}</p>\n        \
+             <span class=\"meter meter-lg mt-4\" aria-hidden=\"true\"><span data-band=\"{b}\" style=\"width:{}%\"></span></span>\n        \
+             <p class=\"mt-1.5 text-xs text-faint\">Band: {}</p>{top}\n      </section>\n\n      ",
+            self.href(1, "about.html"),
+            fmt_int(tokens),
+            token_width(tokens),
+            band_label(b),
+        )
+    }
+
+    pub(super) fn server_page(&self, index: usize) -> String {
+        let row = &self.rows[index];
+        let report = &self.input.reports[row.id];
+        let points: &[HistoryPoint] = self.input.histories.get(row.id).map_or(&[], Vec::as_slice);
+        let letter = row.grade.unwrap_or('F');
+        let name = esc(row.name);
+        let score_text = row.score.map_or("-".to_string(), |s| s.to_string());
+        let rank = self
+            .ranked
+            .iter()
+            .position(|&i| i == index)
+            .map_or(0, |p| p + 1);
+        let today = &self.options.date;
+
+        let time = |date: Option<&str>| match date {
+            Some(d) => format!("<time datetime=\"{d}\">{}</time>", human_date(d, today)),
+            None => "-".to_string(),
+        };
+        let checked_date = row
+            .last_checked
+            .map(str::to_string)
+            .or_else(|| history::last_checked(points));
+        let changed_date = row
+            .last_changed
+            .map(str::to_string)
+            .or_else(|| history::last_changed(points));
+        let checked = match checked_date.as_deref() {
+            Some(d) if days_between(d, today) == Some(0) => {
+                format!("<time datetime=\"{d}\">Today</time>")
+            }
+            other => time(other),
+        };
+        let transport = match report["target"]["type"].as_str() {
+            Some("stdio") => "stdio",
+            Some("http") => "http",
+            _ => "-",
+        };
+        let caps: Vec<&str> = report["caps"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(Value::as_str)
+            .take(3)
+            .collect();
+        let cap = if caps.is_empty() {
+            "none".to_string()
+        } else {
+            caps.iter().map(|c| esc(c)).collect::<Vec<_>>().join("; ")
+        };
+        let mut facts = vec![
+            (
+                "Version",
+                format!(
+                    "<span class=\"font-mono text-[13px]\">{}</span>",
+                    row.version.map_or("-".to_string(), esc)
+                ),
+            ),
+            ("Last checked", checked),
+            ("Last changed", time(changed_date.as_deref())),
+            ("Transport", transport.to_string()),
+            (
+                "Tools",
+                format!(
+                    "<span class=\"tabular-nums\">{}</span>",
+                    row.tools.map_or("-".to_string(), |t| t.to_string())
+                ),
+            ),
+            (
+                "Token cost",
+                format!(
+                    "<span class=\"tabular-nums\">{}</span>",
+                    row.tokens.map_or("-".to_string(), fmt_int)
+                ),
+            ),
+            (
+                "Rank",
+                format!(
+                    "<span class=\"tabular-nums\">{rank} of {}</span>",
+                    self.ranked.len()
+                ),
+            ),
+            ("Cap", format!("<span class=\"text-muted\">{cap}</span>")),
+        ];
+        if let Some(source) = row.source {
+            facts.push(("Source", source.to_string()));
+        }
+        let facts: String = facts
+            .iter()
+            .map(|(label, value)| {
+                format!("\n          <div><dt class=\"text-xs text-faint\">{label}</dt><dd class=\"mt-0.5\">{value}</dd></div>")
+            })
+            .collect();
+
+        let category = row.category.map(category_label);
+        let breadcrumb_category = category.as_deref().map_or(String::new(), |c| {
+            format!(
+                "\n      <li>{}</li>\n      <li aria-hidden=\"true\">/</li>",
+                esc(c)
+            )
+        });
+        let official = if row.official {
+            official_tag()
+        } else {
+            String::new()
+        };
+        let vendor = row.vendor.map_or(String::new(), |v| {
+            format!("\n        <p class=\"mt-1 text-muted\">by {}</p>", esc(v))
+        });
+        let rubric = report["rubric"].as_str().map_or(String::new(), |r| {
+            format!("<div class=\"text-xs text-faint\">rubric {}</div>", esc(r))
+        });
+
+        let reproduce = row
+            .reproduce
+            .map(str::to_string)
+            .or_else(|| reproduce_command(row.target));
+        let reproduce = reproduce.map_or(String::new(), |command| {
+            format!(
+                "\n\n      <section class=\"{CARD} p-5 sm:p-6\" aria-labelledby=\"repro-title\">\n        \
+                 <h2 id=\"repro-title\" class=\"flex items-center gap-2 text-lg font-semibold tracking-tight\">{} Reproduce</h2>\n        \
+                 <p class=\"mt-1 text-sm text-muted\">Same checks, no credentials: tools are listed, never called.</p>\n        \
+                 <div class=\"mt-4\">{}</div>\n      </section>",
+                icon("terminal", "size-5 text-faint"),
+                cmd("cmd-repro", &command, true)
+            )
+        });
+
+        let actions = [
+            self.issue_action(
+                "regrade.yml",
+                row.id,
+                "refresh",
+                "Request a re-grade",
+                "After a release, or if the check looks stale",
+            ),
+            self.issue_action(
+                "false-positive.yml",
+                row.id,
+                "flag",
+                "Dispute a finding",
+                "Tell us which rule misfired and why",
+            ),
+            self.issue_action(
+                "maintainer.yml",
+                row.id,
+                "user",
+                "I maintain this",
+                "Claim the listing, fix details or opt out",
+            ),
+        ]
+        .concat();
+        let maintainer_note = if self.options.policy_url.is_some() {
+            "\n        <p class=\"mt-1 text-xs text-faint\">Maintainers get a reply within 7 days.</p>"
+        } else {
+            ""
+        };
+        let help = if actions.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "<section class=\"{CARD} p-5\" aria-labelledby=\"maint-title\">\n        <h2 id=\"maint-title\" class=\"font-semibold\">Something wrong?</h2>{maintainer_note}\n        <div class=\"mt-3 space-y-1\">{actions}\n        </div>\n      </section>"
+            )
+        };
+        let history = if points.is_empty() {
+            String::new()
+        } else {
+            self.history_card(points)
+        };
+
+        let main = format!(
+            "<main id=\"main\" class=\"mx-auto max-w-6xl px-4 pb-16 pt-6 sm:px-6\">\n  \
+             <nav aria-label=\"Breadcrumb\" class=\"text-sm\">\n    <ol class=\"flex items-center gap-1.5 text-faint\">\n      \
+             <li><a href=\"{home}\" class=\"inline-flex items-center gap-1 hover:text-ink\">{back} Leaderboard</a></li>\n      <li aria-hidden=\"true\">/</li>{breadcrumb_category}\n      \
+             <li aria-current=\"page\" class=\"text-muted\">{name}</li>\n    </ol>\n  </nav>\n\n  \
+             <section class=\"relative mt-4 overflow-hidden {CARD}\" aria-labelledby=\"server-title\">\n    \
+             <div class=\"glow pointer-events-none absolute inset-0\" aria-hidden=\"true\"></div>\n    \
+             <div class=\"relative grid gap-8 p-5 sm:p-8 lg:grid-cols-[auto_1fr_minmax(0,22rem)] lg:items-center lg:gap-10\">\n      \
+             <div class=\"flex items-center gap-5 lg:flex-col lg:items-center lg:gap-3\">\n        \
+             <div class=\"grade-tile size-24 rounded-2xl text-6xl sm:size-28 sm:text-7xl\" data-grade=\"{letter}\" role=\"img\" aria-label=\"Grade {letter}\"><span aria-hidden=\"true\">{letter}</span></div>\n        \
+             <div class=\"lg:text-center\"><div class=\"text-3xl font-semibold tabular-nums tracking-tight\">{score_text}<span class=\"text-base font-normal text-faint\"> / 100</span></div>{rubric}</div>\n      </div>\n      \
+             <div class=\"min-w-0\">\n        <div class=\"flex flex-wrap items-center gap-2\">\n          <h1 id=\"server-title\" class=\"text-3xl font-semibold tracking-tight sm:text-4xl [overflow-wrap:anywhere]\">{name}</h1>\n          {official}\n        </div>{vendor}\n        \
+             <dl class=\"mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4\">{facts}\n        </dl>\n      </div>\n      \
+             <ul class=\"space-y-4 lg:border-l lg:border-line lg:pl-10\" aria-label=\"Category scores\">\n        {bars}\n      </ul>\n    </div>\n  </section>\n\n  \
+             <div class=\"mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\">\n    <div class=\"min-w-0 space-y-6\">\n      \
+             {why}{findings}{probe}{reproduce}\n    </div>\n\n    <aside class=\"space-y-6\">\n      {history}{tokens}{help}\n    </aside>\n  </div>\n</main>\n",
+            home = self.href(1, "index.html"),
+            back = icon("arrow-left", "size-3.5"),
+            bars = self.category_bars(&report["scores"]),
+            why = self.why_not_a(report),
+            findings = self.findings(report),
+            probe = self.probe_notes(report),
+            tokens = self.token_card(row, report),
+        );
+
+        let description = format!(
+            "{} MCP server report card: grade {letter}, score {score_text}/100. Findings, fixes and grade history.",
+            row.name
+        );
+        let head = Head {
+            title: format!(
+                "{} MCP server: {letter} ({score_text}) \u{b7} {}",
+                row.name, self.options.title
+            ),
+            description,
+            path: format!("servers/{}.html", row.id),
+            og_image: self
+                .options
+                .site_url
+                .as_ref()
+                .map(|site| format!("{site}/og/{}.png", row.id)),
+        };
+        self.page(1, &head, Nav::Server, &main)
+    }
+
+    /// What the social card of this server shows. `None` when the row has no grade or score.
+    pub(super) fn og_card(&self, index: usize) -> Option<OgCard> {
+        let row = &self.rows[index];
+        let report = &self.input.reports[row.id];
+        let cap = |text: &str| excerpt(text, OG_TEXT_MAX);
+        let categories = CATEGORIES
+            .iter()
+            .filter_map(|(name, _, _, key)| Some((cap(name), score(&report["scores"][*key])?)))
+            .collect();
+        Some(OgCard {
+            name: cap(row.name),
+            vendor: row.vendor.map(cap),
+            grade: row.grade?,
+            score: row.score?,
+            tools: usize::try_from(row.tools.unwrap_or(0)).unwrap_or(usize::MAX),
+            tokens: row.tokens,
+            version: row.version.map(cap),
+            date: cap(row.last_checked.unwrap_or(self.options.date.as_str())),
+            site_label: cap(&self.options.site_label()),
+            categories,
+        })
+    }
+}
+
+fn non_empty(value: &Value) -> Option<&str> {
+    value.as_str().filter(|s| !s.trim().is_empty())
+}

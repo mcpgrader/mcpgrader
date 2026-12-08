@@ -1,28 +1,60 @@
-//! Static leaderboard site: `index.html`, one page per server and a stylesheet,
-//! built from the rows of a batch `index.json` and each server's `report.json`.
+//! Static leaderboard site: `index.html`, `about.html`, one page per graded server,
+//! their assets and `data/index.json`, built from the rows of a batch `index.json`,
+//! each server's `report.json` and optional `history.jsonl`.
 //!
-//! Everything from a server goes through [`esc`] (the terminal sanitizer, then
-//! HTML escaping) and is only ever placed in element text. Attribute values,
-//! `href`s and class names come from this file, from numbers, from allow-listed
-//! words, or from a server name that passed [`valid_site_name`].
+//! Every string from a server or from a data file goes through [`html::esc`] (the
+//! terminal sanitizer, then HTML escaping), which is safe in element text and in quoted
+//! attributes. Links, class names and ids come from this file, from numbers, from
+//! allow-listed words (grade letters, category slugs) or from a name that passed
+//! [`valid_site_name`]. The only inline style is a meter width computed from a number.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::fmt::Write as _;
+use std::io::{Read, Seek, SeekFrom};
+use std::path::Path;
 
-use mcpgrader_core::clean;
+use mcpgrader_core::{clean, excerpt};
 use serde_json::Value;
 use url::Url;
 
-const STYLE: &str = include_str!("site.css");
+use crate::og_card::OgCard;
+
+mod about;
+mod history;
+mod html;
+mod index;
+mod server;
+
+pub use history::{HistoryPoint, parse_history};
+
+use html::{valid_date, valid_slug};
+
+const STYLE: &str = include_str!("../site/site.css");
+const SCRIPT: &str = include_str!("../site/site.js");
+const FONT: &[u8] = include_bytes!("../site/fonts/geist-latin.woff2");
 /// A copy of `assets/logo/mark-light.svg` (the crate must be self-contained for `cargo publish`).
 /// The `favicon_matches_the_logo_mark` test keeps the two in sync.
 const FAVICON: &str = include_str!("../assets/favicon.svg");
 
-/// Our one script: it only sorts the leaderboard when a header is clicked.
-const SORT_SCRIPT: &str = include_str!("site.js");
+/// Findings groups (one per rule) listed on a server page.
+const MAX_FINDING_GROUPS: usize = 100;
+/// `history.jsonl` is read from its last bytes only.
+const MAX_HISTORY_BYTES: u64 = 4 << 20;
 
-/// Findings listed per severity on a server page.
-const MAX_FINDINGS_PER_SEVERITY: usize = 200;
+/// The values [`SiteOptions::new`] checks.
+#[derive(Debug, Clone, Copy)]
+pub struct SiteSettings<'a> {
+    pub title: &'a str,
+    /// A path such as `/mcpgrader/`.
+    pub base_url: Option<&'a str>,
+    /// The new-issue page of the repository that holds the issue forms.
+    pub issues_url: Option<&'a str>,
+    /// Where the site is served, for canonical links and absolute `og:image` URLs.
+    pub site_url: Option<&'a str>,
+    /// The maintainer policy.
+    pub policy_url: Option<&'a str>,
+    /// `YYYY-MM-DD`.
+    pub date: &'a str,
+}
 
 /// How the site is built.
 #[derive(Debug, Clone)]
@@ -30,32 +62,52 @@ pub struct SiteOptions {
     title: String,
     /// Prefix for links, ending in `/`. `None` makes every link relative.
     base_url: Option<String>,
-    /// The new-issue page, with the issue form already chosen.
-    issues_link: Option<String>,
+    issues_url: Option<Url>,
+    /// Absolute URL without a trailing `/`.
+    site_url: Option<String>,
+    policy_url: Option<String>,
     /// `YYYY-MM-DD`.
     date: String,
 }
 
+/// Longest URL option, in bytes.
+const URL_MAX: usize = 2000;
+
+/// An `http` or `https` URL that is safe to put in a quoted attribute.
+fn parse_url(what: &str, raw: &str, plain: bool) -> Result<Url, String> {
+    let bad_char = |c: char| c.is_whitespace() || c.is_control() || "\"'<>`\\".contains(c);
+    let invalid = || format!("{what} `{}` is not a valid URL", excerpt(raw, 80));
+    if raw.len() > URL_MAX {
+        return Err(format!("{what} is longer than {URL_MAX} characters"));
+    }
+    if raw.chars().any(bad_char) {
+        return Err(invalid());
+    }
+    let url = Url::parse(raw).map_err(|_| invalid())?;
+    let ok = matches!(url.scheme(), "http" | "https")
+        && url.host_str().is_some()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && (!plain || (url.query().is_none() && url.fragment().is_none()));
+    if !ok {
+        let extra = if plain { ", a query or a fragment" } else { "" };
+        return Err(format!(
+            "{what} `{}` must be http or https, with no credentials{extra}",
+            clean(raw)
+        ));
+    }
+    Ok(url)
+}
+
 impl SiteOptions {
-    /// Validate and normalize the options.
-    ///
-    /// `base_url` must be a path such as `/mcpgrader/`. `issues_url` must be an
-    /// `http` or `https` URL without credentials, a query or a fragment.
-    pub fn new(
-        title: &str,
-        base_url: Option<&str>,
-        issues_url: Option<&str>,
-        date: &str,
-    ) -> Result<Self, String> {
-        let valid_date = date.len() == 10
-            && date.char_indices().all(|(i, c)| match i {
-                4 | 7 => c == '-',
-                _ => c.is_ascii_digit(),
-            });
-        if !valid_date {
+    /// Validate and normalize the settings. The error is a usage message.
+    pub fn new(settings: SiteSettings<'_>) -> Result<Self, String> {
+        let date = settings.date;
+        if !valid_date(date) {
             return Err(format!("date `{}` must look like 2026-12-31", clean(date)));
         }
-        let base_url = base_url
+        let base_url = settings
+            .base_url
             .map(|base| {
                 let ok = base.starts_with('/')
                     && !base.starts_with("//")
@@ -75,34 +127,55 @@ impl SiteOptions {
                 })
             })
             .transpose()?;
-        let issues_link = issues_url
-            .map(|raw| {
-                let url = Url::parse(raw)
-                    .map_err(|_| format!("issues URL `{}` is not a valid URL", clean(raw)))?;
-                let ok = matches!(url.scheme(), "http" | "https")
-                    && url.host_str().is_some()
-                    && url.username().is_empty()
-                    && url.password().is_none()
-                    && url.query().is_none()
-                    && url.fragment().is_none();
-                if !ok {
-                    return Err(format!(
-                        "issues URL `{}` must be http or https, with no credentials, query or fragment",
-                        clean(raw)
-                    ));
-                }
-                let mut url = url;
-                url.query_pairs_mut()
-                    .append_pair("template", "false-positive.yml");
-                Ok(url.to_string())
-            })
+        let issues_url = settings
+            .issues_url
+            .map(|raw| parse_url("issues URL", raw, true))
             .transpose()?;
+        let site_url = settings
+            .site_url
+            .map(|raw| parse_url("site URL", raw, true))
+            .transpose()?
+            .map(|url| url.as_str().trim_end_matches('/').to_string());
+        let policy_url = settings
+            .policy_url
+            .map(|raw| parse_url("policy URL", raw, false))
+            .transpose()?
+            .map(String::from);
         Ok(Self {
-            title: title.to_string(),
+            title: settings.title.to_string(),
             base_url,
-            issues_link,
+            issues_url,
+            site_url,
+            policy_url,
             date: date.to_string(),
         })
+    }
+
+    /// A new-issue link that opens `form` with the server filled in.
+    fn issue_link(&self, form: &str, id: &str) -> Option<String> {
+        let mut url = self.issues_url.clone()?;
+        url.query_pairs_mut()
+            .append_pair("template", form)
+            .append_pair("server", id);
+        Some(url.into())
+    }
+
+    /// A new-issue link that opens `form`.
+    fn form_link(&self, form: &str) -> Option<String> {
+        let mut url = self.issues_url.clone()?;
+        url.query_pairs_mut().append_pair("template", form);
+        Some(url.into())
+    }
+
+    /// The site's host and path without a scheme, for the social card footer.
+    fn site_label(&self) -> String {
+        self.site_url
+            .as_deref()
+            .and_then(|url| url.split_once("://"))
+            .map_or_else(
+                || "github.com/mcpgrader/mcpgrader".to_string(),
+                |(_, rest)| rest.to_string(),
+            )
     }
 }
 
@@ -110,7 +183,35 @@ impl SiteOptions {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SiteFile {
     pub path: String,
-    pub content: String,
+    pub content: Vec<u8>,
+}
+
+impl SiteFile {
+    /// The content as text. Empty when the file is not UTF-8 (the font).
+    pub fn text(&self) -> &str {
+        std::str::from_utf8(&self.content).unwrap_or_default()
+    }
+}
+
+/// What [`build_site`] makes: the files, and a social card to render for each graded server.
+#[derive(Debug, Clone)]
+pub struct Site {
+    pub files: Vec<SiteFile>,
+    /// Server id and card, in page order.
+    pub og_cards: Vec<(String, OgCard)>,
+}
+
+/// The results of a batch, read from disk by [`load_batch`].
+#[derive(Debug, Clone, Default)]
+pub struct SiteInput {
+    /// The rows of `index.json`.
+    pub index: Vec<Value>,
+    /// `index.json` as it was read, copied to `data/index.json`.
+    pub index_bytes: Vec<u8>,
+    /// `report.json` by server name, for graded rows with a valid name.
+    pub reports: BTreeMap<String, Value>,
+    /// `history.jsonl` by server name, oldest line first.
+    pub histories: BTreeMap<String, Vec<HistoryPoint>>,
 }
 
 /// Whether `name` is safe to use as a file name and in a link: the same rule
@@ -122,93 +223,234 @@ pub fn valid_site_name(name: &str) -> bool {
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
-/// `text` from a server, made safe for HTML element text.
-fn esc(text: &str) -> String {
-    let mut out = String::with_capacity(text.len());
-    for c in clean(text).chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' => out.push_str("&quot;"),
-            '\'' => out.push_str("&#39;"),
-            c => out.push(c),
+fn read_tail(path: &Path, max: u64) -> std::io::Result<String> {
+    let mut file = std::fs::File::open(path)?;
+    let len = file.metadata()?.len();
+    if len > max {
+        file.seek(SeekFrom::Start(len - max))?;
+    }
+    let mut bytes = Vec::new();
+    file.take(max).read_to_end(&mut bytes)?;
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+/// Read a batch directory: `index.json`, and for each graded row with a valid name its
+/// `report.json` and `history.jsonl`. `warn` gets a message for each server that is skipped.
+/// The error is a usage message.
+pub fn load_batch(dir: &Path, warn: &mut dyn FnMut(String)) -> Result<SiteInput, String> {
+    let index_path = dir.join("index.json");
+    let index_bytes = std::fs::read(&index_path)
+        .map_err(|e| format!("cannot read {}: {e}", index_path.display()))?;
+    let index: Vec<Value> = serde_json::from_slice(&index_bytes)
+        .map_err(|e| format!("{} is not a batch index: {e}", index_path.display()))?;
+
+    let mut reports = BTreeMap::new();
+    let mut histories = BTreeMap::new();
+    let mut seen = BTreeSet::new();
+    for entry in &index {
+        let Some(name) = entry["name"].as_str() else {
+            continue;
+        };
+        if valid_site_name(name) && !seen.insert(name) {
+            warn(format!(
+                "duplicate server name {name}: only the first row gets a page"
+            ));
+            continue;
+        }
+        if !valid_site_name(name) || entry["grade"].is_null() {
+            continue;
+        }
+        let path = dir.join(name).join("report.json");
+        match std::fs::read_to_string(&path)
+            .map_err(|e| e.to_string())
+            .and_then(|text| serde_json::from_str::<Value>(&text).map_err(|e| e.to_string()))
+        {
+            Ok(report) => {
+                reports.insert(name.to_string(), report);
+            }
+            Err(error) => warn(format!("no page for {name}: {}", clean(&error))),
+        }
+        if let Ok(text) = read_tail(&dir.join(name).join("history.jsonl"), MAX_HISTORY_BYTES) {
+            histories.insert(name.to_string(), parse_history(&text));
         }
     }
-    out
+    Ok(SiteInput {
+        index,
+        index_bytes,
+        reports,
+        histories,
+    })
 }
 
-fn text(value: &Value) -> String {
-    value.as_str().map(esc).unwrap_or_default()
+/// One row of the batch index, with the fields the site reads. Text fields are still
+/// raw server text: they are escaped where they are placed in a page.
+struct Row<'a> {
+    /// The `name` of the row. A page and a link exist only when it passes [`valid_site_name`].
+    id: &'a str,
+    /// `displayName`, else the server's own name from its report, else the id.
+    name: &'a str,
+    vendor: Option<&'a str>,
+    grade: Option<char>,
+    score: Option<u32>,
+    category: Option<&'a str>,
+    official: bool,
+    last_checked: Option<&'a str>,
+    last_changed: Option<&'a str>,
+    version: Option<&'a str>,
+    source: Option<&'a str>,
+    reproduce: Option<&'a str>,
+    note: Option<&'a str>,
+    error: Option<&'a str>,
+    error_kind: Option<&'a str>,
+    requires_login: bool,
+    tools: Option<u64>,
+    tokens: Option<u64>,
+    target: &'a Value,
 }
 
-fn number(value: &Value) -> Option<u64> {
-    value.as_u64()
-}
-
-fn num_or_dash(value: &Value) -> String {
-    number(value).map_or_else(|| "-".to_string(), |n| n.to_string())
-}
-
-/// A table cell with a numeric sort key.
-fn num_cell(value: &Value) -> String {
-    match number(value) {
-        Some(n) => format!("<td class=\"num\" data-v=\"{n}\">{n}</td>"),
-        None => "<td class=\"num\" data-v=\"-1\">-</td>".to_string(),
-    }
-}
-
-fn grade_letter(value: &Value) -> Option<&'static str> {
+fn grade_letter(value: &Value) -> Option<char> {
     match value.as_str()? {
-        "A" => Some("A"),
-        "B" => Some("B"),
-        "C" => Some("C"),
-        "D" => Some("D"),
-        "F" => Some("F"),
+        "A" => Some('A'),
+        "B" => Some('B'),
+        "C" => Some('C'),
+        "D" => Some('D'),
+        "F" => Some('F'),
         _ => None,
     }
 }
 
-fn badge(value: &Value) -> String {
-    match grade_letter(value) {
-        Some(letter) => format!(
-            "<span class=\"grade g-{}\"><span class=\"sr\">Grade </span>{letter}</span>",
-            letter.to_ascii_lowercase()
-        ),
-        None => "<span class=\"grade g-none\">-</span>".to_string(),
-    }
+fn non_empty(value: &Value) -> Option<&str> {
+    value.as_str().filter(|s| !s.trim().is_empty())
 }
 
-fn target_text(target: &Value) -> String {
-    match target["type"].as_str() {
-        Some("stdio") => {
-            let parts: Vec<&str> = target["command"]
-                .as_array()
-                .map(|a| a.iter().filter_map(Value::as_str).collect())
-                .unwrap_or_default();
-            esc(&parts.join(" "))
-        }
-        Some("http") => text(&target["url"]),
-        _ => String::new(),
-    }
+fn score_of(value: &Value) -> Option<u32> {
+    value.as_u64().filter(|s| *s <= 100).map(|s| s as u32)
 }
 
-/// The distinct values of a string field across reports, sorted, joined with `, `.
-fn distinct(reports: &BTreeMap<String, Value>, key: &str) -> Option<String> {
-    let set: BTreeSet<String> = reports
-        .values()
-        .filter_map(|r| r[key].as_str().map(esc))
-        .collect();
-    (!set.is_empty()).then(|| set.into_iter().collect::<Vec<_>>().join(", "))
+fn date_of(value: &Value) -> Option<&str> {
+    value.as_str().filter(|d| valid_date(d))
+}
+
+impl<'a> Row<'a> {
+    fn parse(entry: &'a Value, report: Option<&'a Value>) -> Option<Self> {
+        let id = entry["name"].as_str()?;
+        let report = report.unwrap_or(&Value::Null);
+        let tokens = &entry["tokens"];
+        Some(Self {
+            id,
+            name: non_empty(&entry["displayName"])
+                .or_else(|| non_empty(&report["server"]["name"]))
+                .unwrap_or(id),
+            vendor: non_empty(&entry["vendor"]),
+            grade: grade_letter(&entry["grade"]),
+            score: score_of(&entry["score"]).or_else(|| score_of(&report["score"])),
+            category: entry["category"].as_str().filter(|c| valid_slug(c)),
+            official: entry["official"].as_bool() == Some(true),
+            last_checked: date_of(&entry["lastChecked"]),
+            last_changed: date_of(&entry["lastChanged"]),
+            version: non_empty(&entry["detectedVersion"])
+                .or_else(|| non_empty(&report["server"]["version"])),
+            source: entry["source"]
+                .as_str()
+                .filter(|s| matches!(*s, "probe" | "anonymous")),
+            reproduce: non_empty(&entry["reproduce"]),
+            note: non_empty(&entry["note"]),
+            error: non_empty(&entry["error"]),
+            error_kind: entry["errorKind"].as_str().filter(|k| valid_slug(k)),
+            requires_login: entry["mode"].as_str() == Some("requires-login")
+                && grade_letter(&entry["grade"]).is_none(),
+            tools: entry["toolsCount"]
+                .as_u64()
+                .or_else(|| report["tools"].as_array().map(|t| t.len() as u64)),
+            tokens: tokens["o200k_base"]
+                .as_u64()
+                .or_else(|| tokens.as_u64())
+                .or_else(|| report["metrics"]["toolsListTokens"]["o200k_base"].as_u64()),
+            target: if entry["target"].is_null() {
+                &report["target"]
+            } else {
+                &entry["target"]
+            },
+        })
+    }
 }
 
 struct Builder<'a> {
     options: &'a SiteOptions,
-    /// Names that get a server page.
-    linked: BTreeSet<&'a str>,
+    input: &'a SiteInput,
+    rows: Vec<Row<'a>>,
+    /// Graded rows, best first (score, then name): their position is the rank.
+    ranked: Vec<usize>,
+    /// Rows that need a login, in index order.
+    login: Vec<usize>,
+    /// Failed, skipped and otherwise ungraded rows, in index order.
+    other: Vec<usize>,
+    /// Ids that get a server page, mapped to their row.
+    linked: BTreeMap<&'a str, usize>,
+    /// The distinct rubric versions of the reports, for the footer.
+    rubric: String,
 }
 
-impl Builder<'_> {
+impl<'a> Builder<'a> {
+    fn new(options: &'a SiteOptions, input: &'a SiteInput) -> Self {
+        let rows: Vec<Row> = input
+            .index
+            .iter()
+            .filter_map(|e| Row::parse(e, e["name"].as_str().and_then(|n| input.reports.get(n))))
+            .collect();
+        let mut ranked: Vec<usize> = (0..rows.len())
+            .filter(|&i| rows[i].grade.is_some())
+            .collect();
+        ranked.sort_by(|&a, &b| {
+            rows[b]
+                .score
+                .cmp(&rows[a].score)
+                .then_with(|| {
+                    rows[a]
+                        .name
+                        .to_lowercase()
+                        .cmp(&rows[b].name.to_lowercase())
+                })
+                .then_with(|| a.cmp(&b))
+        });
+        let login = (0..rows.len())
+            .filter(|&i| rows[i].grade.is_none() && rows[i].requires_login)
+            .collect();
+        let other = (0..rows.len())
+            .filter(|&i| rows[i].grade.is_none() && !rows[i].requires_login)
+            .collect();
+        let mut linked = BTreeMap::new();
+        for (i, row) in rows.iter().enumerate() {
+            linked.entry(row.id).or_insert(i);
+        }
+        linked.retain(|&id, &mut i| {
+            rows[i].grade.is_some() && valid_site_name(id) && input.reports.contains_key(id)
+        });
+        let rubric: BTreeSet<String> = input
+            .reports
+            .values()
+            .filter_map(|r| r["rubric"].as_str())
+            .map(clean)
+            .collect();
+        Self {
+            options,
+            input,
+            rows,
+            ranked,
+            login,
+            other,
+            linked,
+            rubric: rubric.into_iter().collect::<Vec<_>>().join(", "),
+        }
+    }
+
+    /// Whether `row` is the one that owns the server page of its id.
+    fn is_linked(&self, row: &Row) -> bool {
+        self.linked
+            .get(row.id)
+            .is_some_and(|&i| std::ptr::eq(&self.rows[i], row))
+    }
+
     /// A link to `path` (relative to the site root) from a page `depth` folders deep.
     fn href(&self, depth: usize, path: &str) -> String {
         match &self.options.base_url {
@@ -216,403 +458,63 @@ impl Builder<'_> {
             None => format!("{}{path}", "../".repeat(depth)),
         }
     }
-
-    fn page(&self, depth: usize, title: &str, body: &str, script: bool) -> String {
-        let mut out = String::new();
-        let _ = write!(
-            out,
-            "<!doctype html>\n<html lang=\"en\">\n<head>\n<meta charset=\"utf-8\">\n\
-             <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
-             <meta name=\"color-scheme\" content=\"light dark\">\n\
-             <title>{title}</title>\n<link rel=\"icon\" href=\"{icon}\" type=\"image/svg+xml\">\n\
-             <link rel=\"stylesheet\" href=\"{css}\">\n</head>\n<body>\n\
-             <header class=\"top\"><a href=\"{home}\">{site}</a></header>\n<main>\n{body}</main>\n\
-             <footer>Generated by mcpgrader on {date}.</footer>\n",
-            icon = self.href(depth, "assets/favicon.svg"),
-            css = self.href(depth, "assets/style.css"),
-            home = self.href(depth, "index.html"),
-            site = esc(&self.options.title),
-            date = esc(&self.options.date),
-        );
-        if script {
-            let _ = writeln!(out, "<script id=\"sort-script\">{SORT_SCRIPT}</script>");
-        }
-        out.push_str("</body>\n</html>\n");
-        out
-    }
-
-    fn issues_paragraph(&self) -> String {
-        match &self.options.issues_link {
-            Some(link) => format!(
-                "<p><a href=\"{}\">Disagree with a finding?</a> Open an issue and say which rule and which server.</p>\n",
-                esc(link)
-            ),
-            None => String::new(),
-        }
-    }
-
-    fn server_link(&self, name: &str) -> String {
-        if self.linked.contains(name) {
-            format!(
-                "<a href=\"{}\">{}</a>",
-                self.href(0, &format!("servers/{name}.html")),
-                esc(name)
-            )
-        } else {
-            esc(name)
-        }
-    }
-
-    fn index_page(&self, index: &[Value], reports: &BTreeMap<String, Value>) -> String {
-        let graded: Vec<&Value> = index
-            .iter()
-            .filter(|e| grade_letter(&e["grade"]).is_some())
-            .collect();
-        let ungraded: Vec<&Value> = index
-            .iter()
-            .filter(|e| grade_letter(&e["grade"]).is_none())
-            .collect();
-
-        let mut body = format!("<h1>{}</h1>\n", esc(&self.options.title));
-        let mut counts = String::new();
-        for letter in ["A", "B", "C", "D", "F"] {
-            let n = graded
-                .iter()
-                .filter(|e| grade_letter(&e["grade"]) == Some(letter))
-                .count();
-            let _ = write!(counts, " {letter}: {n},");
-        }
-        let counts = counts.trim_end_matches(',');
-        let _ = write!(
-            body,
-            "<p class=\"summary\">{} servers. Grades:{counts}.",
-            index.len()
-        );
-        if !ungraded.is_empty() {
-            let _ = write!(body, " Not graded: {}.", ungraded.len());
-        }
-        body.push_str("</p>\n");
-
-        if !graded.is_empty() {
-            body.push_str(
-                "<div class=\"scroll\" tabindex=\"0\" role=\"region\" aria-label=\"Leaderboard\">\n\
-                 <table id=\"board\">\n<caption>Graded servers, best first</caption>\n<thead><tr>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Rank</button></th>\n\
-                 <th scope=\"col\" data-sort=\"text\"><button type=\"button\">Server</button></th>\n\
-                 <th scope=\"col\" data-sort=\"text\"><button type=\"button\">Grade</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Score</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Spec</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Quality</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Security</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Perf</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Tools</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Tokens (o200k)</button></th>\n\
-                 <th scope=\"col\" data-sort=\"text\"><button type=\"button\">Era</button></th>\n\
-                 <th scope=\"col\" data-sort=\"num\"><button type=\"button\">Migration ready</button></th>\n\
-                 </tr></thead>\n<tbody>\n",
-            );
-            for (i, entry) in graded.iter().enumerate() {
-                let name = entry["name"].as_str().unwrap_or_default();
-                let rank = i + 1;
-                let letter = grade_letter(&entry["grade"]).unwrap_or("-");
-                let scores = &entry["scores"];
-                let migration = &entry["migration"];
-                let ready = match (number(&migration["passed"]), number(&migration["total"])) {
-                    (Some(p), Some(t)) if p <= t => {
-                        let ratio = if t == 0 {
-                            0
-                        } else {
-                            u128::from(p) * 1000 / u128::from(t)
-                        };
-                        format!("<td class=\"num\" data-v=\"{ratio}\">{p}/{t}</td>")
-                    }
-                    _ => "<td class=\"num\" data-v=\"-1\">-</td>".to_string(),
-                };
-                let _ = writeln!(
-                    body,
-                    "<tr>\n<td class=\"num\" data-v=\"{rank}\">{rank}</td>\n\
-                     <th scope=\"row\" data-v=\"{key}\">{link}</th>\n\
-                     <td data-v=\"{letter}\">{badge}</td>\n{score}\n{spec}\n{quality}\n{security}\n{perf}\n{tools}\n{tokens}\n\
-                     <td>{era}</td>\n{ready}\n</tr>",
-                    key = if self.linked.contains(name) { name } else { "" },
-                    link = self.server_link(name),
-                    badge = badge(&entry["grade"]),
-                    score = num_cell(&entry["score"]),
-                    spec = num_cell(&scores["spec"]),
-                    quality = num_cell(&scores["quality"]),
-                    security = num_cell(&scores["security"]),
-                    perf = num_cell(&scores["performance"]),
-                    tools = num_cell(&entry["toolsCount"]),
-                    tokens = num_cell(&entry["tokens"]["o200k_base"]),
-                    era = text(&entry["era"]),
-                );
-            }
-            body.push_str("</tbody>\n</table>\n</div>\n");
-        }
-
-        if !ungraded.is_empty() {
-            body.push_str(
-                "<h2>Not graded</h2>\n<div class=\"scroll\" tabindex=\"0\" role=\"region\" aria-label=\"Servers that were not graded\">\n\
-                 <table>\n<thead><tr><th scope=\"col\">Server</th><th scope=\"col\">Status</th><th scope=\"col\">Why</th></tr></thead>\n<tbody>\n",
-            );
-            for entry in ungraded {
-                let name = entry["name"].as_str().unwrap_or_default();
-                let (status, why) = if let Some(error) = entry["error"].as_str() {
-                    ("Failed", error)
-                } else if let Some(note) = entry["note"].as_str() {
-                    ("Skipped", note)
-                } else {
-                    ("Not graded", "")
-                };
-                let _ = writeln!(
-                    body,
-                    "<tr><th scope=\"row\">{}</th><td>{status}</td><td>{}</td></tr>",
-                    esc(name),
-                    esc(why)
-                );
-            }
-            body.push_str("</tbody>\n</table>\n</div>\n");
-        }
-
-        body.push_str(&self.issues_paragraph());
-        body.push_str(&methodology(reports));
-        self.page(0, &esc(&self.options.title), &body, !graded.is_empty())
-    }
-
-    fn server_page(&self, name: &str, report: &Value) -> String {
-        let server = &report["server"];
-        let scores = &report["scores"];
-        let metrics = &report["metrics"];
-        let tokens = &metrics["toolsListTokens"];
-        let migration = &report["migration"];
-        let heading = format!("{} {}", text(&server["name"]), text(&server["version"]));
-        let mut body = format!(
-            "<p><a href=\"{}\">Back to the leaderboard</a></p>\n<h1>{}</h1>\n\
-             <p>{} <span class=\"score\">Score {}/100</span></p>\n",
-            self.href(1, "index.html"),
-            heading.trim(),
-            badge(&report["grade"]),
-            num_or_dash(&report["score"]),
-        );
-        if let Some(caps) = report["caps"].as_array().filter(|c| !c.is_empty()) {
-            body.push_str("<h2>Caps</h2>\n<ul>\n");
-            for cap in caps {
-                let _ = writeln!(body, "<li>{}</li>", text(cap));
-            }
-            body.push_str("</ul>\n");
-        }
-
-        body.push_str("<h2>Scores</h2>\n<dl>\n");
-        for (label, key) in [
-            ("Spec", "spec"),
-            ("Quality", "quality"),
-            ("Security", "security"),
-            ("Performance", "performance"),
-        ] {
-            let _ = writeln!(
-                body,
-                "<dt>{label}</dt><dd>{}</dd>",
-                num_or_dash(&scores[key])
-            );
-        }
-        body.push_str("</dl>\n");
-
-        let _ = write!(
-            body,
-            "<h2>Migration readiness</h2>\n<p>{}/{} rules passed for {} (era: {}).</p>\n",
-            num_or_dash(&migration["passed"]),
-            num_or_dash(&migration["total"]),
-            text(&migration["target"]),
-            text(&report["era"]),
-        );
-
-        let _ = write!(
-            body,
-            "<h2>Token cost of <code>tools/list</code></h2>\n<dl>\n\
-             <dt>o200k_base</dt><dd>{}</dd>\n<dt>cl100k_base</dt><dd>{}</dd>\n\
-             <dt>Claude (estimate)</dt><dd>{}</dd>\n<dt>Size</dt><dd>{} bytes</dd>\n</dl>\n",
-            num_or_dash(&tokens["o200k_base"]),
-            num_or_dash(&tokens["cl100k_base"]),
-            num_or_dash(&tokens["claude_est"]),
-            num_or_dash(&metrics["toolsListBytes"]),
-        );
-        if tokens["approximate"].as_bool() == Some(true) {
-            body.push_str("<p>Some of the text could not be tokenized, so these counts are partly estimated.</p>\n");
-        }
-
-        let findings: Vec<&Value> = report["findings"]
-            .as_array()
-            .map(|a| a.iter().collect())
-            .unwrap_or_default();
-        let _ = writeln!(body, "<h2>Findings ({})</h2>", findings.len());
-        if findings.is_empty() {
-            body.push_str("<p>No findings.</p>\n");
-        }
-        for (severity, label) in [("error", "Errors"), ("warn", "Warnings"), ("info", "Notes")] {
-            let group: Vec<&&Value> = findings
-                .iter()
-                .filter(|f| f["severity"].as_str() == Some(severity))
-                .collect();
-            if group.is_empty() {
-                continue;
-            }
-            let _ = writeln!(
-                body,
-                "<h3>{label} ({})</h3>\n<ul class=\"findings\">",
-                group.len()
-            );
-            for finding in group.iter().take(MAX_FINDINGS_PER_SEVERITY) {
-                let _ = write!(
-                    body,
-                    "<li class=\"sev-{severity}\"><span class=\"rule\">{}</span>",
-                    text(&finding["id"])
-                );
-                if let Some(tool) = finding["tool"].as_str() {
-                    let _ = write!(
-                        body,
-                        " <span class=\"tool\">tool <code>{}</code></span>",
-                        esc(tool)
-                    );
-                }
-                let _ = write!(body, "<br>{}", text(&finding["message"]));
-                if let Some(fix) = finding["fix"].as_str() {
-                    let _ = write!(body, "<br><span class=\"fix\">Fix: {}</span>", esc(fix));
-                }
-                body.push_str("</li>\n");
-            }
-            if group.len() > MAX_FINDINGS_PER_SEVERITY {
-                let _ = writeln!(
-                    body,
-                    "<li class=\"more\">\u{2026} {} more {severity} findings; see report.json</li>",
-                    group.len() - MAX_FINDINGS_PER_SEVERITY
-                );
-            }
-            body.push_str("</ul>\n");
-        }
-
-        body.push_str("<h2>Tools</h2>\n");
-        match report["tools"].as_array().filter(|t| !t.is_empty()) {
-            None => body.push_str("<p>No tools.</p>\n"),
-            Some(tools) => {
-                body.push_str(
-                    "<div class=\"scroll\" tabindex=\"0\" role=\"region\" aria-label=\"Tools\">\n<table>\n\
-                     <thead><tr><th scope=\"col\">Tool</th><th scope=\"col\">Quality</th><th scope=\"col\">Tokens (o200k)</th><th scope=\"col\">Hash</th></tr></thead>\n<tbody>\n",
-                );
-                for tool in tools {
-                    let _ = writeln!(
-                        body,
-                        "<tr><th scope=\"row\"><code>{}</code></th><td class=\"num\">{}</td><td class=\"num\">{}</td><td><code>{}</code></td></tr>",
-                        text(&tool["name"]),
-                        num_or_dash(&tool["quality"]),
-                        num_or_dash(&tool["tokens"]),
-                        text(&tool["hash"]),
-                    );
-                }
-                body.push_str("</tbody>\n</table>\n</div>\n");
-            }
-        }
-
-        for (key, label) in [
-            ("probeErrors", "Probe errors"),
-            ("probeNotes", "Probe notes"),
-        ] {
-            if let Some(items) = report[key].as_array().filter(|i| !i.is_empty()) {
-                let _ = writeln!(body, "<h2>{label}</h2>\n<ul>");
-                for item in items {
-                    let _ = writeln!(body, "<li>{}</li>", text(item));
-                }
-                body.push_str("</ul>\n");
-            }
-        }
-
-        let _ = write!(
-            body,
-            "<h2>Target</h2>\n<p><code>{}</code></p>\n\
-             <h2>Versions</h2>\n<dl>\n<dt>mcpgrader</dt><dd>{}</dd>\n<dt>Quality rubric</dt><dd>{}</dd>\n\
-             <dt>Security rules</dt><dd>{}</dd>\n<dt>Performance rules</dt><dd>{}</dd>\n\
-             <dt>Migration rules</dt><dd>{}</dd>\n<dt>Protocol</dt><dd>{}</dd>\n<dt>Graded</dt><dd>{}</dd>\n</dl>\n",
-            target_text(&report["target"]),
-            text(&report["version"]),
-            text(&report["rubric"]),
-            text(&report["securityRules"]),
-            text(&report["performanceRules"]),
-            text(&report["migrationRules"]),
-            text(&report["protocolVersion"]),
-            esc(&self.options.date),
-        );
-        body.push_str(&self.issues_paragraph());
-        self.page(
-            1,
-            &format!("{} - {}", esc(name), esc(&self.options.title)),
-            &body,
-            false,
-        )
-    }
 }
 
-fn methodology(reports: &BTreeMap<String, Value>) -> String {
-    let versions = |key: &str| distinct(reports, key).unwrap_or_else(|| "unknown".to_string());
-    let mut out = String::from("<h2>Methodology</h2>\n");
-    out.push_str(
-        "<p>Each server gets a score from 0 to 100: 30% Spec, 30% Quality, 25% Security and 15% Performance. \
-         A category starts at 100 and loses points for each finding. Quality is scored per tool with a rubric. \
-         A server with no tools is scored without Quality. Letters: A from 90, B from 80, C from 70, D from 60, otherwise F.</p>\n\
-         <p>Caps: any security error caps the grade at C, and a failed <code>tools/list</code> caps it at F. \
-         Migration readiness counts the rules passed for MCP 2026-07-28. It is informational for a server that does not claim that version yet.</p>\n\
-         <p>All checks are offline and read-only. mcpgrader reads what a server advertises and never calls its tools.</p>\n",
-    );
-    let _ = write!(
-        out,
-        "<dl>\n<dt>mcpgrader</dt><dd>{}</dd>\n<dt>Quality rubric</dt><dd>{}</dd>\n\
-         <dt>Security rules</dt><dd>{}</dd>\n<dt>Performance rules</dt><dd>{}</dd>\n\
-         <dt>Migration rules</dt><dd>{}</dd>\n</dl>\n",
-        versions("version"),
-        versions("rubric"),
-        versions("securityRules"),
-        versions("performanceRules"),
-        versions("migrationRules"),
-    );
-    out
-}
-
-/// Build every file of the site except `data/index.json`, which the caller copies.
+/// Build every file of the site except `data/index.json`, which the caller copies from
+/// [`SiteInput::index_bytes`].
 ///
-/// `index` is the batch `index.json` array and `reports` maps a server name to
-/// its `report.json`. Rows keep the order of `index`. A server page is written
-/// only for a graded row whose name passes [`valid_site_name`] and that has a report.
-pub fn build_site(
-    options: &SiteOptions,
-    index: &[Value],
-    reports: &BTreeMap<String, Value>,
-) -> Vec<SiteFile> {
-    let linked: BTreeSet<&str> = index
-        .iter()
-        .filter(|e| grade_letter(&e["grade"]).is_some())
-        .filter_map(|e| e["name"].as_str())
-        .filter(|name| valid_site_name(name) && reports.contains_key(*name))
-        .collect();
-    let builder = Builder { options, linked };
+/// Rows are ranked by score, then name. A server page is written only for a graded row
+/// whose name passes [`valid_site_name`] and that has a report.
+pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
+    let builder = Builder::new(options, input);
     let mut files = vec![
         SiteFile {
             path: "index.html".into(),
-            content: builder.index_page(index, reports),
+            content: builder.index_page().into_bytes(),
         },
         SiteFile {
-            path: "assets/style.css".into(),
-            content: STYLE.to_string(),
+            path: "about.html".into(),
+            content: builder.about_page().into_bytes(),
+        },
+        SiteFile {
+            path: "assets/site.css".into(),
+            content: STYLE.as_bytes().to_vec(),
+        },
+        SiteFile {
+            path: "assets/site.js".into(),
+            content: SCRIPT.as_bytes().to_vec(),
+        },
+        SiteFile {
+            path: "assets/fonts/geist-latin.woff2".into(),
+            content: FONT.to_vec(),
         },
         SiteFile {
             path: "assets/favicon.svg".into(),
-            content: FAVICON.to_string(),
+            content: FAVICON.as_bytes().to_vec(),
         },
     ];
-    for name in &builder.linked {
+    let mut og_cards = Vec::new();
+    for (&id, &row) in &builder.linked {
         files.push(SiteFile {
-            path: format!("servers/{name}.html"),
-            content: builder.server_page(name, &reports[*name]),
+            path: format!("servers/{id}.html"),
+            content: builder.server_page(row).into_bytes(),
         });
+        if let Some(card) = builder.og_card(row) {
+            og_cards.push((id.to_string(), card));
+        }
     }
-    files
+    Site { files, og_cards }
+}
+
+/// Write the social card `og/<id>.png` of a server below `out`. Dark is the card X shows.
+/// `id` must already have passed [`valid_site_name`].
+pub fn write_og(out: &Path, id: &str, card: &OgCard) -> anyhow::Result<()> {
+    anyhow::ensure!(valid_site_name(id), "invalid server id for a social card");
+    let png = crate::og::render_png(card, crate::og::Theme::Dark)?;
+    let dir = out.join("og");
+    std::fs::create_dir_all(&dir)?;
+    std::fs::write(dir.join(format!("{id}.png")), png)?;
+    Ok(())
 }
 
 #[cfg(test)]
@@ -621,8 +523,15 @@ mod tests {
 
     use super::*;
 
-    fn options(issues: Option<&str>) -> SiteOptions {
-        SiteOptions::new("Board", None, issues, "2026-12-07").unwrap()
+    fn settings<'a>() -> SiteSettings<'a> {
+        SiteSettings {
+            title: "Board",
+            base_url: None,
+            issues_url: None,
+            site_url: None,
+            policy_url: None,
+            date: "2026-12-07",
+        }
     }
 
     #[test]
@@ -637,99 +546,62 @@ mod tests {
     }
 
     #[test]
-    fn esc_escapes_html_and_control_characters() {
-        assert_eq!(
-            esc("<a href=\"x\">'&'\u{1b}</a>"),
-            "&lt;a href=&quot;x&quot;&gt;&#39;&amp;&#39;\\x1b&lt;/a&gt;"
-        );
-    }
-
-    #[test]
     fn options_are_validated() {
-        assert!(SiteOptions::new("t", None, None, "2026-1-07").is_err());
-        assert!(SiteOptions::new("t", Some("//evil.com/"), None, "2026-12-07").is_err());
-        assert!(SiteOptions::new("t", Some("javascript:x"), None, "2026-12-07").is_err());
-        assert!(SiteOptions::new("t", Some("/a\"b/"), None, "2026-12-07").is_err());
-        assert!(SiteOptions::new("t", None, Some("javascript:alert(1)"), "2026-12-07").is_err());
-        assert!(SiteOptions::new("t", None, Some("https://u:p@h.io/x"), "2026-12-07").is_err());
-        let opts = SiteOptions::new(
-            "t",
-            Some("/m"),
-            Some("https://h.io/o/r/issues/new"),
-            "2026-12-07",
-        )
-        .unwrap();
+        let bad = |f: &dyn Fn(&mut SiteSettings)| {
+            let mut s = settings();
+            f(&mut s);
+            assert!(SiteOptions::new(s).is_err());
+        };
+        bad(&|s| s.date = "2026-1-07");
+        bad(&|s| s.date = "2026-02-30");
+        bad(&|s| s.base_url = Some("//evil.com/"));
+        bad(&|s| s.issues_url = Some("javascript:alert(1)"));
+        bad(&|s| s.issues_url = Some("https://u:p@h.io/x"));
+        bad(&|s| s.site_url = Some("https://h.io/\"x"));
+        bad(&|s| s.policy_url = Some("ftp://h.io/p"));
+        let mut s = settings();
+        s.base_url = Some("/m");
+        s.issues_url = Some("https://h.io/o/r/issues/new");
+        s.site_url = Some("https://h.io/m/");
+        let opts = SiteOptions::new(s).unwrap();
         assert_eq!(opts.base_url.as_deref(), Some("/m/"));
+        assert_eq!(opts.site_url.as_deref(), Some("https://h.io/m"));
         assert_eq!(
-            opts.issues_link.as_deref(),
-            Some("https://h.io/o/r/issues/new?template=false-positive.yml")
+            opts.issue_link("regrade.yml", "a-b").as_deref(),
+            Some("https://h.io/o/r/issues/new?template=regrade.yml&server=a-b")
         );
+        assert_eq!(opts.site_label(), "h.io/m");
     }
 
     #[test]
-    fn issues_link_is_left_out_when_not_configured() {
-        let files = build_site(&options(None), &[], &BTreeMap::new());
-        assert!(!files[0].content.contains("Disagree"));
+    fn an_invalid_name_or_grade_gets_no_page() {
+        let input = SiteInput {
+            index: vec![
+                json!({"name": "<b>x</b>", "grade": "A", "score": 95}),
+                json!({"name": "odd", "grade": "Z", "score": 50}),
+            ],
+            reports: BTreeMap::from([
+                ("<b>x</b>".to_string(), json!({})),
+                ("odd".to_string(), json!({})),
+            ]),
+            ..SiteInput::default()
+        };
+        let options = SiteOptions::new(settings()).unwrap();
+        let site = build_site(&options, &input);
+        assert!(site.files.iter().all(|f| !f.path.starts_with("servers/")));
+        assert!(site.og_cards.is_empty());
+        assert!(!site.files[0].text().contains("<b>"));
     }
 
     #[test]
-    fn an_invalid_name_gets_no_page_and_no_link() {
-        let index = vec![json!({"name": "<b>x</b>", "grade": "A", "score": 95})];
-        let reports = BTreeMap::from([("<b>x</b>".to_string(), json!({}))]);
-        let files = build_site(&options(None), &index, &reports);
-        assert_eq!(files.len(), 3);
-        assert!(!files[0].content.contains("<b>"));
-        assert!(!files[0].content.contains("servers/"));
-    }
-
-    fn index_html(index: &[Value], reports: &BTreeMap<String, Value>) -> String {
-        build_site(&options(None), index, reports)[0]
-            .content
-            .clone()
-    }
-
-    #[test]
-    fn a_hostile_migration_count_does_not_overflow() {
-        let index = vec![
-            json!({"name": "big", "grade": "A", "score": 95,
-                   "migration": {"passed": u64::MAX, "total": u64::MAX}}),
-            json!({"name": "over", "grade": "B", "score": 85,
-                   "migration": {"passed": u64::MAX, "total": 3}}),
-        ];
-        let html = index_html(&index, &BTreeMap::new());
-        assert!(html.contains(&format!("data-v=\"1000\">{m}/{m}", m = u64::MAX)));
-        assert!(html.contains("<td class=\"num\" data-v=\"-1\">-</td>"));
-        assert!(!html.contains(&format!("{}/3", u64::MAX)));
-    }
-
-    #[test]
-    fn a_row_with_an_unknown_grade_gets_no_page() {
-        let index = vec![json!({"name": "odd", "grade": "Z", "score": 50})];
-        let reports = BTreeMap::from([("odd".to_string(), json!({}))]);
-        let files = build_site(&options(None), &index, &reports);
-        assert!(files.iter().all(|f| !f.path.starts_with("servers/")));
-        assert!(!files[0].content.contains("servers/"));
-    }
-
-    #[test]
-    fn findings_are_capped_per_severity() {
-        let findings: Vec<Value> = (0..250)
-            .map(|i| json!({"id": format!("R{i}"), "severity": "warn", "message": "m"}))
-            .chain(
-                (0..3).map(|i| json!({"id": format!("E{i}"), "severity": "error", "message": "m"})),
-            )
-            .collect();
-        let index = vec![json!({"name": "many", "grade": "C", "score": 70})];
-        let reports = BTreeMap::from([("many".to_string(), json!({"findings": findings}))]);
-        let files = build_site(&options(None), &index, &reports);
-        let page = &files
-            .iter()
-            .find(|f| f.path == "servers/many.html")
-            .unwrap()
-            .content;
-        assert_eq!(page.matches("class=\"sev-warn\"").count(), 200);
-        assert_eq!(page.matches("class=\"sev-error\"").count(), 3);
-        assert!(page.contains("\u{2026} 50 more warn findings; see report.json"));
-        assert!(!page.contains("more error findings"));
+    fn history_lines_are_validated() {
+        let text = "garbage\n{\"d\":\"2026-02-30\"}\n[1]\n{\"d\":\"2026-12-01\",\"s\":150,\"g\":\"Z\"}\n{\"d\":\"2026-12-02\",\"s\":85,\"t\":\"AB12CD34\"}\n";
+        let points = parse_history(text);
+        assert_eq!(points.len(), 2);
+        assert_eq!(points[0].score, None);
+        assert_eq!(points[1].grade, Some('B'));
+        assert_eq!(points[1].tools_hash.as_deref(), Some("ab12cd34"));
+        let many = "{\"d\":\"2026-12-01\"}\n".repeat(1000);
+        assert_eq!(parse_history(&many).len(), history::MAX_LINES);
     }
 }

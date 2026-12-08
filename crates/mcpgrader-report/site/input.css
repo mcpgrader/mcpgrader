@@ -1,0 +1,207 @@
+/*
+ * mcpgrader leaderboard: Tailwind v4 entry file. This file IS the Tailwind config
+ * (v4 is CSS-first; there is no tailwind.config.js).
+ *
+ * Build (standalone CLI, no Node project):
+ *   ./tailwindcss -i input.css -o site.css --minify
+ *
+ * The default palette is removed (--color-*: initial) so only the semantic tokens
+ * below exist. Theme switching happens by redefining those tokens, so the markup
+ * never needs `dark:` variants.
+ */
+@import "tailwindcss" source(none);
+@source "./classes.txt";
+@source "./site.js";
+
+@font-face {
+  font-family: "Geist";
+  src: url("fonts/geist-latin.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@theme {
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+
+  --color-*: initial;
+  --color-white: #ffffff;
+
+  /* Light theme (default). Contrast ratios against --color-surface in DESIGN.md. */
+  --color-canvas: #f7f8fa;      /* page background */
+  --color-surface: #ffffff;     /* cards, table */
+  --color-subtle: #f1f3f6;      /* hover, inset fills, bar tracks */
+  --color-line: #e3e7ec;        /* hairlines */
+  --color-line-strong: #cdd3da; /* inputs, focusable outlines */
+  --color-ink: #0b1220;         /* primary text (brand ink) */
+  --color-muted: #475467;       /* secondary text */
+  --color-faint: #5d6b7e;       /* tertiary text, still AA on canvas */
+  --color-accent: #047857;      /* links and accent text */
+  --color-accent-solid: #059669;/* brand green fills */
+  --color-accent-soft: #e6f6ef; /* tinted backgrounds */
+  --color-warn: #b45309;        /* stale-check text */
+
+  --radius-card: 14px;
+}
+
+/* Dark theme: system preference unless the visitor picked light, or forced via the toggle. */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --color-canvas: #0a0f1a;
+    --color-surface: #0f1625;
+    --color-subtle: #162033;
+    --color-line: #1e293b;
+    --color-line-strong: #2d3b52;
+    --color-ink: #e6edf3;
+    --color-muted: #a8b4c4;
+    --color-faint: #8a98ab;
+    --color-accent: #34d399;
+    --color-accent-solid: #10b981;
+    --color-accent-soft: #0b2a22;
+    --color-warn: #fbbf24;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --color-canvas: #0a0f1a;
+  --color-surface: #0f1625;
+  --color-subtle: #162033;
+  --color-line: #1e293b;
+  --color-line-strong: #2d3b52;
+  --color-ink: #e6edf3;
+  --color-muted: #a8b4c4;
+  --color-faint: #8a98ab;
+  --color-accent: #34d399;
+  --color-accent-solid: #10b981;
+  --color-accent-soft: #0b2a22;
+  --color-warn: #fbbf24;
+  color-scheme: dark;
+}
+
+/* ---- Grade colours: set on any element with data-grade="A".."F" ----------------
+ * --g       text / bar colour (AA on surface and on --g-soft)
+ * --g-soft  tinted badge background
+ * --g-solid big tile fill,  --g-on  letter on the solid fill
+ * The letter is always printed: colour is never the only signal. */
+:root {
+  color-scheme: light;
+  --ga: #047857; --ga-soft: #d1fae5; --ga-solid: #047857; --ga-on: #ffffff;
+  --gb: #3f6212; --gb-soft: #e8f7c8; --gb-solid: #4d7c0f; --gb-on: #ffffff;
+  --gc: #854d0e; --gc-soft: #fef3c7; --gc-solid: #a16207; --gc-on: #ffffff;
+  --gd: #c2410c; --gd-soft: #ffedd5; --gd-solid: #c2410c; --gd-on: #ffffff;
+  --gf: #b91c1c; --gf-soft: #fee2e2; --gf-solid: #b91c1c; --gf-on: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --ga: #6ee7b7; --ga-soft: #0b2e24; --ga-solid: #34d399; --ga-on: #04130d;
+    --gb: #bef264; --gb-soft: #1d2b0b; --gb-solid: #a3e635; --gb-on: #111a04;
+    --gc: #fde047; --gc-soft: #2e2607; --gc-solid: #facc15; --gc-on: #1c1500;
+    --gd: #fdba74; --gd-soft: #35190b; --gd-solid: #fb923c; --gd-on: #1f0d02;
+    --gf: #fca5a5; --gf-soft: #3a1212; --gf-solid: #f87171; --gf-on: #200505;
+  }
+}
+:root[data-theme="dark"] {
+  --ga: #6ee7b7; --ga-soft: #0b2e24; --ga-solid: #34d399; --ga-on: #04130d;
+  --gb: #bef264; --gb-soft: #1d2b0b; --gb-solid: #a3e635; --gb-on: #111a04;
+  --gc: #fde047; --gc-soft: #2e2607; --gc-solid: #facc15; --gc-on: #1c1500;
+  --gd: #fdba74; --gd-soft: #35190b; --gd-solid: #fb923c; --gd-on: #1f0d02;
+  --gf: #fca5a5; --gf-soft: #3a1212; --gf-solid: #f87171; --gf-on: #200505;
+}
+[data-grade="A"] { --g: var(--ga); --g-soft: var(--ga-soft); --g-solid: var(--ga-solid); --g-on: var(--ga-on); }
+[data-grade="B"] { --g: var(--gb); --g-soft: var(--gb-soft); --g-solid: var(--gb-solid); --g-on: var(--gb-on); }
+[data-grade="C"] { --g: var(--gc); --g-soft: var(--gc-soft); --g-solid: var(--gc-solid); --g-on: var(--gc-on); }
+[data-grade="D"] { --g: var(--gd); --g-soft: var(--gd-soft); --g-solid: var(--gd-solid); --g-on: var(--gd-on); }
+[data-grade="F"] { --g: var(--gf); --g-soft: var(--gf-soft); --g-solid: var(--gf-solid); --g-on: var(--gf-on); }
+
+@layer base {
+  html { -webkit-text-size-adjust: 100%; text-rendering: optimizeLegibility; }
+  body { background: var(--color-canvas); color: var(--color-ink); font-feature-settings: "ss01", "calt"; }
+  :focus-visible { outline: 2px solid var(--color-accent-solid); outline-offset: 2px; border-radius: 4px; }
+  ::selection { background: color-mix(in oklab, var(--color-accent-solid) 30%, transparent); }
+  .no-js .js-only { display: none !important; }
+}
+
+@layer components {
+  /* Grade badge: small rounded square with the brand's folded corner. */
+  .grade {
+    position: relative; display: inline-grid; place-items: center;
+    width: 2rem; height: 2rem; border-radius: 8px;
+    font-weight: 700; font-size: 0.95rem; line-height: 1;
+    color: var(--g); background: var(--g-soft);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--g) 28%, transparent);
+    clip-path: polygon(0 0, calc(100% - 9px) 0, 100% 9px, 100% 100%, 0 100%);
+  }
+  .grade::after {
+    content: ""; position: absolute; top: 0; right: 0; width: 9px; height: 9px;
+    background: color-mix(in oklab, var(--g) 45%, transparent);
+    border-bottom-left-radius: 3px;
+  }
+  .grade-lg { width: 2.75rem; height: 2.75rem; font-size: 1.35rem; border-radius: 10px;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); }
+  .grade-lg::after { width: 12px; height: 12px; }
+
+  /* Big report-card tile: solid fill, white (or ink in dark) letter. */
+  .grade-tile {
+    position: relative; display: grid; place-items: center;
+    color: var(--g-on); background: var(--g-solid);
+    font-weight: 700; letter-spacing: -0.04em; line-height: 1;
+    clip-path: polygon(0 0, calc(100% - 22%) 0, 100% 22%, 100% 100%, 0 100%);
+  }
+  .grade-tile::after {
+    content: ""; position: absolute; top: 0; right: 0; width: 22%; height: 22%;
+    background: rgb(255 255 255 / 0.42); border-bottom-left-radius: 18%;
+  }
+
+  /* Horizontal meter: track + fill. Fill colour follows data-grade or data-band. */
+  .meter { display: block; height: 6px; border-radius: 999px; background: var(--color-subtle); overflow: hidden; }
+  .meter > span { display: block; height: 100%; border-radius: inherit; background: var(--g, var(--color-accent-solid)); }
+  .meter-lg { height: 8px; }
+  [data-band="lean"]  { --band: var(--ga); }
+  [data-band="ok"]    { --band: var(--gb); }
+  [data-band="heavy"] { --band: var(--gc); }
+  [data-band="huge"]  { --band: var(--gf); }
+  .meter > span[data-band] { background: var(--band); }
+
+  /* Command line with copy button. */
+  .cmd {
+    display: flex; align-items: center; gap: 0.75rem;
+    font-family: var(--font-mono); font-size: 0.8125rem; line-height: 1.5;
+    background: var(--color-surface); border: 1px solid var(--color-line);
+    border-radius: 10px; padding: 0.625rem 0.5rem 0.625rem 0.875rem;
+  }
+  .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; scrollbar-width: none; }
+  .cmd code::before { content: "$ "; color: var(--color-faint); user-select: none; }
+  .cmd-wrap code { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  /* Sortable header indicator. */
+  .sort-btn { display: inline-flex; align-items: center; gap: 0.25rem; font: inherit; color: inherit; text-transform: inherit; letter-spacing: inherit; cursor: pointer; }
+  .sort-btn svg { opacity: 0.35; transition: transform 0.15s, opacity 0.15s; }
+  th[aria-sort] .sort-btn svg { opacity: 1; color: var(--color-accent); }
+  th[aria-sort="ascending"] .sort-btn svg { transform: rotate(180deg); }
+  .no-js .sort-btn svg { display: none; }
+
+  /* Decorative hero grid. */
+  .hero-grid {
+    background-image:
+      linear-gradient(to right, var(--color-line) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--color-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: radial-gradient(ellipse 70% 60% at 30% 0%, #000 30%, transparent 75%);
+    opacity: 0.7;
+  }
+  .glow {
+    background: radial-gradient(600px 260px at 15% -10%, color-mix(in oklab, var(--color-accent-solid) 18%, transparent), transparent 70%);
+  }
+
+  /* Long-form text on the methodology page. */
+  .prose p, .prose li { color: var(--color-muted); line-height: 1.7; }
+  .prose p + p { margin-top: 0.875rem; }
+  .prose strong { color: var(--color-ink); font-weight: 600; }
+  .prose a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
+  .prose code, .code { font-family: var(--font-mono); font-size: 0.85em; background: var(--color-subtle); border: 1px solid var(--color-line); border-radius: 5px; padding: 0.05em 0.35em; color: var(--color-ink); }
+
+  .live-dot { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent-solid) 60%, transparent); animation: live 2.4s infinite; }
+  @keyframes live { 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+  @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }
+}
