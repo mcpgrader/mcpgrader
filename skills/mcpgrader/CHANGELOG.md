@@ -6,6 +6,8 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+## 0.3.0
+
 - The installer knows Cursor and Rovo Dev: `--agent cursor` and `--agent rovodev` install into `~/.agents/skills`, which both read natively, and plain `npx @mcpgrader/skill` detects them from `~/.cursor` and `~/.rovodev`. No change to the skill text.
 
 - New: grading a server behind a login (OAuth/SSO) through `mcp-remote`. The agent tells the user a browser will open and never completes the login itself; the login is cached by `mcp-remote`, so the fix loop does not prompt again. Only the user's own server is graded this way.
