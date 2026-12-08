@@ -7,6 +7,7 @@ A report card for MCP servers. One offline binary that grades your
 conformance, tool quality, security and token cost, in your terminal and in CI.
 
 [![CI](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/codecov/c/github/mcpgrader/mcpgrader?label=coverage)](https://codecov.io/gh/mcpgrader/mcpgrader)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/mcpgrader/mcpgrader#license)
 [![npm](https://img.shields.io/npm/v/mcpgrader?label=npm)](https://www.npmjs.com/package/mcpgrader)
 [![cargo](https://img.shields.io/crates/v/mcpgrader?label=cargo)](https://crates.io/crates/mcpgrader)

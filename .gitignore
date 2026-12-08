@@ -10,3 +10,7 @@ mcpgrader-report.*
 
 # Coverage runs (cargo llvm-cov)
 *.profraw
+
+# Coverage output
+lcov.info
+*.lcov
