@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- `install.sh` and the GitHub Action find the latest CLI release among the newest 100 releases instead of 20, so a run of skill releases can no longer hide it ("no published releases found").
+
 ### GitHub Action
 - The release download uses `curl` with a connect timeout, a 5-minute cap and retries, and the binary cache gives up on a stalled download after 2 minutes, so a stuck network connection no longer hangs the job.
 

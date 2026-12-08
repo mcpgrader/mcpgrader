@@ -49,7 +49,7 @@ echo "Downloading $asset ($VERSION) from $REPO ..."
 if command -v gh >/dev/null 2>&1 && gh auth status --hostname github.com >/dev/null 2>&1; then
   if [ "$VERSION" = "latest" ]; then
     # Newest published CLI release (tag vX.Y.Z, not skill-vX.Y.Z), pre-releases included; skip drafts still being built.
-    VERSION="$(gh release list --repo "$REPO" --limit 20 --json tagName,isDraft --jq '[.[] | select((.isDraft | not) and (.tagName | test("^v[0-9]")))][0].tagName // empty')"
+    VERSION="$(gh release list --repo "$REPO" --limit 100 --json tagName,isDraft --jq '[.[] | select((.isDraft | not) and (.tagName | test("^v[0-9]")))][0].tagName // empty')"
     [ -n "$VERSION" ] || err "no published releases found"
   fi
   # gh draws a spinner on a terminal that shows up as repeated lines, so keep its output.
@@ -62,7 +62,7 @@ else
     # /releases/latest skips pre-releases, so ask the API for the newest published one.
     # The API lists releases newest first (drafts are never shown to anonymous
     # callers); take the first CLI tag_name (vX.Y.Z, not skill-vX.Y.Z), pre-releases included.
-    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=20" \
+    VERSION="$(curl -fsSL "https://api.github.com/repos/$REPO/releases?per_page=100" \
       | tr -d ' \n' | grep -o '"tag_name":"v[0-9][^"]*"' | head -n 1 | sed 's/.*:"\(.*\)"/\1/')" || true
     [ -n "$VERSION" ] || err "could not find a release of $REPO"
   fi
