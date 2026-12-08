@@ -243,6 +243,7 @@ jobs:
         run: |
           . scripts/npm-lib.sh
           {
+            # shellcheck disable=SC2016 # the backticks are Markdown for the step summary, not a command substitution
             echo '### npm `next` tag'
             echo
           } >>"$GITHUB_STEP_SUMMARY"
