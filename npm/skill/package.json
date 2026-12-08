@@ -9,7 +9,7 @@
     "url": "git+https://github.com/mcpgrader/mcpgrader.git",
     "directory": "npm/skill"
   },
-  "homepage": "https://github.com/mcpgrader/mcpgrader#fix-your-server-with-an-agent",
+  "homepage": "https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md",
   "bugs": {
     "url": "https://github.com/mcpgrader/mcpgrader/issues"
   },

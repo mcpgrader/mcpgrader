@@ -39,6 +39,9 @@ jobs:
           bash -n scripts/leaderboard-demo.sh
           scripts/leaderboard-demo.sh "$RUNNER_TEMP/demo"
           test -f "$RUNNER_TEMP/demo/site/index.html"
+      - name: Docs links
+        if: matrix.os == 'ubuntu-latest'
+        run: scripts/check-links.sh
 
   # Build every release target on PRs so a dependency that breaks cross-compiling
   # (C code, TLS backends) is caught before a release tag is pushed.

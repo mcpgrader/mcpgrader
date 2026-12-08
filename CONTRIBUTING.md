@@ -40,7 +40,7 @@ Snapshot tests use [`insta`](https://insta.rs). When a `.snap` file changes, rev
    | MIG rule | `MIGRATION_RULES_VERSION` | `crates/mcpgrader-checks/src/migration.rs` |
 
 4. Add a test, and when you tighten a rule add a regression case to `fixtures/snapshots/false_positives.json`. Popular real servers must not be misgraded. Security heuristics say "suspicious", never "malicious".
-5. Document it: the rule table in [README.md](README.md), [docs/design.md](docs/design.md) and, for weights, bands and caps, [docs/rubric.md](docs/rubric.md). A change that moves grades needs the calibration check described under "Proposing a change" in docs/rubric.md, including a regenerated [docs/calibration.md](docs/calibration.md).
+5. Document it: the rule list in [docs/checks.md](docs/checks.md) (the table is generated: run `UPDATE_CHECKS_DOCS=1 cargo test -p mcpgrader-checks --test checks_docs`, and write any notes by hand), [docs/design.md](docs/design.md) and, for weights, bands and caps, [docs/rubric.md](docs/rubric.md). A change that moves grades needs the calibration check described under "Proposing a change" in docs/rubric.md, including a regenerated [docs/calibration.md](docs/calibration.md).
 6. Add a line to `## Unreleased` in [CHANGELOG.md](CHANGELOG.md).
 
 ## Reporting a false positive

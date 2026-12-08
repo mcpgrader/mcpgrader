@@ -6,7 +6,7 @@
     "name": "mcpgrader",
     "url": "https://github.com/mcpgrader"
   },
-  "homepage": "https://github.com/mcpgrader/mcpgrader#fix-your-server-with-an-agent",
+  "homepage": "https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md",
   "repository": "https://github.com/mcpgrader/mcpgrader",
   "license": "MIT OR Apache-2.0",
   "keywords": [

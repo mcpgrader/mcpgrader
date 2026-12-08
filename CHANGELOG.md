@@ -10,6 +10,7 @@
 
 ### Docs
 - New guide `docs/oauth-servers.md`: grading servers behind OAuth/SSO through `mcp-remote`.
+- The README is now a short overview. The rest moved to `docs/`: installation, usage, grading, a generated list of every rule (`docs/checks.md`), the GitHub Action, the agent skill and the leaderboard `site` command. `scripts/check-links.sh` checks the links and anchors in CI.
 
 ## 0.2.0-alpha.8
 

@@ -1,6 +1,6 @@
-# Leaderboard workflow
+# Leaderboard
 
-`.github/workflows/leaderboard.yml` builds the [leaderboard site](../README.md#leaderboard-site) and can publish it to GitHub Pages. It only runs when started by hand (Actions, "Leaderboard", "Run workflow"). It has no push or schedule trigger.
+`.github/workflows/leaderboard.yml` builds the [leaderboard site](#the-site-command) and can publish it to GitHub Pages. It only runs when started by hand (Actions, "Leaderboard", "Run workflow"). It has no push or schedule trigger.
 
 ## Inputs
 
@@ -42,3 +42,37 @@ For live data, run `mcpgrader batch fixtures/calibration/servers.toml --out resu
 3. Run the workflow once with `source=live` and `publish=true`.
 
 The live leaderboard names real servers and their grades. Publish it only after the maintainers of those servers have had a chance to see their results. Until then, `source=demo` with `publish=true` shows the site layout without naming anyone.
+
+## The `site` command
+
+`mcpgrader site` turns the output of `batch` into a static leaderboard: a
+ranked table, one page per server with every finding and its fix, and a short
+methodology section.
+
+```bash
+mcpgrader batch examples/servers.toml --out results
+mcpgrader site results --out site
+```
+
+The site is plain files: `index.html`, `servers/<name>.html`, `assets/style.css`
+and a copy of the index in `data/index.json`. It needs no JavaScript (a small
+inline script only sorts the table when you click a header), and it loads
+nothing from other hosts. Text from servers is sanitized and HTML-escaped.
+
+| Flag | Meaning |
+|---|---|
+| `--title <text>` | Site title |
+| `--base-url <path>` | Serve from a sub-path, for example `/mcpgrader/`. Links are relative without it |
+| `--issues-url <url>` | Adds a "Disagree with a finding?" link. Point it at `https://github.com/<owner>/<repo>/issues/new`, with no query. Left out without it |
+| `--date <YYYY-MM-DD>` | Date shown as generated. Defaults to today (UTC); the same inputs and date give identical files |
+
+The issues link opens the `false-positive.yml` issue form, so the repository
+needs `.github/ISSUE_TEMPLATE/false-positive.yml`. The form applies the
+`false-positive` label itself.
+
+A server page lists at most 200 findings per severity; the rest are in that
+server's `report.json`. When you rebuild into a directory that already holds a
+site, pages of servers that are no longer in the batch are removed.
+
+Host the `site` directory on any static host (GitHub Pages, Netlify, S3, or
+`python3 -m http.server -d site`). Rebuild it after each `batch` run.
