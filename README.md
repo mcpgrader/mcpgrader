@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-dark.svg">
-    <img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-light.svg" width="360">
-  </picture>
+  <img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-card.svg" width="360">
 </h1>
 
 A report card for MCP servers. One offline binary that grades your
@@ -14,6 +11,7 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 [![npm](https://img.shields.io/npm/v/mcpgrader?label=npm)](https://www.npmjs.com/package/mcpgrader)
 [![cargo](https://img.shields.io/crates/v/mcpgrader?label=cargo)](https://crates.io/crates/mcpgrader)
 [![homebrew](https://img.shields.io/github/v/release/mcpgrader/mcpgrader?label=homebrew&logo=homebrew)](https://github.com/mcpgrader/homebrew-tap)
+[![skill](https://img.shields.io/npm/v/@mcpgrader/skill?label=skill)](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md)
 
 ![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/docs/demo.svg)
 
@@ -54,9 +52,14 @@ mcpgrader -- npx -y @modelcontextprotocol/server-everything
 # (single quotes: mcpgrader reads MCP_TOKEN itself and never prints it)
 mcpgrader --header 'Authorization: Bearer ${MCP_TOKEN}' https://example.com/mcp
 
+# A remote server behind a login (OAuth/SSO through mcp-remote: log in once in the browser)
+mcpgrader -- npx -y mcp-remote https://mcp.example.com/mcp
+
 # In CI: exit with code 1 when the grade is below B
 mcpgrader --fail-under B -- node build/index.js
 ```
+
+For servers behind a login, see [Grading servers behind OAuth/SSO](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): mcpgrader waits up to `--timeout` (default 120s) while you log in.
 
 mcpgrader starts the command you give it, reads what the server advertises and grades it. It does not call tools unless you configure fixtures. Every finding comes with a fix.
 

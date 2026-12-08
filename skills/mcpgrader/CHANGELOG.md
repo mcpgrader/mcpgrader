@@ -6,6 +6,10 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+## 0.2.1
+
+- First npm release of the 0.2.0 changes. 0.2.0 was tagged but never published to npm: its release smoke test still expected the Claude Code only installer. No change to the skill or the installer.
+
 ## 0.2.0
 
 - The skill is agent-neutral: the wording no longer assumes Claude Code, and the frontmatter names any agent that supports Agent Skills and has shell access. The checks and guardrails are unchanged.

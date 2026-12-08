@@ -7,6 +7,7 @@
 | `mark-light.svg`, `mark-dark.svg` | The square mark (64x64). The two are identical: green with a white glyph works on both backgrounds |
 | `mark-mono.svg`, `mark-mono-white.svg` | The mark in one colour (black, white) |
 | `lockup-light.svg`, `lockup-dark.svg` | Mark and "mcpgrader" wordmark. Light has ink `#0B1220`, dark has ink `#E6EDF3` |
+| `lockup-card.svg` | The light lockup on a white rounded card with a hairline border, readable on light and dark pages |
 | `lockup-mono.svg`, `lockup-mono-white.svg` | The lockup in one colour (black, white) |
 | `mark-*-512.png` | 512 px PNG of each mark, for places that do not take SVG |
 | `lockup-*-1024w.png` | 1024 px wide PNG of each lockup |
@@ -14,7 +15,7 @@
 | `social-preview.svg` | Source of the social preview image |
 | `social-preview-1280x640.png` | The repository social preview. Upload it by hand in the repository's Settings, Social preview |
 
-The README header uses `lockup-light.svg` and `lockup-dark.svg` through absolute raw URLs, so it also renders on crates.io and npm. The `site` command embeds a copy of `mark-light.svg` as the favicon (`crates/mcpgrader-report/assets/favicon.svg`, kept in sync by a unit test).
+The README header uses `lockup-card.svg` through an absolute raw URL, so it also renders on crates.io and npm. It is one image on its own white card rather than a `<picture>` with light and dark sources, because browsers pick a `<picture>` source by the system colour scheme, not the page's: a dark-mode visitor on npm, crates.io or GitHub's light theme would get light text on a white page. The `site` command embeds a copy of `mark-light.svg` as the favicon (`crates/mcpgrader-report/assets/favicon.svg`, kept in sync by a unit test).
 
 ## Palette
 

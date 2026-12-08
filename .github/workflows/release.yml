@@ -29,7 +29,7 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a full version tag (the moving major tag cannot be released)"; exit 1; }
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
@@ -66,7 +66,7 @@ jobs:
           - { target: aarch64-unknown-linux-gnu, os: ubuntu-22.04, linker: aarch64-linux-gnu-gcc }
           - { target: x86_64-pc-windows-msvc,    os: windows-latest, experimental: true }
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
@@ -117,7 +117,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
           fetch-depth: 0
@@ -182,14 +182,13 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a full version tag (the moving major tag cannot be released)"; exit 1; }
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - name: Install the pinned npm
         run: npm install -g "npm@$NPM_VERSION"
@@ -207,23 +206,7 @@ jobs:
           done
           ls -l npm-tarballs
       - name: Smoke test the packed tarballs
-        run: |
-          version="${TAG#v}"
-          smoke="$(mktemp -d)"
-          cd "$smoke"
-          # Anonymous install: an empty user config, so no auth token is sent.
-          : > npmrc
-          export NPM_CONFIG_USERCONFIG="$smoke/npmrc"
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund \
-            "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-$version.tgz" \
-            "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-linux-x64-$version.tgz"
-          out="$(npx --no-install mcpgrader --version)"
-          echo "$out"
-          case "$out" in
-            *"$version"*) ;;
-            *) echo "::error::expected the version output to contain $version"; exit 1 ;;
-          esac
+        run: scripts/npm-smoke.sh "${TAG#v}" "$GITHUB_WORKSPACE/npm-tarballs"
       # Publishes the tarballs that were smoke tested, not a fresh pack. Every staged package is
       # published (win32-x64 is absent when its build failed, see scripts/npm-stage.sh), the platform
       # packages first so the main package never points at a version that is not there yet.
@@ -281,7 +264,7 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a full version tag (the moving major tag cannot be released)"; exit 1; }
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false

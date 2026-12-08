@@ -1,4 +1,4 @@
-<p align="center"><img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-light.svg" width="280"></p>
+<p align="center"><img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-card.svg" width="300"></p>
 
 # @mcpgrader/skill
 

@@ -30,14 +30,13 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          package-manager-cache: false
       - name: Check the tag matches the skill version
         id: check
         run: |
@@ -114,14 +113,13 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - name: Install the pinned npm
         run: npm install -g "npm@$NPM_VERSION"
@@ -141,18 +139,7 @@ jobs:
       - name: Smoke test the packed tarball
         run: |
           version="${TAG#skill-v}"
-          smoke="$(mktemp -d)"
-          cd "$smoke"
-          # Anonymous install: an empty user config, so no auth token is sent.
-          : > npmrc
-          export NPM_CONFIG_USERCONFIG="$smoke/npmrc"
-          export HOME="$smoke/home"
-          mkdir "$HOME"
-          npm init -y >/dev/null
-          npm install --no-audit --no-fund "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-skill-$version.tgz"
-          npx --no-install mcpgrader-skill
-          test -f "$HOME/.claude/skills/mcpgrader/SKILL.md"
-          cmp "$HOME/.claude/skills/mcpgrader/SKILL.md" "$GITHUB_WORKSPACE/skills/mcpgrader/SKILL.md"
+          scripts/skill-smoke.sh "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-skill-$version.tgz"
       # Publishes the tarball that was smoke tested, not a fresh pack.
       - name: Publish
         run: |
