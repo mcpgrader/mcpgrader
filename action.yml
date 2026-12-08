@@ -150,7 +150,7 @@ runs:
     - name: Cache mcpgrader
       id: cache
       if: ${{ inputs.binary == '' }}
-      uses: actions/cache@v4
+      uses: actions/cache@v6
       with:
         path: ${{ runner.temp }}/mcpgrader-bin
         key: mcpgrader-${{ steps.target.outputs.tag }}-${{ steps.target.outputs.target }}
@@ -329,7 +329,7 @@ runs:
       # Fork PRs get a token without security-events: write; a failed upload must not
       # hide the grade or turn a passing run red.
       continue-on-error: true
-      uses: github/codeql-action/upload-sarif@v3
+      uses: github/codeql-action/upload-sarif@v4
       with:
         sarif_file: ${{ steps.mcpgrader.outputs.sarif-path }}
         category: mcpgrader

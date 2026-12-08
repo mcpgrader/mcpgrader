@@ -30,13 +30,14 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
       - name: Check the tag matches the skill version
         id: check
         run: |
@@ -113,13 +114,14 @@ jobs:
         run: |
           [ "$GITHUB_REF" = "refs/tags/$TAG" ] || { echo "::error::tag input must equal the ref the run was started on"; exit 1; }
           [[ "$TAG" =~ ^skill-v[0-9]+\.[0-9]+\.[0-9]+ ]] || { echo "::error::$TAG is not a skill version tag"; exit 1; }
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - name: Install the pinned npm
         run: npm install -g "npm@$NPM_VERSION"
@@ -141,7 +143,7 @@ jobs:
           version="${TAG#skill-v}"
           smoke="$(mktemp -d)"
           cd "$smoke"
-          # Anonymous install: setup-node's user config carries a placeholder auth token.
+          # Anonymous install: an empty user config, so no auth token is sent.
           : > npmrc
           export NPM_CONFIG_USERCONFIG="$smoke/npmrc"
           export HOME="$smoke/home"
