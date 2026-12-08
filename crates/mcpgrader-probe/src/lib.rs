@@ -65,10 +65,8 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
     let started = Instant::now();
     // The warm-up spent part of the budget; the measured start gets what is left.
     let collect_total = opts.total_timeout.saturating_sub(overall.elapsed());
-    // Kept just under the total so a connect timeout is reported as one, not as the total running out.
-    let connect_timeout = opts
-        .connect_timeout_for_command(&cmd)
-        .min(collect_total.saturating_sub(CONNECT_MARGIN));
+    let (connect_timeout, reported_timeout) = stdio_connect_timeout(&cmd, &opts, collect_total);
+    let login_hint = stdio::is_mcp_remote(&cmd);
     let collect_opts = ProbeOptions {
         total_timeout: collect_total,
         connect_timeout: Some(connect_timeout),
@@ -111,11 +109,18 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
                     &stderr_tail,
                     failure.detail().to_string(),
                 ),
-                _ => failure.finish(&Subject::Stdio, connect_timeout, false, str::to_string),
+                _ => failure.finish(
+                    &Subject::Stdio { login_hint },
+                    reported_timeout,
+                    false,
+                    str::to_string,
+                ),
             };
             return Err(ProbeError::Connect(failure));
         }
-        Err(ProbeError::ConnectTimeout(timeout)) => return Err(ProbeError::StartTimeout(timeout)),
+        Err(ProbeError::ConnectTimeout(_)) => {
+            return Err(ProbeError::StartTimeout(reported_timeout, login_hint));
+        }
         Err(other) => return Err(other),
     };
     collected.set_startup_context(warm, package_runner && !warm);
@@ -192,8 +197,27 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
     ))
 }
 
-/// How much sooner a stdio connect timeout fires than the total timeout it is capped by.
+/// A stdio connect timeout is kept this much (at most a tenth of the total) under the total
+/// timeout, so it is reported as a connect timeout and not as the total running out.
 const CONNECT_MARGIN: Duration = Duration::from_millis(100);
+/// An `mcp-remote` command may wait for a login until the total runs low. This much (at most
+/// a quarter of the total) is kept for `tools/list` and the rest of the probe.
+const LOGIN_RESERVE: Duration = Duration::from_secs(10);
+
+/// The connect timeout to enforce for a stdio command, and the one to name in an error: the
+/// configured value, cut to the time that is left, without the margins.
+fn stdio_connect_timeout(
+    cmd: &[String],
+    opts: &ProbeOptions,
+    total: Duration,
+) -> (Duration, Duration) {
+    let configured = opts.connect_timeout_for_command(cmd).min(total);
+    let mut reserve = CONNECT_MARGIN.min(total / 10);
+    if stdio::is_mcp_remote(cmd) {
+        reserve = reserve.max(LOGIN_RESERVE.min(total / 4));
+    }
+    (configured.min(total - reserve), configured)
+}
 /// `tools/list` runs timed per HTTP probe. The median is kept.
 const HTTP_LIST_SAMPLES: usize = 5;
 /// Requests timed for the HTTP network baseline. The fastest is kept.
@@ -381,5 +405,40 @@ async fn run_raw(
             false
         }
         () = signals.recv() => true,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cmd(words: &[&str]) -> Vec<String> {
+        words.iter().map(|word| word.to_string()).collect()
+    }
+
+    #[test]
+    fn the_stdio_connect_timeout_leaves_room_and_reports_the_configured_value() {
+        let opts = ProbeOptions::default();
+        let secs = Duration::from_secs;
+        let remote = cmd(&["npx", "mcp-remote", "https://x"]);
+        let other = cmd(&["npx", "other"]);
+        assert_eq!(
+            stdio_connect_timeout(&remote, &opts, secs(120)),
+            (secs(110), secs(120))
+        );
+        assert_eq!(
+            stdio_connect_timeout(&remote, &opts, secs(8)),
+            (secs(6), secs(8))
+        );
+        assert_eq!(
+            stdio_connect_timeout(&other, &opts, secs(120)),
+            (secs(15), secs(15))
+        );
+        // A total under 15 s is the reported value, and the margin never makes it zero.
+        let (enforced, reported) = stdio_connect_timeout(&other, &opts, secs(2));
+        assert_eq!(reported, secs(2));
+        assert_eq!(enforced, Duration::from_millis(1900));
+        let (enforced, _) = stdio_connect_timeout(&other, &opts, Duration::from_millis(20));
+        assert_eq!(enforced, Duration::from_millis(18));
     }
 }

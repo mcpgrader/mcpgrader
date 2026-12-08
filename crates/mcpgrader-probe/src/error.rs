@@ -42,7 +42,10 @@ impl FailureKind {
 /// Where a probe was pointed, for the parts of a message that name it.
 pub(crate) enum Subject<'a> {
     Http(&'a Url),
-    Stdio,
+    /// `login_hint`: the command is a bridge that may be waiting for a browser login.
+    Stdio {
+        login_hint: bool,
+    },
 }
 
 /// What a 401 or 403 told us, read from the typed auth errors.
@@ -182,7 +185,7 @@ impl Failure {
         }
         // HTTP advice means nothing for a child process, and a JSON-RPC error
         // can say anything, so only the HTTP subject keeps these classes.
-        if matches!(subject, Subject::Stdio)
+        if matches!(subject, Subject::Stdio { .. })
             && matches!(
                 self.kind,
                 FailureKind::AuthRequired | FailureKind::NotFound | FailureKind::MethodNotAllowed
@@ -193,14 +196,14 @@ impl Failure {
         }
         let host = match subject {
             Subject::Http(url) => url.host_str().unwrap_or("the server").to_string(),
-            Subject::Stdio => "the server".to_string(),
+            Subject::Stdio { .. } => "the server".to_string(),
         };
         let host_port = match subject {
             Subject::Http(url) => match (url.host_str(), url.port_or_known_default()) {
                 (Some(host), Some(port)) => format!("{host}:{port}"),
                 _ => host.clone(),
             },
-            Subject::Stdio => host.clone(),
+            Subject::Stdio { .. } => host.clone(),
         };
         self.message = match self.kind {
             FailureKind::AuthRequired => auth_message(&self.evidence, headers_sent),
@@ -213,12 +216,12 @@ impl Failure {
                 Subject::Http(url) => {
                     format!("HTTP 404 at {}, check the URL", mcpgrader_core::redact_url(url))
                 }
-                Subject::Stdio => "could not talk to the server".to_string(),
+                Subject::Stdio { .. } => "could not talk to the server".to_string(),
             },
             FailureKind::MethodNotAllowed => "the endpoint rejected POST (HTTP 405); it may only support the older HTTP+SSE transport".to_string(),
             FailureKind::Timeout => match subject {
                 Subject::Http(_) => format!("timed out after {}", seconds(timeout)),
-                Subject::Stdio => start_timeout_message(timeout),
+                Subject::Stdio { login_hint } => start_timeout_message(timeout, *login_hint),
             },
             FailureKind::ProcessExited | FailureKind::SpawnFailed | FailureKind::Other => {
                 if let Some(status) = self.evidence.status {
@@ -287,12 +290,16 @@ fn seconds(duration: Duration) -> String {
     }
 }
 
-/// A stdio server that did not answer in time may be waiting for a browser login.
-fn start_timeout_message(timeout: Duration) -> String {
-    format!(
-        "timed out after {} waiting for the server to start. If it opens a browser to log in (mcp-remote, OAuth), finish the login, or log in once with `npx -y mcp-remote <url>` first, then run mcpgrader again.",
+/// A stdio server that did not answer in time. With `login_hint`, it may be waiting for a browser login.
+fn start_timeout_message(timeout: Duration, login_hint: bool) -> String {
+    let mut message = format!(
+        "timed out after {} waiting for the server to start",
         seconds(timeout)
-    )
+    );
+    if login_hint {
+        message.push_str(". If it opens a browser to log in (mcp-remote, OAuth), finish the login, or log in once with `npx -y mcp-remote <url>` first, then run mcpgrader again.");
+    }
+    message
 }
 
 /// Why starting a command failed, in a few words.
@@ -334,8 +341,8 @@ pub enum ProbeError {
     ConnectTimeout(Duration),
 
     /// The connect phase of a stdio command timed out.
-    #[error("{}", start_timeout_message(*.0))]
-    StartTimeout(Duration),
+    #[error("{}", start_timeout_message(*.0, *.1))]
+    StartTimeout(Duration, bool),
 
     #[error("timed out after {}", seconds(*.0))]
     TotalTimeout(Duration),
@@ -353,7 +360,7 @@ impl ProbeError {
     pub fn kind(&self) -> Option<FailureKind> {
         match self {
             Self::Connect(failure) => Some(failure.kind()),
-            Self::ConnectTimeout(_) | Self::StartTimeout(_) | Self::TotalTimeout(_) => {
+            Self::ConnectTimeout(_) | Self::StartTimeout(..) | Self::TotalTimeout(_) => {
                 Some(FailureKind::Timeout)
             }
             Self::Spawn { .. } => Some(FailureKind::SpawnFailed),
@@ -431,16 +438,32 @@ mod tests {
     #[test]
     fn a_stdio_start_timeout_hints_at_a_browser_login() {
         let expected = "timed out after 120s waiting for the server to start. If it opens a browser to log in (mcp-remote, OAuth), finish the login, or log in once with `npx -y mcp-remote <url>` first, then run mcpgrader again.";
-        let error = ProbeError::StartTimeout(Duration::from_secs(120));
+        let error = ProbeError::StartTimeout(Duration::from_secs(120), true);
         assert_eq!(error.to_string(), expected);
         assert_eq!(error.kind(), Some(FailureKind::Timeout));
         let failure = Failure::classified(FailureKind::Timeout, "raw".into(), false).finish(
-            &Subject::Stdio,
+            &Subject::Stdio { login_hint: true },
             Duration::from_secs(120),
             false,
             |t| t.to_string(),
         );
         assert_eq!(failure.to_string(), expected);
+    }
+
+    #[test]
+    fn an_ordinary_stdio_start_timeout_does_not_mention_logins() {
+        let plain = "timed out after 15s waiting for the server to start";
+        assert_eq!(
+            ProbeError::StartTimeout(Duration::from_secs(15), false).to_string(),
+            plain
+        );
+        let failure = Failure::classified(FailureKind::Timeout, "raw".into(), false).finish(
+            &Subject::Stdio { login_hint: false },
+            Duration::from_secs(15),
+            false,
+            |t| t.to_string(),
+        );
+        assert_eq!(failure.to_string(), plain);
     }
 
     #[test]
@@ -531,9 +554,12 @@ mod tests {
                     rpc_message: Some("HTTP 401 Unauthorized".into()),
                     ..Evidence::default()
                 })
-                .finish(&Subject::Stdio, Duration::from_secs(1), false, |t| {
-                    t.to_string()
-                });
+                .finish(
+                    &Subject::Stdio { login_hint: false },
+                    Duration::from_secs(1),
+                    false,
+                    |t| t.to_string(),
+                );
             let text = failure.to_string();
             assert_eq!(text, "the server returned an error: HTTP 401 Unauthorized");
             assert!(!text.contains("--header") && !text.contains("URL"));

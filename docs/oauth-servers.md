@@ -35,7 +35,7 @@ mcpgrader -- npx -y mcp-remote https://mcp.atlassian.com/v1/mcp
   timing, because its startup can open OAuth flows.
 - **Startup timeout.** For an `mcp-remote` command, mcpgrader waits for the server to
   start for as long as `--timeout` (default 120 seconds) instead of 15 seconds, so a
-  first-time login can finish. For a slow login, raise it: `--timeout 300`. If the
+  first-time login can finish (the last 10 seconds are kept for listing the tools). For a slow login, raise it: `--timeout 300`. If the
   start still times out, the error says the server may be waiting for a browser login.
 - **What the grade covers.** The server as seen through `mcp-remote`: the tools,
   descriptions and startup time include the bridge.
@@ -62,3 +62,7 @@ grades each server it finds, including entries that run `mcp-remote`. They follo
 same rules as above: never warmed up, no raw probe, and the long startup timeout. Log
 in first as in step 1, so the cached tokens are reused. `batch` works the same way for
 a server whose command runs `mcp-remote`.
+
+Timeouts are per server in `scan` and `batch`, so each `mcp-remote` entry gets its own
+startup wait. In `batch`, raise it for one server with its `timeout` key (seconds, for
+example `timeout = 300` in that `[[server]]` entry).
