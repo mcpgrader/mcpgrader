@@ -4,6 +4,7 @@
 //! [`Finding`]s. Nothing here does I/O, so checks can be tested from small
 //! inline snapshots and a saved snapshot can be graded again at any time.
 
+mod cli;
 mod grading;
 mod lockfile;
 mod metrics;
@@ -22,6 +23,11 @@ mod view;
 #[cfg(test)]
 mod testutil;
 
+pub use cli::{
+    CLI_RUBRIC_VERSION, CliCommandSummary, CliGrading, CliGroup, CliMetrics, CliRule, CliScores,
+    cli_metrics, cli_registry, cli_rule, grade_cli, is_known_cli_rule, quality_weights,
+    run_cli_checks,
+};
 pub use grading::{
     CategoryScores, Grade, Grading, Line, Part, exact_score, grade, plain, tools_noun,
 };

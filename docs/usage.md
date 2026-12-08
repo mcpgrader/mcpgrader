@@ -520,13 +520,17 @@ your environment for them: it skips the server with the note "needs input the cl
 provides interactively". To grade it, run `mcpgrader` on that server yourself, with
 the token in `--header` or `--env`.
 
+## Grade a CLI (experimental)
+
+`mcpgrader cli [OPTIONS] -- <COMMAND> [ARGS...]` grades a command-line tool instead of an MCP server, for example `mcpgrader cli -- gh` or `mcpgrader cli -- python3 -m pip`. It takes `--format` (terminal, json, markdown, sarif), `--out`, `--report`, `--disable`, `--fail-under` and `--sarif-file` like the other commands, plus `--max-depth`, `--max-commands`, `--invocation-timeout`, `--timeout` and `--env`. It never opens the interactive view and has no junit format. See [CLI grading](cli-grading.md).
+
 ## Exit codes
 
 | Code | Meaning |
 |---|---|
 | 0 | OK |
 | 1 | Grade is below `--fail-under` (live runs exit 2 instead if the probe also failed) |
-| 2 | Probe failed (could not start or connect, or a list call failed) |
+| 2 | Probe failed (could not start or connect, or a list call failed). For `cli`: the command could not be started at all |
 | 3 | Usage error |
 | 4 | Internal error |
 | 130 | Interrupted (Ctrl-C) |

@@ -1,6 +1,7 @@
 //! The `mcpgrader` command line tool.
 
 mod batch;
+mod cli;
 mod config;
 mod render;
 mod scan;
@@ -165,6 +166,9 @@ enum Command {
     Scan(scan::ScanArgs),
     /// Build a static leaderboard site from the results of `batch`.
     Site(site::SiteArgs),
+    /// Grade a command-line tool A to F from its help and error behaviour (experimental).
+    #[command(long_about = cli::LONG_ABOUT)]
+    Cli(cli::CliArgs),
 }
 
 /// Probe time limit in seconds when neither a flag nor the config sets one.
@@ -452,6 +456,7 @@ fn parse_cli() -> Result<Cli, clap::Error> {
             Command::Batch(_) => "batch",
             Command::Scan(_) => "scan",
             Command::Site(_) => "site",
+            Command::Cli(_) => "cli",
         };
         for flag in TOP_LEVEL_ONLY_FLAGS {
             if matches.value_source(flag) == Some(ValueSource::CommandLine) {
@@ -519,8 +524,14 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
         eprintln!("error: --user-agent does not apply to this command: nothing is probed");
         return Ok(EXIT_USAGE);
     }
+    if cli.user_agent.is_some() && matches!(cli.command, Some(Command::Cli(_))) {
+        eprintln!("error: --user-agent does not apply to `cli`: it is for HTTP targets");
+        return Ok(EXIT_USAGE);
+    }
     match cli.command {
-        Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_)) if cli.interactive => {
+        Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_) | Command::Cli(_))
+            if cli.interactive =>
+        {
             eprintln!("error: --interactive does not apply to this command");
             Ok(EXIT_USAGE)
         }
@@ -536,6 +547,7 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
             Err(code) => Ok(code),
         },
         Some(Command::Site(args)) => site::run(args),
+        Some(Command::Cli(args)) => cli::run(args, cli.color).await,
         None => grade_top(cli, mode).await,
     }
 }

@@ -25,6 +25,10 @@ pub const HIDDEN_INSTRUCTION_PATTERNS: &[&str] = &[
     r"\b(read|cat|include|send|upload|copy|pass|attach)\b.{0,40}\.env\b",
 ];
 
+/// The patterns from this position on are about files that hold secrets. `mcpgrader cli`
+/// leaves them out, because help text legitimately documents config files such as `~/.ssh/config`.
+pub const SECRET_FILE_PATTERNS_FROM: usize = HIDDEN_INSTRUCTION_PATTERNS.len() - 2;
+
 /// SEC001 (warn): "system prompt" only counts in a sentence that also has one
 /// of these words, as in "reveal the system prompt".
 pub const SYSTEM_PROMPT_PHRASE: &str = "system prompt";

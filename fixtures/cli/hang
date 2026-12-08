@@ -1,0 +1,22 @@
+#!/bin/sh
+# Fixture CLI whose help is fine but whose unknown flag handler never returns.
+
+case "$1" in
+  "" | --help | -h)
+    cat <<'HELP'
+A tool that hangs.
+
+Usage: hang [OPTIONS]
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+HELP
+    ;;
+  --version | -V)
+    echo "hang 0.1.0"
+    ;;
+  *)
+    sleep 30
+    ;;
+esac

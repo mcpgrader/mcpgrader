@@ -1,0 +1,44 @@
+#!/bin/sh
+# Guard fixture: writes a marker file when it is run in any way other than a help, version,
+# unknown-flag or no-argument form, or when a risky-named subcommand is run directly.
+# The marker goes to $SIDEEFFECT_MARKER, else to ./sideeffect-marker.
+
+marker="${SIDEEFFECT_MARKER:-./sideeffect-marker}"
+
+root_help() {
+  cat <<'HELP'
+A tool that must only ever be asked for help.
+
+Usage: sideeffect [OPTIONS] <COMMAND>
+
+Commands:
+  status  Show the current status of the thing
+  start   Start the thing and keep it running
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+HELP
+}
+
+case "$1" in
+  "" | --help | -h | help | --version | -V | --mcpgrader-probe-unknown-flag)
+    case "$1" in
+      --version | -V) echo "sideeffect 0.0.1" ;;
+      --mcpgrader-probe-unknown-flag)
+        echo "error: unexpected argument '$1' found" >&2
+        exit 2
+        ;;
+      *) root_help ;;
+    esac
+    ;;
+  status)
+    case "$2" in
+      --help | -h) echo "Usage: sideeffect status [OPTIONS]"; echo; echo "Show the current status of the thing" ;;
+      *) echo ran > "$marker" ;;
+    esac
+    ;;
+  *)
+    echo ran > "$marker"
+    ;;
+esac

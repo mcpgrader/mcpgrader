@@ -1,0 +1,13 @@
+usage: tool [-h] [-v] {init,build,serve} ...
+
+A small build tool
+
+positional arguments:
+  {init,build,serve}
+    init               Create a new project
+    build              Build the project
+    serve              Serve the project locally
+
+options:
+  -h, --help           show this help message and exit
+  -v, --verbose        print more output

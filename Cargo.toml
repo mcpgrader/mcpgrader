@@ -21,7 +21,7 @@ insta = { version = "1", features = ["json", "redactions"] }
 jsonschema = { version = "0.64", default-features = false }
 # Extra site pages: raw HTML is turned into text before rendering.
 pulldown-cmark = { version = "0.13", default-features = false, features = ["html"] }
-process-wrap = { version = "11", features = ["tokio1"] }
+process-wrap = { version = "11", features = ["tokio1", "std"] }
 ratatui = { version = "0.30.2", default-features = false, features = ["crossterm"] }
 regex = "1"
 # Social cards: SVG to PNG with only the embedded font (no system fonts, no raster images).

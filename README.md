@@ -67,6 +67,16 @@ For servers behind a login, see [Grading servers behind OAuth/SSO](https://githu
 
 mcpgrader starts the command you give it, reads what the server advertises and grades it. It does not call tools unless you configure fixtures. Every finding comes with a fix.
 
+## Grade a CLI (experimental)
+
+The same A to F grade works for a command-line tool, judged on how people and coding agents can use it: help, version, error behaviour and help text size. Only parser-level invocations are run (help, version, one unknown flag), never a real subcommand.
+
+```bash
+mcpgrader cli -- gh
+```
+
+This is experimental: rules and scores may change. See [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md) for what is run, the sandbox and its limits.
+
 ## What it checks
 
 - **Spec conformance:** tool names, input and output schemas.
@@ -100,6 +110,7 @@ not test what a tool does when it runs.
 - [Usage](https://github.com/mcpgrader/mcpgrader/blob/main/docs/usage.md): flags, targets, output formats, config file, lockfile, `batch`, `scan`, the interactive view and exit codes.
 - [Grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/grading.md): score, caps, token cost and migration readiness.
 - [Checks](https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md): every rule.
+- [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md): `mcpgrader cli`, the experimental grade for command-line tools.
 - [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md): inputs, outputs and examples.
 - [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md): the plugin, the fix loop and guardrails.
 - [OAuth/SSO servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grading servers behind a browser login through `mcp-remote`.
