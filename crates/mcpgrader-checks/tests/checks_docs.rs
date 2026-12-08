@@ -1,14 +1,17 @@
-//! Keeps the rule table in `docs/checks.md` in step with the rule registry.
+//! Keeps the rule tables in `docs/checks.md` in step with the rule registries.
 //!
-//! Only the block between the two marker comments is generated. Everything else on the
+//! Only the blocks between the marker comments are generated: one for the MCP rules and one for
+//! the experimental CLI rules. Everything else on the
 //! page is hand-written. `UPDATE_CHECKS_DOCS=1 cargo test -p mcpgrader-checks --test
 //! checks_docs` rewrites the block.
 
-use mcpgrader_checks::registry;
+use mcpgrader_checks::{cli_registry, registry};
 use mcpgrader_core::{Category, Severity};
 
 const BEGIN: &str = "<!-- BEGIN GENERATED RULE TABLE (UPDATE_CHECKS_DOCS=1 cargo test -p mcpgrader-checks --test checks_docs) -->";
 const END: &str = "<!-- END GENERATED RULE TABLE -->";
+const CLI_BEGIN: &str = "<!-- BEGIN GENERATED CLI RULE TABLE (UPDATE_CHECKS_DOCS=1 cargo test -p mcpgrader-checks --test checks_docs) -->";
+const CLI_END: &str = "<!-- END GENERATED CLI RULE TABLE -->";
 
 fn group(category: Category) -> &'static str {
     match category {
@@ -54,15 +57,47 @@ fn table() -> String {
     out
 }
 
-fn with_table(page: &str) -> String {
+fn cli_table() -> String {
+    let mut out = format!("{CLI_BEGIN}\n\n");
+    out.push_str(
+        "| Rule | Group | Default severity | Basis | What it checks | Reference |\n|---|---|---|---|---|---|\n",
+    );
+    for rule in cli_registry() {
+        let reference = rule
+            .help_uri
+            .map_or_else(String::new, |uri| format!("[link]({uri})"));
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | {} | {} |\n",
+            rule.id,
+            rule.group.code(),
+            severity(rule.severity),
+            if rule.heuristic {
+                "heuristic"
+            } else {
+                "measured"
+            },
+            cell(rule.description),
+            reference,
+        ));
+    }
+    out.push_str(&format!("\n{CLI_END}"));
+    out
+}
+
+fn replace_block(page: &str, begin: &str, end: &str, table: String) -> String {
     let start = page
-        .find(BEGIN)
-        .expect("docs/checks.md has no BEGIN GENERATED RULE TABLE marker");
-    let end = page
-        .find(END)
-        .expect("docs/checks.md has no END GENERATED RULE TABLE marker")
-        + END.len();
-    format!("{}{}{}", &page[..start], table(), &page[end..])
+        .find(begin)
+        .unwrap_or_else(|| panic!("docs/checks.md has no `{begin}` marker"));
+    let stop = page
+        .find(end)
+        .unwrap_or_else(|| panic!("docs/checks.md has no `{end}` marker"))
+        + end.len();
+    format!("{}{}{}", &page[..start], table, &page[stop..])
+}
+
+fn with_table(page: &str) -> String {
+    let page = replace_block(page, BEGIN, END, table());
+    replace_block(&page, CLI_BEGIN, CLI_END, cli_table())
 }
 
 #[test]

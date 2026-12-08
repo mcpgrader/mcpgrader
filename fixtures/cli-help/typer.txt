@@ -1,0 +1,13 @@
+
+ Usage: tasks [OPTIONS] COMMAND [ARGS]...
+
+ Manage your task list.
+
+╭─ Options ──────────────────────────────────────────────────────────────╮
+│ --install-completion          Install completion for the current shell. │
+│ --help                        Show this message and exit.               │
+╰─────────────────────────────────────────────────────────────────────────╯
+╭─ Commands ─────────────────────────────────────────────────────────────╮
+│ add      Add a task to the list.                                        │
+│ done     Mark a task as done.                                           │
+╰─────────────────────────────────────────────────────────────────────────╯

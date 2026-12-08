@@ -14,6 +14,7 @@ use mcpgrader_core::{
 };
 use serde::Serialize;
 
+mod cli;
 mod junit;
 mod markdown;
 pub mod og;
@@ -21,6 +22,7 @@ mod og_card;
 mod sarif;
 mod site;
 
+pub use cli::{CliCommandReport, CliInfo, CliReport, CliReportMetrics, CliReportScores, CliTarget};
 pub use og_card::OgCard;
 pub use site::{
     HistoryPoint, PAGE_MAX_BYTES, PageSource, Site, SiteFile, SiteInput, SiteOptions, SiteSettings,

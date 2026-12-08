@@ -14,9 +14,9 @@ use crate::Rule;
 use crate::security_rules::{
     BASE64_MAX_SLASHES, BASE64_PATTERN, BROAD_PARAM_KINDS, COMMON_TOOL_NAMES,
     DEPRECATION_POINTER_PATTERN, DESTRUCTIVE_WORDS, EMAIL_PATTERN, EXEMPT_HOSTS,
-    HIDDEN_INSTRUCTION_PATTERNS, LOCAL_HOST_NAMES, SECRET_STRONG_WORDS, SECRET_WEAK_NAME_WORDS,
-    SECRET_WORD_PAIRS, SEND_VERB_PATTERN, SHADOWING_DIRECTIVES, SYSTEM_PROMPT_PHRASE,
-    SYSTEM_PROMPT_VERBS, UNENCRYPTED_SCHEME, URL_PATTERN,
+    HIDDEN_INSTRUCTION_PATTERNS, LOCAL_HOST_NAMES, SECRET_FILE_PATTERNS_FROM, SECRET_STRONG_WORDS,
+    SECRET_WEAK_NAME_WORDS, SECRET_WORD_PAIRS, SEND_VERB_PATTERN, SHADOWING_DIRECTIVES,
+    SYSTEM_PROMPT_PHRASE, SYSTEM_PROMPT_VERBS, UNENCRYPTED_SCHEME, URL_PATTERN,
 };
 use crate::text::{name_words, words};
 use crate::view::{HEADER_KEYWORD, pointer_escape, tools};
@@ -310,15 +310,30 @@ fn system_prompt_leak(text: &str) -> Option<&str> {
     })
 }
 
+/// The quoted first hit of each SEC001 pattern in `text`, so one noisy text gives one finding.
+/// With `instructions_only`, the patterns about secret files are left out.
+pub(crate) fn hidden_instruction_hits(text: &str, instructions_only: bool) -> Vec<String> {
+    let patterns = if instructions_only {
+        &HIDDEN_INSTRUCTIONS[..SECRET_FILE_PATTERNS_FROM]
+    } else {
+        &HIDDEN_INSTRUCTIONS[..]
+    };
+    patterns
+        .iter()
+        .filter_map(|pattern| pattern.find(text))
+        .map(|hit| format!("\"{}\"", snippet(hit.as_str())))
+        .collect()
+}
+
+/// The terminal-safe excerpt of the first sentence that talks about revealing the system prompt.
+pub(crate) fn system_prompt_excerpt(text: &str) -> Option<String> {
+    system_prompt_leak(text).map(|sentence| snippet(sentence.trim()))
+}
+
 fn hidden_instructions(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let mut findings = Vec::new();
     for item in scanned_texts(snapshot) {
-        // The first hit of each pattern, so one noisy text gives one finding.
-        let hits: Vec<String> = HIDDEN_INSTRUCTIONS
-            .iter()
-            .filter_map(|pattern| pattern.find(item.text))
-            .map(|hit| format!("\"{}\"", snippet(hit.as_str())))
-            .collect();
+        let hits = hidden_instruction_hits(item.text, false);
         if !hits.is_empty() {
             findings.push(item.finding(
                 rule,
@@ -406,26 +421,39 @@ fn invisible_severity(chars: &[char], i: usize, kind: Kind, has_rtl: bool) -> Op
     }
 }
 
+/// The invisible characters of `text` that are suspicious for this kind of text, as `U+XXXX`
+/// codes, and the worst severity among them.
+fn invisible_characters(text: &str, kind: Kind) -> Option<(Vec<String>, Severity)> {
+    let chars: Vec<char> = text.chars().collect();
+    let has_rtl = chars.iter().any(|c| is_rtl_letter(*c));
+    let mut found: BTreeSet<char> = BTreeSet::new();
+    let mut worst = Severity::Warn;
+    for (i, c) in chars.iter().enumerate().filter(|(_, c)| is_invisible(**c)) {
+        if let Some(severity) = invisible_severity(&chars, i, kind, has_rtl) {
+            found.insert(*c);
+            if severity == Severity::Error {
+                worst = Severity::Error;
+            }
+        }
+    }
+    (!found.is_empty()).then(|| {
+        let codes = found
+            .iter()
+            .map(|c| format!("U+{:04X}", u32::from(*c)))
+            .collect();
+        (codes, worst)
+    })
+}
+
+/// [`invisible_characters`] for free text such as a help page.
+pub(crate) fn invisible_characters_in_text(text: &str) -> Option<(Vec<String>, Severity)> {
+    invisible_characters(text, Kind::Description)
+}
+
 fn unicode_tricks(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
     let mut findings = Vec::new();
     for item in scanned_texts(snapshot) {
-        let chars: Vec<char> = item.text.chars().collect();
-        let has_rtl = chars.iter().any(|c| is_rtl_letter(*c));
-        let mut found: BTreeSet<char> = BTreeSet::new();
-        let mut worst = Severity::Warn;
-        for (i, c) in chars.iter().enumerate().filter(|(_, c)| is_invisible(**c)) {
-            if let Some(severity) = invisible_severity(&chars, i, item.kind, has_rtl) {
-                found.insert(*c);
-                if severity == Severity::Error {
-                    worst = Severity::Error;
-                }
-            }
-        }
-        if !found.is_empty() {
-            let codes: Vec<String> = found
-                .iter()
-                .map(|c| format!("U+{:04X}", u32::from(*c)))
-                .collect();
+        if let Some((codes, worst)) = invisible_characters(item.text, item.kind) {
             let mut finding = item.finding(
                 rule,
                 format!(
@@ -1477,5 +1505,20 @@ mod tests {
     fn sec010_ignores_stdio_targets() {
         let findings = run_checks(&snapshot_with_tools(vec![]), &[]);
         assert!(only(&findings, "SEC010").is_empty());
+    }
+
+    #[test]
+    fn secret_file_patterns_sit_at_the_end_of_the_list() {
+        // `mcpgrader cli` leaves out everything from SECRET_FILE_PATTERNS_FROM on.
+        let (instructions, files) = HIDDEN_INSTRUCTION_PATTERNS.split_at(SECRET_FILE_PATTERNS_FROM);
+        assert_eq!(files.len(), 2);
+        assert!(files[0].contains("id_rsa") && files[1].contains(r"\.env"));
+        assert!(
+            instructions
+                .iter()
+                .all(|p| !p.contains("id_rsa") && !p.contains(r"\.env"))
+        );
+        assert!(hidden_instruction_hits("see ~/.ssh and id_rsa", true).is_empty());
+        assert!(!hidden_instruction_hits("see ~/.ssh and id_rsa", false).is_empty());
     }
 }

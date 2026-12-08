@@ -1,6 +1,6 @@
 # Checks
 
-Every rule mcpgrader runs. Checks are pure functions of what the server advertises, so they never call a tool. Each finding carries a `fix`, and `--disable <ID>` skips a rule. Security heuristics say "suspicious", never "malicious". A rule's severity can be changed in `mcpgrader.toml` (see [Usage](usage.md#config-file)). Weights and caps are in [Grading](grading.md).
+Every rule mcpgrader runs (the experimental `mcpgrader cli` rules are at the [end](#cli-rules-experimental)). Checks are pure functions of what the server advertises, so they never call a tool. Each finding carries a `fix`, and `--disable <ID>` skips a rule. Security heuristics say "suspicious", never "malicious". A rule's severity can be changed in `mcpgrader.toml` (see [Usage](usage.md#config-file)). Weights and caps are in [Grading](grading.md).
 
 ## Groups
 
@@ -80,3 +80,37 @@ The table is generated from the rule registry in `crates/mcpgrader-checks/src/li
 - QUAL013 only checks read-style tools (`readOnlyHint: true`, or a name starting with get, list, search, find, fetch, read, query, describe, show, lookup, count or check) and reports them in one finding per server.
 - PERF001 starts `npx`, `uvx`, `pipx run`, `bunx`, `pnpm dlx` and `yarn dlx` commands once before measuring, so download time is left out. That is a warm-up: the server is started twice, so any startup side effects happen twice. Other commands (including `docker run`) and any command with an `mcp-remote` argument (its startup opens OAuth flows) are never warmed up. `lock` never warms up. `scan --grade` and `batch` warm up unless you pass `--no-warmup` (`scan`) or set `args = { no_warmup = true }` (`batch`). With `--no-warmup` the finding says "includes package-manager time". The warm-up counts toward `--timeout`.
 - PERF002 uses the median of 5 `tools/list` runs and, for HTTP targets, subtracts the network round trip so the grade does not depend on where you run mcpgrader. The round trip is the fastest of up to 5 `OPTIONS` requests (sent with your headers), capped at 1000 ms (the message says so when the cap applies), within a 5 second limit that counts toward `--timeout`.
+
+## CLI rules (experimental)
+
+`mcpgrader cli` grades a command-line tool with its own rules, `CLI001` to `CLI403`. They are not part of the MCP rubric and `--disable` for the MCP rules does not apply to them. The groups are Conventions (the Spec slot of the score), Quality, Security, Performance and Agent (hints, never deducted). "Measured" rules read what the tool did; "heuristic" rules judge help text by pattern. How the score is built, what is run and what is not protected is in [CLI grading](cli-grading.md).
+
+<!-- BEGIN GENERATED CLI RULE TABLE (UPDATE_CHECKS_DOCS=1 cargo test -p mcpgrader-checks --test checks_docs) -->
+
+| Rule | Group | Default severity | Basis | What it checks | Reference |
+|---|---|---|---|---|---|
+| `CLI001` | CONV | error | measured | No help form works on the root: none of `--help`, `-h` and `help` exits 0 with output | [link](https://clig.dev/#help) |
+| `CLI002` | CONV | error | measured | Root `--help` exits non-zero but prints help, or prints its help on stderr with nothing on stdout | [link](https://clig.dev/#help) |
+| `CLI003` | CONV | warn | measured | No version form (`--version`, `-V`, `version`) exits 0 with a version number on stdout | [link](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) |
+| `CLI004` | CONV | error | measured | An unknown flag exits 0 | [link](https://clig.dev/#errors) |
+| `CLI005` | CONV | warn | measured | An unknown flag prints nothing on stderr, or prints on stdout | [link](https://clig.dev/#errors) |
+| `CLI006` | CONV | warn | measured | ANSI escape sequences in output although NO_COLOR is set and there is no terminal | [link](https://no-color.org/) |
+| `CLI007` | CONV | error | measured | A parser-level invocation did not finish (stdin closed, no terminal) | [link](https://clig.dev/#arguments-and-flags) |
+| `CLI008` | CONV | warn | measured | A subcommand listed in its parent's help has no working help | [link](https://clig.dev/#help) |
+| `CLI009` | CONV | info | measured | An unknown flag does not exit with code 2, the convention of clap, argparse and click | [link](https://pubs.opengroup.org/onlinepubs/9799919799/basedefs/V1_chap12.html) |
+| `CLI101` | QUAL | warn | measured | A command is listed in help without a description | [link](https://clig.dev/#help) |
+| `CLI102` | QUAL | warn | measured | A command description is a single word or shorter than 12 characters | [link](https://clig.dev/#help) |
+| `CLI103` | QUAL | warn | measured | An option or flag is listed in help without a description | [link](https://clig.dev/#help) |
+| `CLI104` | QUAL | warn | measured | Help text has no usage line | [link](https://clig.dev/#help) |
+| `CLI105` | QUAL | info | measured | Help could not be parsed with confidence, so list-based checks were softened. Costs nothing |  |
+| `CLI201` | SEC | error | heuristic | Suspicious hidden instructions aimed at a model in help text |  |
+| `CLI202` | SEC | error | measured | Suspicious Unicode in help text: tag characters, bidi overrides, invisible characters |  |
+| `CLI203` | SEC | error | measured | Control characters in help text other than tab, newline, carriage return and ANSI colour sequences |  |
+| `CLI301` | PERF | info | measured | Root help is long: info above 1,500 o200k tokens, warn above 4,000, error above 10,000 |  |
+| `CLI302` | PERF | info | measured | Size of the whole help tree: tokens, commands probed and the five most expensive commands. Costs nothing |  |
+| `CLI303` | PERF | warn | measured | Root `--help` takes over 1,000 ms (warn) or 5,000 ms (error) when run warm |  |
+| `CLI401` | AGENT | info | heuristic | No JSON output option in any probed help text | [link](https://clig.dev/#output) |
+| `CLI402` | AGENT | info | heuristic | Destructive-sounding command whose help shows no `--dry-run`, `--yes`, `--force`, `--confirm` or `--interactive` | [link](https://clig.dev/#arguments-and-flags) |
+| `CLI403` | AGENT | info | heuristic | No machine-readable description of the command tree (`schema`, `describe`, `spec`, `manifest`, `--help-json`) |  |
+
+<!-- END GENERATED CLI RULE TABLE -->

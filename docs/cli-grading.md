@@ -1,0 +1,144 @@
+# CLI grading (experimental)
+
+`mcpgrader cli` grades a command-line tool A to F for use by people and coding agents. It reads how the tool behaves when asked for help, a version and an option it does not know, and how big and tidy its help text is. It never runs a real subcommand.
+
+This is **experimental**. The rules, weights, grades and the JSON layout may change between releases. The rubric is called `cli-v0` and is printed in every report.
+
+```bash
+mcpgrader cli -- gh
+mcpgrader cli -- cargo
+mcpgrader cli --format markdown -- git
+mcpgrader cli --fail-under B -- rg
+mcpgrader cli -- python3 -m pip     # the arguments after the command are a fixed prefix
+```
+
+Everything after `--` is the command. `mcpgrader cli -- python3 -m pip` grades `python3 -m pip`: the probe appends its own arguments after `pip`.
+
+## What is run
+
+Only these invocations, each with the arguments shown after the command you gave:
+
+| Step | Invocation | Used for |
+|---|---|---|
+| Root help | `--help`, then `-h`, then `help` (as an argument), stopping at the first that exits 0 with output. Run once more to time it | CLI001, CLI002, CLI301, CLI303 and the help parser |
+| Version | `--version`, then `-V` and `version` only when the root help mentions them | CLI003 |
+| Unknown flag | `--mcpgrader-probe-unknown-flag` | CLI004, CLI005, CLI009 |
+| No arguments | nothing, only when the root help lists subcommands | the hang check (CLI007) |
+| Subcommand help | `<parent> help <name>` when the parent lists a `help` command, else `<parent> <name> --help`. When the `help` route fails, `<parent> <name> --help` is tried once | per command checks |
+
+Subcommands are crawled breadth first from the commands the help parser finds. Names must match `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`, and `help`, `completion`, `completions` and `__complete` are never probed. A help text that was not parsed with confidence is not crawled, so made-up subcommands are never run.
+
+A command whose name contains one of these words (a whole word, split on `-`, `_`, `.` and `:`) is **risky**: `delete`, `remove`, `rm`, `destroy`, `drop`, `purge`, `reset`, `prune`, `kill`, `uninstall`, `install`, `upgrade`, `update`, `login`, `logout`, `auth`, `init`, `apply`, `deploy`, `publish`, `push`, `send`, `exec`, `run`, `start`, `stop`, `restart`. A risky command is only ever read through `<parent> help <name>`. If the parent has no `help` command, the command is recorded as discovered but skipped, with the reason, and is never run.
+
+Limits: `--max-depth` (default 2, the root is 0), `--max-commands` (default 50, the root included), `--invocation-timeout` (default 5 seconds per run) and `--timeout` (default 120 seconds for the whole probe, after which the remaining commands are skipped). When a limit cuts the crawl short, the report says so and `truncated` is true. A run that the overall `--timeout` stopped, or that it left under 100 ms to start, is marked `cutByBudget` in the snapshot and every rule and cap ignores it, so the tool is not blamed for the probe's own budget. After a run ends, the process group is killed and the output is collected for at most one more second, so a descendant that left the group cannot stall the probe.
+
+## The sandbox, and what it does not protect against
+
+Every run has:
+
+- stdin closed and no terminal;
+- stdout and stderr read on their own threads, each capped at 1 MiB;
+- a cleared environment with only `PATH` (and on Windows `SystemRoot`, `PATHEXT`, `windir`, `COMSPEC`), `LANG` and `LC_ALL` from your environment, then `NO_COLOR=1`, `TERM=dumb`, `PAGER=cat`, `MANPAGER=cat`, `GIT_PAGER=cat`, `BROWSER=true` (unix), `DO_NOT_TRACK=1`, `NO_UPDATE_NOTIFIER=1`, `HOMEBREW_NO_AUTO_UPDATE=1` and `COLUMNS=100`, then your `--env KEY=VALUE` values;
+- `HOME`, `USERPROFILE`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` and `TMPDIR` pointing into one fresh temporary directory, and an empty directory inside it as the working directory. The directory is removed when the probe ends;
+- its own process group on unix, killed as a whole when the run ends, times out or mcpgrader is interrupted.
+
+Toolchain managers install shims that look for their toolchains in your home directory, so the probe passes on `RUSTUP_HOME`, `CARGO_HOME`, `RUSTUP_TOOLCHAIN`, `PYENV_ROOT`, `ASDF_DATA_DIR`, `MISE_DATA_DIR`, `NVM_DIR` and `VOLTA_HOME` when they are set, and sets `RUSTUP_HOME` and `CARGO_HOME` to `~/.rustup` and `~/.cargo` when those exist and the variables are not set. That is what lets `mcpgrader cli -- cargo` reach cargo through the rustup proxy. Anything else a tool needs to start has to be passed on purpose with `--env KEY=VALUE`.
+
+**This is not a sandbox.** The probe only protects you as far as the tool honours the parser-level invocations. A tool that ignores `--help` and does something else, or that treats an unknown flag as a command, will do it, with your user's permissions and network access. The scrubbed environment and the throwaway HOME only keep your credentials and config out of its reach. Grade tools you do not trust inside a container without a network, for example `docker run --rm --network none -v "$PWD":/work image mcpgrader cli -- tool`.
+
+## How help is parsed
+
+The parser reads stdout, or stderr when stdout is empty, after removing ANSI escapes and backspace overstrikes. It recognises the layout most frameworks share:
+
+- a usage line (`Usage: ...`, `usage: ...`, or a `USAGE` or `Usage:` header and the line under it);
+- section headers at column 0 that end with `:` or are upper case, and git style titles above indented entries. Headers containing "command" start a command list, "option" or "flag" an option list, and "argument" an argument list. Under other headers, a bare lowercase word followed by a description counts as a command and a line starting with `-` as an option;
+- entries `term  description` (two spaces or more between them), a term followed by a more indented description line, and continuation lines. A first word ending in `:` is also a term (`field-create: Create a field`);
+- argparse `{a,b,c}` subcommand groups, oclif topics such as `apps:create` (kept as written), and rich/typer boxes.
+
+It also guesses the framework for the report (cobra, clap, click, argparse, commander, oclif, yargs).
+
+Confidence is **high** when a usage line and at least one command, option or argument section were found, otherwise **low**. A low-confidence parse never costs points: list-based findings (CLI101, CLI102, CLI103) for that command become `info`, CLI105 notes it, and its subcommands are not crawled. The parser never fails on odd input: it returns what it found.
+
+## Rules
+
+The rules are in [Checks](checks.md#cli-rules-experimental). Conventions rules (CLI001 to CLI009) read what the tool did, quality rules (CLI101 to CLI105) read the parsed help, security rules (CLI201 to CLI203) read the help text, performance rules (CLI301 to CLI303) read its size and speed, and agent rules (CLI401 to CLI403) are hints that never cost points.
+
+Notes:
+
+- A CLI201 error caps the grade at D, not F: help text of a security tool can legitimately mention things like `<important>` or "exfiltrate".
+- CLI201 uses the SEC001 patterns for instructions aimed at a model, but not the patterns about secret files such as `~/.ssh` or `.env`, because help text legitimately documents config files.
+- CLI203 ignores ANSI colour sequences (`ESC [ ... m`) and the backspace overstrikes man pages use for bold, which are common in the help of tools that open a manual. CLI006 reports the colour.
+- CLI104 looks for the word "usage" or "synopsis" in the help text, whatever the parse confidence.
+- Only `--disable` is supported. Severity overrides and `fail_under` from `mcpgrader.toml` are not read by `cli`.
+
+## Scoring (`cli-v0`)
+
+| Part | Weight | How it is scored |
+|---|---|---|
+| Conventions | 35% | 100 minus 20 per error and 6 per warn. At most 3 findings per rule count |
+| Quality | 30% | For each of CLI101 (W 25), CLI102 (15), CLI103 (20) and CLI104 (12): `1.45 x W x sqrt(share of probed commands affected)`. Quality is 100 minus the sum, not below 0. CLI105 and the agent rules cost nothing |
+| Security | 15% | 100 minus 40 per error |
+| Performance | 20% | Root help tokens (o200k) up to 1,500: 100; up to 3,000: 94; up to 5,000: 86; up to 10,000: 72; more: 52. Minus 8 when the mean help tokens per probed command is over 1,500. Minus 10 for a CLI303 warn, 25 for an error |
+
+The overall score is `0.35 Conventions + 0.30 Quality + 0.20 Performance + 0.15 Security`, rounded, and maps to a letter like the MCP grade: A from 90, B from 80, C from 70, D from 60, otherwise F. `scoreExact` is the score before rounding, to 4 decimals.
+
+Caps: one error caps the grade at B, two or more at C, a CLI201, CLI202 or CLI203 error at D, CLI001 at F, and a root help that timed out at F. If the grade would be F only because of heuristic findings (and none of CLI001, a root help timeout, CLI202 or CLI203 forces it), it is floored at D. A tool that starts but has no working help is graded F, not treated as a failed probe.
+
+Below A, the report gives up to three reasons, biggest first, with rule ids, the commands involved and the points lost.
+
+## Exit codes
+
+| Code | Meaning |
+|---|---|
+| 0 | OK |
+| 1 | Grade below `--fail-under` |
+| 2 | The command could not be started at all (not found, not executable), or the temporary directory for the probe could not be created |
+| 3 | Usage error (no command, an unknown rule id for `--disable`, `--format junit`) |
+| 4 | Internal error |
+| 130 | Interrupted |
+
+## Output
+
+`--format terminal|json|markdown|sarif`, `--out`, `--report FORMAT=PATH` and `--sarif-file` behave as for the other commands. There is no junit format and the interactive view is never opened.
+
+The JSON report (`schemaVersion` `1`, `kind` `cli`, `experimental` true) has these fields:
+
+- `version`, `rubric`, `target.command` (secret-looking arguments redacted) and `cli.name`, `cli.version` (the first line the version form printed);
+- `grade`, `score`, `scoreExact`, `caps`, `whyNotA`;
+- `scores`: `conventions`, `quality`, `security`, `performance`;
+- `metrics`: `rootHelpTokens` and `helpTreeTokens` (each with `o200k_base`, `cl100k_base`, `claude_est`), `rootHelpMs`, `commandsProbed`, `commandsDiscovered`, `commandsSkipped`, `truncated`;
+- `findings`: rule id, severity, category (`spec` is Conventions), the command in `tool`, message, `fix`, `specUrl` and the quality `deduction`;
+- `commands`: for each probed command `path`, `description`, `tokens`, `framework`, `confidence` and `quality`;
+- `probeErrors` and `probeNotes`.
+
+All text that came from the tool is cleaned before it is written.
+
+## Sample grades
+
+`mcpgrader cli -- <tool>` with default options on macOS, December 2026. Grades depend on the installed version, and the crawl stops at 50 commands. Warn and error rule ids only; every tool also has info findings.
+
+| CLI | Version | Grade | Conventions | Quality | Security | Performance | Root help tokens | Warnings and errors |
+|---|---|---|---|---|---|---|---|---|
+| `npm` | 10.9.4 | B (91) | 74 | 100 | 100 | 100 | 380 | CLI002, CLI005 |
+| `aws` | 2.38.4 | B (89) | 80 | 100 | 100 | 78 | 3,332 | CLI002 |
+| `node` | 22.22.0 | B (87) | 100 | 71 | 100 | 78 | 4,324 | CLI103, CLI301 |
+| `kubectl` | (no `--version`) | B (89) | 94 | 71 | 100 | 100 | 642 | CLI003, CLI102, CLI103 |
+| `docker` | 27.5.1 | A (97) | 100 | 91 | 100 | 100 | 994 | CLI101, CLI102 |
+| `uv` | 0.8.15 | A (96) | 100 | 92 | 100 | 92 | 631 | CLI102, CLI103 |
+| `gh` | 2.69.0 | A (97) | 100 | 90 | 100 | 100 | 504 | CLI102, CLI104 |
+| `git` | 2.54.0 | A (98) | 100 | 100 | 100 | 92 | 553 | none |
+| `jq` | 1.7.1 | A (100) | 100 | 100 | 100 | 100 | 653 | none |
+| `python3` | 3.9.6 | A (100) | 100 | 100 | 100 | 100 | 1,346 | none |
+| `cargo` | 1.93.1 | A (100) | 100 | 100 | 100 | 100 | 445 | none |
+
+- `npm --help` exits 1 and `aws --help` is a usage error (aws wants `aws help`), so both get CLI002, an error that caps the grade at B.
+- `node --help` costs over 4,000 tokens (CLI301) and many of its flags have no description (CLI103).
+- `kubectl` has no `--version` flag (it uses `kubectl version`), so CLI003 fires.
+
+## Limitations
+
+- Heuristics read help text only. A tool with unusual help formatting is graded with low confidence, and the report says so.
+- Help read through `help <name>` can be a manual page (git does this), which is long, so its token cost is high and the layout is not parsed. Such commands are not crawled further.
+- Aliases, hidden commands and commands that only exist after configuration are not seen.
+- Interactive tools that start a prompt on no arguments are covered by the timeout and the closed stdin, and are reported as CLI007.
+- Windows: the code compiles and kills the child on a timeout, but only unix process groups are exercised by the tests.

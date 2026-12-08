@@ -5,6 +5,9 @@
 ### Leaderboard site
 - `mcpgrader site` shows a graded row's `note` (for example "The latest check didn't complete. Showing the last good result") under the server name in the table and next to "Last checked" on the server page, cut at 200 characters. The server page also marks "Last checked" with the table's warning icon when it is older than `--date`.
 
+### Added
+- `mcpgrader cli -- <command> [args...]` (experimental) grades a command-line tool A to F from parser-level invocations only: the help forms, a version form, one unknown flag and, for a tool with subcommands, no arguments. Subcommands are read through `help <name>` or `<name> --help`, and risky-sounding names are only read through a `help` command. Every run has stdin closed, a scrubbed environment, a throwaway HOME and working directory (toolchain-manager variables such as `RUSTUP_HOME` and `CARGO_HOME` are passed on, so rustup, pyenv, asdf, mise, nvm and volta shims still work), capped output, a timeout and its own process group. Rules `CLI001` to `CLI403` cover conventions, help quality, hidden instructions and control characters in help text, help size and speed, and hints for coding agents; the rubric is `cli-v0`. Output is terminal, JSON, Markdown or SARIF, with `--fail-under`, `--disable`, `--out` and `--report`. See `docs/cli-grading.md`.
+
 ### Fixes
 - `install.sh` and the GitHub Action find the latest CLI release among the newest 100 releases instead of 20, so a run of skill releases can no longer hide it ("no published releases found").
 

@@ -1,0 +1,20 @@
+A command line tool for deploying apps
+
+VERSION
+  app-cli/2.3.0 darwin-arm64 node-v20.11.0
+
+USAGE
+  $ app-cli [COMMAND]
+
+TOPICS
+  config   manage configuration
+  plugins  list installed plugins
+
+COMMANDS
+  apps:create   create a new app
+  apps:list     list all apps
+  help          display help for app-cli
+
+FLAGS
+  -h, --help     Show CLI help.
+  -v, --version  Show CLI version.

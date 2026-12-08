@@ -11,6 +11,7 @@
 
 mod call;
 mod classify;
+mod cli;
 mod collect;
 mod error;
 mod http;
@@ -21,6 +22,9 @@ mod signals;
 mod stderr;
 mod stdio;
 
+pub use cli::{
+    CliProbeError, CliProbeOptions, UNKNOWN_FLAG, is_risky, parse_help, probe_cli, valid_name,
+};
 pub use error::{DETAIL_CHARS, Failure, FailureKind, ProbeError};
 pub use options::{CallFixture, ProbeOptions};
 pub use signals::request_shutdown;

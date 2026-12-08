@@ -1,0 +1,13 @@
+Usage: npm-helper [options] [command]
+
+Helper for working with packages
+
+Options:
+  -V, --version            output the version number
+  -d, --debug              output extra debugging
+  -h, --help               display help for command
+
+Commands:
+  search <query>           search the registry for packages
+  info [options] <name>    show details about a package
+  help [command]           display help for command

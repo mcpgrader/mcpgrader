@@ -1,0 +1,48 @@
+#!/bin/sh
+# Fixture CLI that breaks conventions: help on stderr with exit 1, no version,
+# colour despite NO_COLOR, an unknown flag that succeeds, undescribed commands.
+
+ESC=$(printf '\033')
+
+root_help() {
+  cat >&2 <<HELP
+${ESC}[1mUsage:${ESC}[0m bad [OPTIONS] <COMMAND>
+
+Commands:
+  alpha
+  beta
+  gamma  Do
+
+Options:
+  -h, --help
+  --verbose
+HELP
+}
+
+sub_help() {
+  printf '%s\n' "${ESC}[32mUsage: bad $1 [OPTIONS]${ESC}[0m"
+  printf '%s\n' ""
+  printf '%s\n' "Options:"
+  printf '%s\n' "  -h, --help"
+}
+
+case "$1" in
+  --help | -h | help | "")
+    root_help
+    exit 1
+    ;;
+  --version | -V)
+    echo "no version here"
+    exit 1
+    ;;
+  alpha | beta | gamma)
+    case "$2" in
+      --help | -h) sub_help "$1" ;;
+      *) echo "bad: ran $1" ;;
+    esac
+    ;;
+  *)
+    echo "bad: ignoring unknown option $1"
+    exit 0
+    ;;
+esac

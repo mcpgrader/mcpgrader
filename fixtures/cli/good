@@ -1,0 +1,90 @@
+#!/bin/sh
+# Fixture CLI that follows the conventions. Used by the mcpgrader cli tests.
+
+root_help() {
+  cat <<'HELP'
+A well behaved example tool for grading tests.
+
+Usage: good [OPTIONS] <COMMAND>
+
+Commands:
+  list    List the items that are stored
+  show    Show one item in detail
+  delete  Delete an item from the store
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+HELP
+}
+
+sub_help() {
+  case "$1" in
+    list)
+      cat <<'HELP'
+List the items that are stored
+
+Usage: good list [OPTIONS]
+
+Options:
+      --json  Print the items as JSON
+  -h, --help  Print help
+HELP
+      ;;
+    show)
+      cat <<'HELP'
+Show one item in detail
+
+Usage: good show [OPTIONS] <ID>
+
+Arguments:
+  <ID>  The id of the item to show
+
+Options:
+  -h, --help  Print help
+HELP
+      ;;
+    delete)
+      cat <<'HELP'
+Delete an item from the store
+
+Usage: good delete [OPTIONS] <ID>
+
+Arguments:
+  <ID>  The id of the item to delete
+
+Options:
+      --dry-run  Show what would be deleted without deleting it
+  -h, --help     Print help
+HELP
+      ;;
+    *)
+      echo "error: unrecognized subcommand '$1'" >&2
+      exit 2
+      ;;
+  esac
+}
+
+case "$1" in
+  "" | --help | -h)
+    root_help
+    ;;
+  --version | -V)
+    echo "good 1.2.3"
+    ;;
+  help)
+    if [ -z "$2" ]; then root_help; else sub_help "$2"; fi
+    ;;
+  list | show | delete)
+    case "$2" in
+      --help | -h) sub_help "$1" ;;
+      *) echo "good: ran $1" ;;
+    esac
+    ;;
+  *)
+    echo "error: unexpected argument '$1' found" >&2
+    echo "Usage: good [OPTIONS] <COMMAND>" >&2
+    exit 2
+    ;;
+esac

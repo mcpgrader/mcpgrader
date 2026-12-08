@@ -33,11 +33,11 @@ const WRAP_WIDTH: usize = 100;
 /// Indent of the lines under a finding's first line.
 const BODY_INDENT: &str = "                  ";
 
-fn paint(style: Style, text: impl Display) -> String {
+pub(crate) fn paint(style: Style, text: impl Display) -> String {
     format!("{}{text}{}", style.render(), style.render_reset())
 }
 
-fn fg(color: AnsiColor) -> Style {
+pub(crate) fn fg(color: AnsiColor) -> Style {
     Style::new().fg_color(Some(color.into()))
 }
 
