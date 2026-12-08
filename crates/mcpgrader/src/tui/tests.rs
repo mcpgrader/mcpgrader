@@ -892,3 +892,283 @@ fn the_mouse_is_ignored_while_a_search_is_typed() {
     assert_eq!((tree.visible(), tree.selected()), (rows, at));
     assert_eq!(tree.search, "ab");
 }
+
+/// The text of every row on screen, with its body lines.
+fn row_texts(tree: &Tree) -> Vec<String> {
+    tree.visible()
+        .into_iter()
+        .map(|index| {
+            let node = tree.node(index);
+            node.segs
+                .iter()
+                .chain(&node.body)
+                .map(|seg| seg.text.as_str())
+                .collect::<String>()
+        })
+        .collect()
+}
+
+fn header_text(view: &ScanView) -> String {
+    view.header(0)
+        .iter()
+        .flatten()
+        .map(|seg| seg.text.as_str())
+        .collect()
+}
+
+#[test]
+fn the_failure_filter_keeps_only_failed_servers_and_their_detail() {
+    let mut view = scan_view_with_rows();
+    assert_eq!(row_texts(&view.tree).len(), 4, "four servers, collapsed");
+    keys(&mut view.tree, "f");
+    let rows = row_texts(&view.tree);
+    assert_eq!(rows.len(), 1, "only the failed server is left: {rows:?}");
+    assert!(rows[0].contains("remote-wiki"), "{rows:?}");
+    assert!(
+        !rows.iter().any(|row| row.contains("project-server")),
+        "a skipped server is not a failure: {rows:?}"
+    );
+    keys(&mut view.tree, "e");
+    let rows = row_texts(&view.tree);
+    assert_eq!(rows.len(), 2, "the failed server and its detail: {rows:?}");
+    assert!(
+        rows[1].contains("error: The server asked for a login"),
+        "{rows:?}"
+    );
+    assert!(rows[1].contains("detail: "), "{rows:?}");
+    keys(&mut view.tree, "f");
+    assert!(
+        row_texts(&view.tree).len() > 2,
+        "the second f turns the filter off"
+    );
+}
+
+#[test]
+fn the_scan_search_looks_in_names_error_text_and_ignores_case() {
+    let mut view = scan_view_with_rows();
+    keys(&mut view.tree, "/REMOTE\n");
+    let rows = row_texts(&view.tree);
+    assert_eq!(rows.len(), 1, "a name match, in any case: {rows:?}");
+    assert!(rows[0].contains("remote-wiki"), "{rows:?}");
+
+    keys(&mut view.tree, "/401\n");
+    let rows = row_texts(&view.tree);
+    assert_eq!(
+        rows.len(),
+        2,
+        "a match in the detail keeps the server above it: {rows:?}"
+    );
+    assert!(rows[0].contains("remote-wiki"), "{rows:?}");
+    assert!(rows[1].contains("401"), "{rows:?}");
+
+    keys(&mut view.tree, "/no-such-server\n");
+    assert!(row_texts(&view.tree).is_empty());
+    assert_eq!(view.tree.selected(), None, "nothing to select");
+
+    keys(&mut view.tree, "/");
+    view.tree
+        .handle_key(KeyEvent::new(KeyCode::Esc, KeyModifiers::NONE));
+    assert_eq!(row_texts(&view.tree).len(), 4, "Escape clears the search");
+}
+
+#[test]
+fn the_search_is_capped_and_backspace_on_an_empty_search_is_harmless() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    keys(&mut tree, "/");
+    tree.handle_key(KeyEvent::new(KeyCode::Backspace, KeyModifiers::NONE));
+    assert_eq!(tree.search, "");
+    keys(&mut tree, &"x".repeat(200));
+    assert_eq!(tree.search.chars().count(), 80, "typing stops at 80");
+    assert!(tree.typing, "still typing");
+}
+
+#[test]
+fn enter_on_an_error_row_shows_and_hides_its_detail() {
+    let mut view = scan_view_with_rows();
+    // good, sloppy, remote-wiki.
+    keys(&mut view.tree, "jj");
+    let closed = view.tree.visible().len();
+    keys(&mut view.tree, "\n");
+    assert_eq!(view.tree.visible().len(), closed + 1, "the detail opens");
+    assert_eq!(
+        view.tree.selected(),
+        Some(2),
+        "the cursor stays on the server row"
+    );
+    let rows = row_texts(&view.tree);
+    assert!(rows[3].contains("detail: "), "{rows:?}");
+    assert!(rows[3].contains("https://wiki.example/mcp"), "{rows:?}");
+
+    // The detail has no children: Enter and Space on it change nothing.
+    keys(&mut view.tree, "j");
+    assert_eq!(view.tree.selected(), Some(3));
+    keys(&mut view.tree, "\n ");
+    assert_eq!(view.tree.visible().len(), closed + 1);
+    assert_eq!(view.tree.selected(), Some(3));
+
+    // Left goes back to the server, Enter closes it.
+    keys(&mut view.tree, "h");
+    assert_eq!(view.tree.selected(), Some(2));
+    keys(&mut view.tree, "\n");
+    assert_eq!(view.tree.visible().len(), closed, "the detail closes");
+}
+
+#[test]
+fn a_skipped_servers_note_opens_with_enter_too() {
+    let mut view = scan_view_with_rows();
+    keys(&mut view.tree, "jjj\n");
+    let rows = row_texts(&view.tree);
+    assert_eq!(view.tree.selected(), Some(3));
+    assert!(
+        rows.last()
+            .is_some_and(|row| row.contains("note: project-level server")),
+        "{rows:?}"
+    );
+}
+
+#[test]
+fn the_wheel_stops_at_both_ends_of_the_scan_list() {
+    let mut view = scan_view_with_rows();
+    let last = view.tree.visible().len() - 1;
+    assert_eq!(last, 3);
+    for _ in 0..3 {
+        mouse(&mut view.tree, MouseEventKind::ScrollUp, 5, 5);
+    }
+    assert_eq!(view.tree.selected(), Some(0), "up at the top stays put");
+    mouse(&mut view.tree, MouseEventKind::ScrollDown, 5, 5);
+    assert_eq!(view.tree.selected(), Some(3));
+    mouse(&mut view.tree, MouseEventKind::ScrollDown, 5, 5);
+    assert_eq!(
+        view.tree.selected(),
+        Some(last),
+        "down at the end stays put"
+    );
+    mouse(&mut view.tree, MouseEventKind::ScrollUp, 5, 5);
+    assert_eq!(view.tree.selected(), Some(0));
+}
+
+#[test]
+fn the_wheel_and_clicks_on_a_list_with_no_rows_do_nothing() {
+    let mut view = ScanView::new(2, true);
+    for kind in [
+        MouseEventKind::ScrollUp,
+        MouseEventKind::ScrollDown,
+        MouseEventKind::Down(MouseButton::Left),
+    ] {
+        mouse(&mut view.tree, kind, 3, 3);
+    }
+    assert_eq!(view.tree.selected(), None);
+    // The same when a filter hides every row of a list that has some.
+    let mut view = scan_view_with_rows();
+    keys(&mut view.tree, "/no-such-server\n");
+    mouse(&mut view.tree, MouseEventKind::ScrollDown, 3, 3);
+    mouse(&mut view.tree, MouseEventKind::ScrollUp, 3, 3);
+    assert_eq!(view.tree.selected(), None);
+}
+
+#[test]
+fn the_wheel_stays_on_the_only_row_a_filter_leaves() {
+    let mut view = scan_view_with_rows();
+    keys(&mut view.tree, "f");
+    assert_eq!(view.tree.visible().len(), 1);
+    mouse(&mut view.tree, MouseEventKind::ScrollDown, 3, 3);
+    assert_eq!(view.tree.selected(), Some(0));
+    mouse(&mut view.tree, MouseEventKind::ScrollUp, 3, 3);
+    assert_eq!(view.tree.selected(), Some(0));
+}
+
+#[test]
+fn ctrl_c_quits_while_a_search_is_being_typed() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    keys(&mut tree, "/ab");
+    assert!(tree.typing);
+    let ctrl_c = KeyEvent::new(KeyCode::Char('c'), KeyModifiers::CONTROL);
+    assert_eq!(tree.handle_key(ctrl_c), Flow::Quit);
+    // A plain q is text there, not a quit.
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    keys(&mut tree, "/");
+    assert_eq!(
+        tree.handle_key(KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE)),
+        Flow::Continue
+    );
+}
+
+#[test]
+fn key_releases_focus_and_paste_events_are_ignored_and_resize_redraws() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    let mut released = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
+    released.kind = ratatui::crossterm::event::KeyEventKind::Release;
+    assert_eq!(
+        tree.handle_input(Input::Key(released)),
+        Flow::Idle,
+        "the release of q must not quit"
+    );
+    assert_eq!(tree.handle_input(Input::FocusGained), Flow::Idle);
+    assert_eq!(tree.handle_input(Input::FocusLost), Flow::Idle);
+    assert_eq!(tree.handle_input(Input::Paste("q".into())), Flow::Idle);
+    assert_eq!(tree.handle_input(Input::Resize(80, 24)), Flow::Continue);
+    let pressed = KeyEvent::new(KeyCode::Char('q'), KeyModifiers::NONE);
+    assert_eq!(tree.handle_input(Input::Key(pressed)), Flow::Quit);
+}
+
+#[test]
+fn the_scan_header_counts_rows_and_failures_and_says_when_it_is_done() {
+    let mut view = ScanView::new(4, true);
+    let header = header_text(&view);
+    assert!(header.contains("0/4 graded"), "{header}");
+    assert!(!header.contains("failed"), "{header}");
+    assert!(header.contains("grading"), "{header}");
+
+    let good = report(GOOD);
+    view.apply(update(
+        "good-server",
+        graded_entry("good", &good),
+        Some(good),
+        None,
+    ));
+    view.apply(update(
+        "remote-wiki",
+        json!({"name": "wiki", "grade": null, "error": "HTTP 401"}),
+        None,
+        None,
+    ));
+    view.apply(update(
+        "project-server",
+        json!({"name": "project", "grade": null, "note": "not started"}),
+        None,
+        None,
+    ));
+    let header = header_text(&view);
+    assert!(header.contains("3/4 graded"), "{header}");
+    assert!(
+        header.contains("(1 failed)"),
+        "a skipped server is not counted as failed: {header}"
+    );
+
+    view.done = true;
+    let header = header_text(&view);
+    assert!(header.contains("press q to leave"), "{header}");
+    assert!(!header.contains("grading"), "{header}");
+}
+
+#[test]
+fn a_row_that_arrives_does_not_move_the_cursor() {
+    let mut view = scan_view_with_rows();
+    keys(&mut view.tree, "jj");
+    let before = row_texts(&view.tree)[view.tree.selected().unwrap()].clone();
+    assert!(before.contains("remote-wiki"));
+    let good = report(GOOD);
+    view.apply(update(
+        "late-server",
+        graded_entry("late", &good),
+        Some(good),
+        None,
+    ));
+    let at = view.tree.selected().expect("a row is selected");
+    assert_eq!(
+        row_texts(&view.tree)[at],
+        before,
+        "a new row must not take the selection"
+    );
+    assert_eq!(row_texts(&view.tree).len(), 5);
+}

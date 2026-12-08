@@ -472,3 +472,408 @@ fn a_dropped_page_is_removed_and_other_files_stay() {
     assert_eq!(read(&out, "extra.html"), "mine");
     assert_eq!(read(&out, "data/pages.json"), "[]");
 }
+
+/// Every `.html` file under `dir`, as paths relative to it.
+fn html_files(dir: &Path) -> Vec<String> {
+    fn walk(root: &Path, at: &Path, found: &mut Vec<String>) {
+        let mut entries: Vec<_> = std::fs::read_dir(at).unwrap().flatten().collect();
+        entries.sort_by_key(|entry| entry.path());
+        for entry in entries {
+            let path = entry.path();
+            if path.is_dir() {
+                walk(root, &path, found);
+            } else if path.extension().is_some_and(|ext| ext == "html") {
+                let relative = path.strip_prefix(root).unwrap();
+                found.push(relative.to_string_lossy().replace('\\', "/"));
+            }
+        }
+    }
+    let mut found = Vec::new();
+    walk(dir, dir, &mut found);
+    found
+}
+
+/// The values of every `href`, `src` and `content` attribute of a page that point
+/// at a file of the site: not an absolute URL, an anchor, a `mailto:` or a `data:`.
+fn local_references(html: &str) -> Vec<String> {
+    ["href=\"", "src=\""]
+        .iter()
+        .flat_map(|attribute| {
+            html.split(attribute)
+                .skip(1)
+                .map(|rest| rest.split('"').next().unwrap().to_string())
+                .collect::<Vec<_>>()
+        })
+        .filter(|value| {
+            !(value.contains("://")
+                || value.starts_with('#')
+                || value.starts_with("mailto:")
+                || value.starts_with("data:")
+                || value.is_empty())
+        })
+        .collect()
+}
+
+/// Resolve a link found on `page` against the site in `out`. A link is relative
+/// to the page, or, with a base URL, an absolute path that starts with it.
+fn resolve(out: &Path, page: &str, link: &str, base: Option<&str>) -> PathBuf {
+    let link = link.split(['#', '?']).next().unwrap();
+    let mut parts: Vec<&str> = match base {
+        Some(base) => {
+            let base = format!("/{}/", base.trim_matches('/'));
+            let rest = link
+                .strip_prefix(&base)
+                .unwrap_or_else(|| panic!("{page}: {link:?} does not start with {base}"));
+            rest.split('/').collect()
+        }
+        None => {
+            assert!(
+                !link.starts_with('/'),
+                "{page}: {link:?} is absolute, but no base URL was given"
+            );
+            let mut parts: Vec<&str> = page.split('/').collect();
+            parts.pop();
+            parts.extend(link.split('/'));
+            parts
+        }
+    };
+    let mut resolved: Vec<&str> = Vec::new();
+    for part in parts.drain(..) {
+        match part {
+            "" | "." => {}
+            ".." => {
+                assert!(resolved.pop().is_some(), "{page}: {link:?} leaves the site");
+            }
+            part => resolved.push(part),
+        }
+    }
+    let mut path = out.to_path_buf();
+    path.extend(&resolved);
+    if resolved.is_empty() || link.ends_with('/') {
+        path.push("index.html");
+    }
+    path
+}
+
+fn assert_every_link_resolves(out: &Path, base: Option<&str>) -> usize {
+    let pages = html_files(out);
+    assert!(pages.len() >= 5, "pages found: {pages:?}");
+    let mut checked = 0;
+    for page in &pages {
+        for link in local_references(&read(out, page)) {
+            let target = resolve(out, page, &link, base);
+            assert!(
+                target.is_file(),
+                "{page}: link {link:?} points at {}, which was not generated",
+                target.display()
+            );
+            checked += 1;
+        }
+    }
+    checked
+}
+
+/// A batch of the usual servers, the site built with two extra pages and a notice.
+/// The pages link to site files with relative links only when `author_links` is
+/// set: the author writes those, and `--base-url` does not rewrite them.
+fn site_with_pages(name: &str, author_links: bool, extra: &[&str]) -> PathBuf {
+    let batch = batch(&format!("{name}-batch"));
+    let files = scratch(&format!("{name}-files"));
+    let privacy = files.join("privacy.md");
+    let terms = files.join("terms.md");
+    let (to_index, to_about) = if author_links {
+        ("[the grades](index.html)", "[about page](about.html)")
+    } else {
+        ("the grades", "about page")
+    };
+    std::fs::write(&privacy, format!("# Privacy\n\nSee {to_index}.\n")).unwrap();
+    std::fs::write(&terms, format!("# Terms\n\nBack to the {to_about}.\n")).unwrap();
+    let out = scratch(&format!("{name}-out"));
+    let privacy_arg = format!("privacy={}", privacy.display());
+    let terms_arg = format!("terms-of-use={}", terms.display());
+    let mut args = vec![
+        "--page",
+        privacy_arg.as_str(),
+        "--page",
+        terms_arg.as_str(),
+        "--notice",
+        "Planned downtime",
+        "--date",
+        "2026-12-07",
+        "--site-url",
+        "https://o.github.io/lb/",
+    ];
+    args.extend_from_slice(extra);
+    let output = site(&batch, &out, &args);
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    out
+}
+
+#[test]
+fn relative_links_on_every_page_resolve_to_generated_files() {
+    let out = site_with_pages("site-rel-links", true, &[]);
+    let pages = html_files(&out);
+    for expected in [
+        "index.html",
+        "about.html",
+        "privacy.html",
+        "terms-of-use.html",
+        "servers/good.html",
+        "servers/sloppy.html",
+    ] {
+        assert!(
+            pages.contains(&expected.to_string()),
+            "{expected}: {pages:?}"
+        );
+    }
+    let checked = assert_every_link_resolves(&out, None);
+    assert!(checked > 30, "only {checked} links were checked");
+    // Pages in the servers directory reach the assets one level up.
+    let links = local_references(&read(&out, "servers/good.html"));
+    assert!(
+        links.contains(&"../assets/site.css".to_string()),
+        "{links:?}"
+    );
+    assert!(links.contains(&"../privacy.html".to_string()), "{links:?}");
+}
+
+#[test]
+fn base_url_links_on_every_page_resolve_with_and_without_a_trailing_slash() {
+    for base in ["/lb", "/lb/", "/a/b/c"] {
+        let name = format!("site-base-links-{}", base.replace('/', "_"));
+        let out = site_with_pages(&name, false, &["--base-url", base]);
+        let checked = assert_every_link_resolves(&out, Some(base));
+        assert!(checked > 30, "{base}: only {checked} links were checked");
+        for page in html_files(&out) {
+            for link in local_references(&read(&out, &page)) {
+                assert!(
+                    link.starts_with('/'),
+                    "{page}: with --base-url {base} every link is absolute, got {link:?}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn the_favicon_is_linked_from_every_page_and_is_a_plain_svg() {
+    let out = site_with_pages("site-favicon", false, &[]);
+    for page in html_files(&out) {
+        let html = read(&out, &page);
+        let icon = html
+            .split("<link rel=\"icon\" href=\"")
+            .nth(1)
+            .unwrap_or_else(|| panic!("{page}: no favicon link"))
+            .split('"')
+            .next()
+            .unwrap();
+        let target = resolve(&out, &page, icon, None);
+        assert!(target.is_file(), "{page}: {icon} -> {}", target.display());
+        assert!(icon.ends_with("assets/favicon.svg"), "{page}: {icon}");
+    }
+    let svg = read(&out, "assets/favicon.svg");
+    assert!(svg.trim_start().starts_with("<svg"), "{svg}");
+    for banned in ["<script", "onload", "<foreignObject", "xlink:href=\"http"] {
+        assert!(!svg.contains(banned), "the favicon contains {banned}");
+    }
+}
+
+#[test]
+fn a_rebuild_with_fewer_servers_leaves_no_link_to_a_removed_page() {
+    let batch = batch("site-rebuild-links-batch");
+    let out = scratch("site-rebuild-links-out");
+    assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
+    assert!(read(&out, "index.html").contains("servers/sloppy.html"));
+    assert_every_link_resolves_some(&out);
+
+    let good = report(&batch, "good", &fixture("good.json"));
+    write_index(&batch, &[entry("good", &good)]);
+    assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
+    assert!(!out.join("servers/sloppy.html").exists());
+    assert!(!out.join("og/sloppy.png").exists());
+    assert_eq!(
+        read(&out, "data/index.json"),
+        std::fs::read_to_string(batch.join("index.json")).unwrap(),
+        "the data file follows the new index"
+    );
+    for page in html_files(&out) {
+        let html = read(&out, &page);
+        assert!(
+            !html.contains("sloppy"),
+            "{page} still mentions the removed server"
+        );
+    }
+    assert_every_link_resolves_some(&out);
+}
+
+/// Like [`assert_every_link_resolves`], for a site with fewer pages.
+fn assert_every_link_resolves_some(out: &Path) {
+    let pages = html_files(out);
+    assert!(!pages.is_empty());
+    for page in &pages {
+        for link in local_references(&read(out, page)) {
+            let target = resolve(out, page, &link, None);
+            assert!(
+                target.is_file(),
+                "{page}: link {link:?} points at {}",
+                target.display()
+            );
+        }
+    }
+}
+
+/// Text with markup, quotes, an escape sequence and bidi controls in it.
+const HOSTILE: &str = "<script>alert(1)</script><img src=x onerror=alert(1)>\"'`\u{1b}[31m\u{202e}evil\u{2066}\u{200b}\u{7}";
+
+/// The part of [`HOSTILE`] that is allowed in a notice.
+const MARKUP: &str = "<script>alert(1)</script><img src=x onerror=alert(1)>\"'`";
+
+fn assert_no_raw_hostile_text(out: &Path) {
+    for page in html_files(out) {
+        let html = read(out, &page);
+        assert_eq!(
+            html.matches("<script").count(),
+            2,
+            "{page}: only the two scripts of the site may be present"
+        );
+        for needle in [
+            "<img",
+            "\u{1b}",
+            "\u{202e}",
+            "\u{2066}",
+            "\u{7}",
+            "\"onmouseover",
+        ] {
+            assert!(!html.contains(needle), "{page}: contains {needle:?}");
+        }
+        for link in hrefs(&html) {
+            assert!(
+                !link.to_lowercase().starts_with("javascript:"),
+                "{page}: {link}"
+            );
+        }
+    }
+}
+
+#[test]
+fn hostile_names_notes_titles_pages_and_notice_are_escaped_on_every_page() {
+    let batch = scratch("site-hostile-all-batch");
+    let good = report(&batch, "good", &fixture("good.json"));
+    write_index(
+        &batch,
+        &[
+            entry("good", &good),
+            json!({"name": HOSTILE, "target": {"type": "stdio", "command": [HOSTILE, "--flag"]},
+                   "grade": null, "error": HOSTILE}),
+            json!({"name": "noted", "target": {"type": "http", "url": "https://h.io/sse"},
+                   "grade": null, "note": HOSTILE}),
+        ],
+    );
+    let files = scratch("site-hostile-all-files");
+    let page = files.join("p.md");
+    std::fs::write(
+        &page,
+        format!(
+            "# {MARKUP}\n\n{MARKUP}\n\n<script>alert(2)</script>\n\n\
+             [click](javascript:alert(3)) [data](data:text/html,x) ![i](javascript:alert(4))\n"
+        ),
+    )
+    .unwrap();
+    let out = scratch("site-hostile-all-out");
+    let page_arg = format!("policy={}", page.display());
+    let output = site(
+        &batch,
+        &out,
+        &[
+            "--title",
+            HOSTILE,
+            "--notice",
+            MARKUP,
+            "--page",
+            &page_arg,
+            "--date",
+            "2026-12-07",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert_no_raw_hostile_text(&out);
+    let pages = html_files(&out);
+    assert!(pages.contains(&"policy.html".to_string()), "{pages:?}");
+    assert!(pages.contains(&"about.html".to_string()), "{pages:?}");
+    for page in &pages {
+        let html = read(&out, page);
+        assert!(
+            html.contains("&lt;script&gt;alert(1)&lt;/script&gt;"),
+            "{page}: the notice or title is not shown escaped"
+        );
+    }
+    let policy = read(&out, "policy.html");
+    assert!(!policy.contains("javascript:"), "{policy}");
+    assert!(!policy.contains("data:text/html"), "{policy}");
+    assert!(!policy.contains("<script>alert(2)"), "{policy}");
+}
+
+#[test]
+fn a_notice_with_control_or_invisible_characters_is_a_usage_error() {
+    let batch = batch("site-notice-control-batch");
+    for notice in [
+        "bell\u{7}",
+        "esc\u{1b}[31m",
+        "flip\u{202e}text",
+        "zero\u{200b}width",
+    ] {
+        let out = scratch("site-notice-control-out");
+        let output = site(&batch, &out, &["--notice", notice]);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(3), "{notice:?}: {stderr}");
+        assert!(stderr.contains("notice"), "{notice:?}: {stderr}");
+        assert!(
+            !out.join("index.html").exists(),
+            "{notice:?}: nothing is written after a usage error"
+        );
+    }
+}
+
+#[test]
+fn a_server_name_with_path_characters_never_writes_outside_the_site() {
+    let batch = scratch("site-traversal-batch");
+    let good = report(&batch, "good", &fixture("good.json"));
+    let outside = scratch("site-traversal-outside");
+    let out = outside.join("site");
+    for name in ["../escaped", "a/b", "..", "x\\y"] {
+        let mut hostile = entry("good", &good);
+        hostile["name"] = json!(name);
+        write_index(&batch, &[entry("good", &good), hostile]);
+        let output = site(&batch, &out, &["--date", "2026-12-07"]);
+        assert_eq!(output.status.code(), Some(0), "{name}: {output:?}");
+        let pages: Vec<_> = std::fs::read_dir(out.join("servers"))
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(
+            pages,
+            ["good.html"],
+            "{name}: only the real server has a page"
+        );
+        assert!(
+            !outside.join("escaped.html").exists() && !outside.join("escaped").exists(),
+            "{name}: a file was written next to the site"
+        );
+        assert!(
+            !out.join("servers/a/b.html").exists() && !out.join("a").exists(),
+            "{name}: a nested path was created"
+        );
+        let mut entries: Vec<_> = std::fs::read_dir(&outside)
+            .unwrap()
+            .flatten()
+            .map(|entry| entry.file_name().to_string_lossy().into_owned())
+            .collect();
+        entries.sort();
+        assert_eq!(
+            entries,
+            ["site"],
+            "{name}: something else is next to the site"
+        );
+    }
+}
