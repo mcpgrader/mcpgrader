@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::io::{Read, Seek, SeekFrom};
 use std::path::Path;
 
-use mcpgrader_core::clean;
+use mcpgrader_core::{clean, excerpt};
 use serde_json::Value;
 use url::Url;
 
@@ -70,10 +70,16 @@ pub struct SiteOptions {
     date: String,
 }
 
+/// Longest URL option, in bytes.
+const URL_MAX: usize = 2000;
+
 /// An `http` or `https` URL that is safe to put in a quoted attribute.
 fn parse_url(what: &str, raw: &str, plain: bool) -> Result<Url, String> {
     let bad_char = |c: char| c.is_whitespace() || c.is_control() || "\"'<>`\\".contains(c);
-    let invalid = || format!("{what} `{}` is not a valid URL", clean(raw));
+    let invalid = || format!("{what} `{}` is not a valid URL", excerpt(raw, 80));
+    if raw.len() > URL_MAX {
+        return Err(format!("{what} is longer than {URL_MAX} characters"));
+    }
     if raw.chars().any(bad_char) {
         return Err(invalid());
     }
@@ -240,10 +246,17 @@ pub fn load_batch(dir: &Path, warn: &mut dyn FnMut(String)) -> Result<SiteInput,
 
     let mut reports = BTreeMap::new();
     let mut histories = BTreeMap::new();
+    let mut seen = BTreeSet::new();
     for entry in &index {
         let Some(name) = entry["name"].as_str() else {
             continue;
         };
+        if valid_site_name(name) && !seen.insert(name) {
+            warn(format!(
+                "duplicate server name {name}: only the first row gets a page"
+            ));
+            continue;
+        }
         if !valid_site_name(name) || entry["grade"].is_null() {
             continue;
         }
@@ -407,12 +420,12 @@ impl<'a> Builder<'a> {
             .filter(|&i| rows[i].grade.is_none() && !rows[i].requires_login)
             .collect();
         let mut linked = BTreeMap::new();
-        for &i in &ranked {
-            let id = rows[i].id;
-            if valid_site_name(id) && input.reports.contains_key(id) {
-                linked.entry(id).or_insert(i);
-            }
+        for (i, row) in rows.iter().enumerate() {
+            linked.entry(row.id).or_insert(i);
         }
+        linked.retain(|&id, &mut i| {
+            rows[i].grade.is_some() && valid_site_name(id) && input.reports.contains_key(id)
+        });
         let rubric: BTreeSet<String> = input
             .reports
             .values()
@@ -429,6 +442,13 @@ impl<'a> Builder<'a> {
             linked,
             rubric: rubric.into_iter().collect::<Vec<_>>().join(", "),
         }
+    }
+
+    /// Whether `row` is the one that owns the server page of its id.
+    fn is_linked(&self, row: &Row) -> bool {
+        self.linked
+            .get(row.id)
+            .is_some_and(|&i| std::ptr::eq(&self.rows[i], row))
     }
 
     /// A link to `path` (relative to the site root) from a page `depth` folders deep.

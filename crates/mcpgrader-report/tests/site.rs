@@ -233,3 +233,159 @@ fn the_font_is_embedded_with_its_licence_next_to_the_source() {
     assert_eq!(&font.content[..4], b"wOF2");
     assert!(page(&site, "assets/site.css").contains("fonts/geist-latin.woff2"));
 }
+
+fn input_of(entries: Vec<serde_json::Value>, reports: Vec<(&str, serde_json::Value)>) -> SiteInput {
+    SiteInput {
+        index: entries,
+        reports: reports
+            .into_iter()
+            .map(|(n, r)| (n.to_string(), r))
+            .collect(),
+        ..SiteInput::default()
+    }
+}
+
+fn build(input: &SiteInput) -> Site {
+    build_site(&options(true), input)
+}
+
+#[test]
+fn a_command_is_copied_exactly_or_not_shown() {
+    let report = serde_json::json!({});
+    let row = |name: &str, command: serde_json::Value| {
+        serde_json::json!({"name": name, "grade": "A", "score": 90,
+            "target": {"type": "stdio", "command": command}})
+    };
+    let long = "x".repeat(3000);
+    let input = input_of(
+        vec![
+            row("spaced", serde_json::json!(["echo", "a  b", "<&>"])),
+            row("control", serde_json::json!(["echo", "a\u{1b}[0m"])),
+            row("bidi", serde_json::json!(["echo", "a\u{202e}b"])),
+            row("long", serde_json::json!(["echo", long])),
+        ],
+        vec![
+            ("spaced", report.clone()),
+            ("control", report.clone()),
+            ("bidi", report.clone()),
+            ("long", report),
+        ],
+    );
+    let site = build(&input);
+    let spaced = page(&site, "servers/spaced.html");
+    assert!(spaced.contains("mcpgrader -- echo &#39;a  b&#39; &#39;&lt;&amp;&gt;&#39;</code>"));
+    for id in ["control", "bidi", "long"] {
+        let html = page(&site, &format!("servers/{id}.html"));
+        assert!(!html.contains("id=\"cmd-repro\""), "{id}");
+        assert!(html.contains("Command not shown"), "{id}");
+        assert!(!html.contains("\\x1b"), "{id}");
+    }
+}
+
+#[test]
+fn a_long_command_from_the_index_is_never_cut() {
+    let command = format!("mcpgrader -- echo {}", "y".repeat(1500));
+    let input = input_of(
+        vec![serde_json::json!({"name": "big", "grade": "A", "score": 90, "reproduce": command})],
+        vec![("big", serde_json::json!({}))],
+    );
+    let site = build(&input);
+    assert!(page(&site, "servers/big.html").contains(&format!("{command}</code>")));
+}
+
+#[test]
+fn a_huge_name_is_capped_on_the_card_and_fast() {
+    let name = "n".repeat(1 << 20);
+    let input = input_of(
+        vec![
+            serde_json::json!({"name": "huge", "displayName": name, "grade": "A", "score": 90,
+            "vendor": name, "detectedVersion": name}),
+        ],
+        vec![("huge", serde_json::json!({}))],
+    );
+    let start = std::time::Instant::now();
+    let site = build(&input);
+    let card = &site.og_cards[0].1;
+    assert!(card.name.chars().count() <= 200);
+    assert!(card.vendor.as_ref().unwrap().chars().count() <= 200);
+    assert!(card.version.as_ref().unwrap().chars().count() <= 200);
+    mcpgrader_report::og::svg(card, mcpgrader_report::og::Theme::Dark).unwrap();
+    assert!(start.elapsed() < std::time::Duration::from_secs(10));
+}
+
+#[test]
+fn the_largest_numbers_do_not_overflow() {
+    let max = u64::MAX;
+    let input = input_of(
+        vec![
+            serde_json::json!({"name": "big", "grade": "A", "score": 90, "toolsCount": max,
+            "tokens": {"o200k_base": max}}),
+        ],
+        vec![(
+            "big",
+            serde_json::json!({
+                "metrics": {"toolsListTokens": {"claude_est": max}},
+                "tools": [{"name": "a", "tokens": max}, {"name": "b", "tokens": max - 1}],
+            }),
+        )],
+    );
+    let site = build(&input);
+    let html = page(&site, "servers/big.html");
+    assert!(html.contains("style=\"width:100%\""));
+    assert!(html.contains("18,446,744,073,709,551,615"));
+    assert!(page(&site, "index.html").contains("18446744073709551.6k"));
+}
+
+#[test]
+fn a_duplicate_name_gets_one_page_and_one_link() {
+    let input = input_of(
+        vec![
+            serde_json::json!({"name": "dup", "displayName": "First", "grade": "A", "score": 90}),
+            serde_json::json!({"name": "dup", "displayName": "Second", "grade": "B", "score": 80}),
+        ],
+        vec![("dup", serde_json::json!({}))],
+    );
+    let site = build(&input);
+    assert_eq!(site.og_cards.len(), 1);
+    assert_eq!(site.og_cards[0].1.name, "First");
+    let index = page(&site, "index.html");
+    assert_eq!(index.matches("servers/dup.html").count(), 1);
+    assert!(page(&site, "servers/dup.html").contains("First"));
+    assert!(index.contains("Second"));
+}
+
+#[test]
+fn a_duplicate_name_in_a_batch_is_a_warning() {
+    let dir = std::env::temp_dir().join(format!("mcpgrader-dup-{}", std::process::id()));
+    std::fs::create_dir_all(dir.join("dup")).unwrap();
+    std::fs::write(dir.join("dup/report.json"), "{}").unwrap();
+    std::fs::write(
+        dir.join("index.json"),
+        r#"[{"name":"dup","grade":"A","score":90},{"name":"dup","grade":"B","score":80}]"#,
+    )
+    .unwrap();
+    let mut warnings = Vec::new();
+    load_batch(&dir, &mut |w| warnings.push(w)).unwrap();
+    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(warnings.len(), 1);
+    assert!(warnings[0].contains("duplicate"));
+}
+
+#[test]
+fn option_urls_are_not_truncated_and_have_a_length_limit() {
+    let path = "p".repeat(1000);
+    let policy = format!("https://h.io/{path}");
+    let mut s = SiteSettings {
+        title: "t",
+        base_url: None,
+        issues_url: None,
+        site_url: None,
+        policy_url: Some(&policy),
+        date: "2026-12-08",
+    };
+    let site = build_site(&SiteOptions::new(s).unwrap(), &SiteInput::default());
+    assert!(page(&site, "about.html").contains(&format!("href=\"{policy}\"")));
+    let too_long = format!("https://h.io/{}", "p".repeat(2000));
+    s.policy_url = Some(&too_long);
+    assert!(SiteOptions::new(s).is_err());
+}

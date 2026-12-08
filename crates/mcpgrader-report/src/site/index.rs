@@ -4,11 +4,9 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use mcpgrader_core::clean;
-
 use super::html::{
-    Head, Nav, band, band_label, category_label, cmd, community_tag, days_between, esc, fmt_int,
-    fmt_tokens, grade_badge, human_date, icon, official_tag, shell_quote, token_width,
+    Head, Nav, band, band_label, category_label, cmd, community_tag, days_between, esc, escape,
+    fmt_int, fmt_tokens, grade_badge, human_date, icon, official_tag, shell_quote, token_width,
 };
 use super::{Builder, Row, valid_site_name};
 
@@ -155,7 +153,7 @@ impl Builder<'_> {
 
     fn table_row(&self, rank: usize, row: &Row, has: &Columns) -> String {
         let category = self.category_of(row);
-        let name = if self.linked.contains_key(row.id) {
+        let name = if self.is_linked(row) {
             format!(
                 "<a href=\"{}\" class=\"font-medium text-ink decoration-line-strong underline-offset-4 hover:underline\">{}</a>",
                 self.href(0, &format!("servers/{}.html", row.id)),
@@ -435,7 +433,7 @@ impl Builder<'_> {
                 };
                 example = Some(format!(
                     "mcpgrader snapshot --out {file}.json -- npx -y mcp-remote {}",
-                    shell_quote(&clean(url))
+                    shell_quote(url)
                 ));
             }
             let mut meta: Vec<String> = Vec::new();
@@ -463,7 +461,7 @@ impl Builder<'_> {
             .map_or(String::new(), |href| {
                 format!(
                     "\n            <a class=\"mt-2 inline-flex items-center gap-1 text-sm font-medium text-accent hover:underline underline-offset-4\" href=\"{}\">Submit a snapshot {}</a>",
-                    esc(&href),
+                    escape(&href),
                     icon("arrow-right", "size-3.5")
                 )
             });

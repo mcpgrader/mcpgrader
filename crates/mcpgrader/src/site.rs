@@ -5,7 +5,9 @@ use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
-use mcpgrader_report::{SiteOptions, SiteSettings, build_site, load_batch, write_og};
+use mcpgrader_report::{
+    SiteOptions, SiteSettings, build_site, load_batch, valid_site_name, write_og,
+};
 
 use crate::EXIT_USAGE;
 
@@ -100,8 +102,10 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
     let files = &site.files;
 
     // Only a directory that already holds a site (it has data/index.json) is
-    // cleaned; anything else in it is left alone.
-    let was_site = args.out.join("data/index.json").is_file();
+    // cleaned, and only of pages and cards of rows the previous index listed.
+    let previous = std::fs::read(args.out.join("data/index.json"))
+        .ok()
+        .and_then(|bytes| serde_json::from_slice::<Vec<serde_json::Value>>(&bytes).ok());
     for file in files {
         write_file(&args.out.join(&file.path), &file.content)?;
     }
@@ -111,8 +115,12 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
             .with_context(|| format!("writing the social card of {id}"))?;
     }
 
-    // Pages and social cards of servers that left the batch must not stay in the site.
-    if was_site {
+    if let Some(previous) = previous {
+        let old: BTreeSet<&str> = previous
+            .iter()
+            .filter_map(|row| row["name"].as_str())
+            .filter(|name| valid_site_name(name))
+            .collect();
         let mut written: BTreeSet<PathBuf> = files.iter().map(|f| args.out.join(&f.path)).collect();
         written.extend(
             site.og_cards
@@ -121,17 +129,21 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
         );
         for (dir, ext) in [("servers", "html"), ("og", "png")] {
             let dir = args.out.join(dir);
-            if !dir.is_dir() {
+            let is_real_dir = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir());
+            if !is_real_dir {
                 continue;
             }
             for item in
                 std::fs::read_dir(&dir).with_context(|| format!("reading {}", dir.display()))?
             {
                 let path = item?.path();
-                if path.extension().is_some_and(|e| e == ext)
-                    && path.is_file()
-                    && !written.contains(&path)
-                {
+                let listed = path.extension().is_some_and(|e| e == ext)
+                    && path
+                        .file_stem()
+                        .and_then(|s| s.to_str())
+                        .is_some_and(|stem| valid_site_name(stem) && old.contains(stem));
+                let is_file = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file());
+                if listed && is_file && !written.contains(&path) {
                     std::fs::remove_file(&path)
                         .with_context(|| format!("removing {}", path.display()))?;
                 }

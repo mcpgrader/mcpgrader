@@ -324,8 +324,13 @@ fn stale_pages_are_removed_only_from_a_previous_site() {
     assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
     std::fs::write(out.join("servers/gone.html"), "old").unwrap();
     std::fs::write(out.join("servers/notes.txt"), "keep").unwrap();
+    std::fs::write(out.join("og/default.png"), "mine").unwrap();
+    std::fs::write(out.join("servers/Hand-Made.html"), "mine").unwrap();
     assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
-    assert!(!out.join("servers/gone.html").exists());
+    // Not listed in the previous index: left alone.
+    assert!(out.join("servers/gone.html").is_file());
+    assert!(out.join("og/default.png").is_file());
+    assert!(out.join("servers/Hand-Made.html").is_file());
     assert!(out.join("servers/good.html").is_file());
     assert!(out.join("servers/sloppy.html").is_file());
     assert!(out.join("servers/notes.txt").is_file());
@@ -335,4 +340,39 @@ fn stale_pages_are_removed_only_from_a_previous_site() {
     std::fs::write(other.join("servers/mine.html"), "mine").unwrap();
     assert_eq!(site(&batch, &other, &[]).status.code(), Some(0));
     assert!(other.join("servers/mine.html").is_file());
+}
+
+#[test]
+fn only_pages_of_servers_that_left_the_index_are_removed() {
+    let batch = batch("site-prune-batch");
+    let out = scratch("site-prune-out");
+    assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
+    assert!(out.join("servers/sloppy.html").is_file());
+    assert!(out.join("og/sloppy.png").is_file());
+    std::fs::write(out.join("og/default.png"), "mine").unwrap();
+
+    let good = report(&batch, "good", &fixture("good.json"));
+    write_index(&batch, &[entry("good", &good)]);
+    assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
+    assert!(out.join("servers/good.html").is_file());
+    assert!(!out.join("servers/sloppy.html").exists());
+    assert!(!out.join("og/sloppy.png").exists());
+    assert!(out.join("og/default.png").is_file());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_symlinked_servers_directory_is_not_pruned() {
+    let batch = batch("site-symlink-batch");
+    let out = scratch("site-symlink-out");
+    assert_eq!(site(&batch, &out, &[]).status.code(), Some(0));
+    let elsewhere = scratch("site-symlink-elsewhere");
+    std::fs::write(elsewhere.join("sloppy.html"), "outside").unwrap();
+    std::fs::remove_dir_all(out.join("servers")).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, out.join("servers")).unwrap();
+
+    let good = report(&batch, "good", &fixture("good.json"));
+    write_index(&batch, &[entry("good", &good)]);
+    let _ = site(&batch, &out, &[]);
+    assert!(elsewhere.join("sloppy.html").is_file());
 }

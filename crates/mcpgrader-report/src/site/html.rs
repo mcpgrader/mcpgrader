@@ -32,6 +32,23 @@ pub(super) fn esc(text: &str) -> String {
     out
 }
 
+/// `text` escaped for element text and quoted attributes, and nothing else: no
+/// collapsing, cutting or cleaning. For values that must stay exact (commands, URLs).
+pub(super) fn escape(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => out.push_str("&amp;"),
+            '<' => out.push_str("&lt;"),
+            '>' => out.push_str("&gt;"),
+            '"' => out.push_str("&quot;"),
+            '\'' => out.push_str("&#39;"),
+            c => out.push(c),
+        }
+    }
+    out
+}
+
 pub(super) fn fmt_int(n: u64) -> String {
     let digits = n.to_string();
     let mut out = String::with_capacity(digits.len() + digits.len() / 3);
@@ -48,7 +65,7 @@ pub(super) fn fmt_tokens(n: u64) -> String {
     if n < 1000 {
         return n.to_string();
     }
-    let tenths = (n + 50) / 100;
+    let tenths = n.saturating_add(50) / 100;
     if tenths.is_multiple_of(10) {
         format!("{}k", tenths / 10)
     } else {
@@ -77,6 +94,9 @@ pub(super) fn band_label(band: &str) -> &'static str {
 /// Square-root scale against 80k tokens, at least 4%.
 pub(super) fn token_width(tokens: u64) -> u32 {
     let share = (tokens as f64 / 80_000.0).sqrt() * 100.0;
+    if share.is_nan() {
+        return 4;
+    }
     share.round().clamp(4.0, 100.0) as u32
 }
 
@@ -266,12 +286,30 @@ fn copy_button(target_id: &str) -> String {
     )
 }
 
-/// A command line with a copy button. `id` is ours; `text` is escaped here.
+/// Longest command that is shown with a copy button, in characters.
+const CMD_MAX: usize = 2000;
+
+/// A character that must not be in a command the copy button copies: a control,
+/// bidi or invisible character, or a space that is not a plain one.
+fn unsafe_in_command(c: char) -> bool {
+    c.is_control()
+        || (c.is_whitespace() && c != ' ')
+        || matches!(c,
+            '\u{00AD}' | '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{206F}'
+            | '\u{FEFF}' | '\u{E0000}'..='\u{E007F}')
+}
+
+/// A command line with a copy button. `id` is ours; `text` is escaped here, never
+/// altered. A command that is long or holds characters that cannot be copied
+/// safely is replaced by a note.
 pub(super) fn cmd(id: &str, text: &str, wrap: bool) -> String {
     let extra = if wrap { " cmd-wrap" } else { "" };
+    if text.chars().count() > CMD_MAX || text.chars().any(unsafe_in_command) {
+        return "<p class=\"text-sm text-muted\">Command not shown: it contains characters that cannot be copied safely.</p>".to_string();
+    }
     format!(
         "<div class=\"cmd{extra}\"><code id=\"{id}\">{}</code>{}</div>",
-        esc(text),
+        escape(text),
         copy_button(id)
     )
 }
@@ -329,7 +367,7 @@ impl Builder<'_> {
     fn footer(&self, depth: usize) -> String {
         let about = self.href(depth, "about.html");
         let policy = match &self.options.policy_url {
-            Some(url) => esc(url),
+            Some(url) => escape(url),
             None => format!("{about}#policy"),
         };
         let rubric = if self.rubric.is_empty() {
@@ -371,7 +409,7 @@ impl Builder<'_> {
             let _ = writeln!(
                 out,
                 "<link rel=\"canonical\" href=\"{}\">",
-                esc(&format!("{site}/{}", head.path))
+                escape(&format!("{site}/{}", head.path))
             );
         }
         let _ = write!(
@@ -383,7 +421,7 @@ impl Builder<'_> {
             let _ = write!(
                 out,
                 "<meta property=\"og:image\" content=\"{}\">\n<meta name=\"twitter:card\" content=\"summary_large_image\">\n",
-                esc(image)
+                escape(image)
             );
         }
         let _ = write!(

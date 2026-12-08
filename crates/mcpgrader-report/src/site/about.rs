@@ -1,7 +1,7 @@
 //! `about.html`: methodology and maintainer policy.
 
 use super::Builder;
-use super::html::{CALIBRATION_DOC, Head, Nav, esc, grade_badge, icon};
+use super::html::{CALIBRATION_DOC, Head, Nav, escape, grade_badge, icon};
 
 const H2: &str = "scroll-mt-20 text-2xl font-semibold tracking-tight";
 
@@ -99,12 +99,12 @@ impl Builder<'_> {
         let policy_link = match &self.options.policy_url {
             Some(url) => format!(
                 "\n        <p>The full policy is at <a href=\"{0}\">{0}</a>.</p>",
-                esc(url)
+                escape(url)
             ),
             None => String::new(),
         };
         let dispute = match self.options.form_link("false-positive.yml") {
-            Some(link) => format!("<a href=\"{}\">dispute it</a>", esc(&link)),
+            Some(link) => format!("<a href=\"{}\">dispute it</a>", escape(&link)),
             None => "dispute it".to_string(),
         };
         let main = format!(

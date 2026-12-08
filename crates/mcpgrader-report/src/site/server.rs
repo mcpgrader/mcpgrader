@@ -3,13 +3,13 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
-use mcpgrader_core::clean;
+use mcpgrader_core::excerpt;
 use serde_json::Value;
 
 use super::history::{self, HistoryPoint, changes};
 use super::html::{
-    CHECKS_DOC, Head, Nav, band, band_label, category_label, cmd, days_between, esc, fmt_int,
-    grade_of, human_date, icon, official_tag, shell_quote, token_width,
+    CHECKS_DOC, Head, Nav, band, band_label, category_label, cmd, days_between, esc, escape,
+    fmt_int, grade_of, human_date, icon, official_tag, shell_quote, token_width,
 };
 use super::{Builder, MAX_FINDING_GROUPS, Row};
 use crate::og_card::OgCard;
@@ -21,6 +21,9 @@ const MAX_TOOLS_PER_FINDING: usize = 12;
 const MAX_SPARK_POINTS: usize = 90;
 /// Rows of the grade history table, newest first.
 const MAX_HISTORY_ROWS: usize = 8;
+
+/// Longest text on a social card, in characters.
+const OG_TEXT_MAX: usize = 200;
 
 /// Category, weight, what it measures, and the key in `scores`.
 const CATEGORIES: [(&str, &str, &str, &str); 4] = [
@@ -204,13 +207,13 @@ fn reproduce_command(target: &Value) -> Option<String> {
                 .iter()
                 .filter_map(Value::as_str)
                 .take(64)
-                .map(|p| shell_quote(&clean(p)))
+                .map(shell_quote)
                 .collect();
             (!parts.is_empty()).then(|| format!("mcpgrader -- {}", parts.join(" ")))
         }
         "http" => Some(format!(
             "mcpgrader {}",
-            shell_quote(&clean(target["url"].as_str()?))
+            shell_quote(target["url"].as_str()?)
         )),
         _ => None,
     }
@@ -232,7 +235,7 @@ impl Builder<'_> {
             "\n          <a href=\"{}\" class=\"group flex items-start gap-3 rounded-lg p-2.5 -mx-2.5 hover:bg-subtle\">\n            \
              <span class=\"grid size-8 shrink-0 place-items-center rounded-lg border border-line bg-surface text-muted group-hover:text-accent\">{}</span>\n            \
              <span><span class=\"block text-sm font-medium\">{title}</span><span class=\"block text-xs text-faint\">{hint}</span></span>\n          </a>",
-            esc(&link),
+            escape(&link),
             icon(icon_name, "size-4"),
         )
     }
@@ -484,7 +487,13 @@ impl Builder<'_> {
                 format!("&asymp; {} Claude (est.)", fmt_int(c))
             });
         let per_tool = row.tools.filter(|t| *t > 0).map_or(String::new(), |t| {
-            format!("{} per tool", fmt_int((tokens + t / 2) / t))
+            format!(
+                "{} per tool",
+                fmt_int(
+                    u64::try_from((u128::from(tokens) + u128::from(t) / 2) / u128::from(t))
+                        .unwrap_or(u64::MAX)
+                )
+            )
         });
         let sub = [claude, per_tool]
             .into_iter()
@@ -508,7 +517,7 @@ impl Builder<'_> {
                      <code class=\"truncate font-mono text-xs\">{}</code><span class=\"text-xs tabular-nums text-muted\">{n}</span>\n            \
                      <span class=\"meter col-span-2\" aria-hidden=\"true\"><span data-band=\"heavy\" style=\"width:{}%\"></span></span>\n          </li>",
                     esc(name),
-                    (n * 100 + max / 2) / max,
+                    ((u128::from(*n) * 100 + u128::from(max) / 2) / u128::from(max)).min(100),
                 )
             })
             .collect();
@@ -751,25 +760,21 @@ impl Builder<'_> {
     pub(super) fn og_card(&self, index: usize) -> Option<OgCard> {
         let row = &self.rows[index];
         let report = &self.input.reports[row.id];
+        let cap = |text: &str| excerpt(text, OG_TEXT_MAX);
         let categories = CATEGORIES
             .iter()
-            .filter_map(|(name, _, _, key)| {
-                Some((name.to_string(), score(&report["scores"][*key])?))
-            })
+            .filter_map(|(name, _, _, key)| Some((cap(name), score(&report["scores"][*key])?)))
             .collect();
         Some(OgCard {
-            name: clean(row.name),
-            vendor: row.vendor.map(clean),
+            name: cap(row.name),
+            vendor: row.vendor.map(cap),
             grade: row.grade?,
             score: row.score?,
             tools: usize::try_from(row.tools.unwrap_or(0)).unwrap_or(usize::MAX),
             tokens: row.tokens,
-            version: row.version.map(clean),
-            date: row
-                .last_checked
-                .unwrap_or(self.options.date.as_str())
-                .to_string(),
-            site_label: self.options.site_label(),
+            version: row.version.map(cap),
+            date: cap(row.last_checked.unwrap_or(self.options.date.as_str())),
+            site_label: cap(&self.options.site_label()),
             categories,
         })
     }

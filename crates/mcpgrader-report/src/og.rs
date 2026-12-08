@@ -24,6 +24,8 @@ const COLUMN: f32 = 540.0;
 const TITLE_MAX: f32 = 560.0;
 const TITLE_SIZE: u32 = 60;
 const TITLE_MIN_SIZE: u32 = 36;
+/// Most characters of any text that is measured and drawn.
+const PREPARE_MAX: usize = 400;
 const MAX_CATEGORIES: usize = 5;
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
@@ -124,6 +126,7 @@ impl Metrics {
     fn prepare(&self, text: &str) -> String {
         let visible: String = text
             .chars()
+            .take(PREPARE_MAX)
             .map(|c| if c.is_whitespace() { ' ' } else { c })
             .filter(|c| !c.is_control() && !is_invisible(*c))
             .collect();
@@ -471,6 +474,20 @@ mod tests {
             .unwrap();
         assert!(title.ends_with('…'));
         assert!(metrics.width(&metrics.semibold, title, 36.0, -1.08) <= TITLE_MAX);
+    }
+
+    #[test]
+    fn a_huge_name_is_cut_before_it_is_measured() {
+        let mut card = sample();
+        card.name = "n".repeat(1 << 20);
+        card.vendor = Some(card.name.clone());
+        card.categories = vec![(card.name.clone(), u32::MAX)];
+        card.tokens = Some(u64::MAX);
+        card.tools = usize::MAX;
+        let start = std::time::Instant::now();
+        let out = svg(&card, Theme::Dark).unwrap();
+        assert!(start.elapsed() < std::time::Duration::from_secs(5));
+        assert!(out.len() < 20_000);
     }
 
     #[test]
