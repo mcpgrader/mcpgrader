@@ -81,7 +81,7 @@ fn the_schema_version_is_2() {
 #[test]
 fn top_level_keys_and_their_types_are_stable() {
     let report = report_json();
-    let expected: [(&str, &str); 22] = [
+    let expected: [(&str, &str); 23] = [
         ("schemaVersion", "string"),
         ("tool", "string"),
         ("version", "string"),
