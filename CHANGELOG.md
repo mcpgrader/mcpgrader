@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.0
+
 ### Added
 - Every HTTP request (the MCP session, the raw probes and the `OPTIONS` baseline) sends `User-Agent: mcpgrader/<version> (+https://github.com/mcpgrader/mcpgrader)`. `--user-agent <TEXT>` (a global flag), `user_agent` in `[server]` and `user_agent` in a `batch` server entry replace it. A `User-Agent` set with `--header` wins over all of them. Not used for commands: `--user-agent` with a command target is a usage error. `check` and `site` reject it too.
 
