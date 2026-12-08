@@ -779,6 +779,9 @@ without a token the probe fails with "needs authentication". Options:
 
 An OAuth login flow is a possible future feature. There is no promise or date.
 
+To grade an OAuth/SSO server through `mcp-remote` as a local stdio bridge, see
+[Grading servers behind OAuth/SSO](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md).
+
 **`scan --grade` and `${input:...}`.** A config entry with `${input:token}`,
 `${env:NAME}` or any other `${...}` placeholder depends on something the client fills
 in, such as a prompt. `scan --grade` never fills placeholders in and does not read

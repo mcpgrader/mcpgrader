@@ -185,7 +185,7 @@ async fn an_unreachable_port_fails_quickly() {
 async fn a_server_that_never_answers_hits_the_timeout() {
     let server = HttpFixture::start(&["--hang"]);
     let opts = ProbeOptions {
-        connect_timeout: Duration::from_secs(1),
+        connect_timeout: Some(Duration::from_secs(1)),
         total_timeout: Duration::from_secs(2),
         ..ProbeOptions::default()
     };

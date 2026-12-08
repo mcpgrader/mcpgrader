@@ -53,7 +53,7 @@ use url::Url;
 /// startup leaves out download time (`opts.warmup`). The warm-up counts toward
 /// `opts.total_timeout`. A command with an `mcp-remote` argument is never warmed up (its
 /// startup opens OAuth flows), and neither is any other command, because a server can have
-/// startup side effects.
+/// startup side effects. It gets no raw probe session either, for the same reason.
 pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapshot, ProbeError> {
     let mut signals = ShutdownSignals::install().map_err(ProbeError::Signals)?;
     let overall = Instant::now();
@@ -64,8 +64,14 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
         && warm_up(&cmd, &opts, &mut signals).await?;
     let started = Instant::now();
     // The warm-up spent part of the budget; the measured start gets what is left.
+    let collect_total = opts.total_timeout.saturating_sub(overall.elapsed());
+    // Kept just under the total so a connect timeout is reported as one, not as the total running out.
+    let connect_timeout = opts
+        .connect_timeout_for_command(&cmd)
+        .min(collect_total.saturating_sub(CONNECT_MARGIN));
     let collect_opts = ProbeOptions {
-        total_timeout: opts.total_timeout.saturating_sub(overall.elapsed()),
+        total_timeout: collect_total,
+        connect_timeout: Some(connect_timeout),
         ..opts.clone()
     };
     let mut server = stdio::spawn(&cmd, &opts.env)?;
@@ -105,10 +111,11 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
                     &stderr_tail,
                     failure.detail().to_string(),
                 ),
-                _ => failure.finish(&Subject::Stdio, opts.connect_timeout, false, str::to_string),
+                _ => failure.finish(&Subject::Stdio, connect_timeout, false, str::to_string),
             };
             return Err(ProbeError::Connect(failure));
         }
+        Err(ProbeError::ConnectTimeout(timeout)) => return Err(ProbeError::StartTimeout(timeout)),
         Err(other) => return Err(other),
     };
     collected.set_startup_context(warm, package_runner && !warm);
@@ -154,7 +161,7 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
         .map_err(|error| match error {
             ProbeError::Connect(failure) => ProbeError::Connect(failure.finish(
                 &Subject::Http(&url),
-                opts.connect_timeout,
+                opts.connect_timeout_or_default(),
                 !opts.headers.is_empty(),
                 |text| scrub(text, &url),
             )),
@@ -185,6 +192,8 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
     ))
 }
 
+/// How much sooner a stdio connect timeout fires than the total timeout it is capped by.
+const CONNECT_MARGIN: Duration = Duration::from_millis(100);
 /// `tools/list` runs timed per HTTP probe. The median is kept.
 const HTTP_LIST_SAMPLES: usize = 5;
 /// Requests timed for the HTTP network baseline. The fastest is kept.
@@ -204,7 +213,9 @@ async fn warm_up(
     };
     let stderr = server.take_stderr();
     let io = server.take_io();
-    let timeout = opts.connect_timeout.min(opts.total_timeout);
+    let timeout = opts
+        .connect_timeout_for_command(cmd)
+        .min(opts.total_timeout);
     let mut session = raw::Session::stdio(io.stdout, io.stdin, timeout, timeout);
     let replied = tokio::select! {
         replied = raw::first_reply(&mut session) => Some(replied),
@@ -261,6 +272,12 @@ async fn raw_stdio(
 ) -> Result<(RawProbe, Vec<String>), ProbeError> {
     let mut probe = RawProbe::default();
     let mut notes = Vec::new();
+    if stdio::is_mcp_remote(cmd) {
+        notes.push(
+            "raw probes skipped: mcp-remote opens a new login session for each start".to_string(),
+        );
+        return Ok((probe, notes));
+    }
     let mut server = match stdio::spawn(cmd, &opts.env) {
         Ok(server) => server,
         Err(error) => {

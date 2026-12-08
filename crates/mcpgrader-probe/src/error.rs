@@ -216,7 +216,10 @@ impl Failure {
                 Subject::Stdio => "could not talk to the server".to_string(),
             },
             FailureKind::MethodNotAllowed => "the endpoint rejected POST (HTTP 405); it may only support the older HTTP+SSE transport".to_string(),
-            FailureKind::Timeout => format!("timed out after {}", seconds(timeout)),
+            FailureKind::Timeout => match subject {
+                Subject::Http(_) => format!("timed out after {}", seconds(timeout)),
+                Subject::Stdio => start_timeout_message(timeout),
+            },
             FailureKind::ProcessExited | FailureKind::SpawnFailed | FailureKind::Other => {
                 if let Some(status) = self.evidence.status {
                     status_message(status)
@@ -284,6 +287,14 @@ fn seconds(duration: Duration) -> String {
     }
 }
 
+/// A stdio server that did not answer in time may be waiting for a browser login.
+fn start_timeout_message(timeout: Duration) -> String {
+    format!(
+        "timed out after {} waiting for the server to start. If it opens a browser to log in (mcp-remote, OAuth), finish the login, or log in once with `npx -y mcp-remote <url>` first, then run mcpgrader again.",
+        seconds(timeout)
+    )
+}
+
 /// Why starting a command failed, in a few words.
 fn spawn_reason(error: &std::io::Error) -> String {
     match error.kind() {
@@ -322,6 +333,10 @@ pub enum ProbeError {
     #[error("timed out after {}", seconds(*.0))]
     ConnectTimeout(Duration),
 
+    /// The connect phase of a stdio command timed out.
+    #[error("{}", start_timeout_message(*.0))]
+    StartTimeout(Duration),
+
     #[error("timed out after {}", seconds(*.0))]
     TotalTimeout(Duration),
 
@@ -338,7 +353,9 @@ impl ProbeError {
     pub fn kind(&self) -> Option<FailureKind> {
         match self {
             Self::Connect(failure) => Some(failure.kind()),
-            Self::ConnectTimeout(_) | Self::TotalTimeout(_) => Some(FailureKind::Timeout),
+            Self::ConnectTimeout(_) | Self::StartTimeout(_) | Self::TotalTimeout(_) => {
+                Some(FailureKind::Timeout)
+            }
             Self::Spawn { .. } => Some(FailureKind::SpawnFailed),
             _ => None,
         }
@@ -409,6 +426,21 @@ mod tests {
             ProbeError::TotalTimeout(Duration::from_secs(2)).to_string(),
             "timed out after 2s"
         );
+    }
+
+    #[test]
+    fn a_stdio_start_timeout_hints_at_a_browser_login() {
+        let expected = "timed out after 120s waiting for the server to start. If it opens a browser to log in (mcp-remote, OAuth), finish the login, or log in once with `npx -y mcp-remote <url>` first, then run mcpgrader again.";
+        let error = ProbeError::StartTimeout(Duration::from_secs(120));
+        assert_eq!(error.to_string(), expected);
+        assert_eq!(error.kind(), Some(FailureKind::Timeout));
+        let failure = Failure::classified(FailureKind::Timeout, "raw".into(), false).finish(
+            &Subject::Stdio,
+            Duration::from_secs(120),
+            false,
+            |t| t.to_string(),
+        );
+        assert_eq!(failure.to_string(), expected);
     }
 
     #[test]

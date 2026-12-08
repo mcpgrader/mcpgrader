@@ -156,9 +156,10 @@ where
 
     // rmcp turns the transport (stdio pipes or an HTTP client) into a JSON-RPC stream.
     let connecting = client.serve_with_lifecycle(transport, lifecycle);
-    let mut service = tokio::time::timeout(opts.connect_timeout, connecting)
+    let connect_timeout = opts.connect_timeout_or_default();
+    let mut service = tokio::time::timeout(connect_timeout, connecting)
         .await
-        .map_err(|_| ProbeError::ConnectTimeout(opts.connect_timeout))?
+        .map_err(|_| ProbeError::ConnectTimeout(connect_timeout))?
         .map_err(|error| ProbeError::Connect(classify_init(&error)))?;
     let startup_ms = millis(started.elapsed());
 

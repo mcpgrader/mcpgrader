@@ -168,7 +168,7 @@ async fn a_warm_up_that_times_out_leaves_no_process_behind() {
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     let opts = ProbeOptions {
-        connect_timeout: std::time::Duration::from_millis(500),
+        connect_timeout: Some(std::time::Duration::from_millis(500)),
         ..opts_with_path(&dir)
     };
     let snapshot = probe_stdio(vec!["npx".into(), "some-package".into()], opts)
@@ -225,10 +225,60 @@ async fn the_warm_up_counts_toward_the_total_timeout() {
     let dir = fake_runner("npx");
     let opts = ProbeOptions {
         total_timeout: std::time::Duration::from_secs(1),
-        connect_timeout: std::time::Duration::from_secs(5),
+        connect_timeout: Some(std::time::Duration::from_secs(5)),
         ..opts_with_path(&dir)
     };
     let result = probe_stdio(vec!["npx".into(), "some-package".into()], opts).await;
     assert!(result.is_err());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[tokio::test]
+async fn mcp_remote_gets_no_raw_probe_session() {
+    // Each start of the fake appends a line, so the count is the number of sessions.
+    let dir = fake_runner("npx");
+    let log = dir.join("starts");
+    let wrapper = dir.join("counting-wrapper");
+    std::fs::write(
+        &wrapper,
+        format!(
+            "#!/bin/sh\necho start >> \"{log}\"\nexec \"{server}\" --tools \"{tools}\"\n",
+            log = log.display(),
+            server = fixture_server().display(),
+            tools = good_tools().display(),
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&wrapper, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+    let cmd = |name: &str| vec![wrapper.display().to_string(), name.to_string()];
+    let opts = ProbeOptions {
+        raw: true,
+        warmup: false,
+        ..opts_with_path(&dir)
+    };
+
+    let snapshot = probe_stdio(cmd("mcp-remote"), opts.clone())
+        .await
+        .expect("probe should succeed");
+    let starts = std::fs::read_to_string(&log).unwrap().lines().count();
+    assert_eq!(starts, 1, "mcp-remote must be started once");
+    assert!(
+        snapshot
+            .notes
+            .iter()
+            .any(|note| note.starts_with("raw probes skipped: mcp-remote")),
+        "{:?}",
+        snapshot.notes
+    );
+    assert!(snapshot.errors.is_empty(), "{:?}", snapshot.errors);
+
+    // Any other command still gets its raw session: a second start.
+    std::fs::remove_file(&log).unwrap();
+    probe_stdio(cmd("other"), opts)
+        .await
+        .expect("probe should succeed");
+    let starts = std::fs::read_to_string(&log).unwrap().lines().count();
+    assert_eq!(starts, 2, "other commands get a raw session");
     let _ = std::fs::remove_dir_all(&dir);
 }

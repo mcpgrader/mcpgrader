@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Fixes
+- A command with an `mcp-remote` argument waits for the server to start for as long as `--timeout` (default 120s) instead of 15s, so a first-time browser login can finish. Other commands keep 15s.
+- A command with an `mcp-remote` argument gets no raw probe session (a probe note says so), so `scan --grade` and `batch` no longer start a second login session. `--no-raw` is not needed for it.
+- A stdio command that does not answer in time now says it may be waiting for a browser login, and how to log in once with `npx -y mcp-remote <url>`.
+- `install.sh` prints the "Downloading" line once and downloads quietly, with a progress bar only when stderr is a terminal.
+
+### Docs
+- New guide `docs/oauth-servers.md`: grading servers behind OAuth/SSO through `mcp-remote`.
+
 ## 0.2.0-alpha.8
 
 ### Docs

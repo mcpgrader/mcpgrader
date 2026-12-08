@@ -87,7 +87,7 @@ async fn a_server_that_never_speaks_mcp_is_killed_with_its_children() {
         .await
         .expect_err("a silent server cannot be probed");
 
-    assert!(matches!(error, ProbeError::TotalTimeout(_)), "{error:?}");
+    assert!(matches!(error, ProbeError::StartTimeout(_)), "{error:?}");
     assert!(
         started.elapsed() < Duration::from_secs(6),
         "{:?}",

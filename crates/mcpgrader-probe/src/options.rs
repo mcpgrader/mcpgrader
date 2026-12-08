@@ -28,8 +28,10 @@ pub struct ProbeOptions {
     pub env: Vec<(String, String)>,
     /// Extra HTTP headers for every request (HTTP targets only). Values are secrets.
     pub headers: Vec<(String, String)>,
-    /// Time allowed to connect and complete the lifecycle handshake.
-    pub connect_timeout: Duration,
+    /// Time allowed to connect and complete the lifecycle handshake. `None` means
+    /// [`ProbeOptions::CONNECT_TIMEOUT`], except for a command with an `mcp-remote`
+    /// argument, which may wait for a browser login and gets `total_timeout`.
+    pub connect_timeout: Option<Duration>,
     /// Time allowed for each individual request (one page of a list).
     pub request_timeout: Duration,
     /// Time allowed for the whole probe, raw probes included.
@@ -51,6 +53,24 @@ pub struct ProbeOptions {
 }
 
 impl ProbeOptions {
+    /// Default for `connect_timeout`.
+    pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
+
+    /// The connect timeout in effect for a server started with `cmd`.
+    pub(crate) fn connect_timeout_for_command(&self, cmd: &[String]) -> Duration {
+        self.connect_timeout
+            .unwrap_or(if crate::stdio::is_mcp_remote(cmd) {
+                self.total_timeout
+            } else {
+                Self::CONNECT_TIMEOUT
+            })
+    }
+
+    /// The connect timeout in effect for an HTTP server.
+    pub(crate) fn connect_timeout_or_default(&self) -> Duration {
+        self.connect_timeout.unwrap_or(Self::CONNECT_TIMEOUT)
+    }
+
     /// Default for `raw_request_timeout`.
     pub const RAW_REQUEST_TIMEOUT: Duration = Duration::from_secs(3);
 }
@@ -60,7 +80,7 @@ impl Default for ProbeOptions {
         Self {
             env: Vec::new(),
             headers: Vec::new(),
-            connect_timeout: Duration::from_secs(15),
+            connect_timeout: None,
             request_timeout: Duration::from_secs(10),
             total_timeout: Duration::from_secs(120),
             raw_request_timeout: Self::RAW_REQUEST_TIMEOUT,
@@ -93,5 +113,45 @@ impl std::fmt::Debug for ProbeOptions {
             .field("allow_destructive", &self.allow_destructive)
             .field("allow_side_effects", &self.allow_side_effects)
             .finish()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cmd(words: &[&str]) -> Vec<String> {
+        words.iter().map(|word| word.to_string()).collect()
+    }
+
+    #[test]
+    fn mcp_remote_may_wait_for_a_login_for_the_whole_total_timeout() {
+        let opts = ProbeOptions::default();
+        let remote = cmd(&["npx", "-y", "mcp-remote", "https://example.com/mcp"]);
+        assert_eq!(
+            opts.connect_timeout_for_command(&remote),
+            opts.total_timeout
+        );
+        assert_eq!(opts.total_timeout, Duration::from_secs(120));
+        let other = cmd(&["npx", "-y", "other"]);
+        assert_eq!(
+            opts.connect_timeout_for_command(&other),
+            Duration::from_secs(15)
+        );
+        assert_eq!(opts.connect_timeout_or_default(), Duration::from_secs(15));
+    }
+
+    #[test]
+    fn an_explicit_connect_timeout_wins() {
+        let opts = ProbeOptions {
+            connect_timeout: Some(Duration::from_secs(7)),
+            ..ProbeOptions::default()
+        };
+        let remote = cmd(&["npx", "mcp-remote", "https://example.com/mcp"]);
+        assert_eq!(
+            opts.connect_timeout_for_command(&remote),
+            Duration::from_secs(7)
+        );
+        assert_eq!(opts.connect_timeout_or_default(), Duration::from_secs(7));
     }
 }
