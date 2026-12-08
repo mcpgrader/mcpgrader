@@ -146,13 +146,13 @@ test('--agent skips detection, repeats, takes a comma list and installs only wha
   assert.match(result.stdout, /goose, zed\s+~\/\.agents\/skills\/mcpgrader/);
 });
 
-test('--agent accepts a target name and rejects an unknown agent (cursor has no target of its own)', () => {
+test('--agent accepts a target name and rejects an unknown agent', () => {
   const t = setup();
   assert.equal(t.run(['--agent', 'agents']).status, 0);
   assert.ok(exists(t.agentsDir));
-  const bad = t.run(['--agent', 'cursor']);
+  const bad = t.run(['--agent', 'notanagent']);
   assert.equal(bad.status, 2);
-  assert.match(bad.stderr, /unknown agent "cursor"/);
+  assert.match(bad.stderr, /unknown agent "notanagent"/);
   assert.equal(t.run(['--agent']).status, 2);
 });
 
@@ -381,12 +381,28 @@ test('--list shows every agent with its paths, signal, and detection', () => {
   const result = t.run(['--list']);
   assert.equal(result.status, 0, result.stderr);
   const rows = Object.fromEntries(result.stdout.split('\n').map((l) => [l.split(/\s+/)[0], l]));
-  for (const name of ['claude', 'codex', 'copilot', 'opencode', 'gemini', 'amp', 'roo', 'cline', 'goose', 'windsurf', 'zed']) assert.ok(rows[name], name);
+  for (const name of ['claude', 'codex', 'copilot', 'cursor', 'rovodev', 'opencode', 'gemini', 'amp', 'roo', 'cline', 'goose', 'windsurf', 'zed']) assert.ok(rows[name], name);
   assert.match(rows.codex, /~\/\.agents\/skills\/mcpgrader\s+\.\/\.agents\/skills\/mcpgrader\s+~\/\.codex\s+inferred\s+yes/);
   assert.match(rows.claude, /~\/\.claude\/skills\/mcpgrader\s+\.\/\.claude\/skills\/mcpgrader\s+~\/\.claude\s+verified\s+no/);
   assert.match(rows.goose, /~\/\.config\/goose\s+unverified\s+not checked/);
-  assert.match(result.stdout, /Cursor/);
+  assert.match(rows.cursor, /~\/\.agents\/skills\/mcpgrader\s+\.\/\.agents\/skills\/mcpgrader\s+~\/\.cursor\s+verified\s+no/);
+  assert.match(rows.rovodev, /~\/\.agents\/skills\/mcpgrader\s+\.\/\.agents\/skills\/mcpgrader\s+~\/\.rovodev\s+verified\s+no/);
   assert.ok(!exists(t.agentsDir));
+});
+
+test('Cursor and Rovo Dev are detected from their config directories and install into ~/.agents/skills', () => {
+  for (const [dir, name] of [['.cursor', 'cursor'], ['.rovodev', 'rovodev']]) {
+    const t = setup();
+    t.agent(dir);
+    const result = t.run(['--yes']);
+    assert.equal(result.status, 0, result.stderr);
+    assert.match(result.stdout, new RegExp(name));
+    assert.ok(exists(t.agentsDir), name);
+    assert.ok(!exists(t.claudeDir) && !exists(t.clineDir), name);
+    const explicit = setup();
+    assert.equal(explicit.run(['--agent', name]).status, 0, name);
+    assert.ok(exists(explicit.agentsDir), name);
+  }
 });
 
 test('--help documents every flag', () => {
