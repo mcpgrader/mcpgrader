@@ -87,6 +87,7 @@ runs:
         MCPGRADER_COMMAND: ${{ inputs.command }}
         MCPGRADER_URL: ${{ inputs.url }}
         MCPGRADER_SNAPSHOT: ${{ inputs.snapshot }}
+        MCPGRADER_HEADERS: ${{ inputs.headers }}
         MCPGRADER_LOCKED: ${{ inputs.locked }}
         MCPGRADER_SARIF: ${{ inputs.sarif }}
         MCPGRADER_COMMENT: ${{ inputs.comment }}

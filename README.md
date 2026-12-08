@@ -117,3 +117,5 @@ at your option.
 Unless you explicitly state otherwise, any contribution intentionally submitted
 for inclusion in the work by you, as defined in the Apache-2.0 license, shall be
 dual licensed as above, without any additional terms or conditions.
+
+For LLMs and coding agents, a short index of these docs is in [llms.txt](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/llms.txt).

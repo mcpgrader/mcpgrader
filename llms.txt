@@ -1,0 +1,65 @@
+# mcpgrader
+
+> mcpgrader is an open-source Rust CLI that tests, lints and grades MCP (Model Context Protocol) servers from A to F, offline. It scores spec conformance, tool quality, security and token cost, and runs in a terminal or in CI. It is a single binary with no account and no network access while grading, and it never calls a server's tools unless you list fixtures in a config file.
+
+Repository: https://github.com/mcpgrader/mcpgrader
+Licence: MIT OR Apache-2.0
+
+## Install
+
+```bash
+npx mcpgrader --help                  # npm, prebuilt binary, no install script
+npm i -g mcpgrader
+brew install mcpgrader/tap/mcpgrader  # Homebrew, stable releases
+cargo install mcpgrader --locked      # Rust
+curl -fsSL https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/install.sh | sh   # macOS and Linux
+```
+
+## Use
+
+```bash
+mcpgrader -- npx -y @modelcontextprotocol/server-everything     # a local stdio server
+mcpgrader --header 'Authorization: Bearer ${MCP_TOKEN}' https://example.com/mcp   # a remote server
+mcpgrader --fail-under B -- node build/index.js                  # CI: exit 1 when below B
+mcpgrader snapshot --out snap.json -- node build/index.js        # save what the server advertises
+mcpgrader check --snapshot snap.json --format markdown           # grade a snapshot offline
+mcpgrader lock -- node build/index.js                            # pin the tools, then use --locked in CI
+```
+
+Exit codes: 0 ok, 1 grade below `--fail-under`, 2 probe failed, 3 usage error, 4 internal error, 130 interrupted.
+Output formats: terminal, json, markdown, sarif, junit.
+
+## Docs
+
+- [Installation](https://github.com/mcpgrader/mcpgrader/blob/main/docs/installation.md): npm, the install script, Homebrew, cargo and release binaries.
+- [Usage](https://github.com/mcpgrader/mcpgrader/blob/main/docs/usage.md): targets, output formats, the lockfile, the config file, batch grading, exit codes.
+- [Grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/grading.md): how scores become a letter and what caps a grade.
+- [Checks](https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md): every rule (SPEC, QUAL, SEC, PERF, MIG) with its severity and fix.
+- [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md): grade on pull requests, comments, SARIF, lockfile, permissions, fork pull requests, pinning.
+- [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md): install the mcpgrader skill into coding agents with `npx @mcpgrader/skill`.
+- [OAuth servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grade servers behind OAuth or SSO through `mcp-remote`.
+- [Leaderboard](https://github.com/mcpgrader/mcpgrader/blob/main/docs/leaderboard.md): the leaderboard site of graded servers, the `site` command and how it is published.
+
+## GitHub Action
+
+```yaml
+- uses: mcpgrader/mcpgrader@v0
+  with:
+    command: node dist/index.js   # or url: https://example.com/mcp, or snapshot: snap.json
+    fail-under: B
+```
+
+Inputs: `command`, `url`, `snapshot` (set exactly one), `headers`, `fail-under`, `locked`, `lockfile`, `args`, `version`, `binary`, `comment`, `sarif`, `sarif-file`, `working-directory`, `github-token`. Outputs: `grade`, `score`, `report-json`. A complete example: https://github.com/mcpgrader/action-example
+
+## More
+
+- [Design](https://github.com/mcpgrader/mcpgrader/blob/main/docs/design.md): architecture and why the checks are offline.
+- [Rubric](https://github.com/mcpgrader/mcpgrader/blob/main/docs/rubric.md): the tool-quality rubric.
+- [Calibration](https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md): how grades are calibrated against real servers.
+- [Changelog](https://github.com/mcpgrader/mcpgrader/blob/main/CHANGELOG.md)
+- [Agent guidance](https://github.com/mcpgrader/mcpgrader/blob/main/AGENTS.md): build, test and contribution rules.
+
+## Optional
+
+- [Releases](https://github.com/mcpgrader/mcpgrader/releases): prebuilt binaries for macOS, Linux and Windows.
+- [Security policy](https://github.com/mcpgrader/mcpgrader/blob/main/SECURITY.md)
