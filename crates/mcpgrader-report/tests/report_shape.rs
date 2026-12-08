@@ -95,6 +95,7 @@ fn top_level_keys_and_their_types_are_stable() {
         ("protocolVersion", "string"),
         ("grade", "string"),
         ("score", "number"),
+        ("scoreExact", "number"),
         ("caps", "array"),
         ("whyNotA", "array"),
         ("scores", "object"),
