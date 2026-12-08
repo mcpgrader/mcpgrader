@@ -10,4 +10,4 @@ npx @mcpgrader/skill --print      # print SKILL.md for other agents
 
 A copy you edited after installing is never overwritten unless you pass `--force`. The skill needs the `mcpgrader` CLI (see the supported range with `npx @mcpgrader/skill --version`). No install script runs and nothing is downloaded.
 
-Docs: https://github.com/mcpgrader/mcpgrader#fix-your-server-with-an-agent
+Docs: https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md
