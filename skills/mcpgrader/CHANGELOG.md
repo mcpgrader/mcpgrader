@@ -6,6 +6,10 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+## 0.1.1
+
+- Published from CI (`release-skill.yml`) with npm provenance. The skill's instructions are unchanged from 0.1.0.
+
 ## 0.1.0
 
 - First release of the `mcpgrader` skill: checks the CLI version and report schema, finds how to start the server, runs `mcpgrader --no-config --format json`, and loops on the findings (errors, caps, warns, infos) with small edits until the target grade. Handles exit codes, `${VAR}` headers, grouped findings, `deduction` ranking and MIG rules.
