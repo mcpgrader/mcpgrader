@@ -18,23 +18,23 @@ Example prompt:
 
 ## Supported agents
 
-The skill is a standard [Agent Skill](https://agentskills.io/specification): a folder with a `SKILL.md`. Every agent below reads that folder natively, so nothing is converted and no per-agent format is generated. Several agents share `~/.agents/skills`, so one copy there serves all of them. Claude Code and Cline do not read it and get their own copy.
+The skill is a standard [Agent Skill](https://agentskills.io/specification): a folder with a `SKILL.md`. Every agent below reads that folder natively, so nothing is converted and no per-agent format is generated. Several agents share `~/.agents/skills`, so one copy there serves all of them. The docs of Claude Code and Cline do not document reading `~/.agents/skills`, so each gets its own copy.
 
-| Agent | User path | Project path | Detected by | Source | Verified |
-|---|---|---|---|---|---|
-| Claude Code | `~/.claude/skills/mcpgrader/` | `.claude/skills/mcpgrader/` | `~/.claude` | [docs](https://code.claude.com/docs/en/skills) | yes |
-| Codex CLI | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.codex` | [docs](https://learn.chatgpt.com/docs/build-skills) | yes |
-| GitHub Copilot (CLI, VS Code) | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.copilot` | [docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) | yes |
-| OpenCode | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/opencode` | [docs](https://opencode.ai/docs/skills/) | yes |
-| Gemini CLI | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.gemini` | [docs](https://geminicli.com/docs/cli/skills/) | yes |
-| Amp | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/amp` | [docs](https://ampcode.com/docs/customize/skills) | yes |
-| Roo Code | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.roo` | [docs](https://roocodeinc.github.io/Roo-Code/features/skills) | yes |
-| Cline | `~/.cline/skills/mcpgrader/` | `.cline/skills/mcpgrader/` | `~/.cline` | [docs](https://docs.cline.bot/customization/skills) | yes |
-| Goose | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/goose` (not in Goose's docs) | [docs](https://goose-docs.ai/docs/guides/context-engineering/using-skills) | path yes, detection no |
-| Windsurf | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.codeium/windsurf` (not in its docs, which now use `~/.config/devin` and `~/.devin`) | [docs](https://docs.devin.ai/desktop/cascade/skills) | path yes, detection no |
-| Zed | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` (trusted worktrees only) | `~/.config/zed` (not in its docs) | [docs](https://zed.dev/docs/ai/skills) | path yes, detection no |
+| Agent | User path | Project path | Detected by | Source | Path documented | Detection |
+|---|---|---|---|---|---|---|
+| Claude Code | `~/.claude/skills/mcpgrader/` | `.claude/skills/mcpgrader/` | `~/.claude` | [docs](https://code.claude.com/docs/en/skills) | yes | yes |
+| Codex CLI | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.codex` | [docs](https://learn.chatgpt.com/docs/build-skills) | yes | inferred |
+| GitHub Copilot (CLI, VS Code) | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.copilot` | [docs](https://docs.github.com/en/copilot/how-tos/copilot-cli/customize-copilot/add-skills), [VS Code](https://code.visualstudio.com/docs/agents/reference/agent-skills-reference) | yes | inferred |
+| OpenCode | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/opencode` | [docs](https://opencode.ai/docs/skills/) | yes | yes |
+| Gemini CLI | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.gemini` | [docs](https://geminicli.com/docs/cli/skills/) | yes | yes |
+| Amp | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/amp` | [docs](https://ampcode.com/docs/customize/skills) | yes | yes |
+| Roo Code | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.roo` | [docs](https://roocodeinc.github.io/Roo-Code/features/skills) | yes | yes |
+| Cline | `~/.cline/skills/mcpgrader/` | `.cline/skills/mcpgrader/` | `~/.cline` | [docs](https://docs.cline.bot/customization/skills) | yes | yes |
+| Goose | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.config/goose` (not in Goose's docs) | [docs](https://goose-docs.ai/docs/guides/context-engineering/using-skills) (host not confirmed as Goose's official site) | yes | no |
+| Windsurf | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` | `~/.codeium/windsurf` (not in its docs, which now use `~/.config/devin` and `~/.devin`) | [docs](https://docs.devin.ai/desktop/cascade/skills) | yes | no |
+| Zed | `~/.agents/skills/mcpgrader/` | `.agents/skills/mcpgrader/` (trusted worktrees only) | `~/.config/zed` (not in its docs) | [docs](https://zed.dev/docs/ai/skills) | yes | no |
 
-**Detection.** The installer treats an agent as present when its config directory exists. Where the agent's own docs do not name such a directory (Goose, Windsurf, Zed), the agent is never detected automatically, and `--list` marks it `unverified`. Install for it with `--agent goose` (or `--all`). Windows paths are `%USERPROFILE%` plus the same relative path. Only Cline and Roo Code document that form, so it is inferred for the others.
+**Detection.** The installer treats an agent as present when its config directory exists. "yes" means the agent's docs name the directory. "inferred" means the directory is only implied (Codex's docs mention `config.toml`, and Copilot's docs name `~/.copilot` only as a skills location). Where the docs do not name a directory (Goose, Windsurf, Zed), the agent is never detected automatically, and `--list` marks it `unverified`. Install for it with `--agent goose` (or `--all`). Windows paths are `%USERPROFILE%` plus the same relative path. Only Cline and Roo Code document that form, so it is inferred for the others.
 
 **Cursor.** Cursor has no entry of its own. Its docs at cursor.com now redirect to a [docs.grok.com page](https://docs.grok.com/build/agents-window/skills) that describes `~/.agents/skills` and `~/.cursor/skills` for user skills (and `.agents/skills`, `.cursor/skills` per project), and the [skills.sh agent list](https://github.com/vercel-labs/skills/blob/main/docs/agents.md) names `~/.cursor/skills`. We could not confirm it from a Cursor-branded page, so treat it as unverified: after `npx @mcpgrader/skill --agent codex` (which writes `~/.agents/skills`), check that Cursor lists the skill.
 
@@ -56,13 +56,24 @@ npx @mcpgrader/skill --uninstall        # remove what it installed
 
 - The plan names each target directory and says `install`, `update 0.1.2 → 0.2.0`, `unchanged` or `skipped` with the reason.
 - With no `--agent` and no `--all`, it asks `Proceed? [y/N]` on a terminal and refuses with a hint when there is none, unless you pass `--yes`.
-- `--project` uses the nearest parent directory that holds a `.git` entry, else the current directory. Detection still reads your home directory.
-- It records a hash of what it wrote in `.mcpgrader-skill.json`. A copy you edited, or one it did not install, is never overwritten or removed without `--force`, and `--uninstall` removes only folders with that record. A symbolic link in the way is refused without `--force`, which replaces the link and never writes through it.
+- `--project` uses the nearest parent directory that holds a `.git` entry, else the current directory. A `.git` in your home directory (a dotfiles repo) is not a project root: it falls back to the current directory, and running `--project` from the home directory itself is refused (exit 2). Detection still reads your home directory.
+- It records a hash of what it wrote in `.mcpgrader-skill.json`. A copy you edited is never overwritten or removed without `--force`. The record is not trusted blindly: it must list only plain file names the package ships (or shipped), so a record with an unknown name, a path or no files is treated as not ours and left alone, even with `--force`. `--uninstall` removes only folders with a valid record. An update also deletes files that an old record listed and the new package dropped. A symbolic link in the way is refused without `--force`, which replaces the link and never writes through it.
+- A failure on one target is reported and the others still run.
 - No install script runs and nothing is downloaded.
+
+Exit codes:
+
+| Code | Meaning |
+|---|---|
+| 0 | Done, or nothing to do |
+| 1 | A target was skipped or failed (the others were still done) |
+| 2 | Usage error (including `--all` with `--agent`, an empty `--agent`, `--list` or `--print` with `--uninstall`, `--force` or `--project`), or no `--yes` off a terminal |
+| 3 | No agent detected |
+| 4 | Cancelled at the prompt |
 
 ### skills.sh
 
-`npx skills add mcpgrader/mcpgrader` [looks for](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md) `skills/<name>/SKILL.md` at the repo root, which is where the skill lives. It also reads `.claude-plugin/marketplace.json`, so it can see the plugin copy under `plugins/mcpgrader/skills/`. Both have the same name, and the CLI keeps only the first skill of a name, so you get one `mcpgrader`. There is no `skills.sh.json` here: its `paths` field only adds directories to search, so it would not exclude the plugin copy.
+`npx skills add mcpgrader/mcpgrader` [looks for](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md) `skills/<name>/SKILL.md` at the repo root, which is where the skill lives. It also reads `.claude-plugin/marketplace.json`, so it can see the plugin copy under `plugins/mcpgrader/skills/`. Both have the same name. The skills.sh docs say, in their section on custom discovery paths, "If two skills have the same name, only the first one found is kept." They do not say that this covers skills declared in a manifest, so the plugin copy may still be listed twice (unverified). There is no `skills.sh.json` here: its `paths` field only adds directories to search, so it would not exclude the plugin copy either way.
 
 The skill needs the `mcpgrader` CLI (version range in its [`package.json`](../skills/mcpgrader/package.json)) and checks the version and the report schema before it does anything. If the CLI is missing it shows the install commands and waits for your OK.
 

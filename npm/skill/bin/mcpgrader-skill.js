@@ -27,6 +27,9 @@ const USAGE = [
   '  --print         print SKILL.md to stdout (for agents that take a pasted skill) and install nothing',
   '  --version       print the skill version and the CLI range it supports',
   '  -h, --help      show this help',
+  '',
+  'exit codes: 0 done or nothing to do, 1 a target was skipped or failed, 2 usage error or no confirmation',
+  '(not a terminal, no --yes), 3 no agent detected, 4 cancelled.',
 ].join('\n');
 
 const BOOLEAN = {
@@ -52,9 +55,18 @@ function parse(argv) {
     } else if (arg === '--agent' || arg.startsWith('--agent=')) {
       const value = arg === '--agent' ? argv[++i] : arg.slice('--agent='.length);
       if (!value) throw new Error('--agent needs a name');
-      opts.agents.push(...value.split(',').map((v) => v.trim().toLowerCase()).filter(Boolean));
+      const names = value.split(',').map((v) => v.trim().toLowerCase()).filter(Boolean);
+      if (!names.length) throw new Error('--agent needs at least one name');
+      opts.agents.push(...names);
     } else {
       throw new Error(`unknown argument ${arg}`);
+    }
+  }
+  if (opts.all && opts.agents.length) throw new Error('--all and --agent cannot be used together');
+  for (const info of ['list', 'print']) {
+    if (!opts[info]) continue;
+    for (const other of ['uninstall', 'force', 'project']) {
+      if (opts[other]) throw new Error(`--${info} cannot be used with --${other}`);
     }
   }
   return opts;

@@ -47,6 +47,20 @@ function setup() {
   };
 }
 
+// Makes a symlink, or skips the test where the OS will not allow it (Windows without the privilege).
+function symlink(ctx, target, link) {
+  try {
+    fs.symlinkSync(target, link);
+    return true;
+  } catch (err) {
+    if (err.code === 'EPERM' || err.code === 'EACCES') {
+      ctx.skip('symbolic links are not allowed here');
+      return false;
+    }
+    throw err;
+  }
+}
+
 const exists = (dir) => fs.existsSync(path.join(dir, 'SKILL.md'));
 
 test('stage ships the skill from skills/mcpgrader with its version', () => {
@@ -71,7 +85,7 @@ test('the source package is private so it cannot be published unstaged', () => {
 test('no agent detected: refuses and points at --agent and --list', () => {
   const { run, home } = setup();
   const result = run(['--yes']);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 3);
   assert.match(result.stderr, /No supported coding agent was detected/);
   assert.deepEqual(fs.readdirSync(home), []);
 });
@@ -104,7 +118,7 @@ test('an unverified signal (goose, windsurf, zed) is not auto-detected', () => {
   t.agent('.codeium', 'windsurf');
   t.agent('.config', 'zed');
   const result = t.run(['--yes']);
-  assert.equal(result.status, 1);
+  assert.equal(result.status, 3);
   assert.ok(!exists(t.agentsDir));
 });
 
@@ -188,7 +202,7 @@ test('on a TTY the plan is shown and a "y" proceeds, anything else cancels', asy
   const base = { home: t.home, cwd: t.project, isTTY: true };
   let shown = [];
   const no = await run({ ...base, confirm: async (lines) => ((shown = lines), false) });
-  assert.equal(no.code, 1);
+  assert.equal(no.code, 4);
   assert.match(no.lines[0], /Cancelled/);
   assert.ok(shown.some((l) => l.includes('install')));
   assert.ok(!exists(t.agentsDir));
@@ -242,13 +256,13 @@ test('a modified target is skipped while the other targets are still installed',
   assert.ok(exists(t.claudeDir));
 });
 
-test('refuses to write through a symlinked skill file or directory without --force', () => {
+test('refuses to write through a symlinked skill file or directory without --force', (ctx) => {
   const t = setup();
   const outside = tmp('outside');
   fs.mkdirSync(t.claudeDir, { recursive: true });
   const target = path.join(outside, 'target.md');
   fs.writeFileSync(target, 'keep me');
-  fs.symlinkSync(target, path.join(t.claudeDir, 'SKILL.md'));
+  if (!symlink(ctx, target, path.join(t.claudeDir, 'SKILL.md'))) return;
   const refused = t.run(['--agent', 'claude']);
   assert.equal(refused.status, 1);
   assert.match(refused.stdout, /symbolic link/);
@@ -262,11 +276,11 @@ test('refuses to write through a symlinked skill file or directory without --for
   assert.deepEqual(fs.readFileSync(path.join(t.claudeDir, 'SKILL.md')), fs.readFileSync(path.join(skillSource, 'SKILL.md')));
 });
 
-test('a symlinked skill directory is refused, and replaced with --force', () => {
+test('a symlinked skill directory is refused, and replaced with --force', (ctx) => {
   const t = setup();
   const outside = tmp('outside-dir');
   fs.mkdirSync(path.dirname(t.agentsDir), { recursive: true });
-  fs.symlinkSync(outside, t.agentsDir);
+  if (!symlink(ctx, outside, t.agentsDir)) return;
   const refused = t.run(['--agent', 'codex']);
   assert.equal(refused.status, 1);
   assert.deepEqual(fs.readdirSync(outside), []);
@@ -334,7 +348,7 @@ test('--uninstall leaves a folder with no record alone, and a modified copy with
   assert.ok(!fs.existsSync(t.claudeDir));
 });
 
-test('--uninstall keeps files it did not install, and unlinks a symlinked directory only with --force', () => {
+test('--uninstall keeps files it did not install, and unlinks a symlinked directory only with --force', (ctx) => {
   const t = setup();
   assert.equal(t.run(['--agent', 'cline']).status, 0);
   fs.writeFileSync(path.join(t.clineDir, 'notes.txt'), 'mine');
@@ -346,7 +360,7 @@ test('--uninstall keeps files it did not install, and unlinks a symlinked direct
   assert.equal(t.run(['--agent', 'claude']).status, 0);
   fs.cpSync(t.claudeDir, outside, { recursive: true });
   fs.rmSync(t.claudeDir, { recursive: true });
-  fs.symlinkSync(outside, t.claudeDir);
+  if (!symlink(ctx, outside, t.claudeDir)) return;
   assert.equal(t.run(['--uninstall', '--agent', 'claude']).status, 1);
   assert.ok(fs.existsSync(path.join(outside, 'SKILL.md')));
   assert.equal(t.run(['--uninstall', '--agent', 'claude', '--force']).status, 0);
@@ -419,4 +433,110 @@ test('compareVersions follows semver order', () => {
   assert.equal(compareVersions('1.0.0', '1.0.0-alpha.1'), 1);
   assert.equal(compareVersions('1.0.0-alpha.2', '1.0.0-alpha.10'), -1);
   assert.equal(compareVersions('x', '1.0.0'), null);
+});
+
+// A record on disk is not trusted: its file names are checked before anything is written or removed.
+function plant(dir, files, extra = {}) {
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, MANIFEST_FILE), JSON.stringify({ name: 'mcpgrader', version: '0.0.1', files, ...extra }));
+}
+
+const sha = (text) => require('node:crypto').createHash('sha256').update(text).digest('hex');
+
+test('uninstall ignores a record naming a file outside its folder', () => {
+  const t = setup();
+  const victim = path.join(path.dirname(t.agentsDir), 'victim.txt');
+  fs.mkdirSync(path.dirname(t.agentsDir), { recursive: true });
+  fs.writeFileSync(victim, 'keep');
+  plant(t.agentsDir, { '../victim.txt': sha('keep') });
+  const result = t.run(['--uninstall', '--agent', 'codex']);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /not installed by mcpgrader-skill/);
+  assert.equal(fs.readFileSync(victim, 'utf8'), 'keep');
+  assert.ok(fs.existsSync(path.join(t.agentsDir, MANIFEST_FILE)));
+});
+
+test('uninstall and install ignore an absolute name, an unknown sibling and an empty files record', () => {
+  const outside = path.join(tmp('abs'), 'abs.txt');
+  fs.writeFileSync(outside, 'keep');
+  const records = [{ [outside]: sha('keep') }, { 'notes.txt': sha('mine') }, { 'SKILL.md': sha('x'), 'notes.txt': sha('mine') }, {}];
+  for (const files of records) {
+    const t = setup();
+    plant(t.agentsDir, files);
+    fs.writeFileSync(path.join(t.agentsDir, 'notes.txt'), 'mine');
+    fs.writeFileSync(path.join(t.agentsDir, 'SKILL.md'), 'user file');
+    for (const args of [['--uninstall', '--agent', 'codex', '--force'], ['--agent', 'codex', '--force']]) {
+      const result = t.run(args);
+      assert.equal(result.status, 1, JSON.stringify(files) + args);
+      assert.match(result.stdout, /not installed by mcpgrader-skill/);
+    }
+    assert.equal(fs.readFileSync(path.join(t.agentsDir, 'SKILL.md'), 'utf8'), 'user file');
+    assert.equal(fs.readFileSync(path.join(t.agentsDir, 'notes.txt'), 'utf8'), 'mine');
+    assert.equal(fs.readFileSync(outside, 'utf8'), 'keep');
+  }
+});
+
+test('an update deletes a legacy file the old record listed and the new package no longer ships', async () => {
+  const t = setup();
+  const installer = t.installer();
+  installer.LEGACY_FILES.push('OLD.md');
+  try {
+    plant(t.agentsDir, { 'SKILL.md': sha('old skill'), 'OLD.md': sha('old') });
+    fs.writeFileSync(path.join(t.agentsDir, 'SKILL.md'), 'old skill');
+    fs.writeFileSync(path.join(t.agentsDir, 'OLD.md'), 'old');
+    fs.writeFileSync(path.join(t.agentsDir, 'mine.txt'), 'mine');
+    const result = await installer.run({ home: t.home, cwd: t.project, agents: ['codex'] });
+    assert.equal(result.code, 0, result.lines.join('\n'));
+    assert.ok(!fs.existsSync(path.join(t.agentsDir, 'OLD.md')));
+    assert.ok(fs.existsSync(path.join(t.agentsDir, 'mine.txt')));
+    assert.deepEqual(fs.readFileSync(path.join(t.agentsDir, 'SKILL.md')), fs.readFileSync(path.join(skillSource, 'SKILL.md')));
+  } finally {
+    installer.LEGACY_FILES.pop();
+  }
+});
+
+test('usage errors: empty --agent, --all with --agent, --list or --print with --uninstall, --force or --project', () => {
+  const t = setup();
+  for (const args of [['--agent', ','], ['--agent', ' '], ['--agent='], ['--all', '--agent', 'codex'], ['--list', '--uninstall'], ['--list', '--force'], ['--print', '--project'], ['--print', '--uninstall']]) {
+    const result = t.run(args);
+    assert.equal(result.status, 2, args.join(' '));
+  }
+  assert.deepEqual(fs.readdirSync(t.home), []);
+});
+
+test('exit codes: 0 nothing to do, 1 skipped, 2 refusal, 3 none detected, 4 cancelled, and --help lists them', () => {
+  const t = setup();
+  assert.equal(t.run(['--agent', 'codex']).status, 0);
+  assert.equal(t.run(['--agent', 'codex']).status, 0);
+  fs.appendFileSync(path.join(t.agentsDir, 'SKILL.md'), 'x');
+  assert.equal(t.run(['--agent', 'codex']).status, 1);
+  const bare = setup();
+  assert.equal(bare.run(['--yes']).status, 3);
+  bare.agent('.codex');
+  assert.equal(bare.run([]).status, 2);
+  assert.match(t.run(['--help']).stdout, /exit codes: 0 .*1 .*2 .*3 .*4 /s);
+});
+
+test('a target that fails to write is reported, the others still install, and the exit code is 1', () => {
+  const t = setup();
+  fs.mkdirSync(path.join(t.home, '.claude'));
+  fs.writeFileSync(path.dirname(t.claudeDir), 'a file where the skills folder should go');
+  const result = t.run(['--agent', 'claude,cline']);
+  assert.equal(result.status, 1);
+  assert.match(result.stdout, /claude .*failed:/);
+  assert.ok(exists(t.clineDir));
+});
+
+test('--project never treats the home directory as the project root', () => {
+  const t = setup();
+  fs.mkdirSync(path.join(t.home, '.git'));
+  const work = path.join(t.home, 'work');
+  fs.mkdirSync(work);
+  const result = t.run(['--project', '--agent', 'codex'], { cwd: work });
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(exists(path.join(work, '.agents', 'skills', 'mcpgrader')));
+  assert.ok(!exists(t.agentsDir));
+  const home = t.run(['--project', '--agent', 'codex'], { cwd: t.home });
+  assert.equal(home.status, 2);
+  assert.ok(!exists(t.agentsDir));
 });

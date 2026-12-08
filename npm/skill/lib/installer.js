@@ -33,27 +33,53 @@ function loadPackaged(root = PACKAGE_ROOT) {
   return { manifest, files };
 }
 
-// 'none' (nothing installed), 'unmodified' or 'modified', plus the installed version when known.
-// An installed copy is unmodified when every file it recorded still has its recorded hash. A copy
-// with no record (installed by hand) is unmodified only when it is byte for byte what is packaged.
+function readRecord(dir) {
+  try {
+    const record = JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_FILE), 'utf8'));
+    return record && typeof record === 'object' ? record : null;
+  } catch {
+    return null;
+  }
+}
+
+// File names a record may list: the packaged files and what earlier releases shipped. Anything else in a
+// record is not trusted, because the record is read from disk and a name from it is later written or removed.
+const LEGACY_FILES = ['SKILL.md'];
+
+function allowedNames(packaged) {
+  return new Set([...Object.keys(packaged.files), ...LEGACY_FILES]);
+}
+
+// The recorded { name: hash } when the record is ours: a non-empty object of plain base names, all allowed.
+// Otherwise null.
+function trustedFiles(record, allowed) {
+  const files = record && record.files;
+  if (!files || typeof files !== 'object' || Array.isArray(files)) return null;
+  const entries = Object.entries(files);
+  if (!entries.length) return null;
+  for (const [name, hash] of entries) {
+    if (typeof hash !== 'string' || !allowed.has(name) || name === MANIFEST_FILE) return null;
+    if (path.basename(name) !== name || path.isAbsolute(name) || /[\\/]/.test(name) || name === '..' || name === '.') return null;
+  }
+  return files;
+}
+
+// 'none' (nothing installed), 'unmodified', 'modified' or 'foreign' (a record that is not ours to trust),
+// plus the installed version and the recorded files when known. An installed copy is unmodified when every
+// file it recorded still has its recorded hash. A copy with no record (installed by hand) is unmodified
+// only when it is byte for byte what is packaged.
 function inspectInstalled(dir, packaged) {
   if (!fs.existsSync(dir)) return { state: 'none' };
-  const recordPath = path.join(dir, MANIFEST_FILE);
-  let record = null;
-  if (fs.existsSync(recordPath)) {
-    try {
-      record = JSON.parse(fs.readFileSync(recordPath, 'utf8'));
-    } catch {
-      record = null;
-    }
-  }
-  const expected = record && record.files ? record.files : packaged.manifest.files;
+  const record = readRecord(dir);
+  const recorded = record ? trustedFiles(record, allowedNames(packaged)) : null;
+  if (record && !recorded) return { state: 'foreign' };
+  const expected = recorded || packaged.manifest.files;
   let modified = false;
   for (const [name, hash] of Object.entries(expected)) {
     const file = path.join(dir, name);
     if (!fs.existsSync(file) || sha256(fs.readFileSync(file)) !== hash) modified = true;
   }
-  return { state: modified ? 'modified' : 'unmodified', version: record ? record.version : undefined };
+  return { state: modified ? 'modified' : 'unmodified', version: record ? record.version : undefined, recorded };
 }
 
 function parseVersion(text) {
@@ -107,8 +133,24 @@ function projectRoot(cwd) {
   }
 }
 
+// The directory --project installs under: the git root, else cwd. The home directory is never a project
+// root (a ~/.git for dotfiles would otherwise turn --project into a user install): it falls back to cwd,
+// and cwd being the home directory is refused by run().
+function real(p) {
+  try {
+    return fs.realpathSync(p);
+  } catch {
+    return path.resolve(p);
+  }
+}
+
+function projectBase(cwd, home) {
+  const root = projectRoot(cwd);
+  return real(root) === real(home) ? path.resolve(cwd) : root;
+}
+
 function targetDir({ target, project, cwd, home }) {
-  const base = project ? projectRoot(cwd) : home;
+  const base = project ? projectBase(cwd, home) : home;
   return path.join(base, ...TARGETS[target], SKILL_NAME);
 }
 
@@ -153,13 +195,7 @@ function selectTargets({ agents = [], all = false, home }) {
   return { source, selected };
 }
 
-function readRecord(dir) {
-  try {
-    return JSON.parse(fs.readFileSync(path.join(dir, MANIFEST_FILE), 'utf8'));
-  } catch {
-    return null;
-  }
-}
+const NOT_OURS = 'skipped: not installed by mcpgrader-skill (no valid record), left alone';
 
 // One entry per selected target: where, what is there, and what an install would do.
 function planInstall({ selected, project, force, cwd, home, packaged }) {
@@ -169,7 +205,9 @@ function planInstall({ selected, project, force, cwd, home, packaged }) {
     const dir = targetDir({ target, project, cwd, home });
     const entry = { target, labels, dir, shown: shownPath({ target, project }) };
     const found = inspectInstalled(dir, packaged);
+    if (found.state === 'foreign') return { ...entry, action: 'skipped', text: NOT_OURS };
     entry.links = [dir, ...names.map((name) => path.join(dir, name))].filter(symlinkAt);
+    entry.stale = found.recorded ? Object.keys(found.recorded).filter((name) => !(name in packaged.files)) : [];
     if (entry.links.length && !force) return { ...entry, action: 'skipped', text: 'skipped: contains a symbolic link (use --force to replace it)' };
     if (found.state === 'modified' && !force) return { ...entry, action: 'skipped', text: 'skipped: modified after install (use --force to overwrite)' };
     if (found.state === 'none') return { ...entry, action: 'install', text: `install ${manifest.version}` };
@@ -188,23 +226,25 @@ function writeTarget(entry, packaged) {
   for (const [name, content] of Object.entries(packaged.files)) {
     fs.writeFileSync(path.join(entry.dir, name), content);
   }
+  for (const name of entry.stale) fs.rmSync(path.join(entry.dir, name), { force: true });
   fs.writeFileSync(path.join(entry.dir, MANIFEST_FILE), JSON.stringify(packaged.manifest, null, 2) + '\n');
 }
 
 // One entry per selected target for an uninstall. Only a folder with our record is ever removed.
-function planUninstall({ selected, project, force, cwd, home }) {
+function planUninstall({ selected, project, force, cwd, home, packaged }) {
   return selected.map(({ target, labels }) => {
     const dir = targetDir({ target, project, cwd, home });
     const entry = { target, labels, dir, shown: shownPath({ target, project }) };
     if (!fs.existsSync(dir) && !symlinkAt(dir)) return { ...entry, action: 'absent', text: 'not installed' };
     const record = readRecord(dir);
-    if (!record || !record.files) return { ...entry, action: 'skipped', text: 'skipped: not installed by mcpgrader-skill (no record), left alone' };
+    const files = record ? trustedFiles(record, allowedNames(packaged)) : null;
+    if (!files) return { ...entry, action: 'skipped', text: NOT_OURS };
     entry.record = record;
-    const names = [...Object.keys(record.files), MANIFEST_FILE];
-    entry.links = [dir, ...names.map((name) => path.join(dir, name))].filter(symlinkAt);
+    entry.names = [...Object.keys(files), MANIFEST_FILE];
+    entry.links = [dir, ...entry.names.map((name) => path.join(dir, name))].filter(symlinkAt);
     if (entry.links.length && !force) return { ...entry, action: 'skipped', text: 'skipped: contains a symbolic link (use --force)' };
     let modified = false;
-    for (const [name, hash] of Object.entries(record.files)) {
+    for (const [name, hash] of Object.entries(files)) {
       const file = path.join(dir, name);
       if (!fs.existsSync(file) || sha256(fs.readFileSync(file)) !== hash) modified = true;
     }
@@ -218,7 +258,7 @@ function removeTarget(entry) {
     fs.rmSync(entry.dir, { force: true });
     return;
   }
-  for (const name of [...Object.keys(entry.record.files), MANIFEST_FILE]) fs.rmSync(path.join(entry.dir, name), { force: true });
+  for (const name of entry.names) fs.rmSync(path.join(entry.dir, name), { force: true });
   if (fs.readdirSync(entry.dir).length === 0) fs.rmdirSync(entry.dir);
 }
 
@@ -230,7 +270,9 @@ function describePlan(plan) {
 
 const WRITES = new Set(['install', 'update', 'remove']);
 
-// Installs or uninstalls. Returns { code, lines, stderr } (stderr lines are errors). Writes nothing when
+// Installs or uninstalls. Returns { code, lines, stderr } (stderr lines are errors). Codes: 0 done or nothing
+// to do, 1 a target was skipped or failed (the others are still done), 2 usage error or no confirmation off a
+// TTY, 3 no agent detected, 4 cancelled. Writes nothing when
 // it refuses or when the user does not confirm. isTTY and confirm (async, shows the plan lines and asks
 // "Proceed?") are injected. Without a named agent, --all or --yes, a TTY is asked first and anything else refuses.
 async function run({
@@ -256,9 +298,12 @@ async function run({
     if (err.usage) return { code: 2, lines: [], stderr: [`mcpgrader-skill: ${err.message}`] };
     throw err;
   }
+  if (project && real(cwd) === real(home)) {
+    return { code: 2, lines: [], stderr: ['mcpgrader-skill: --project in your home directory would write the user directories. Run it from a project directory.'] };
+  }
   if (!selection.selected.length) {
     return {
-      code: 1,
+      code: 3,
       lines: [],
       stderr: [
         'No supported coding agent was detected (looked for the config directories listed by --list).',
@@ -267,7 +312,7 @@ async function run({
     };
   }
 
-  const plan = uninstall ? planUninstall({ ...selection, project, force, cwd, home }) : planInstall({ selected: selection.selected, project, force, cwd, home, packaged });
+  const plan = uninstall ? planUninstall({ selected: selection.selected, project, force, cwd, home, packaged }) : planInstall({ selected: selection.selected, project, force, cwd, home, packaged });
   const lines = [uninstall ? 'mcpgrader skill uninstall' : `mcpgrader skill ${manifest.version}`, ...describePlan(plan)];
   const skipped = plan.filter((e) => e.action === 'skipped');
   const todo = plan.filter((e) => WRITES.has(e.action));
@@ -277,21 +322,27 @@ async function run({
     if (!isTTY) {
       return { code: 2, lines, stderr: ['Nothing was changed. Pass --yes to proceed without asking, or name the agents with --agent or --all.'] };
     }
-    if (!(await confirm(lines))) return { code: 1, lines: ['Cancelled. Nothing was changed.'], stderr: [] };
+    if (!(await confirm(lines))) return { code: 4, lines: ['Cancelled. Nothing was changed.'], stderr: [] };
     shown = [];
   }
 
   const out = [];
+  const failed = [];
   for (const entry of todo) {
-    if (uninstall) removeTarget(entry);
-    else writeTarget(entry, packaged);
+    try {
+      if (uninstall) removeTarget(entry);
+      else writeTarget(entry, packaged);
+    } catch (err) {
+      failed.push(entry);
+      out.push(`  ${entry.labels.join(', ')}  ${entry.shown}  failed: ${err.message}`);
+    }
   }
-  if (!uninstall && todo.length) {
+  if (!uninstall && todo.length > failed.length) {
     out.push(`Installed version: ${manifest.version}`);
     out.push(`Supported mcpgrader CLI: ${manifest.cli} (report schema ${manifest.reportSchema})`);
     out.push('Start a new agent session and ask it to grade your MCP server.');
   }
-  return { code: skipped.length ? 1 : 0, lines: [...shown, ...out], stderr: [] };
+  return { code: skipped.length || failed.length ? 1 : 0, lines: [...shown, ...out], stderr: [] };
 }
 
 // The supported agents, where each reads skills, and whether it is detected here.
@@ -321,4 +372,4 @@ function printSkill(root = PACKAGE_ROOT) {
   return loadPackaged(root).files['SKILL.md'].toString('utf8');
 }
 
-module.exports = { run, list, printSkill, loadPackaged, inspectInstalled, compareVersions, targetDir, projectRoot, homeDir, sha256, MANIFEST_FILE };
+module.exports = { LEGACY_FILES, run, list, printSkill, loadPackaged, inspectInstalled, compareVersions, targetDir, projectRoot, homeDir, sha256, MANIFEST_FILE };
