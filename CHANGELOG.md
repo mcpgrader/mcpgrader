@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.1
+
 ### Changed
 - `site` has a new design: hero with grade distribution, a sortable and filterable table, a requires-login section, an `about.html` methodology page, and report cards with category meters, why not A, findings grouped by rule, grade history with a sparkline and a reproduce command. The CSS (Tailwind, compiled ahead of time), the script and the Geist font are embedded and written to `assets/`; `assets/style.css` is now `assets/site.css`. Rows are ranked by score.
 
