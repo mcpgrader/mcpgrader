@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.3.2
+
 ### Added
 - `site --page <slug>=<file>` (repeatable) renders a Markdown file to `<slug>.html` in the site layout, with raw HTML shown as text and only `http(s)`, relative and `#anchor` links kept, and links it from every footer and server page. `site --notice <text>` shows a plain-text banner on every page.
 - `site` leaves out the requires-login and not-graded sections when they have no rows.
