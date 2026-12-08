@@ -2,7 +2,7 @@
 name: mcpgrader
 description: Grade, lint and improve an MCP (Model Context Protocol) server with the mcpgrader CLI, then fix the findings in the server's source. Use when the user asks to grade, lint, check, audit or improve their MCP server, mentions mcpgrader, wants a better A to F grade, or asks to fix mcpgrader findings (QUAL, SPEC, SEC, PERF rule ids).
 license: MIT OR Apache-2.0
-compatibility: Needs a shell, the mcpgrader CLI on PATH, and permission to start the user's own MCP server locally. Works in Claude Code and other agents with shell access. It cannot run in a chat sandbox that cannot start the server.
+compatibility: Needs a shell, the mcpgrader CLI on PATH, and permission to start the user's own MCP server locally. Works in any coding agent that supports Agent Skills and has shell access. It cannot run in a chat sandbox that cannot start the server.
 metadata:
   mcpgrader-cli: ">=0.2.0-alpha.7 <0.4.0"
   mcpgrader-report-schema: "2"
@@ -10,7 +10,7 @@ metadata:
 
 # mcpgrader: grade an MCP server and fix what it finds
 
-mcpgrader grades an MCP server A to F on spec conformance, tool quality, security and token cost, offline. This skill runs it, reads the JSON report and makes small edits to the user's own server source until the target grade is reached.
+mcpgrader grades an MCP server A to F on spec conformance, tool quality, security and token cost, offline. This skill runs it, reads the JSON report and makes small edits to the user's own server source until the target grade is reached. It works in any coding agent that supports Agent Skills and can run shell commands.
 
 Supported CLI: `>=0.2.0-alpha.7 <0.4.0`. Supported report `schemaVersion`: `"2"`.
 
@@ -34,7 +34,7 @@ Supported CLI: `>=0.2.0-alpha.7 <0.4.0`. Supported report `schemaVersion`: `"2"`
      cargo install mcpgrader --locked
      ```
      Then stop until it is installed.
-   - Version outside `>=0.2.0-alpha.7 <0.4.0`: say which side it is on. Older: ask the user to upgrade the CLI with the install they used. Newer: ask them to update this skill (`npx @mcpgrader/skill@latest`, or `/plugin update mcpgrader@mcpgrader`). Do not guess at report fields.
+   - Version outside `>=0.2.0-alpha.7 <0.4.0`: say which side it is on. Older: ask the user to upgrade the CLI with the install they used. Newer: ask them to update this skill (`npx @mcpgrader/skill@latest`, or `/plugin update mcpgrader@mcpgrader` in Claude Code). Do not guess at report fields.
 2. After the first run, read `schemaVersion` in the JSON. It must be `"2"`. If it differs, stop and tell the user which side to upgrade (CLI or skill). Do not interpret a report with a different schema.
 
 ## 2. Find how to start the server

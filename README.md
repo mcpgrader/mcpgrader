@@ -75,7 +75,7 @@ The overall score is 30% Security, 30% Quality, 25% Performance and 15% Spec, an
 
 ## Fix your server with an agent
 
-mcpgrader ships an agent skill. Ask your coding agent to grade your MCP server and it runs the CLI, fixes the findings in your server's source with small edits, and re-runs until your target grade (A by default). Install it as a Claude Code plugin with `/plugin marketplace add mcpgrader/mcpgrader`, or with `npx @mcpgrader/skill`. See [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md) for every install route and the guardrails.
+mcpgrader ships an agent skill. Ask your coding agent to grade your MCP server and it runs the CLI, fixes the findings in your server's source with small edits, and re-runs until your target grade (A by default). It works with Claude Code, Codex, GitHub Copilot, Gemini CLI, OpenCode and other agents that read Agent Skills (and reportedly Cursor). Run `npx @mcpgrader/skill` to install it for the agents it finds on your machine, or use the Claude Code plugin (`/plugin marketplace add mcpgrader/mcpgrader`). See [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md) for every agent's path, every install route and the guardrails.
 
 ## How it compares
 
