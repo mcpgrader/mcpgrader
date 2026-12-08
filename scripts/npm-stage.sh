@@ -133,6 +133,7 @@ check_pack() {
   local expected="$*"
   local json
   json="$(cd "$out/$dir" && npm pack --dry-run --json 2>/dev/null)"
+  # shellcheck disable=SC2016 # the single quotes hold JavaScript for node, not shell
   EXPECTED="$expected" node -e '
     const [info] = JSON.parse(require("fs").readFileSync(0, "utf8"));
     const got = info.files.map((f) => f.path).sort().join(" ");

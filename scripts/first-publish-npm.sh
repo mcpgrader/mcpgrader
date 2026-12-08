@@ -29,7 +29,7 @@ done
 [ -n "$tag" ] || { echo "usage: $0 [--dry-run] <release-tag>" >&2; exit 2; }
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-# shellcheck source=npm-lib.sh
+# shellcheck source=scripts/npm-lib.sh
 . "$root/scripts/npm-lib.sh"
 version="${tag#v}"
 repo="mcpgrader/mcpgrader"

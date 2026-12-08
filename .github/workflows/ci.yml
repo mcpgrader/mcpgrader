@@ -100,6 +100,61 @@ jobs:
       - name: Version helper tests
         run: node --test scripts/semver.test.js
 
+  # Static checks for the shell scripts and the workflows. shellcheck is preinstalled on ubuntu-latest and is
+  # also what actionlint uses for the `run:` blocks. Names differ from the required checks on purpose.
+  lint-scripts:
+    name: lint scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Syntax check
+        run: |
+          sh -n install.sh
+          for f in scripts/*.sh; do bash -n "$f"; done
+      - name: shellcheck
+        run: |
+          shellcheck --version
+          shellcheck -x install.sh scripts/*.sh
+      - name: actionlint
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          archive="$RUNNER_TEMP/actionlint.tar.gz"
+          curl -fsSL -o "$archive" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  ${archive}" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/actionlint"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/actionlint" actionlint
+          "$RUNNER_TEMP/actionlint/actionlint" -color
+
+  # Tests for the install and release tooling: install.sh, bump.sh, tag-release.sh (the decision logic of
+  # tag-release.yml), homebrew-formula.sh, check-action-runtimes.sh and the npm helper. They run against stubs
+  # and throwaway git repos, with no network.
+  script-tests:
+    name: script tests (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - name: Shell tests
+        run: |
+          status=0
+          for t in scripts/*.test.sh; do
+            echo "::group::$t"
+            "$t" || status=1
+            echo "::endgroup::"
+          done
+          exit "$status"
+      - name: npm helper tests
+        run: node --test scripts/npm-lib.test.js
+
   # Stages, packs and smoke tests the npm packages from a local linux build, the same way
   # release.yml does from the release archives. Other platforms get placeholder archives
   # (only their packaging is exercised).
