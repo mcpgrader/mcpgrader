@@ -58,7 +58,7 @@ mcpgrader site results --out site
 
 The site is plain files: `index.html`, `about.html`, `servers/<name>.html`,
 `assets/site.css`, `assets/site.js`, `assets/fonts/geist-latin.woff2`,
-`assets/favicon.svg` and a copy of the index in `data/index.json`. It loads
+`assets/favicon.svg`, a copy of the index in `data/index.json`, and one `<slug>.html` for each `--page`. It loads
 nothing from other hosts, and every page works without JavaScript (the script adds
 the theme toggle, copy buttons, sorting, search and filters). The CSS is compiled
 ahead of time and embedded in the binary: `mcpgrader site` never runs Tailwind. Text
@@ -71,10 +71,21 @@ from servers is sanitized and HTML-escaped.
 | `--issues-url <url>` | New-issue page of the repository that holds the issue forms, for example `https://github.com/<owner>/<repo>/issues/new`, with no query. Adds the issue links below. Left out without it |
 | `--site-url <url>` | Absolute URL the site is served at. Adds canonical links and `og:image` (`<url>/og/<id>.png`). Left out without it |
 | `--policy-url <url>` | Maintainer policy, linked from the footer and the methodology page. Left out without it |
+| `--page <slug>=<file>` | Add a page from a Markdown file, written to `<slug>.html` and linked from the footer of every page and from the "About this leaderboard" card of every server page. Repeatable; the order is kept. See below |
+| `--notice <text>` | Plain-text banner (at most 300 characters, no control characters) shown under the header of every page, escaped |
 | `--date <YYYY-MM-DD>` | Date shown as generated. Defaults to today (UTC); the same inputs and date give identical files |
 
 URLs must be `http` or `https` without credentials, quotes or whitespace; anything
 else is a usage error (exit 3).
+
+A `--page` file is trusted but still sanitized. The slug is lowercase words joined by hyphens
+(at most 40 characters) and cannot be `index`, `about`, `servers`, `assets`, `og` or `data`. The
+file must be UTF-8, at most 256 KiB, and start a `# ` heading, which becomes the page title. Raw
+HTML is shown as text, images are dropped (the alt text stays), and a link is kept only when it
+is `http(s)`, a `#anchor` or a relative path: `javascript:`, `data:`, `mailto:` and other schemes
+become plain text. Headings get ids for anchors, and tables and strikethrough work. A duplicate
+or reserved slug, a bad slug, a missing, unreadable or oversize file, or a missing title is a
+usage error (exit 3). The pages use the same layout and `.prose` column as `about.html`.
 
 Each server page links to `<issues-url>?template=<form>&server=<id>`:
 `regrade.yml` ("Request a re-grade"), `false-positive.yml` ("Dispute a finding") and

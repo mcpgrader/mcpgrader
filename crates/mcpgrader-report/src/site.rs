@@ -22,11 +22,14 @@ mod about;
 mod history;
 mod html;
 mod index;
+mod page;
 mod server;
 
 pub use history::{HistoryPoint, parse_history};
+pub use page::{PAGE_MAX_BYTES, PageSource};
 
 use html::{valid_date, valid_slug};
+use page::{ExtraPage, render_pages};
 
 const STYLE: &str = include_str!("../site/site.css");
 const SCRIPT: &str = include_str!("../site/site.js");
@@ -54,6 +57,10 @@ pub struct SiteSettings<'a> {
     pub policy_url: Option<&'a str>,
     /// `YYYY-MM-DD`.
     pub date: &'a str,
+    /// A short plain-text banner shown at the top of every page.
+    pub notice: Option<&'a str>,
+    /// Extra Markdown pages, written to `<slug>.html` in this order.
+    pub pages: &'a [PageSource<'a>],
 }
 
 /// How the site is built.
@@ -68,7 +75,12 @@ pub struct SiteOptions {
     policy_url: Option<String>,
     /// `YYYY-MM-DD`.
     date: String,
+    notice: Option<String>,
+    pages: Vec<ExtraPage>,
 }
+
+/// Longest notice, in characters.
+const NOTICE_MAX: usize = 300;
 
 /// Longest URL option, in bytes.
 const URL_MAX: usize = 2000;
@@ -141,6 +153,23 @@ impl SiteOptions {
             .map(|raw| parse_url("policy URL", raw, false))
             .transpose()?
             .map(String::from);
+        let notice = settings
+            .notice
+            .map(|raw| {
+                let text = raw.trim();
+                if text.is_empty() {
+                    return Err("notice must not be empty".to_string());
+                }
+                if text.chars().count() > NOTICE_MAX {
+                    return Err(format!("notice is longer than {NOTICE_MAX} characters"));
+                }
+                if text.chars().any(char::is_control) {
+                    return Err("notice must not contain control characters".to_string());
+                }
+                Ok(text.to_string())
+            })
+            .transpose()?;
+        let pages = render_pages(settings.pages)?;
         Ok(Self {
             title: settings.title.to_string(),
             base_url,
@@ -148,6 +177,8 @@ impl SiteOptions {
             site_url,
             policy_url,
             date: date.to_string(),
+            notice,
+            pages,
         })
     }
 
@@ -493,6 +524,12 @@ pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
             content: FAVICON.as_bytes().to_vec(),
         },
     ];
+    for page in &options.pages {
+        files.push(SiteFile {
+            path: format!("{}.html", page.slug),
+            content: builder.extra_page(page).into_bytes(),
+        });
+    }
     let mut og_cards = Vec::new();
     for (&id, &row) in &builder.linked {
         files.push(SiteFile {
@@ -531,6 +568,8 @@ mod tests {
             site_url: None,
             policy_url: None,
             date: "2026-12-07",
+            notice: None,
+            pages: &[],
         }
     }
 

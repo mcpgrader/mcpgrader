@@ -201,6 +201,25 @@
   .prose a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .prose code, .code { font-family: var(--font-mono); font-size: 0.85em; background: var(--color-subtle); border: 1px solid var(--color-line); border-radius: 5px; padding: 0.05em 0.35em; color: var(--color-ink); }
 
+  /* Markdown pages added with `--page`: the elements have no classes. */
+  .prose-md > * + * { margin-top: 0.875rem; }
+  .prose-md h2, .prose-md h3, .prose-md h4 { color: var(--color-ink); font-weight: 600; letter-spacing: -0.02em; scroll-margin-top: 5rem; }
+  .prose-md h2 { margin-top: 2.5rem; font-size: 1.5rem; line-height: 2rem; }
+  .prose-md h3 { margin-top: 2rem; font-size: 1.125rem; }
+  .prose-md h4 { margin-top: 1.5rem; }
+  .prose-md ul, .prose-md ol { padding-left: 1.5rem; }
+  .prose-md ul { list-style: disc; }
+  .prose-md ol { list-style: decimal; }
+  .prose-md li + li { margin-top: 0.25rem; }
+  .prose-md blockquote { border-left: 3px solid var(--color-line-strong); padding-left: 1rem; }
+  .prose-md pre { overflow-x: auto; background: var(--color-subtle); border: 1px solid var(--color-line); border-radius: 8px; padding: 0.75rem 1rem; font-family: var(--font-mono); font-size: 0.85em; color: var(--color-ink); }
+  .prose-md pre code { background: none; border: 0; padding: 0; }
+  .prose-md hr { border-color: var(--color-line); margin-top: 2rem; }
+  .prose-md table { display: block; overflow-x: auto; border-collapse: collapse; font-size: 0.9em; }
+  .prose-md th, .prose-md td { border: 1px solid var(--color-line); padding: 0.4rem 0.75rem; text-align: left; }
+  .prose-md th { background: var(--color-subtle); color: var(--color-ink); font-weight: 600; }
+  .prose-md del { opacity: 0.7; }
+
   .live-dot { box-shadow: 0 0 0 0 color-mix(in oklab, var(--color-accent-solid) 60%, transparent); animation: live 2.4s infinite; }
   @keyframes live { 70% { box-shadow: 0 0 0 6px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
   @media (prefers-reduced-motion: reduce) { .live-dot { animation: none; } }

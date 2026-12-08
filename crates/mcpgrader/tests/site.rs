@@ -376,3 +376,80 @@ fn a_symlinked_servers_directory_is_not_pruned() {
     let _ = site(&batch, &out, &[]);
     assert!(elsewhere.join("sloppy.html").is_file());
 }
+
+#[test]
+fn extra_pages_and_the_notice_are_written_in_order() {
+    let batch = batch("site-pages-batch");
+    let dir = scratch("site-pages-files");
+    let privacy = dir.join("privacy.md");
+    let terms = dir.join("terms.md");
+    std::fs::write(&privacy, "# Privacy\n\nNothing is kept.\n").unwrap();
+    std::fs::write(&terms, "# Terms\n\n<script>x</script>\n").unwrap();
+    let out = scratch("site-pages-out");
+    let privacy_arg = format!("privacy={}", privacy.display());
+    let terms_arg = format!("terms-of-use={}", terms.display());
+    let output = site(
+        &batch,
+        &out,
+        &[
+            "--page",
+            &privacy_arg,
+            "--page",
+            &terms_arg,
+            "--notice",
+            "Down <b>soon</b>",
+            "--date",
+            "2026-12-07",
+        ],
+    );
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    assert!(read(&out, "privacy.html").contains("Nothing is kept."));
+    assert!(!read(&out, "terms-of-use.html").contains("<script>x"));
+    for path in ["index.html", "servers/good.html", "privacy.html"] {
+        let html = read(&out, path);
+        assert!(html.contains("Down &lt;b&gt;soon&lt;/b&gt;"), "{path}");
+        let privacy = html.find("privacy.html\">Privacy</a>").unwrap();
+        let terms = html.find("terms-of-use.html\">Terms</a>").unwrap();
+        assert!(privacy < terms, "{path}");
+    }
+}
+
+#[test]
+fn bad_page_and_notice_arguments_are_usage_errors() {
+    let batch = batch("site-pages-bad-batch");
+    let dir = scratch("site-pages-bad-files");
+    let ok = dir.join("ok.md");
+    let no_title = dir.join("no-title.md");
+    let big = dir.join("big.md");
+    std::fs::write(&ok, "# Ok\n").unwrap();
+    std::fs::write(&no_title, "just text\n").unwrap();
+    std::fs::write(&big, format!("# Big\n{}", "x".repeat(256 * 1024))).unwrap();
+    let missing = dir.join("missing.md");
+    let arg = |slug: &str, path: &Path| format!("{slug}={}", path.display());
+    let cases = [
+        (vec![arg("Bad_Slug", &ok)], "slug"),
+        (vec![arg("about", &ok)], "reserved"),
+        (vec![arg("a", &ok), arg("a", &ok)], "twice"),
+        (vec![arg("a", &missing)], "cannot read"),
+        (vec![arg("a", &big)], "larger"),
+        (vec![arg("a", &no_title)], "heading"),
+        (vec!["no-equals-sign".to_string()], "SLUG=FILE"),
+    ];
+    for (n, (pages, expect)) in cases.iter().enumerate() {
+        let out = scratch(&format!("site-pages-bad-out-{n}"));
+        let mut extra: Vec<&str> = Vec::new();
+        for page in pages {
+            extra.push("--page");
+            extra.push(page);
+        }
+        let output = site(&batch, &out, &extra);
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert_eq!(output.status.code(), Some(3), "{expect}: {stderr}");
+        assert!(stderr.contains(expect), "{expect}: {stderr}");
+    }
+    for notice in ["x".repeat(301), "a\nb".to_string()] {
+        let out = scratch("site-pages-bad-notice");
+        let output = site(&batch, &out, &["--notice", &notice]);
+        assert_eq!(output.status.code(), Some(3), "{output:?}");
+    }
+}
