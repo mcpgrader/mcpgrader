@@ -1,8 +1,5 @@
 <h1 align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-dark.svg">
-    <img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-light.svg" width="360">
-  </picture>
+  <img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-card.svg" width="360">
 </h1>
 
 A report card for MCP servers. One offline binary that grades your
