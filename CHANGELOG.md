@@ -15,6 +15,7 @@
 - `install.sh` and the GitHub Action find the latest CLI release among the newest 100 releases instead of 20, so a run of skill releases can no longer hide it ("no published releases found").
 
 ### GitHub Action
+- New `cli` input (experimental) grades a command-line tool with `mcpgrader cli`, for example `cli: node ./dist/cli.js`. The value is split on whitespace and never run through a shell, and a relative path with a slash is made absolute first. Set exactly one of `command`, `url`, `snapshot` and `cli`. It does not take `headers`, `locked` or `lockfile`. Reports, the pull request comment, SARIF, `fail-under` and the outputs work as for a server.
 - The release download uses `curl` with a connect timeout, a 5-minute cap and retries, and the binary cache gives up on a stalled download after 2 minutes, so a stuck network connection no longer hangs the job.
 
 ### CI
