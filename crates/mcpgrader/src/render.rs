@@ -1131,9 +1131,13 @@ mod tests {
         Report::new(&snapshot, findings, quality, &[])
     }
 
-    /// The report as a plain, version-independent string for snapshots.
+    /// The report as a plain, version-independent string for snapshots. Only the mcpgrader
+    /// version is replaced: a fixture server may carry the same version number.
     fn stable(text: &str) -> String {
-        plain(text).replace(env!("CARGO_PKG_VERSION"), "<version>")
+        plain(text).replace(
+            &format!("mcpgrader {}", env!("CARGO_PKG_VERSION")),
+            "mcpgrader <version>",
+        )
     }
 
     #[test]
