@@ -1,0 +1,139 @@
+---
+source: crates/mcpgrader-report/tests/report_shape.rs
+assertion_line: 71
+expression: report_json()
+---
+{
+  "caps": [
+    "capped at B: 1 error (PERF001)"
+  ],
+  "era": "legacy",
+  "findings": [
+    {
+      "category": "quality",
+      "deduction": 19,
+      "fix": "Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)",
+      "id": "QUAL011",
+      "jsonPointer": "/tools/1",
+      "message": "Tool is missing title and annotations",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/server/tools",
+      "tool": "plain_search"
+    },
+    {
+      "category": "quality",
+      "deduction": 26,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/0/description",
+      "message": "Description is nearly identical to `plain_search`, so agents cannot tell them apart",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "search_issues"
+    },
+    {
+      "category": "quality",
+      "deduction": 0,
+      "fix": "Say what makes this tool different, or merge the two tools",
+      "id": "QUAL012",
+      "jsonPointer": "/tools/1/description",
+      "message": "Description is nearly identical to `search_issues`, so agents cannot tell them apart",
+      "severity": "warn",
+      "specUrl": null,
+      "tool": "plain_search"
+    },
+    {
+      "category": "performance",
+      "fix": "Do slow setup lazily, after the first response, so clients can connect quickly.",
+      "id": "PERF001",
+      "jsonPointer": "/timings/startupMs",
+      "message": "Server took 10001 ms to start answering requests",
+      "severity": "error",
+      "specUrl": null,
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Implement `server/discover`, which 2026-07-28 requires of every server",
+      "id": "MIG001",
+      "jsonPointer": null,
+      "message": "No working `server/discover` (method not found or not answered)",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    },
+    {
+      "category": "migration",
+      "fix": "Answer requests statelessly: read the protocol version and client capabilities from each request's `_meta`",
+      "id": "MIG002",
+      "jsonPointer": null,
+      "message": "Server needs the `initialize` handshake, which 2026-07-28 removes",
+      "severity": "info",
+      "specUrl": "https://modelcontextprotocol.io/specification/2026-07-28/basic",
+      "tool": null
+    }
+  ],
+  "grade": "B",
+  "metrics": {
+    "startupMs": 10001,
+    "toolsListBytes": 1380,
+    "toolsListTokens": {
+      "cl100k_base": 294,
+      "claude_est": 323,
+      "o200k_base": 311
+    }
+  },
+  "migration": {
+    "era": "legacy",
+    "passed": 0,
+    "target": "2026-07-28",
+    "total": 2
+  },
+  "migrationRules": "v4",
+  "performanceRules": "v5",
+  "probeErrors": [],
+  "probeNotes": [],
+  "protocolVersion": "2025-11-25",
+  "rubric": "v2",
+  "schemaVersion": "2",
+  "score": 80,
+  "scoreExact": 80.25,
+  "scores": {
+    "performance": 75,
+    "quality": 55,
+    "security": 100,
+    "spec": 100
+  },
+  "securityRules": "v6",
+  "server": {
+    "name": "good-server",
+    "version": "1.0.0"
+  },
+  "target": {
+    "command": [
+      "node",
+      "good-server.js"
+    ],
+    "type": "stdio"
+  },
+  "tool": "mcpgrader",
+  "tools": [
+    {
+      "hash": "sha256:535e89bb01536421e8d1301957eef5398d1947c56e0b6cca85a47a2e77faa304",
+      "name": "search_issues",
+      "quality": 82,
+      "tokens": 172
+    },
+    {
+      "hash": "sha256:9e21dfb20c937680e4c93dc58f99b4645f692c716be8faba97a1577b1b952c65",
+      "name": "plain_search",
+      "quality": 64,
+      "tokens": 138
+    }
+  ],
+  "version": "[version]",
+  "whyNotA": [
+    "Quality 55: QUAL012 on search_issues, plain_search (-26), QUAL011 on plain_search (-19)",
+    "Performance 75: PERF001: Server took 10001 ms to start answering requests (-25)"
+  ]
+}
