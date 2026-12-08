@@ -40,7 +40,7 @@ jobs:
       PUBLISH: ${{ inputs.publish }}
       SITE_DATE: ${{ inputs.date }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
@@ -57,12 +57,15 @@ jobs:
             scripts/leaderboard-demo.sh out
           echo "INDEX=out/batch/index.json" >> "$GITHUB_ENV"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: inputs.source == 'live'
         with:
           node-version: 22
-      - uses: astral-sh/setup-uv@v5
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@v10.4.2
         if: inputs.source == 'live'
+        with:
+          enable-cache: false
       - name: Live data (real third-party servers)
         if: inputs.source == 'live'
         run: |
@@ -99,13 +102,13 @@ jobs:
             jq -r 'group_by(.grade // "none") | map("| \(.[0].grade // "not graded") | \(length) |") | .[]' "$INDEX"
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: leaderboard-site
           path: out/site
           retention-days: 7
           if-no-files-found: error
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         if: inputs.publish
         with:
           path: out/site
@@ -125,4 +128,4 @@ jobs:
       cancel-in-progress: false
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
