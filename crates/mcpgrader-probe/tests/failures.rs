@@ -473,3 +473,34 @@ async fn a_401_with_a_non_auth_header_still_asks_for_credentials() {
         .expect_err("the probe should fail");
     assert_eq!(error.to_string(), NO_HEADERS_ADVICE);
 }
+
+#[tokio::test]
+async fn a_401_says_the_credentials_were_rejected_for_any_credential_like_header_even_beside_a_user_agent()
+ {
+    let rejected = "the server rejected the credentials that were sent (HTTP 401)";
+    let cases: [&[(&str, &str)]; 4] = [
+        &[("Cookie", "sid=1")],
+        &[("X-API-Key", "k")],
+        &[("Proxy-Authorization", "Basic eA==")],
+        &[("User-Agent", "x"), ("Authorization", "Bearer t")],
+    ];
+    for headers in cases {
+        let port = canned_server("401 Unauthorized", "", html_page());
+        let opts = ProbeOptions {
+            headers: headers
+                .iter()
+                .map(|(name, value)| (name.to_string(), value.to_string()))
+                .collect(),
+            ..ProbeOptions::default()
+        };
+        let error = probe_http(&format!("http://127.0.0.1:{port}/mcp"), opts)
+            .await
+            .expect_err("the probe should fail");
+        assert_eq!(error.to_string(), rejected, "headers {headers:?}");
+        assert_eq!(
+            error.kind(),
+            Some(FailureKind::AuthRequired),
+            "headers {headers:?}"
+        );
+    }
+}

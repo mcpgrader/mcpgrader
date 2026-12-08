@@ -304,24 +304,43 @@ async fn raw_probes_only_send_safe_read_only_methods() {
 
 #[tokio::test]
 async fn raw_http_probes_send_the_custom_headers_and_keep_them_out_of_the_snapshot() {
-    let headers = vec![("X-Probe-Test".to_string(), "secret-value-123".to_string())];
-    let sent = |raw: bool| {
-        let headers = headers.clone();
-        async move {
-            let server = HttpFixture::start(&["--modern"]);
-            let opts = ProbeOptions {
-                headers,
-                raw,
-                ..ProbeOptions::default()
-            };
-            let snapshot = probe_http(&server.url, opts).await.unwrap();
-            let text = serde_json::to_string(&snapshot).unwrap();
-            assert!(!text.contains("secret-value-123"));
-            server.log().matches("header x-probe-test").count()
-        }
+    let server = HttpFixture::start(&["--modern"]);
+    let opts = ProbeOptions {
+        headers: vec![("X-Probe-Test".to_string(), "secret-value-123".to_string())],
+        ..ProbeOptions::default()
     };
-    // discover, three tools/list, the one without `_meta`, and the two `Mcp-Method` probes.
-    assert_eq!(sent(true).await - sent(false).await, 7);
+    let snapshot = probe_http(&server.url, opts).await.unwrap();
+
+    let text = serde_json::to_string(&snapshot).unwrap();
+    assert!(!text.contains("secret-value-123"));
+    assert!(snapshot.raw.is_some(), "the raw probes did not run");
+    // The fixture logs a request's header names, then `request <METHOD> <path>`. Every request,
+    // whichever probe sent it, must carry the header. The number of timing requests varies on a
+    // slow machine, so nothing here counts them.
+    let log = server.log();
+    let mut headers = Vec::new();
+    let mut requests = Vec::new();
+    for line in log.lines() {
+        if let Some(name) = line.strip_prefix("fixture-server: header ") {
+            headers.push(name.to_string());
+        } else if let Some(request) = line.strip_prefix("fixture-server: request ") {
+            requests.push((request.to_string(), std::mem::take(&mut headers)));
+        }
+    }
+    let posts = requests
+        .iter()
+        .filter(|(request, _)| request.starts_with("POST"))
+        .count();
+    assert!(
+        posts >= 8,
+        "too few POSTs to include the raw session: {log}"
+    );
+    for (request, names) in &requests {
+        assert!(
+            names.iter().any(|name| name == "x-probe-test"),
+            "{request} was sent without the custom header (it had {names:?})"
+        );
+    }
 }
 
 #[tokio::test]
