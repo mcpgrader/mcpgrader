@@ -442,6 +442,7 @@ expression: "report_for(\"sloppy.json\")"
   "rubric": "v2",
   "schemaVersion": "2",
   "score": 68,
+  "scoreExact": 68.2,
   "scores": {
     "performance": 100,
     "quality": 0,

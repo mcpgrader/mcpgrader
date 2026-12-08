@@ -7,8 +7,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Context;
 use mcpgrader_report::{
-    PAGE_MAX_BYTES, PageSource, SiteOptions, SiteSettings, build_site, load_batch, valid_page_slug,
-    valid_site_name, write_og,
+    PAGE_MAX_BYTES, PageSource, SiteOptions, SiteSettings, build_site, data_index, load_batch,
+    valid_page_slug, valid_site_name, write_og,
 };
 
 use crate::EXIT_USAGE;
@@ -50,6 +50,10 @@ pub struct SiteArgs {
     /// Short plain-text banner (at most 300 characters) shown at the top of every page.
     #[arg(long, value_name = "TEXT")]
     notice: Option<String>,
+
+    /// Leave the grade distribution (servers per grade) off the index page.
+    #[arg(long)]
+    hide_distribution: bool,
 
     /// Date to show as the generation date (YYYY-MM-DD, UTC). Defaults to today.
     #[arg(long, value_name = "DATE")]
@@ -137,6 +141,7 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
         date: &date,
         notice: args.notice.as_deref(),
         pages: &sources,
+        hide_distribution: args.hide_distribution,
     }) {
         Ok(options) => options,
         Err(message) => return usage(&message),
@@ -160,10 +165,16 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
     for file in files {
         write_file(&args.out.join(&file.path), &file.content)?;
     }
-    write_file(&args.out.join("data/index.json"), &input.index_bytes)?;
+    write_file(&args.out.join("data/index.json"), &data_index(&input))?;
 
-    // Pages of the previous build that this one no longer writes. The manifest is the
+    // Pages of the previous build that this one no longer writes (an extra page that was
+    // dropped, or `about.html` once a `methodology` page replaces it). The manifest is the
     // only record of them, so a hand-added file is never touched.
+    let slugs: Vec<&str> = files
+        .iter()
+        .filter_map(|f| f.path.strip_suffix(".html"))
+        .filter(|slug| valid_page_slug(slug))
+        .collect();
     let manifest = args.out.join("data/pages.json");
     let old_pages: Vec<String> = std::fs::read(&manifest)
         .ok()
@@ -172,12 +183,21 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
     for slug in old_pages {
         let path = args.out.join(format!("{slug}.html"));
         let is_file = std::fs::symlink_metadata(&path).is_ok_and(|m| m.is_file());
-        if valid_page_slug(&slug) && !sources.iter().any(|s| s.slug == slug) && is_file {
+        if valid_page_slug(&slug) && !slugs.contains(&slug.as_str()) && is_file {
             std::fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
         }
     }
-    let slugs: Vec<&str> = sources.iter().map(|s| s.slug).collect();
-    write_file(&manifest, &serde_json::to_vec(&slugs)?)?;
+    // One-time fallback for a site built before the manifest listed `about`: a regular
+    // `about.html` in a directory the tool built (it had data/index.json) goes too.
+    let about = args.out.join("about.html");
+    if previous.is_some()
+        && !slugs.contains(&"about")
+        && std::fs::symlink_metadata(&about).is_ok_and(|m| m.is_file())
+    {
+        std::fs::remove_file(&about).with_context(|| format!("removing {}", about.display()))?;
+    }
+    let listed: Vec<&str> = slugs.iter().copied().filter(|s| *s != "index").collect();
+    write_file(&manifest, &serde_json::to_vec(&listed)?)?;
     for (id, card) in &site.og_cards {
         write_og(&args.out, id, card)
             .with_context(|| format!("writing the social card of {id}"))?;

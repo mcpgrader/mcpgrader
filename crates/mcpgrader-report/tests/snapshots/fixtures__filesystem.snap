@@ -240,6 +240,7 @@ expression: "report_for(\"filesystem.json\")"
   "rubric": "v2",
   "schemaVersion": "2",
   "score": 84,
+  "scoreExact": 84.1,
   "scores": {
     "performance": 94,
     "quality": 52,
