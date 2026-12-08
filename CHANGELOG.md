@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### CI
+- After a stable release publishes to npm, the `npm` jobs of `release.yml` and `release-skill.yml` move the `next` dist-tag to the new version when it is missing or lower, so `next` is the newest version including pre-releases. A failure is only a warning. Each npm trusted publisher needs "Allow npm dist-tag" ticked, and the pinned npm is now 11.21.0. See `docs/releasing.md`.
+
 ## 0.3.0
 
 ### Added
