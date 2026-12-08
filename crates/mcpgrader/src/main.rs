@@ -29,7 +29,9 @@ use tracing_subscriber::filter::{LevelFilter, Targets};
 use tracing_subscriber::prelude::*;
 use url::Url;
 
-use crate::config::{Config, ConfigArgs, ConfigSource, ConfigUse, merge_env, merge_headers};
+use crate::config::{
+    Config, ConfigArgs, ConfigSource, ConfigUse, merge_env, merge_headers, valid_user_agent,
+};
 
 // Exit codes. When more than one could apply, the most serious wins:
 // a failed probe (2) beats a grade below `--fail-under` (1), because a probe
@@ -95,6 +97,11 @@ struct Cli {
     /// `${VAR}` is replaced with the environment variable. The value is never printed.
     #[arg(long = "header", value_name = "NAME: VALUE")]
     header: Vec<String>,
+
+    /// User-Agent for HTTP targets (default: mcpgrader/<version> (+https://github.com/mcpgrader/mcpgrader),
+    /// or `user_agent` in mcpgrader.toml). A `--header 'User-Agent: ...'` wins over it. Not for commands.
+    #[arg(long, value_name = "TEXT", global = true)]
+    user_agent: Option<String>,
 
     /// Overall time limit for the probe, in seconds (default: 120, or `timeout` in mcpgrader.toml).
     #[arg(long, value_name = "SECS", value_parser = clap::value_parser!(u64).range(1..))]
@@ -489,20 +496,33 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
             Err(EXIT_USAGE)
         }
     };
+    if let Some(user_agent) = &cli.user_agent
+        && !valid_user_agent(user_agent)
+    {
+        eprintln!(
+            "error: --user-agent must be a non-empty single-line text (ASCII, no control characters)"
+        );
+        return Ok(EXIT_USAGE);
+    }
+    if cli.user_agent.is_some() && matches!(cli.command, Some(Command::Check(_) | Command::Site(_)))
+    {
+        eprintln!("error: --user-agent does not apply to this command: nothing is probed");
+        return Ok(EXIT_USAGE);
+    }
     match cli.command {
         Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_)) if cli.interactive => {
             eprintln!("error: --interactive does not apply to this command");
             Ok(EXIT_USAGE)
         }
-        Some(Command::Snapshot(args)) => snapshot(args, cli.verbose > 0).await,
+        Some(Command::Snapshot(args)) => snapshot(args, cli.user_agent, cli.verbose > 0).await,
         Some(Command::Check(args)) => check(args, cli.verbose > 0, cli.color, mode),
-        Some(Command::Lock(args)) => lock(args, cli.verbose > 0).await,
+        Some(Command::Lock(args)) => lock(args, cli.user_agent, cli.verbose > 0).await,
         Some(Command::Batch(args)) => match live_list(mode) {
-            Ok(interactive) => batch::run(args, cli.verbose > 0, interactive).await,
+            Ok(interactive) => batch::run(args, cli.user_agent, cli.verbose > 0, interactive).await,
             Err(code) => Ok(code),
         },
         Some(Command::Scan(args)) => match live_list(mode) {
-            Ok(interactive) => scan::run(args, cli.verbose > 0, interactive).await,
+            Ok(interactive) => scan::run(args, cli.user_agent, cli.verbose > 0, interactive).await,
             Err(code) => Ok(code),
         },
         Some(Command::Site(args)) => site::run(args),
@@ -551,6 +571,7 @@ async fn grade_top(cli: Cli, mode: tui::Mode) -> anyhow::Result<u8> {
             target,
             env: cli.env,
             headers: cli.header,
+            user_agent: cli.user_agent,
             timeout: cli.timeout.unwrap_or(DEFAULT_TIMEOUT),
             raw,
             warmup,
@@ -571,6 +592,7 @@ async fn grade_top(cli: Cli, mode: tui::Mode) -> anyhow::Result<u8> {
                 target: spec.target(),
                 env: merge_env(spec.env_pairs(), cli.env),
                 headers: merge_headers(spec.header_lines(), cli.header),
+                user_agent: cli.user_agent.or(spec.user_agent.clone()),
                 timeout: cli.timeout.or(spec.timeout).unwrap_or(DEFAULT_TIMEOUT),
                 raw,
                 warmup,
@@ -745,10 +767,41 @@ fn write_atomically(path: &Path, text: &str) -> anyhow::Result<()> {
     Ok(())
 }
 
-/// Read a snapshot file. The error is a message for the user.
+/// Largest snapshot file `load_snapshot` reads. A real snapshot is well under a few MiB.
+const MAX_SNAPSHOT_BYTES: u64 = 64 * 1024 * 1024;
+
+/// Read a snapshot file. The error is a message for the user, shown with exit code 3.
 fn load_snapshot(path: &Path) -> Result<Snapshot, String> {
-    let text = std::fs::read_to_string(path)
-        .map_err(|error| format!("cannot read {}: {error}", path.display()))?;
+    load_snapshot_capped(path, MAX_SNAPSHOT_BYTES)
+}
+
+/// Read a snapshot file of at most `limit` bytes, checking its size before reading it.
+fn load_snapshot_capped(path: &Path, limit: u64) -> Result<Snapshot, String> {
+    use std::io::Read;
+    let too_big = || {
+        let size = if limit.is_multiple_of(1024 * 1024) {
+            format!("{} MiB", limit / (1024 * 1024))
+        } else {
+            format!("{limit} bytes")
+        };
+        format!(
+            "{} is larger than {size}, too big to be a snapshot",
+            path.display()
+        )
+    };
+    let unreadable = |error: std::io::Error| format!("cannot read {}: {error}", path.display());
+    let file = std::fs::File::open(path).map_err(unreadable)?;
+    if file.metadata().map_err(unreadable)?.len() > limit {
+        return Err(too_big());
+    }
+    // The file may grow after the size check, so the read is capped too.
+    let mut text = String::new();
+    file.take(limit + 1)
+        .read_to_string(&mut text)
+        .map_err(unreadable)?;
+    if text.len() as u64 > limit {
+        return Err(too_big());
+    }
     serde_json::from_str(&text)
         .map_err(|error| format!("{} is not a valid snapshot: {error}", path.display()))
 }
@@ -905,6 +958,8 @@ struct ProbeRequest {
     env: Vec<(String, String)>,
     /// Raw `--header` values, still holding `${VAR}` placeholders.
     headers: Vec<String>,
+    /// `--user-agent`, else the config's. HTTP targets only; a `User-Agent` header wins over it.
+    user_agent: Option<String>,
     timeout: u64,
     raw: bool,
     warmup: bool,
@@ -969,6 +1024,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
         target,
         env,
         headers,
+        user_agent,
         timeout,
         raw,
         warmup,
@@ -982,6 +1038,11 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
             if !headers.is_empty() {
                 return Err(usage(
                     "--header only applies to HTTP targets (an http:// or https:// URL)".into(),
+                ));
+            }
+            if user_agent.is_some() {
+                return Err(usage(
+                    "--user-agent only applies to HTTP targets (an http:// or https:// URL)".into(),
                 ));
             }
             let opts = ProbeOptions {
@@ -1007,6 +1068,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
             let headers = resolve_headers(&headers).map_err(usage)?;
             let opts = ProbeOptions {
                 headers,
+                user_agent,
                 total_timeout,
                 raw,
                 warmup,
@@ -1200,10 +1262,14 @@ fn exit_for_grade(report: &Report, fail_under: Option<Grade>) -> u8 {
 }
 
 /// `mcpgrader lock`: pin the tools of a live server (or a saved snapshot) in a lockfile.
-async fn lock(args: LockArgs, verbose: bool) -> anyhow::Result<u8> {
+async fn lock(args: LockArgs, user_agent: Option<String>, verbose: bool) -> anyhow::Result<u8> {
     // Fail before probing if the lockfile could not be written anyway.
     if let Err(message) = check_lockfile_target(&args.lockfile) {
         eprintln!("error: {message}");
+        return Ok(EXIT_USAGE);
+    }
+    if args.snapshot.is_some() && user_agent.is_some() {
+        eprintln!("error: --user-agent does not apply to --snapshot: nothing is probed");
         return Ok(EXIT_USAGE);
     }
     let snapshot = match &args.snapshot {
@@ -1223,6 +1289,7 @@ async fn lock(args: LockArgs, verbose: bool) -> anyhow::Result<u8> {
                 target,
                 env: args.env,
                 headers: args.header,
+                user_agent,
                 timeout: args.timeout,
                 raw: args.raw,
                 warmup: false,
@@ -1259,11 +1326,16 @@ async fn lock(args: LockArgs, verbose: bool) -> anyhow::Result<u8> {
     Ok(EXIT_OK)
 }
 
-async fn snapshot(args: SnapshotArgs, verbose: bool) -> anyhow::Result<u8> {
+async fn snapshot(
+    args: SnapshotArgs,
+    user_agent: Option<String>,
+    verbose: bool,
+) -> anyhow::Result<u8> {
     let request = ProbeRequest {
         target: ProbeTarget::from_args(args.target),
         env: args.env,
         headers: args.header,
+        user_agent,
         timeout: args.timeout,
         raw: !args.no_raw,
         warmup: !args.no_warmup,
@@ -1388,6 +1460,23 @@ mod tests {
             "https://h/p?<redacted>"
         );
         assert_eq!(loggable_url("https://h/p#f"), "https://h/p");
+    }
+
+    #[test]
+    fn a_snapshot_over_the_limit_is_refused_before_it_is_parsed() {
+        let dir = std::env::temp_dir().join(format!("mcpgrader-cap-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("snapshot.json");
+        std::fs::write(&path, format!("{{\"pad\": \"{}\"}}", "x".repeat(200))).unwrap();
+        let error = load_snapshot_capped(&path, 100).unwrap_err();
+        assert!(
+            error.ends_with("is larger than 100 bytes, too big to be a snapshot"),
+            "{error}"
+        );
+        // Under the limit the file is read and parsed (and found not to be a snapshot).
+        let error = load_snapshot_capped(&path, 10_000).unwrap_err();
+        assert!(error.contains("is not a valid snapshot"), "{error}");
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

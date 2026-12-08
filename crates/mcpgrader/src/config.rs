@@ -46,6 +46,14 @@ pub struct ConfigArgs {
     pub no_config: bool,
 }
 
+/// A User-Agent is non-empty, ASCII and has no control characters (a tab is fine).
+pub fn valid_user_agent(text: &str) -> bool {
+    !text.is_empty()
+        && text
+            .chars()
+            .all(|c| c.is_ascii() && (!c.is_control() || c == '\t'))
+}
+
 /// The server to grade: a command or a URL, with what it needs. Used for `[server]`
 /// in `mcpgrader.toml` and for each entry of a batch file.
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -58,6 +66,8 @@ pub struct ServerSpec {
     /// Values are secrets and may hold `${VAR}` placeholders.
     #[serde(default)]
     pub headers: BTreeMap<String, String>,
+    /// `User-Agent` for an HTTP server. A `User-Agent` in `headers` wins over it.
+    pub user_agent: Option<String>,
     /// Overall probe time limit in seconds.
     pub timeout: Option<u64>,
 }
@@ -81,6 +91,14 @@ impl ServerSpec {
         }
         if self.command.is_some() && !self.headers.is_empty() {
             return Err("`headers` only applies to a `url` server".into());
+        }
+        if self.command.is_some() && self.user_agent.is_some() {
+            return Err("`user_agent` only applies to a `url` server".into());
+        }
+        if let Some(user_agent) = &self.user_agent
+            && !valid_user_agent(user_agent)
+        {
+            return Err("`user_agent` must be a non-empty single-line text".into());
         }
         if self.url.is_some() && !self.env.is_empty() {
             return Err(
@@ -614,6 +632,18 @@ sarif_file = "mcpgrader.toml"
         ] {
             assert!(Config::parse(text).is_err(), "{text}");
         }
+    }
+
+    #[test]
+    fn user_agent_is_for_url_servers_and_must_be_one_clean_line() {
+        let ok =
+            Config::parse("[server]\nurl = \"https://h/mcp\"\nuser_agent = \"me/1\"\n").unwrap();
+        assert_eq!(ok.server.unwrap().user_agent.as_deref(), Some("me/1"));
+        assert!(Config::parse("[server]\ncommand = [\"a\"]\nuser_agent = \"me\"\n").is_err());
+        assert!(Config::parse("[server]\nurl = \"https://h/mcp\"\nuser_agent = \"\"\n").is_err());
+        assert!(
+            Config::parse("[server]\nurl = \"https://h/mcp\"\nuser_agent = \"a\\nb\"\n").is_err()
+        );
     }
 
     #[test]

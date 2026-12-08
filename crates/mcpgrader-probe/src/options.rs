@@ -28,6 +28,9 @@ pub struct ProbeOptions {
     pub env: Vec<(String, String)>,
     /// Extra HTTP headers for every request (HTTP targets only). Values are secrets.
     pub headers: Vec<(String, String)>,
+    /// `User-Agent` for every HTTP request (HTTP targets only). `None` means
+    /// [`crate::http::DEFAULT_USER_AGENT`]. A `User-Agent` among `headers` wins.
+    pub user_agent: Option<String>,
     /// Time allowed to connect and complete the lifecycle handshake. `None` means
     /// [`ProbeOptions::CONNECT_TIMEOUT`], except for a command with an `mcp-remote`
     /// argument, which may wait for a browser login and gets `total_timeout`.
@@ -80,6 +83,7 @@ impl Default for ProbeOptions {
         Self {
             env: Vec::new(),
             headers: Vec::new(),
+            user_agent: None,
             connect_timeout: None,
             request_timeout: Duration::from_secs(10),
             total_timeout: Duration::from_secs(120),
@@ -103,6 +107,7 @@ impl std::fmt::Debug for ProbeOptions {
                 "headers",
                 &format_args!("{header_names:?} (values redacted)"),
             )
+            .field("user_agent", &self.user_agent)
             .field("connect_timeout", &self.connect_timeout)
             .field("request_timeout", &self.request_timeout)
             .field("total_timeout", &self.total_timeout)

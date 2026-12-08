@@ -171,12 +171,12 @@ impl Failure {
 
     /// Write the user-facing message, now that the subject is known. `scrub`
     /// removes secrets (URL queries) from the detail before it is cut short.
-    /// `headers_sent` says whether the user supplied any `--header`.
+    /// `auth_sent` says whether the user supplied an auth-like `--header` (see `has_auth_header`).
     pub(crate) fn finish(
         mut self,
         subject: &Subject<'_>,
         timeout: Duration,
-        headers_sent: bool,
+        auth_sent: bool,
         scrub: impl Fn(&str) -> String,
     ) -> Self {
         self.detail = excerpt(&scrub(&self.detail), DETAIL_CHARS);
@@ -206,7 +206,7 @@ impl Failure {
             Subject::Stdio { .. } => host.clone(),
         };
         self.message = match self.kind {
-            FailureKind::AuthRequired => auth_message(&self.evidence, headers_sent),
+            FailureKind::AuthRequired => auth_message(&self.evidence, auth_sent),
             FailureKind::ConnectionRefused => {
                 format!("connection refused at {host_port}, is the server running?")
             }
@@ -251,12 +251,12 @@ fn status_message(status: u16) -> String {
     }
 }
 
-fn auth_message(evidence: &Evidence, headers_sent: bool) -> String {
+fn auth_message(evidence: &Evidence, auth_sent: bool) -> String {
     let auth = evidence.auth.clone().unwrap_or_default();
     if auth.insufficient_scope {
         return "the token was accepted but lacks the required scope".to_string();
     }
-    let mut message = if headers_sent {
+    let mut message = if auth_sent {
         "the server rejected the credentials that were sent (HTTP 401)".to_string()
     } else {
         "needs authentication: the server refused the request without credentials. Pass them with --header \"Authorization: Bearer <token>\" (or the header the server expects)".to_string()
@@ -488,20 +488,20 @@ mod tests {
         assert!(detail.chars().count() <= DETAIL_CHARS);
     }
 
-    fn auth_failure(headers_sent: bool, subject: &Subject<'_>, auth: Auth) -> String {
+    fn auth_failure(auth_sent: bool, subject: &Subject<'_>, auth: Auth) -> String {
         Failure::classified(FailureKind::AuthRequired, "raw".into(), false)
             .with_evidence(Evidence {
                 auth: Some(auth),
                 ..Evidence::default()
             })
-            .finish(subject, Duration::from_secs(1), headers_sent, |t| {
+            .finish(subject, Duration::from_secs(1), auth_sent, |t| {
                 t.to_string()
             })
             .to_string()
     }
 
     #[test]
-    fn auth_advice_depends_on_whether_headers_were_sent() {
+    fn auth_advice_depends_on_whether_auth_was_sent() {
         let url = Url::parse("http://127.0.0.1:9/mcp").unwrap();
         let subject = Subject::Http(&url);
         let none = auth_failure(false, &subject, Auth::default());

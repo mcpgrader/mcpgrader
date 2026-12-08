@@ -4,6 +4,7 @@
 command = ["node", "build/index.js"]   # or: url = "https://host/mcp" (not both)
 env = { API_BASE = "http://localhost:9999" }
 # headers = { Authorization = "Bearer ${MCP_TOKEN}" }   # url servers only
+# user_agent = "my-ci/1.0"              # url servers only; default: mcpgrader/<version>
 timeout = 60                            # seconds
 
 [grading]

@@ -82,6 +82,7 @@ struct BatchServer {
     env: std::collections::BTreeMap<String, String>,
     #[serde(default)]
     headers: std::collections::BTreeMap<String, String>,
+    user_agent: Option<String>,
     timeout: Option<u64>,
     #[serde(default)]
     args: ProbeArgs,
@@ -104,6 +105,7 @@ impl BatchServer {
             url: self.url.clone(),
             env: self.env.clone(),
             headers: self.headers.clone(),
+            user_agent: self.user_agent.clone(),
             timeout: self.timeout,
         }
     }
@@ -116,6 +118,7 @@ impl BatchServer {
                 target: spec.target(),
                 env: spec.env_pairs(),
                 headers: spec.header_lines(),
+                user_agent: spec.user_agent.clone(),
                 timeout: spec.timeout.unwrap_or(DEFAULT_TIMEOUT),
                 raw: !self.args.no_raw,
                 warmup: !self.args.no_warmup,
@@ -733,7 +736,12 @@ fn usage(message: &str) -> anyhow::Result<u8> {
     Ok(EXIT_USAGE)
 }
 
-pub async fn run(args: BatchArgs, verbose: bool, interactive: bool) -> anyhow::Result<u8> {
+pub async fn run(
+    args: BatchArgs,
+    user_agent: Option<String>,
+    verbose: bool,
+    interactive: bool,
+) -> anyhow::Result<u8> {
     if let Some(dir) = args.regrade {
         return regrade(&dir, verbose);
     }
@@ -768,13 +776,26 @@ pub async fn run(args: BatchArgs, verbose: bool, interactive: bool) -> anyhow::R
     }
     std::fs::create_dir_all(&out).with_context(|| format!("creating {}", out.display()))?;
 
-    let jobs = batch.server.iter().map(BatchServer::job).collect();
+    let mut jobs: Vec<Job> = batch.server.iter().map(BatchServer::job).collect();
+    apply_default_user_agent(&mut jobs, user_agent.as_deref());
     let finished = if interactive {
         tui::run_jobs(jobs, Some(out.clone()), args.jobs, verbose, Vec::new()).await?
     } else {
         run_jobs(jobs, Some(out.clone()), args.jobs, verbose, None).await?
     };
     conclude(Some(&out), finished, verbose)
+}
+
+/// Give every HTTP job the `--user-agent` flag, over its own `user_agent`: a flag always wins. Commands never get one.
+pub(crate) fn apply_default_user_agent(jobs: &mut [Job], user_agent: Option<&str>) {
+    let Some(user_agent) = user_agent else {
+        return;
+    };
+    for job in jobs {
+        if matches!(job.request.target, crate::ProbeTarget::Http(_)) {
+            job.request.user_agent = Some(user_agent.to_string());
+        }
+    }
 }
 
 /// Grade every `<dir>/*/snapshot.json` again and rewrite the reports and the
@@ -853,6 +874,33 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[test]
+    fn the_user_agent_flag_overrides_an_entry_and_skips_commands() {
+        let entries: BatchFile = toml::from_str(
+            r#"
+            [[server]]
+            name = "own"
+            url = "https://h/mcp"
+            user_agent = "entry/1"
+            [[server]]
+            name = "plain"
+            url = "https://h/mcp"
+            [[server]]
+            name = "cmd"
+            command = ["x"]
+            "#,
+        )
+        .unwrap();
+        let mut jobs: Vec<Job> = entries.server.iter().map(BatchServer::job).collect();
+        apply_default_user_agent(&mut jobs, None);
+        assert_eq!(jobs[0].request.user_agent.as_deref(), Some("entry/1"));
+        assert_eq!(jobs[1].request.user_agent, None);
+        apply_default_user_agent(&mut jobs, Some("flag/2"));
+        assert_eq!(jobs[0].request.user_agent.as_deref(), Some("flag/2"));
+        assert_eq!(jobs[1].request.user_agent.as_deref(), Some("flag/2"));
+        assert_eq!(jobs[2].request.user_agent, None);
+    }
 
     #[test]
     fn names_are_lowercase_ids() {
