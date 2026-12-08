@@ -105,8 +105,9 @@ jobs:
       id-token: write   # npm trusted publishing (OIDC) and provenance
       contents: read
     env:
-      # Trusted publishing needs npm 11.5.1 or newer. Pinned so a release does not change with npm's latest.
-      NPM_VERSION: "11.15.0"
+      # Trusted publishing needs npm 11.5.1 or newer, and dist-tag with OIDC needs 11.21.0. Pinned so a
+      # release does not change with npm's latest.
+      NPM_VERSION: "11.21.0"
     steps:
       - name: Check the tag
         run: |
@@ -166,3 +167,15 @@ jobs:
           npm_tag="$(npm_publish_tag "$name" "$version")"
           echo "Publishing $name@$version with tag $npm_tag"
           npm publish "$GITHUB_WORKSPACE/npm-tarballs/mcpgrader-skill-$version.tgz" --provenance --access public --tag "$npm_tag"
+
+      # Stable releases only: `next` follows the newest version including pre-releases. Also runs when the
+      # version was already on npm. A failure is a warning, never a failed release (it needs "Allow npm
+      # dist-tag" on the @mcpgrader/skill trusted publisher).
+      - name: Move the next tag
+        run: |
+          . scripts/npm-lib.sh
+          name="$(node -p "require('./npm-dist/skill/package.json').name")"
+          version="$(node -p "require('./npm-dist/skill/package.json').version")"
+          case "$version" in *-*) exit 0 ;; esac
+          printf '### npm `next` tag\n\n' >>"$GITHUB_STEP_SUMMARY"
+          npm_move_next "$name" "$version"

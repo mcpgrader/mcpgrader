@@ -48,3 +48,42 @@ npm_publish_tag() {
     echo "v${version%%.*}.${rest%%.*}"
   fi
 }
+
+# npm_move_next <package name> <version>
+# After a stable publish, points the `next` dist-tag at the version unless `next` is already at that
+# version or above, so `next` is the newest version including pre-releases. Pre-releases are left alone
+# (they publish with --tag next). Needs "Allow npm dist-tag" on the package's trusted publisher. Never
+# fails: any problem is a ::warning:: and the return is 0. Appends a line to $GITHUB_STEP_SUMMARY.
+npm_move_next() {
+  local name="$1" version="$2" current rc=0 err_file err summary
+  summary="${GITHUB_STEP_SUMMARY:-/dev/null}"
+  case "$version" in
+    *-*) return 0 ;;
+  esac
+  err_file="$(mktemp)"
+  current="$(npm_view "$name" dist-tags.next 2>"$err_file")" || rc=$?
+  if [ "$rc" -ne 0 ]; then
+    err="$(tr '\n' ' ' <"$err_file")"
+    rm -f "$err_file"
+    echo "::warning::could not move next for $name: could not read its dist-tags: $err"
+    echo "- $name: next not moved (could not read dist-tags)" >>"$summary"
+    return 0
+  fi
+  if [ -n "$current" ] && ! node "$_npm_lib_dir/semver.js" gt "$version" "$current"; then
+    rm -f "$err_file"
+    echo "$name: next is already $current, not moving it to $version."
+    echo "- $name: next stays at $current" >>"$summary"
+    return 0
+  fi
+  if npm dist-tag add "$name@$version" next >"$err_file" 2>&1; then
+    rm -f "$err_file"
+    echo "$name: next moved from ${current:-nothing} to $version."
+    echo "- $name: next moved from ${current:-(none)} to $version" >>"$summary"
+    return 0
+  fi
+  err="$(tr '\n' ' ' <"$err_file")"
+  rm -f "$err_file"
+  echo "::warning::could not move next for $name: $err"
+  echo "- $name: next not moved (npm dist-tag add failed)" >>"$summary"
+  return 0
+}

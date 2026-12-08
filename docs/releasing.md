@@ -87,7 +87,7 @@ For each of the 6 packages: npmjs.com, the package, **Settings**, **Trusted Publ
 | Workflow filename | `release.yml` (exact, with the extension) |
 | Environment name | `release` |
 | Allowed actions | `npm stage publish` is always allowed. **Also allow `npm publish`** (direct publish). The label "Allowed actions" and these options are **not verified** against the npmjs.com UI. |
-| Allow `npm dist-tag` | leave off |
+| Allow `npm dist-tag` | **tick it** (needed to move the `next` tag, see [The `next` tag](#the-next-tag)) |
 
 Repeat for all six:
 
@@ -100,9 +100,11 @@ Repeat for all six:
 | `@mcpgrader/linux-arm64` | `mcpgrader` | `mcpgrader` | `release.yml` | `release` |
 | `@mcpgrader/win32-x64` | `mcpgrader` | `mcpgrader` | `release.yml` | `release` |
 
+Each of the 6 CLI packages (with `release.yml`) and `@mcpgrader/skill` (with `release-skill.yml`) must have **both** "Allow `npm publish`" and "Allow `npm dist-tag`" ticked. The dist-tag permission is off by default, also on existing configurations, and publish permission does not grant it.
+
 npm does not check the configuration when you save it. A mistake only shows up when a release runs, as `ENEEDAUTH`.
 
-Requirements the workflow already meets: npm 11.5.1 or newer (it installs 11.15.0), Node 22.14.0 or newer, `permissions: id-token: write` on the job, a GitHub-hosted runner, and a `repository.url` in each `package.json` that matches this repository (`git+https://github.com/mcpgrader/mcpgrader.git`). The `npm` job also uses `actions/setup-node` with `registry-url`, which writes a placeholder `NODE_AUTH_TOKEN`; that this does not get in the way of OIDC is **not verified**.
+Requirements the workflow already meets: npm 11.5.1 or newer (it installs 11.21.0, the first 11.x with dist-tag under OIDC), Node 22.14.0 or newer, `permissions: id-token: write` on the job, a GitHub-hosted runner, and a `repository.url` in each `package.json` that matches this repository (`git+https://github.com/mcpgrader/mcpgrader.git`). The `npm` job also uses `actions/setup-node` with `registry-url`, which writes a placeholder `NODE_AUTH_TOKEN`; that this does not get in the way of OIDC is **not verified**.
 
 ### 4. crates.io trusted publishers
 
@@ -134,6 +136,16 @@ The `npm` and `crates` jobs both name this environment and are ready at the same
 ### Expiry
 
 A newly created npm trusted publisher must complete its first successful publish within **2 days**, or it expires and can no longer be used or edited (it has to be deleted and created again). So do steps 3 to 5 right before the release that will first publish through `release.yml`, not days ahead, and approve the `release` environment within that window. This is stated in the npm trusted publishers docs (see Sources). The crates.io docs page could not be fetched, so a similar expiry there is not verified.
+
+### The `next` tag
+
+`next` means the newest version including pre-releases. Pre-releases publish with `--tag next`. After a stable release publishes, the last step of the `npm` job (`Move the next tag` in `release.yml` and `release-skill.yml`) runs `npm dist-tag add <name>@<version> next` for each package at that version, whether it was just published or already on npm. It does so only when `next` is missing or lower than the version (`npm_move_next` in `scripts/npm-lib.sh`, compared with `scripts/semver.js`), and writes one line per package to the job summary.
+
+npm authenticates `npm dist-tag` through the same OIDC identity as `npm publish`, but only for a trusted publisher with "Allow `npm dist-tag`" ticked, and only with npm 11.21.0 or newer (11.x) or 12.2.0 or newer. A failure here is only a `::warning::could not move next for <name>` and the release still succeeds. Fix it by ticking the option, or move the tag by hand with an account that can publish:
+
+```bash
+npm dist-tag add <name>@<version> next
+```
 
 ## Our deviation: direct publish, one approval
 
@@ -331,6 +343,7 @@ The first merge of the skill makes `tag-release.yml` tag `skill-v0.1.0` (no `ski
 |---|---|
 | Nothing was tagged after the merge | CI on `main` must pass first, `tag-release.yml` must be on `main`, and the version must be higher than the latest tag of its stream. The job summary says which. |
 | `tag-release.yml` fails to push the tag | A tag ruleset blocks the Actions bot. Allow it to create `v*` and `skill-v*` tags. |
+| Warning `could not move next for <name>` | The package's trusted publisher does not have "Allow `npm dist-tag`" ticked, or npm is older than 11.21.0. Tick it, then run `npm dist-tag add <name>@<version> next` by hand. The release itself is fine. |
 | `ENEEDAUTH` publishing `@mcpgrader/skill` | Its trusted publisher must name `release-skill.yml`, not `release.yml`. See [Releasing the skill](#releasing-the-skill). |
 | `npm` or `crates` job stays "Waiting" | It is waiting for the `release` environment approval. |
 | Job fails to start: "not allowed to deploy to release" | The environment's deployment rules do not include the tag (`v*` and `skill-v*`). |
@@ -345,7 +358,7 @@ The first merge of the skill makes `tag-release.yml` tag `skill-v0.1.0` (no `ski
 
 Checked while writing this:
 
-- npm trusted publishing: https://docs.npmjs.com/trusted-publishers (npm 11.5.1 or newer and Node 22.14.0 or newer, `id-token: write`, provenance generated automatically, `npm publish` needing no token under OIDC in the docs' example, the "Allowed actions" setting where `npm stage publish` is always allowed and direct `npm publish` is a separate choice, "Allow npm dist-tag", the optional environment name, and the 2 day expiry of a new configuration)
+- npm trusted publishing: https://docs.npmjs.com/trusted-publishers (dist-tag under OIDC needs npm 11.21.0 or newer, or 12.2.0 or newer, and the CLI authenticates automatically; npm 11.5.1 or newer and Node 22.14.0 or newer, `id-token: write`, provenance generated automatically, `npm publish` needing no token under OIDC in the docs' example, the "Allowed actions" setting where `npm stage publish` is always allowed and direct `npm publish` is a separate choice, "Allow npm dist-tag", the optional environment name, and the 2 day expiry of a new configuration)
 - npm provenance: https://docs.npmjs.com/generating-provenance-statements (`id-token: write`, GitHub-hosted runner, `--provenance`, `repository` must match)
 - crates.io trusted publishing, usage and workflow: https://blog.rust-lang.org/2025/07/11/crates-io-development-update-2025-07 (`rust-lang/crates-io-auth-action@v1`, step `id: auth`, `id-token: write`, optional `environment`, token passed to `cargo publish` as `CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token }}`)
 - the action: https://github.com/rust-lang/crates-io-auth-action (token in the `token` output, revoked automatically when the job ends)

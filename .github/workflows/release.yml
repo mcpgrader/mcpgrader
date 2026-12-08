@@ -174,8 +174,9 @@ jobs:
       id-token: write   # npm trusted publishing (OIDC) and provenance
       contents: read
     env:
-      # Trusted publishing needs npm 11.5.1 or newer. Pinned so a release does not change with npm's latest.
-      NPM_VERSION: "11.15.0"
+      # Trusted publishing needs npm 11.5.1 or newer, and dist-tag with OIDC needs 11.21.0. Pinned so a
+      # release does not change with npm's latest.
+      NPM_VERSION: "11.21.0"
     steps:
       - name: Check the tag
         run: |
@@ -247,6 +248,24 @@ jobs:
             tarball="$GITHUB_WORKSPACE/npm-tarballs/$(printf '%s' "$name" | sed 's/^@//; s#/#-#')-$version.tgz"
             echo "Publishing $name@$version with tag $npm_tag"
             npm publish "$tarball" --provenance --access public --tag "$npm_tag"
+          done
+
+      # Stable releases only: `next` follows the newest version including pre-releases. Covers packages
+      # that were already on npm too. A failure is a warning, never a failed release (it needs "Allow npm
+      # dist-tag" on each package's trusted publisher).
+      - name: Move the next tag
+        if: ${{ !contains(env.TAG, '-') }}
+        run: |
+          . scripts/npm-lib.sh
+          {
+            echo '### npm `next` tag'
+            echo
+          } >>"$GITHUB_STEP_SUMMARY"
+          for dir in npm-dist/*/; do
+            dir="$(basename "$dir")"
+            name="$(node -p "require('./npm-dist/$dir/package.json').name")"
+            version="$(node -p "require('./npm-dist/$dir/package.json').version")"
+            npm_move_next "$name" "$version"
           done
 
   crates:
