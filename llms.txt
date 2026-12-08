@@ -1,6 +1,6 @@
 # mcpgrader
 
-> mcpgrader is an open-source Rust CLI that tests, lints and grades MCP (Model Context Protocol) servers from A to F, offline. It scores spec conformance, tool quality, security and token cost, and runs in a terminal or in CI. It is a single binary with no account and no network access while grading, and it never calls a server's tools unless you list fixtures in a config file.
+> mcpgrader is an open-source Rust CLI that tests, lints and grades MCP (Model Context Protocol) servers from A to F, offline, and (experimental) command-line tools. It scores spec conformance, tool quality, security and token cost, and runs in a terminal or in CI. It is a single binary with no account and no network access while grading, and it never calls a server's tools unless you list fixtures in a config file.
 
 Repository: https://github.com/mcpgrader/mcpgrader
 Licence: MIT OR Apache-2.0
@@ -24,6 +24,8 @@ mcpgrader --fail-under B -- node build/index.js                  # CI: exit 1 wh
 mcpgrader snapshot --out snap.json -- node build/index.js        # save what the server advertises
 mcpgrader check --snapshot snap.json --format markdown           # grade a snapshot offline
 mcpgrader lock -- node build/index.js                            # pin the tools, then use --locked in CI
+mcpgrader cli -- gh                                              # grade a command-line tool (experimental)
+mcpgrader cli --fail-under B -- ./target/release/mytool          # CI for a CLI you are developing
 ```
 
 Exit codes: 0 ok, 1 grade below `--fail-under`, 2 probe failed, 3 usage error, 4 internal error, 130 interrupted.
@@ -38,6 +40,7 @@ Output formats: terminal, json, markdown, sarif, junit.
 - [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md): grade on pull requests, comments, SARIF, lockfile, permissions, fork pull requests, pinning.
 - [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md): install the mcpgrader skill into coding agents with `npx @mcpgrader/skill`.
 - [OAuth servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grade servers behind OAuth or SSO through `mcp-remote`.
+- [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md): `mcpgrader cli`, the experimental A to F grade for command-line tools: what is run, the sandbox, rules and scoring.
 - [Leaderboard](https://github.com/mcpgrader/mcpgrader/blob/main/docs/leaderboard.md): the leaderboard site of graded servers, the `site` command and how it is published.
 
 ## GitHub Action
