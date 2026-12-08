@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.0
+
 ### CI
 - The macOS Action self-tests (command mode and one release install) run nightly, on manual dispatch and on release tags, no longer on every pull request, so a pull request never waits for a macOS runner. A failure fails the nightly run. The required macOS build and test job is unchanged.
 
