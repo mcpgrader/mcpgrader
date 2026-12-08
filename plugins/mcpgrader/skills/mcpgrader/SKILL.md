@@ -69,6 +69,20 @@ mcpgrader --no-config --format json --out .mcpgrader/report.json --header 'Autho
 - Exit codes: 0 ok, 1 below `--fail-under` (report written), 2 probe failed, 3 usage error, 4 internal error, 130 interrupted. On exit 2 the report may not exist (the server could not start): read stderr first. `probeErrors` is in the report only when one was written.
 - If the project is a git repo and `.mcpgrader/` is not ignored, add it to `.gitignore` and tell the user.
 
+### Servers behind a login (OAuth/SSO)
+
+Use this when the server's URL answers 401 or with a `WWW-Authenticate` / OAuth challenge and no API token is available, or when the user says it needs a browser login. Grade it through `mcp-remote`, a local stdio bridge that handles the login:
+
+```bash
+mcpgrader --no-config --format json --out .mcpgrader/report.json -- npx -y mcp-remote <url>
+```
+
+- Before the first run, tell the user a browser will open and that they must sign in themselves. Never try to complete the login, fill in credentials, or read tokens. mcpgrader waits up to `--timeout` (default 120 seconds) for the server to start; add `--timeout 300` for a slow login.
+- `mcp-remote` caches the login in its own config directory (by default `~/.mcp-auth`, or where `MCP_REMOTE_CONFIG_DIR` points), so later runs in the fix loop do not prompt. The tokens stay on the user's machine; do not open or print that directory.
+- mcpgrader skips its warm-up and second raw session for `mcp-remote` commands by itself; no extra flag is needed.
+- Grade only the user's own server this way. Do not grade a third-party login-gated server unless the user asks.
+- Details: https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md
+
 ## 4. The fix loop
 
 1. Read `grade`, `score`, `scores`, `whyNotA` (the biggest reasons; null at grade A), `caps` (strings such as `capped at B: 1 error (QUAL001 on add_note)`) and `findings`. Record the starting grade.

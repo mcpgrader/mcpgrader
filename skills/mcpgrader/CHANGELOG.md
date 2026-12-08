@@ -6,6 +6,7 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+- New: grading a server behind a login (OAuth/SSO) through `mcp-remote`. The agent tells the user a browser will open and never completes the login itself; the login is cached by `mcp-remote`, so the fix loop does not prompt again. Only the user's own server is graded this way.
 - New section "Add mcpgrader to CI": when the user asks, the agent writes `.github/workflows/mcpgrader.yml` with the server's build steps, `fail-under` set to the current grade, least-privilege permissions and fork guards, then shows it to the user without committing.
 
 ## 0.2.1
