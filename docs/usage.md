@@ -465,7 +465,8 @@ servers are not failures. Ctrl-C works as it does for `batch`.
 
 ## Servers that need a login
 
-<!-- link docs/oauth-servers.md once merged -->
+To grade an OAuth/SSO server through `mcp-remote` as a local stdio bridge, see
+[Grading servers behind OAuth/SSO](oauth-servers.md).
 
 A remote server that answers 401 needs credentials. Pass a header:
 

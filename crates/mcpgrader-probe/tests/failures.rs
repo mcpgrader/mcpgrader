@@ -291,7 +291,7 @@ impl Drop for HangingServer {
 async fn a_server_that_never_answers_times_out_in_seconds() {
     let server = HangingServer::start();
     let opts = ProbeOptions {
-        connect_timeout: Duration::from_secs(1),
+        connect_timeout: Some(Duration::from_secs(1)),
         total_timeout: Duration::from_secs(3),
         ..ProbeOptions::default()
     };

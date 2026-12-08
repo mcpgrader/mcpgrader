@@ -43,10 +43,26 @@ pub fn is_package_runner(cmd: &[String]) -> bool {
     )
 }
 
-/// Whether any argument mentions `mcp-remote`, a bridge whose startup opens OAuth flows.
-/// Starting it twice would trigger them twice, so it is never warmed up.
+/// Whether any argument is the `mcp-remote` package or program, a bridge whose startup
+/// opens OAuth flows. Starting it twice would trigger them twice, so it is never warmed up.
 pub fn is_mcp_remote(cmd: &[String]) -> bool {
-    cmd.iter().any(|word| word.contains("mcp-remote"))
+    cmd.iter().any(|word| names_mcp_remote(word))
+}
+
+/// `mcp-remote`, `mcp-remote@1.2.3`, `npm:mcp-remote` or a path to a program called
+/// `mcp-remote` (also `.cmd` or `.exe`). Not a scoped package, a longer name or a URL.
+fn names_mcp_remote(word: &str) -> bool {
+    let word = word.strip_prefix("npm:").unwrap_or(word);
+    if word.starts_with('@') || word.contains("://") {
+        return false;
+    }
+    let base = word.rsplit(['/', '\\']).next().unwrap_or(word);
+    let name = base.split('@').next().unwrap_or(base);
+    let name = name
+        .strip_suffix(".cmd")
+        .or_else(|| name.strip_suffix(".exe"))
+        .unwrap_or(name);
+    name == "mcp-remote"
 }
 
 /// A spawned MCP server process.
@@ -169,19 +185,32 @@ mod tests {
     }
 
     #[test]
-    fn mcp_remote_is_found_in_any_argument() {
+    fn mcp_remote_is_found_by_package_or_program_name() {
         let cmd = |words: &[&str]| words.iter().map(|w| w.to_string()).collect::<Vec<_>>();
-        assert!(is_mcp_remote(&cmd(&[
-            "npx",
-            "-y",
-            "mcp-remote",
-            "https://x"
-        ])));
-        assert!(is_mcp_remote(&cmd(&[
-            "npx",
-            "mcp-remote@latest",
-            "https://x"
-        ])));
-        assert!(!is_mcp_remote(&cmd(&["npx", "-y", "other"])));
+        for words in [
+            &["npx", "-y", "mcp-remote", "https://x"][..],
+            &["npx", "-y", "mcp-remote@0.1.29", "https://x"],
+            &["npx", "mcp-remote@latest", "https://x"],
+            &["mcp-remote", "https://x"],
+            &["bunx", "mcp-remote"],
+            &["npx", "npm:mcp-remote"],
+            &["/usr/local/bin/mcp-remote", "https://x"],
+            &["C:\\tools\\mcp-remote.cmd"],
+            &["mcp-remote.exe"],
+        ] {
+            assert!(is_mcp_remote(&cmd(words)), "{words:?}");
+        }
+        for words in [
+            &["npx", "-y", "other"][..],
+            &["npx", "-y", "@acme/mcp-remote-utils"],
+            &["npx", "-y", "@acme/mcp-remote"],
+            &["npx", "-y", "mcp-remote-utils"],
+            &["server", "--name", "my-mcp-remote-test"],
+            &["npx", "other", "https://example.com/mcp-remote"],
+            &["npx", "other", "--url=mcp-remote"],
+            &[],
+        ] {
+            assert!(!is_mcp_remote(&cmd(words)), "{words:?}");
+        }
     }
 }
