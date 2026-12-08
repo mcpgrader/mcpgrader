@@ -24,7 +24,11 @@ fn report_for(file: &str) -> serde_json::Value {
 
 /// Text output with the release version replaced, so snapshots survive version bumps.
 fn redact_version(text: String) -> String {
-    text.replace(env!("CARGO_PKG_VERSION"), "[version]")
+    // Only the mcpgrader version: a fixture server may carry the same version number.
+    text.replace(
+        &format!("mcpgrader {}", env!("CARGO_PKG_VERSION")),
+        "mcpgrader [version]",
+    )
 }
 
 // The macro takes the snapshot name, the value, and redactions: `.version` is
