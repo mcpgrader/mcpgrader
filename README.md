@@ -75,7 +75,7 @@ The same A to F grade works for a command-line tool, judged on how people and co
 mcpgrader cli -- gh
 ```
 
-This is experimental: rules and scores may change. See [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md) for what is run, the sandbox and its limits.
+This is experimental: rules and scores may change. See [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md) for what is run, the sandbox and its limits. In CI, the [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md) grades a tool with `cli: node ./dist/cli.js`.
 
 ## What it checks
 
