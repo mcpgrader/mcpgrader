@@ -69,7 +69,11 @@ fn report_frame(report: &Report, input: &str, width: u16, height: u16) -> String
         empty: "no findings match",
         status: "",
     };
-    draw_frame(&screen, &mut tree, width, height).replace(env!("CARGO_PKG_VERSION"), "<version>")
+    // Only the mcpgrader version is replaced: a fixture server may carry the same version number.
+    draw_frame(&screen, &mut tree, width, height).replace(
+        &format!("mcpgrader {}", env!("CARGO_PKG_VERSION")),
+        "mcpgrader <version>",
+    )
 }
 
 fn atlassian_collapsed() -> String {
