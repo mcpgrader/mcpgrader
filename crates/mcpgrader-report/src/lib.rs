@@ -24,7 +24,7 @@ mod site;
 pub use og_card::OgCard;
 pub use site::{
     HistoryPoint, PAGE_MAX_BYTES, PageSource, Site, SiteFile, SiteInput, SiteOptions, SiteSettings,
-    build_site, load_batch, parse_history, valid_page_slug, valid_site_name, write_og,
+    build_site, data_index, load_batch, parse_history, valid_page_slug, valid_site_name, write_og,
 };
 
 /// GitHub rejects comments over 65,536 characters; stay well under.
@@ -59,6 +59,8 @@ pub struct Report {
     pub grade: Grade,
     /// Weighted overall score from 0 to 100, before caps.
     pub score: u32,
+    /// `score` before rounding, to 4 decimals. Breaks ties on the leaderboard.
+    pub score_exact: f64,
     /// Why the grade was lowered, e.g. `capped at C: 2 errors (SPEC002 on a, b)`.
     pub caps: Vec<String>,
     /// The biggest reasons the grade is below A, biggest first, at most three. Left out for an A.
@@ -98,6 +100,25 @@ pub struct Report {
     /// Rule ids switched off for this run. Kept for the JUnit output; not part of the JSON.
     #[serde(skip)]
     pub disabled_rules: Vec<String>,
+}
+
+/// How many findings of each severity a report has, for ranking servers with the same score.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize)]
+pub struct FindingCounts {
+    pub error: usize,
+    pub warning: usize,
+    pub info: usize,
+}
+
+impl FindingCounts {
+    pub fn of(findings: &[Finding]) -> Self {
+        let count = |severity| findings.iter().filter(|f| f.severity == severity).count();
+        Self {
+            error: count(Severity::Error),
+            warning: count(Severity::Warn),
+            info: count(Severity::Info),
+        }
+    }
 }
 
 /// Where the `--fail-under` threshold came from.
@@ -210,6 +231,7 @@ impl Report {
             protocol_version: clean(&snapshot.protocol_version),
             grade: grading.grade,
             score: grading.score,
+            score_exact: mcpgrader_checks::exact_score(&grading.scores),
             caps: grading.caps.iter().map(|cap| clean(cap)).collect(),
             why_not_a: grading.why_not_a.iter().map(|text| clean(text)).collect(),
             caps_parts: grading

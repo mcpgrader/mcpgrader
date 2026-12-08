@@ -245,11 +245,16 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
     let tools = format!(
         "{} {}",
         card.tools,
-        if card.tools == 1 { "tool" } else { "tools" }
+        crate::site::plural(card.tools as u64, "tool")
     );
     let mut rest = format!(" · {score}/100 · {tools}");
     if let Some(tokens) = card.tokens {
-        let _ = write!(rest, " · {} tokens", thousands(tokens));
+        let _ = write!(
+            rest,
+            " · {} {}",
+            thousands(tokens),
+            crate::site::plural(tokens, "token")
+        );
     }
     let vendor_room = COLUMN - metrics.width(&metrics.regular, &rest, 26.0, 0.0) - 6.0;
     let vendor = card
@@ -268,7 +273,12 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
         xml(&tools)
     );
     if let Some(tokens) = card.tokens {
-        let _ = write!(meta, " · {} tokens", thousands(tokens));
+        let _ = write!(
+            meta,
+            " · {} {}",
+            thousands(tokens),
+            crate::site::plural(tokens, "token")
+        );
     }
 
     let mut bars = String::new();

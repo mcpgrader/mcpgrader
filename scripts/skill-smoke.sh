@@ -26,7 +26,7 @@ npm init -y >/dev/null
 npm install --no-audit --no-fund "$tarball" >/dev/null
 
 fresh_home() {
-  rm -rf "$smoke/home"
+  rm -rf "${smoke:?}/home"
   mkdir "$smoke/home"
   export HOME="$smoke/home"
   export MCPGRADER_SKILL_HOME="$smoke/home"
@@ -50,7 +50,7 @@ done
 # 2. --agent claude: only ~/.claude/skills, identical to the source.
 fresh_home
 npx --no-install mcpgrader-skill --agent claude --yes
-cmp "$HOME/.claude/skills/mcpgrader/SKILL.md" "$skill" || fail "~/.claude/skills/mcpgrader/SKILL.md differs from skills/mcpgrader/SKILL.md"
+cmp "$HOME/.claude/skills/mcpgrader/SKILL.md" "$skill" || fail "\$HOME/.claude/skills/mcpgrader/SKILL.md differs from skills/mcpgrader/SKILL.md"
 [ ! -e "$HOME/.agents/skills/mcpgrader" ] || fail "--agent claude also wrote ~/.agents/skills"
 
 # 2b. --agent cursor and --agent rovodev write ~/.agents/skills, which both read.

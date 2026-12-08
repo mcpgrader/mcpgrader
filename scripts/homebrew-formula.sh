@@ -34,7 +34,7 @@ for target in aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-gnu
   file="$dir/mcpgrader-$target.tar.gz.sha256"
   [ -f "$file" ] || { echo "missing $file" >&2; exit 1; }
   sha="$(awk '{print $1; exit}' "$file")"
-  if ! printf '%s' "$sha" | grep -Eq '^[0-9a-f]{64}$'; then
+  if ! grep -Eq '^[0-9a-f]{64}$' <<<"$sha"; then
     echo "$file does not hold a sha256" >&2
     exit 1
   fi
@@ -42,7 +42,7 @@ for target in aarch64-apple-darwin x86_64-apple-darwin aarch64-unknown-linux-gnu
   formula="${formula//@SHA_${key}@/$sha}"
 done
 
-if printf '%s' "$formula" | grep -q '@[A-Z_0-9]*@'; then
+if grep -q '@[A-Z_0-9]*@' <<<"$formula"; then
   echo "unfilled placeholder left in the formula" >&2
   exit 1
 fi

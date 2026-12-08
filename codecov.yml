@@ -1,0 +1,30 @@
+# Codecov only reports for now: no status can fail a pull request. See docs/testing.md.
+coverage:
+  status:
+    project:
+      default:
+        informational: true
+    patch:
+      default:
+        informational: true
+
+flags:
+  rust:
+    paths:
+      - crates/
+    carryforward: true
+  js:
+    paths:
+      - npm/
+    carryforward: true
+
+ignore:
+  - "crates/mcpgrader-fixture-server/**"
+  - "**/tests/**"
+  - "fixtures/**"
+  - "**/snapshots/**"
+  - "scripts/**"
+  - "npm/**/test/**"
+  - "docs/**"
+
+comment: false

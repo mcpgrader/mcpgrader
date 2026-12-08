@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### CI
+- A `coverage` job measures Rust (`cargo-llvm-cov`) and Node test coverage, writes a table to the job summary and uploads it to Codecov, which only reports (`codecov.yml`).
+
+## 0.3.3
+
+### Added
+- `site --hide-distribution` leaves the grade distribution card off the index page.
+- Leaderboard ranking: by unrounded score, then fewer errors, warnings and info findings, then lower token count; servers level on all of these share a rank (`=3`, then 5), ordered by name. Server pages say which signal decided a tie. `report.json` has a new `scoreExact` field (`schemaVersion` is unchanged), and the rows of `batch`'s `index.json` and the site's `data/index.json` have `scoreExact` and `findingCounts` (`error`, `warning`, `info`).
+
+### Fixed
+- `site` with a `--page methodology=...` links the methodology page everywhere instead of `about.html`, no longer writes `about.html`, removes one the previous build wrote, and lists the page once in the footer. `data/pages.json` now lists `about` when `about.html` was written.
+- `site` category labels come from a fixed map (`ai-ml` is "AI & ML", `dev-tools` is "Dev tools", and so on) instead of the slug.
+- `site` and the social cards say "1 check", "1 error", "1 server", "1 token" and "1 more rule is not shown" instead of the plural.
+
 ### Interactive view
 - Enter and Space now toggle the selected row: they open a closed row and close an open one, so there is a way to collapse after Enter. On a row without children they do nothing. Right and `l` still expand, and move to the first child of an open row. While typing a search, Space is a space and Enter keeps the search. The key line and the help say so, and the key line drops its less important hints on narrow terminals instead of cutting `q quit`.
 - Mouse support in the single-server tree and the `scan` and `batch` list: a left click selects a row and toggles it (anywhere on the row, including the marker), and the wheel moves the selection by 3 rows. Clicks outside the rows do nothing. Mouse capture is switched on with the alternate screen and switched off by the same restore path on every exit (quit, error, panic, Ctrl-C).

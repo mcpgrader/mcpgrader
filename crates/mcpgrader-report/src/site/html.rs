@@ -172,15 +172,40 @@ pub(super) fn human_date(date: &str, today: &str) -> String {
     }
 }
 
-/// Words for a category slug (`source-control` is `Source control`), until the data says otherwise.
+/// `noun` for a count: `server` for 1, `servers` otherwise.
+pub(crate) fn plural(n: u64, noun: &str) -> String {
+    if n == 1 {
+        noun.to_string()
+    } else {
+        format!("{noun}s")
+    }
+}
+
+/// Words for a category slug (`source-control` is `Source control`). A slug that is not
+/// in the map gets its words joined by spaces and the first letter in capitals.
 pub(super) fn category_label(slug: &str) -> String {
-    match slug {
-        "docs-knowledge" => return "Docs & knowledge".into(),
-        "payments-commerce" => return "Payments".into(),
-        "files-storage" => return "Files & storage".into(),
-        "cloud-infra" => return "Cloud & infra".into(),
-        "search-web" => return "Search & web".into(),
-        _ => {}
+    let known = match slug {
+        "ai-ml" => "AI & ML",
+        "browser-automation" => "Browser automation",
+        "cloud-infra" => "Cloud & infra",
+        "communication" => "Communication",
+        "crm-sales" => "CRM & sales",
+        "database" => "Database",
+        "dev-tools" => "Dev tools",
+        "docs-knowledge" => "Docs & knowledge",
+        "files-storage" => "Files & storage",
+        "observability" => "Observability",
+        "other" => "Other",
+        "payments-commerce" => "Payments",
+        "productivity" => "Productivity",
+        "project-management" => "Project management",
+        "search-web" => "Search & web",
+        "security" => "Security",
+        "source-control" => "Source control",
+        _ => "",
+    };
+    if !known.is_empty() {
+        return known.to_string();
     }
     let mut out = slug.replace('-', " ");
     if let Some(first) = out.get(..1) {
@@ -358,7 +383,7 @@ impl Builder<'_> {
              </nav>\n  </div>\n</header>\n",
             mark("size-7"),
             link(home.clone(), "Leaderboard", Nav::Index),
-            link(self.href(depth, "about.html"), "Methodology", Nav::About),
+            link(self.about_href(depth), "Methodology", Nav::About),
             icon("github", "size-4"),
             icon("moon", "size-4 theme-dark-icon"),
             icon("sun", "size-4 theme-light-icon hidden"),
@@ -366,10 +391,13 @@ impl Builder<'_> {
     }
 
     fn footer(&self, depth: usize) -> String {
-        let about = self.href(depth, "about.html");
+        let about = self.about_href(depth);
+        let methodology = self
+            .methodology()
+            .map_or("Methodology".to_string(), |page| esc(&page.title));
         let policy = match &self.options.policy_url {
             Some(url) => escape(url),
-            None => format!("{about}#policy"),
+            None => self.about_anchor(depth, "policy"),
         };
         let rubric = if self.rubric.is_empty() {
             String::new()
@@ -380,6 +408,7 @@ impl Builder<'_> {
             .options
             .pages
             .iter()
+            .filter(|page| !self.is_methodology(page))
             .map(|page| {
                 format!(
                     "\n      <a class=\"hover:text-ink\" href=\"{}\">{}</a>",
@@ -395,7 +424,7 @@ impl Builder<'_> {
              <div class=\"flex items-center gap-2 font-semibold text-ink\">{} mcpgrader</div>\n      \
              <p class=\"mt-2 text-faint\">Grades are heuristics from what a server advertises. They are not a security audit, and a finding says &ldquo;suspicious&rdquo;, never &ldquo;malicious&rdquo;.</p>\n    </div>\n    \
              <nav aria-label=\"Footer\" class=\"grid grid-cols-2 gap-x-10 gap-y-2 sm:grid-cols-3\">\n      \
-             <a class=\"hover:text-ink\" href=\"{about}\">Methodology</a>\n      \
+             <a class=\"hover:text-ink\" href=\"{about}\">{methodology}</a>\n      \
              <a class=\"hover:text-ink\" href=\"{policy}\">Maintainer policy</a>\n      \
              <a class=\"hover:text-ink\" href=\"{CALIBRATION_DOC}\">Calibration</a>\n      \
              <a class=\"hover:text-ink\" href=\"{}\">index.json</a>\n      \
@@ -465,5 +494,49 @@ impl Builder<'_> {
         out.push_str(&self.footer(depth));
         out.push_str("</body>\n</html>\n");
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn category_labels_come_from_a_fixed_map() {
+        for (slug, label) in [
+            ("ai-ml", "AI & ML"),
+            ("browser-automation", "Browser automation"),
+            ("cloud-infra", "Cloud & infra"),
+            ("communication", "Communication"),
+            ("crm-sales", "CRM & sales"),
+            ("database", "Database"),
+            ("dev-tools", "Dev tools"),
+            ("docs-knowledge", "Docs & knowledge"),
+            ("files-storage", "Files & storage"),
+            ("observability", "Observability"),
+            ("other", "Other"),
+            ("payments-commerce", "Payments"),
+            ("productivity", "Productivity"),
+            ("project-management", "Project management"),
+            ("search-web", "Search & web"),
+            ("security", "Security"),
+            ("source-control", "Source control"),
+        ] {
+            assert_eq!(category_label(slug), label, "{slug}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_category_slug_is_title_cased() {
+        assert_eq!(category_label("data-pipelines"), "Data pipelines");
+        assert_eq!(category_label("x"), "X");
+    }
+
+    #[test]
+    fn plural_is_singular_only_for_one() {
+        assert_eq!(plural(0, "tool"), "tools");
+        assert_eq!(plural(1, "tool"), "tool");
+        assert_eq!(plural(2, "finding"), "findings");
+        assert_eq!(plural(u64::MAX, "check"), "checks");
     }
 }

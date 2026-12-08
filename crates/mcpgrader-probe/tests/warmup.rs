@@ -282,3 +282,84 @@ async fn mcp_remote_gets_no_raw_probe_session() {
     assert_eq!(starts, 2, "other commands get a raw session");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[tokio::test]
+async fn a_long_mcp_remote_startup_still_honours_a_short_total_timeout() {
+    // A fake `npx` that never starts a server (like `mcp-remote` waiting for a login). It
+    // counts its starts and leaves a grandchild in its group.
+    let dir = std::env::temp_dir().join(format!("mcpgrader-remote-hang-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("npx");
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\necho start >> \"{dir}/starts\"\necho $$ > \"{dir}/parent.pid\"\nsleep 300 &\necho $! > \"{dir}/child.pid\"\nwait\n",
+            dir = dir.display(),
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o755)).unwrap();
+    // Without a total timeout `mcp-remote` may wait for the whole total, so a short total
+    // must be what ends this.
+    let opts = ProbeOptions {
+        total_timeout: std::time::Duration::from_secs(2),
+        ..opts_with_path(&dir)
+    };
+
+    let started = std::time::Instant::now();
+    let error = probe_stdio(
+        vec![
+            "npx".into(),
+            "-y".into(),
+            "mcp-remote".into(),
+            "https://x".into(),
+        ],
+        opts,
+    )
+    .await
+    .expect_err("a server that never starts cannot be probed");
+
+    assert!(
+        matches!(error, mcpgrader_probe::ProbeError::StartTimeout(_, true)),
+        "expected a start timeout with the login hint, got {error:?}"
+    );
+    let message = error.to_string();
+    assert!(
+        // "2.0s": the time before the spawn is taken off the total, so it is a hair under 2 s.
+        message.starts_with("timed out after 2")
+            && message.contains("s waiting for the server to start")
+            && message.contains("mcp-remote"),
+        "the message should name the 2 s total and the login: {message}"
+    );
+    assert!(
+        started.elapsed() < std::time::Duration::from_secs(5),
+        "took {:?} for a 2 s total",
+        started.elapsed()
+    );
+    let starts = std::fs::read_to_string(dir.join("starts")).unwrap();
+    assert_eq!(
+        starts.lines().count(),
+        1,
+        "mcp-remote must not be warmed up"
+    );
+    let pids: Vec<String> = ["parent.pid", "child.pid"]
+        .iter()
+        .map(|name| {
+            std::fs::read_to_string(dir.join(name))
+                .unwrap()
+                .trim()
+                .to_string()
+        })
+        .collect();
+    for _ in 0..40 {
+        if !pids.iter().any(|pid| alive(pid)) {
+            break;
+        }
+        tokio::time::sleep(std::time::Duration::from_millis(50)).await;
+    }
+    for pid in &pids {
+        assert!(!alive(pid), "process {pid} outlived the timeout");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
