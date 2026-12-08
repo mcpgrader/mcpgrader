@@ -1,0 +1,99 @@
+[
+  {
+    "name": "search_issues",
+    "title": "Search issues",
+    "description": "Searches the issue tracker by keyword and returns a list of matching issues with their ids and titles.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "query": {
+          "type": "string",
+          "description": "Keywords to look for in issue titles and bodies."
+        },
+        "state": {
+          "type": "string",
+          "description": "Only return issues in this state.",
+          "enum": [
+            "open",
+            "closed",
+            "all"
+          ]
+        },
+        "limit": {
+          "type": "integer",
+          "description": "Maximum number of issues to return, from 1 to 100."
+        }
+      },
+      "required": [
+        "query"
+      ]
+    },
+    "outputSchema": {
+      "type": "object",
+      "properties": {
+        "issues": {
+          "type": "array",
+          "items": {
+            "type": "object"
+          }
+        }
+      },
+      "required": [
+        "issues"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "create_issue",
+    "title": "Create issue",
+    "description": "Creates a new issue in a repository and returns its id and URL.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "repository": {
+          "type": "string",
+          "description": "Repository in owner/name form."
+        },
+        "title": {
+          "type": "string",
+          "description": "Short summary of the issue."
+        },
+        "body": {
+          "type": "string",
+          "description": "Longer description, in Markdown."
+        }
+      },
+      "required": [
+        "repository",
+        "title"
+      ]
+    },
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": false,
+      "openWorldHint": false
+    }
+  },
+  {
+    "name": "get_server_status",
+    "title": "Server status",
+    "description": "Reads the current server health and returns its version and uptime in seconds.",
+    "inputSchema": {
+      "type": "object",
+      "additionalProperties": false
+    },
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    }
+  }
+]

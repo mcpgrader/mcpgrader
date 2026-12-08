@@ -1,12 +1,16 @@
 name: Action test
 
+# Self-test of the composite action in action.yml. Every case builds mcpgrader (and the
+# test-only fixture server) from this checkout and passes it in with `binary:`, except the
+# `version` job, which installs real releases. No case uses a repository secret, so pull
+# requests from forks run the same cases, minus the ones that need a write token.
+
 on:
   pull_request:
   push:
     branches: [main]
 
 permissions:
-  pull-requests: write
   contents: read
 
 concurrency:
@@ -16,13 +20,28 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
+  # a. snapshot mode, f. fail-under pass and fail.
+  snapshot:
+    name: snapshot and fail-under (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, exe: "" }
+          - { os: macos-latest, exe: "" }
+          - { os: windows-latest, exe: ".exe" }
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
       - run: cargo build -p mcpgrader
 
       - name: Grade a good snapshot
@@ -31,9 +50,10 @@ jobs:
         with:
           snapshot: fixtures/snapshots/good.json
           fail-under: A
-          binary: target/debug/mcpgrader
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
 
-      - name: Grade a sloppy snapshot
+      - name: Grade a sloppy snapshot with fail-under A
         id: sloppy
         continue-on-error: true
         uses: ./
@@ -41,18 +61,447 @@ jobs:
           snapshot: fixtures/snapshots/sloppy.json
           fail-under: A
           comment: "false"
-          binary: target/debug/mcpgrader
+          binary: target/debug/mcpgrader${{ matrix.exe }}
 
-      - name: Check the outputs
+      - name: Grade a sloppy snapshot with fail-under D
+        id: under-d
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/sloppy.json
+          fail-under: D
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Grade a sloppy snapshot with fail-under C
+        id: under-c
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/sloppy.json
+          fail-under: C
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Check the outputs and outcomes
         env:
           GOOD_GRADE: ${{ steps.good.outputs.grade }}
+          GOOD_SCORE: ${{ steps.good.outputs.score }}
+          GOOD_REPORT: ${{ steps.good.outputs.report-json }}
           SLOPPY_OUTCOME: ${{ steps.sloppy.outcome }}
           SLOPPY_GRADE: ${{ steps.sloppy.outputs.grade }}
           SLOPPY_SCORE: ${{ steps.sloppy.outputs.score }}
           SLOPPY_REPORT: ${{ steps.sloppy.outputs.report-json }}
+          UNDER_D_OUTCOME: ${{ steps.under-d.outcome }}
+          UNDER_D_GRADE: ${{ steps.under-d.outputs.grade }}
+          UNDER_C_OUTCOME: ${{ steps.under-c.outcome }}
+          UNDER_C_GRADE: ${{ steps.under-c.outputs.grade }}
         run: |
-          [ "$GOOD_GRADE" = A ] || { echo "good grade was '$GOOD_GRADE', expected A"; exit 1; }
-          [ "$SLOPPY_OUTCOME" = failure ] || { echo "sloppy outcome was '$SLOPPY_OUTCOME', expected failure"; exit 1; }
-          [ "$SLOPPY_GRADE" = D ] || { echo "sloppy grade was '$SLOPPY_GRADE', expected D"; exit 1; }
-          [ -n "$SLOPPY_SCORE" ] || { echo "sloppy score output is empty"; exit 1; }
-          [ -f "$SLOPPY_REPORT" ] || { echo "sloppy report-json is not a file"; exit 1; }
+          fail() { echo "$1"; exit 1; }
+          [ "$GOOD_GRADE" = A ] || fail "good grade was '$GOOD_GRADE', expected A"
+          [ -n "$GOOD_SCORE" ] || fail "good score output is empty"
+          [ -f "$GOOD_REPORT" ] || fail "good report-json is not a file"
+          [ "$(jq -r .grade "$GOOD_REPORT")" = A ] || fail "good report-json does not say grade A"
+          [ "$SLOPPY_OUTCOME" = failure ] || fail "sloppy outcome was '$SLOPPY_OUTCOME', expected failure"
+          [ "$SLOPPY_GRADE" = D ] || fail "sloppy grade was '$SLOPPY_GRADE', expected D"
+          [ -n "$SLOPPY_SCORE" ] || fail "sloppy score output is empty"
+          [ -f "$SLOPPY_REPORT" ] || fail "sloppy report-json is not a file"
+          [ "$UNDER_D_OUTCOME" = success ] || fail "fail-under D outcome was '$UNDER_D_OUTCOME', expected success"
+          [ "$UNDER_D_GRADE" = D ] || fail "fail-under D grade was '$UNDER_D_GRADE', expected D"
+          [ "$UNDER_C_OUTCOME" = failure ] || fail "fail-under C outcome was '$UNDER_C_OUTCOME', expected failure"
+          [ "$UNDER_C_GRADE" = D ] || fail "fail-under C grade was '$UNDER_C_GRADE', expected D"
+
+  # b. command mode against the stdio fixture server.
+  stdio:
+    name: command mode (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, exe: "" }
+          - { os: macos-latest, exe: "" }
+          - { os: windows-latest, exe: ".exe" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader -p mcpgrader-fixture-server
+
+      - name: Grade the stdio fixture server
+        id: stdio
+        uses: ./
+        with:
+          command: target/debug/fixture-server${{ matrix.exe }} --tools fixtures/tools/good.json
+          fail-under: A
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Grade a command that exits at once
+        id: broken
+        continue-on-error: true
+        uses: ./
+        with:
+          command: exit 1
+          comment: "false"
+          args: |
+            --timeout
+            30
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Check the outputs and outcomes
+        env:
+          STDIO_GRADE: ${{ steps.stdio.outputs.grade }}
+          STDIO_SCORE: ${{ steps.stdio.outputs.score }}
+          STDIO_REPORT: ${{ steps.stdio.outputs.report-json }}
+          BROKEN_OUTCOME: ${{ steps.broken.outcome }}
+          BROKEN_GRADE: ${{ steps.broken.outputs.grade }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          [ "$STDIO_GRADE" = A ] || fail "stdio grade was '$STDIO_GRADE', expected A"
+          [ "$STDIO_SCORE" = 100 ] || fail "stdio score was '$STDIO_SCORE', expected 100"
+          [ "$(jq -r .server.name "$STDIO_REPORT")" = fixture-server ] || fail "report does not name the fixture server"
+          [ "$(jq -r '.tools | length' "$STDIO_REPORT")" = 3 ] || fail "report does not list 3 tools"
+          # A probe that fails (exit code 2) writes no report, so no outputs are set.
+          [ "$BROKEN_OUTCOME" = failure ] || fail "broken command outcome was '$BROKEN_OUTCOME', expected failure"
+          [ -z "$BROKEN_GRADE" ] || fail "broken command has a grade '$BROKEN_GRADE'"
+
+  # c. url mode with a header secret, against the fixture server started with --http.
+  # Not on Windows: the server has to keep running in the background across steps, which
+  # a Windows runner does not reliably allow.
+  http:
+    name: url mode with headers (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader -p mcpgrader-fixture-server
+
+      - name: Start the fixture server on a free port
+        id: server
+        run: |
+          target/debug/fixture-server --tools fixtures/tools/good.json --http 0 \
+            > "$RUNNER_TEMP/http.out" 2> "$RUNNER_TEMP/http.err" &
+          echo "$!" > "$RUNNER_TEMP/http.pid"
+          for _ in $(seq 1 50); do
+            if grep -q '^listening ' "$RUNNER_TEMP/http.out"; then break; fi
+            sleep 0.2
+          done
+          addr="$(sed -n 's/^listening //p' "$RUNNER_TEMP/http.out" | head -n 1)"
+          [ -n "$addr" ] || { echo "the fixture server did not start"; cat "$RUNNER_TEMP/http.err"; exit 1; }
+          echo "url=http://$addr/" >> "$GITHUB_OUTPUT"
+
+      - name: Make a dummy secret
+        id: secret
+        run: |
+          value="$(openssl rand -hex 16)"
+          echo "::add-mask::$value"
+          echo "value=$value" >> "$GITHUB_OUTPUT"
+
+      - name: Grade the HTTP fixture server
+        id: http
+        uses: ./
+        with:
+          url: ${{ steps.server.outputs.url }}
+          headers: |
+            X-Test-Token: ${{ steps.secret.outputs.value }}
+          fail-under: A
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      # GitHub masks the secret in the logs, so that is not asserted here. What this
+      # checks is the files: the action's report directory (markdown and JSON) must not
+      # hold the header value, and the server must have seen the header by name.
+      - name: Check the outputs and that the secret is not in the reports
+        env:
+          HTTP_GRADE: ${{ steps.http.outputs.grade }}
+          HTTP_REPORT: ${{ steps.http.outputs.report-json }}
+          SECRET: ${{ steps.secret.outputs.value }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          [ "$HTTP_GRADE" = A ] || fail "http grade was '$HTTP_GRADE', expected A"
+          [ -n "$SECRET" ] || fail "the secret is empty"
+          dir="$(dirname "$HTTP_REPORT")"
+          [ -f "$dir/mcpgrader.md" ] || fail "no markdown report in the report directory"
+          if grep -rF -- "$SECRET" "$dir"; then fail "the header value is in a report file"; fi
+          grep -q 'header x-test-token' "$RUNNER_TEMP/http.err" || fail "the server never saw the x-test-token header"
+
+      - name: Stop the fixture server
+        if: ${{ always() }}
+        run: |
+          [ -f "$RUNNER_TEMP/http.pid" ] && kill "$(cat "$RUNNER_TEMP/http.pid")" || true
+
+  # e. a lockfile: the same tools pass, a server with one added tool gets SEC008.
+  # fixtures/locks/good.lock was written with
+  #   mcpgrader lock --lockfile fixtures/locks/good.lock -- fixture-server --tools fixtures/tools/good.json
+  locked:
+    name: lockfile (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, exe: "" }
+          - { os: macos-latest, exe: "" }
+          - { os: windows-latest, exe: ".exe" }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader -p mcpgrader-fixture-server
+
+      - name: Unchanged tools
+        id: same
+        uses: ./
+        with:
+          command: target/debug/fixture-server${{ matrix.exe }} --tools fixtures/tools/good.json
+          locked: "true"
+          lockfile: fixtures/locks/good.lock
+          fail-under: A
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: One tool added
+        id: added
+        uses: ./
+        with:
+          command: target/debug/fixture-server${{ matrix.exe }} --tools fixtures/tools/good_plus_tool.json
+          locked: "true"
+          lockfile: fixtures/locks/good.lock
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: One tool added with fail-under B
+        id: added-fail
+        continue-on-error: true
+        uses: ./
+        with:
+          command: target/debug/fixture-server${{ matrix.exe }} --tools fixtures/tools/good_plus_tool.json
+          locked: "true"
+          lockfile: fixtures/locks/good.lock
+          fail-under: B
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Check the outputs and outcomes
+        env:
+          SAME_GRADE: ${{ steps.same.outputs.grade }}
+          SAME_REPORT: ${{ steps.same.outputs.report-json }}
+          ADDED_GRADE: ${{ steps.added.outputs.grade }}
+          ADDED_REPORT: ${{ steps.added.outputs.report-json }}
+          ADDED_FAIL_OUTCOME: ${{ steps.added-fail.outcome }}
+          ADDED_FAIL_GRADE: ${{ steps.added-fail.outputs.grade }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          sec008() { jq '[.findings[] | select(.id == "SEC008")] | length' "$1"; }
+          [ "$SAME_GRADE" = A ] || fail "unchanged grade was '$SAME_GRADE', expected A"
+          [ "$(sec008 "$SAME_REPORT")" = 0 ] || fail "unchanged tools have a SEC008 finding"
+          # SEC008 is an error and caps the grade at D. Without fail-under the step still passes.
+          [ "$ADDED_GRADE" = D ] || fail "added-tool grade was '$ADDED_GRADE', expected D"
+          [ "$(sec008 "$ADDED_REPORT")" -ge 1 ] || fail "no SEC008 finding for the added tool"
+          [ "$(jq -r '[.findings[] | select(.id == "SEC008")][0].severity' "$ADDED_REPORT")" = error ] || fail "SEC008 is not an error"
+          [ "$ADDED_FAIL_OUTCOME" = failure ] || fail "added tool with fail-under B had outcome '$ADDED_FAIL_OUTCOME', expected failure"
+          [ "$ADDED_FAIL_GRADE" = D ] || fail "added tool with fail-under B had grade '$ADDED_FAIL_GRADE', expected D"
+
+  # d. SARIF. The file is written but never uploaded (sarif-upload: false): the sloppy
+  # fixture would put alerts on the repository's code scanning page. So this runs on every
+  # event and needs no write permission.
+  sarif:
+    name: sarif
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader
+
+      - name: Grade a sloppy snapshot and write SARIF
+        id: sarif
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/sloppy.json
+          sarif: "true"
+          sarif-upload: "false"
+          sarif-file: README.md
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      # The action has no sarif output: the file sits next to the JSON report.
+      - name: Check the SARIF file
+        env:
+          SARIF_REPORT: ${{ steps.sarif.outputs.report-json }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          file="$(dirname "$SARIF_REPORT")/mcpgrader.sarif"
+          [ -f "$file" ] || fail "no SARIF file at $file"
+          jq -e '.runs | type == "array" and length >= 1' "$file" >/dev/null || fail "SARIF has no runs array"
+          jq -e '.runs[0].results | length > 0' "$file" >/dev/null || fail "SARIF has no results"
+          jq -e '[.. | .uri? // empty] | index("README.md") != null' "$file" >/dev/null || fail "SARIF results do not point at README.md"
+
+  # g. The pull request comment, on pull requests from this repository only: a fork or
+  # Dependabot has a read-only token and the action then skips the comment with a warning.
+  comment:
+    name: pull request comment
+    if: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader
+
+      - name: Remove earlier mcpgrader comments written by this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select((.body | startswith("<!-- mcpgrader-report -->")) and .user.login == "github-actions[bot]") | .id' |
+            while read -r id; do
+              gh api --method DELETE "repos/$REPO/issues/comments/$id"
+            done
+
+      - name: First run (good snapshot)
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          comment: "true"
+          binary: target/debug/mcpgrader
+
+      - name: Read the comment after the first run
+        id: first
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select((.body | startswith("<!-- mcpgrader-report -->")) and .user.login == "github-actions[bot]") | {id, body}' \
+            > "$RUNNER_TEMP/first.json"
+          [ "$(jq -s 'length' "$RUNNER_TEMP/first.json")" = 1 ] || { echo "expected exactly one comment after the first run"; exit 1; }
+          echo "id=$(jq -r .id "$RUNNER_TEMP/first.json")" >> "$GITHUB_OUTPUT"
+
+      - name: Second run (sloppy snapshot)
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/sloppy.json
+          comment: "true"
+          binary: target/debug/mcpgrader
+
+      - name: Check there is still exactly one comment, updated in place
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          FIRST_ID: ${{ steps.first.outputs.id }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq '.[] | select((.body | startswith("<!-- mcpgrader-report -->")) and .user.login == "github-actions[bot]") | {id, body}' \
+            > "$RUNNER_TEMP/second.json"
+          [ "$(jq -s 'length' "$RUNNER_TEMP/second.json")" = 1 ] || fail "expected exactly one mcpgrader comment after the second run"
+          [ "$(jq -r .id "$RUNNER_TEMP/second.json")" = "$FIRST_ID" ] || fail "the comment was replaced, not updated"
+          [ "$(jq -r .body "$RUNNER_TEMP/second.json")" != "$(jq -r .body "$RUNNER_TEMP/first.json")" ] || fail "the comment body did not change"
+
+  # g (cont.). Outside a pull request the comment input does nothing: the action skips the
+  # comment step on any event other than pull_request, so nothing is created and the job passes.
+  comment-push:
+    name: comment on push is a no-op
+    if: ${{ github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader
+
+      - name: Grade with comment on
+        id: push
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          comment: "true"
+          binary: target/debug/mcpgrader
+
+      - name: Check the outputs
+        env:
+          PUSH_GRADE: ${{ steps.push.outputs.grade }}
+        run: |
+          [ "$PUSH_GRADE" = A ] || { echo "grade was '$PUSH_GRADE', expected A"; exit 1; }
+
+  # h. Installing real releases through the version input. This is the one job that
+  # downloads from mcpgrader/mcpgrader. "0.3.0" without the v checks that the action adds it.
+  version:
+    name: version ${{ matrix.version }} (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+        version: [latest, v0.3.0]
+        include:
+          - { os: ubuntu-latest, version: "0.3.0" }
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Grade a snapshot with the released binary
+        id: release
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          version: ${{ matrix.version }}
+          fail-under: A
+          comment: "false"
+
+      - name: Check the installed version
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ matrix.version }}
+          RELEASE_GRADE: ${{ steps.release.outputs.grade }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          [ "$RELEASE_GRADE" = A ] || fail "grade was '$RELEASE_GRADE', expected A"
+          want="$VERSION"
+          if [ "$want" = latest ]; then
+            want="$(gh release view --repo mcpgrader/mcpgrader --json tagName --jq .tagName)"
+          fi
+          want="${want#v}"
+          got="$(mcpgrader --version | tr -d '\r')"
+          [ "$got" = "mcpgrader $want" ] || fail "mcpgrader --version printed '$got', expected 'mcpgrader $want'"
+
+  # The required status check is named `test`. It passes only when every self-test job above
+  # passed or was skipped on purpose (comment jobs on events they do not apply to).
+  test:
+    if: always()
+    needs: [snapshot, stdio, http, locked, sarif, comment, comment-push, version]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Every Action self-test passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          for r in $RESULTS; do
+            case "$r" in success|skipped) ;; *) echo "::error::a self-test job ended with $r"; exit 1 ;; esac
+          done
