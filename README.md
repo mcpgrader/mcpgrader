@@ -1,4 +1,9 @@
-# mcpgrader
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-dark.svg">
+    <img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-light.svg" width="360">
+  </picture>
+</h1>
 
 A report card for MCP servers. One offline binary that grades your
 [Model Context Protocol](https://modelcontextprotocol.io) server A to F on spec
@@ -6,7 +11,9 @@ conformance, tool quality, security and token cost, in your terminal and in CI.
 
 [![CI](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml)
 [![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/mcpgrader/mcpgrader#license)
-[![npm (next)](https://img.shields.io/npm/v/mcpgrader/next?label=npm%20next)](https://www.npmjs.com/package/mcpgrader)
+[![npm](https://img.shields.io/npm/v/mcpgrader?label=npm)](https://www.npmjs.com/package/mcpgrader)
+[![cargo](https://img.shields.io/crates/v/mcpgrader?label=cargo)](https://crates.io/crates/mcpgrader)
+[![homebrew](https://img.shields.io/github/v/release/mcpgrader/mcpgrader?label=homebrew&logo=homebrew)](https://github.com/mcpgrader/homebrew-tap)
 
 ![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/docs/demo.svg)
 
@@ -91,22 +98,6 @@ not test what a tool does when it runs.
 - [OAuth/SSO servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grading servers behind a browser login through `mcp-remote`.
 - [Leaderboard](https://github.com/mcpgrader/mcpgrader/blob/main/docs/leaderboard.md): the `site` command and the publishing workflow.
 - [Rubric](https://github.com/mcpgrader/mcpgrader/blob/main/docs/rubric.md), [calibration](https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md), [design](https://github.com/mcpgrader/mcpgrader/blob/main/docs/design.md), [interactive view frames](https://github.com/mcpgrader/mcpgrader/blob/main/docs/tui.md) and [releasing](https://github.com/mcpgrader/mcpgrader/blob/main/docs/releasing.md).
-
-### Install
-
-Moved to [Installation](https://github.com/mcpgrader/mcpgrader/blob/main/docs/installation.md).
-
-### Usage
-
-Moved to [Usage](https://github.com/mcpgrader/mcpgrader/blob/main/docs/usage.md).
-
-### GitHub Action
-
-Moved to [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md).
-
-### Exit codes
-
-Moved to [Usage: exit codes](https://github.com/mcpgrader/mcpgrader/blob/main/docs/usage.md#exit-codes).
 
 ## Contributing
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Logo
+- The mcpgrader logo (mark and lockup in light, dark and mono, PNG exports, favicons and a social preview image) is in `assets/logo/`, and the README header uses it.
+- The `site` command writes `assets/favicon.svg` and links it from every page. It is a local file, so the site still loads nothing from other hosts.
+
 ### Fixes
 - A command with an `mcp-remote` argument waits for the server to start for as long as `--timeout` (default 120s) instead of 15s, so a first-time browser login can finish. Other commands keep 15s.
 - A command with an `mcp-remote` argument gets no raw probe session (a probe note says so), so `scan --grade` and `batch` no longer start a second login session. `--no-raw` is not needed for it.
