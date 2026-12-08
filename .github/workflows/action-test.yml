@@ -762,11 +762,116 @@ jobs:
           got="$(mcpgrader --version | tr -d '\r')"
           [ "$got" = "mcpgrader $want" ] || fail "mcpgrader --version printed '$got', expected 'mcpgrader $want'"
 
+  # g. cli mode (experimental) against a Node fixture CLI, so it runs the same on Linux and Windows.
+  # The cli value is a relative path: the action must make it absolute for the probe.
+  cli:
+    name: cli mode (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, exe: "" }
+          - { os: windows-latest, exe: ".exe" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader
+
+      - name: Grade the fixture CLI with fail-under A
+        id: good
+        uses: ./
+        with:
+          cli: node fixtures/cli/action-demo.js
+          fail-under: A
+          sarif: "true"
+          sarif-upload: "false"
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Grade the sloppy fixture CLI with fail-under A
+        id: sloppy-a
+        continue-on-error: true
+        uses: ./
+        with:
+          cli: node ./fixtures/cli/action-demo-sloppy.js
+          fail-under: A
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Grade the sloppy fixture CLI with fail-under B
+        id: sloppy-b
+        continue-on-error: true
+        uses: ./
+        with:
+          cli: node ./fixtures/cli/action-demo-sloppy.js
+          fail-under: B
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: cli and command together
+        id: both
+        continue-on-error: true
+        uses: ./
+        with:
+          cli: node fixtures/cli/action-demo.js
+          command: "true"
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: cli with locked
+        id: locked
+        continue-on-error: true
+        uses: ./
+        with:
+          cli: node fixtures/cli/action-demo.js
+          locked: "true"
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Check the outputs and outcomes
+        env:
+          GOOD_OUTCOME: ${{ steps.good.outcome }}
+          GOOD_GRADE: ${{ steps.good.outputs.grade }}
+          GOOD_SCORE: ${{ steps.good.outputs.score }}
+          GOOD_REPORT: ${{ steps.good.outputs.report-json }}
+          SLOPPY_A_OUTCOME: ${{ steps.sloppy-a.outcome }}
+          SLOPPY_A_GRADE: ${{ steps.sloppy-a.outputs.grade }}
+          SLOPPY_A_SCORE: ${{ steps.sloppy-a.outputs.score }}
+          SLOPPY_B_OUTCOME: ${{ steps.sloppy-b.outcome }}
+          SLOPPY_B_GRADE: ${{ steps.sloppy-b.outputs.grade }}
+          BOTH_OUTCOME: ${{ steps.both.outcome }}
+          BOTH_GRADE: ${{ steps.both.outputs.grade }}
+          LOCKED_OUTCOME: ${{ steps.locked.outcome }}
+          LOCKED_GRADE: ${{ steps.locked.outputs.grade }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          [ "$GOOD_OUTCOME" = success ] || fail "good outcome was '$GOOD_OUTCOME', expected success"
+          [ "$GOOD_GRADE" = A ] || fail "good grade was '$GOOD_GRADE', expected A"
+          [ -n "$GOOD_SCORE" ] || fail "good score output is empty"
+          [ -f "$GOOD_REPORT" ] || fail "good report-json is not a file"
+          [ "$(jq -r .kind "$GOOD_REPORT")" = cli ] || fail "good report-json is not a cli report"
+          [ "$(jq -r .grade "$GOOD_REPORT")" = A ] || fail "good report-json does not say grade A"
+          [ -f "$(dirname "$GOOD_REPORT")/mcpgrader.sarif" ] || fail "no SARIF file was written"
+          [ "$SLOPPY_A_OUTCOME" = failure ] || fail "sloppy fail-under A outcome was '$SLOPPY_A_OUTCOME', expected failure"
+          [ "$SLOPPY_A_GRADE" = B ] || fail "sloppy grade was '$SLOPPY_A_GRADE', expected B"
+          [ -n "$SLOPPY_A_SCORE" ] || fail "sloppy score output is empty"
+          [ "$SLOPPY_B_OUTCOME" = success ] || fail "sloppy fail-under B outcome was '$SLOPPY_B_OUTCOME', expected success"
+          [ "$SLOPPY_B_GRADE" = B ] || fail "sloppy fail-under B grade was '$SLOPPY_B_GRADE', expected B"
+          [ "$BOTH_OUTCOME" = failure ] || fail "cli with command outcome was '$BOTH_OUTCOME', expected failure"
+          [ -z "$BOTH_GRADE" ] || fail "cli with command set a grade ('$BOTH_GRADE')"
+          [ "$LOCKED_OUTCOME" = failure ] || fail "cli with locked outcome was '$LOCKED_OUTCOME', expected failure"
+          [ -z "$LOCKED_GRADE" ] || fail "cli with locked set a grade ('$LOCKED_GRADE')"
+
   # The required status check is named `test`. It passes only when every self-test job above
   # passed or was skipped on purpose (comment jobs on events they do not apply to).
   test:
     if: always()
-    needs: [snapshot, stdio, http, locked, sarif, input-failures, comment, comment-push, version]
+    needs: [snapshot, stdio, http, locked, sarif, input-failures, cli, comment, comment-push, version]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

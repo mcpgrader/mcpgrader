@@ -7,15 +7,19 @@ branding:
 
 inputs:
   command:
-    description: Shell command that starts a stdio MCP server, e.g. `node build/index.js`. Run through `bash -c`. Set exactly one of command, url or snapshot.
+    description: Shell command that starts a stdio MCP server, e.g. `node build/index.js`. Run through `bash -c`. Set exactly one of command, url, snapshot or cli.
     required: false
     default: ""
   url:
-    description: URL of a Streamable HTTP MCP server. Set exactly one of command, url or snapshot.
+    description: URL of a Streamable HTTP MCP server. Set exactly one of command, url, snapshot or cli.
     required: false
     default: ""
   snapshot:
-    description: Path to a saved snapshot JSON to grade offline. Set exactly one of command, url or snapshot.
+    description: Path to a saved snapshot JSON to grade offline. Set exactly one of command, url, snapshot or cli.
+    required: false
+    default: ""
+  cli:
+    description: "EXPERIMENTAL. Command line of a command-line tool to grade, e.g. `node ./dist/cli.js` or `./target/release/mytool`. Split on whitespace, with no quoting and no shell. Set exactly one of command, url, snapshot or cli. Not with headers, locked or lockfile."
     required: false
     default: ""
   headers:
@@ -91,8 +95,10 @@ runs:
         MCPGRADER_COMMAND: ${{ inputs.command }}
         MCPGRADER_URL: ${{ inputs.url }}
         MCPGRADER_SNAPSHOT: ${{ inputs.snapshot }}
+        MCPGRADER_CLI: ${{ inputs.cli }}
         MCPGRADER_HEADERS: ${{ inputs.headers }}
         MCPGRADER_LOCKED: ${{ inputs.locked }}
+        MCPGRADER_LOCKFILE: ${{ inputs.lockfile }}
         MCPGRADER_SARIF: ${{ inputs.sarif }}
         MCPGRADER_SARIF_UPLOAD: ${{ inputs.sarif-upload }}
         MCPGRADER_COMMENT: ${{ inputs.comment }}
@@ -101,9 +107,20 @@ runs:
         [ -n "$MCPGRADER_COMMAND" ] && count=$((count + 1))
         [ -n "$MCPGRADER_URL" ] && count=$((count + 1))
         [ -n "$MCPGRADER_SNAPSHOT" ] && count=$((count + 1))
+        [ -n "$MCPGRADER_CLI" ] && count=$((count + 1))
         if [ "$count" -ne 1 ]; then
-          echo "::error::Set exactly one of the inputs command, url or snapshot (got $count)."
+          echo "::error::Set exactly one of the inputs command, url, snapshot or cli (got $count)."
           exit 3
+        fi
+        if [ -n "$MCPGRADER_CLI" ]; then
+          if [ -z "${MCPGRADER_CLI//[[:space:]]/}" ]; then
+            echo "::error::The cli input is empty."
+            exit 3
+          fi
+          if [ "$MCPGRADER_LOCKED" = true ] || [ -n "$MCPGRADER_LOCKFILE" ]; then
+            echo "::error::The locked and lockfile inputs do not apply to cli targets."
+            exit 3
+          fi
         fi
         if [ -n "$MCPGRADER_HEADERS" ] && [ -z "$MCPGRADER_URL" ]; then
           echo "::error::The headers input only applies to url targets."
@@ -218,6 +235,7 @@ runs:
         MCPGRADER_COMMAND: ${{ inputs.command }}
         MCPGRADER_URL: ${{ inputs.url }}
         MCPGRADER_SNAPSHOT: ${{ inputs.snapshot }}
+        MCPGRADER_CLI: ${{ inputs.cli }}
         MCPGRADER_HEADERS: ${{ inputs.headers }}
         MCPGRADER_FAIL_UNDER: ${{ inputs.fail-under }}
         MCPGRADER_LOCKED: ${{ inputs.locked }}
@@ -269,9 +287,26 @@ runs:
         [ -n "$MCPGRADER_LOCKFILE" ] && flags+=(--lockfile "$MCPGRADER_LOCKFILE")
         [ -n "$MCPGRADER_SARIF_FILE" ] && flags+=(--sarif-file "$MCPGRADER_SARIF_FILE")
 
+        # cli: split on whitespace only, never through a shell. The probe runs the tool in an empty
+        # temporary directory, so a relative path with a slash (node ./dist/cli.js) is made absolute here.
+        cli=()
+        if [ -n "$MCPGRADER_CLI" ]; then
+          read -r -a words <<< "$MCPGRADER_CLI"
+          here="$(pwd -W 2>/dev/null || pwd)"
+          for w in "${words[@]}"; do
+            case "$w" in
+              -*|/*|[A-Za-z]:*) ;;
+              */*) [ -e "$w" ] && w="$here/${w#./}" ;;
+            esac
+            cli+=("$w")
+          done
+        fi
+
         set +e
         if [ -n "$MCPGRADER_SNAPSHOT" ]; then
           "$MCPGRADER_BIN" check --snapshot "$MCPGRADER_SNAPSHOT" "${flags[@]}" "${headers[@]}" "${extra[@]}"
+        elif [ -n "$MCPGRADER_CLI" ]; then
+          "$MCPGRADER_BIN" cli "${flags[@]}" "${extra[@]}" -- "${cli[@]}"
         elif [ -n "$MCPGRADER_URL" ]; then
           "$MCPGRADER_BIN" "${flags[@]}" "${headers[@]}" "${extra[@]}" "$MCPGRADER_URL"
         else
@@ -282,6 +317,10 @@ runs:
 
         echo "exit-code=$code" >> "$GITHUB_OUTPUT"
         if [ -f "$md" ]; then
+          # The cli report has no marker line yet; the comment step finds its comment by it.
+          if [ "$(head -n 1 "$md")" != '<!-- mcpgrader-report -->' ]; then
+            { echo '<!-- mcpgrader-report -->'; cat "$md"; } > "$md.tmp" && mv "$md.tmp" "$md"
+          fi
           echo "markdown-path=$md" >> "$GITHUB_OUTPUT"
           cat "$md" >> "$GITHUB_STEP_SUMMARY"
         fi
