@@ -258,7 +258,7 @@ impl Builder<'_> {
     fn policy_links(&self) -> String {
         let policy = match &self.options.policy_url {
             Some(url) => escape(url),
-            None => format!("{}#policy", self.about_href(1)),
+            None => self.about_anchor(1, "policy"),
         };
         let mut items = format!(
             "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">{}</a></li>\n          \
@@ -600,12 +600,12 @@ impl Builder<'_> {
         };
         format!(
             "<section class=\"{CARD} p-5\" aria-labelledby=\"tok-title\">\n        \
-             <div class=\"flex items-baseline justify-between\"><h2 id=\"tok-title\" class=\"font-semibold\">Token cost</h2><a href=\"{}#tokens\" class=\"text-xs text-accent hover:underline\">bands</a></div>\n        \
+             <div class=\"flex items-baseline justify-between\"><h2 id=\"tok-title\" class=\"font-semibold\">Token cost</h2><a href=\"{}\" class=\"text-xs text-accent hover:underline\">bands</a></div>\n        \
              <p class=\"mt-2 text-2xl font-semibold tabular-nums tracking-tight\">{} <span class=\"text-sm font-normal text-faint\">o200k tokens</span></p>\n        \
              <p class=\"text-xs text-faint\">{sub}</p>\n        \
              <span class=\"meter meter-lg mt-4\" aria-hidden=\"true\"><span data-band=\"{b}\" style=\"width:{}%\"></span></span>\n        \
              <p class=\"mt-1.5 text-xs text-faint\">Band: {}</p>{top}\n      </section>\n\n      ",
-            self.about_href(1),
+            self.about_anchor(1, "tokens"),
             fmt_int(tokens),
             token_width(tokens),
             band_label(b),

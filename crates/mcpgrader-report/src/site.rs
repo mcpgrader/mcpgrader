@@ -409,15 +409,20 @@ fn exact_of(entry: &Value, report: &Value) -> f64 {
             },
         ))
     };
-    entry["scoreExact"]
-        .as_f64()
-        .or_else(|| report["scoreExact"].as_f64())
-        .or_else(computed)
-        .or_else(|| {
-            score_of(&entry["score"])
-                .or_else(|| score_of(&report["score"]))
-                .map(f64::from)
+    let score = score_of(&entry["score"]).or_else(|| score_of(&report["score"]));
+    // A stored value is used only when it is a plausible unrounded `score`: it rounds to it
+    // (the 4 decimals allow a hair over a half).
+    let stored = |value: &Value| {
+        value.as_f64().filter(|x| {
+            x.is_finite()
+                && (0.0..=100.0).contains(x)
+                && score.is_none_or(|s| (x - f64::from(s)).abs() <= 0.5001)
         })
+    };
+    stored(&entry["scoreExact"])
+        .or_else(|| stored(&report["scoreExact"]))
+        .or_else(computed)
+        .or_else(|| score.map(f64::from))
         .unwrap_or(0.0)
 }
 
@@ -615,6 +620,16 @@ impl<'a> Builder<'a> {
 
     fn is_methodology(&self, page: &ExtraPage) -> bool {
         page.slug == METHODOLOGY
+    }
+
+    /// A link into the methodology with `#anchor`. A `methodology` page gets the anchor only
+    /// when it has a heading with that id.
+    fn about_anchor(&self, depth: usize, anchor: &str) -> String {
+        let href = self.about_href(depth);
+        match self.methodology() {
+            Some(page) if !page.body.contains(&format!("id=\"{anchor}\"")) => href,
+            _ => format!("{href}#{anchor}"),
+        }
     }
 
     /// A link to the methodology: `about.html`, or the `methodology` page that replaces it.

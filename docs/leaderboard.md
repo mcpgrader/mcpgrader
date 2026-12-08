@@ -58,7 +58,7 @@ mcpgrader site results --out site
 
 The site is plain files: `index.html`, `about.html`, `servers/<name>.html`,
 `assets/site.css`, `assets/site.js`, `assets/fonts/geist-latin.woff2`,
-`assets/favicon.svg`, a copy of the index in `data/index.json`, one `<slug>.html` for each `--page`, and `data/pages.json` (the slugs written, `about` included when `about.html` was). A rebuild into the same directory removes the `<slug>.html` files that the previous `data/pages.json` listed and that are no longer written, such as `about.html` once a `methodology` page replaces it; other files are left alone. A directory built before `about` was listed keeps its `about.html`. It loads
+`assets/favicon.svg`, a copy of the index in `data/index.json`, one `<slug>.html` for each `--page`, and `data/pages.json` (the slugs written, `about` included when `about.html` was). A rebuild into the same directory removes the `<slug>.html` files that the previous `data/pages.json` listed and that are no longer written, such as `about.html` once a `methodology` page replaces it; other files are left alone. A regular `about.html` in a directory that already has `data/index.json` is removed too when a `methodology` page replaces it, even if the old manifest did not list it (a symlink or a directory without a built site is left alone). It loads
 nothing from other hosts, and every page works without JavaScript (the script adds
 the theme toggle, copy buttons, sorting, search and filters). The CSS is compiled
 ahead of time and embedded in the binary: `mcpgrader site` never runs Tailwind. Text
@@ -88,7 +88,7 @@ become plain text. Headings get ids for anchors, and tables and strikethrough wo
 or reserved slug, a bad slug, a missing, unreadable or oversize file, or a missing title is a
 usage error (exit 3). The pages use the same layout and `.prose` column as `about.html`.
 
-A page named `methodology` replaces the built-in methodology page: `about.html` is not written, every built-in link to it (the header "Methodology" link, the footer, the server pages, the token bands link, the policy fallback `#policy`) goes to `methodology.html`, and the footer and the "About this leaderboard" card list that page once, under its own title.
+A page named `methodology` replaces the built-in methodology page: `about.html` is not written, every built-in link to it (the header "Methodology" link, the footer, the server pages, the token bands link, the policy fallback) goes to `methodology.html`, with `#tokens` or `#policy` added only when the page has a heading with that id, and the footer and the "About this leaderboard" card list that page once, under its own title.
 
 Each server page links to `<issues-url>?template=<form>&server=<id>`:
 `regrade.yml` ("Request a re-grade"), `false-positive.yml` ("Dispute a finding") and

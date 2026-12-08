@@ -187,6 +187,15 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
             std::fs::remove_file(&path).with_context(|| format!("removing {}", path.display()))?;
         }
     }
+    // One-time fallback for a site built before the manifest listed `about`: a regular
+    // `about.html` in a directory the tool built (it had data/index.json) goes too.
+    let about = args.out.join("about.html");
+    if previous.is_some()
+        && !slugs.contains(&"about")
+        && std::fs::symlink_metadata(&about).is_ok_and(|m| m.is_file())
+    {
+        std::fs::remove_file(&about).with_context(|| format!("removing {}", about.display()))?;
+    }
     let listed: Vec<&str> = slugs.iter().copied().filter(|s| *s != "index").collect();
     write_file(&manifest, &serde_json::to_vec(&listed)?)?;
     for (id, card) in &site.og_cards {

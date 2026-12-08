@@ -512,15 +512,30 @@ fn a_methodology_page_replaces_about_and_a_stale_about_is_removed() {
 }
 
 #[test]
-fn an_about_file_the_site_did_not_write_is_left_alone() {
+fn an_about_file_in_a_built_site_is_removed_even_when_the_manifest_lacks_it() {
+    let batch = batch("site-methodology-old-batch");
+    let dir = scratch("site-methodology-old-files");
+    let md = dir.join("m.md");
+    std::fs::write(&md, "# M\n").unwrap();
+    let out = scratch("site-methodology-old-out");
+    let arg = format!("methodology={}", md.display());
+    assert_eq!(site(&batch, &out, &["--page", &arg]).status.code(), Some(0));
+    // A site from before the manifest listed `about`.
+    std::fs::write(out.join("about.html"), "old").unwrap();
+    std::fs::write(out.join("data/pages.json"), "[]").unwrap();
+    assert_eq!(site(&batch, &out, &["--page", &arg]).status.code(), Some(0));
+    assert!(!out.join("about.html").exists());
+}
+
+#[test]
+fn about_html_is_left_alone_in_a_directory_the_tool_did_not_build() {
     let batch = batch("site-methodology-hand-batch");
     let dir = scratch("site-methodology-hand-files");
     let md = dir.join("m.md");
     std::fs::write(&md, "# M\n").unwrap();
     let out = scratch("site-methodology-hand-out");
-    let arg = format!("methodology={}", md.display());
-    assert_eq!(site(&batch, &out, &["--page", &arg]).status.code(), Some(0));
     std::fs::write(out.join("about.html"), "mine").unwrap();
+    let arg = format!("methodology={}", md.display());
     assert_eq!(site(&batch, &out, &["--page", &arg]).status.code(), Some(0));
     assert_eq!(read(&out, "about.html"), "mine");
 }

@@ -397,7 +397,7 @@ impl Builder<'_> {
             .map_or("Methodology".to_string(), |page| esc(&page.title));
         let policy = match &self.options.policy_url {
             Some(url) => escape(url),
-            None => format!("{about}#policy"),
+            None => self.about_anchor(depth, "policy"),
         };
         let rubric = if self.rubric.is_empty() {
             String::new()

@@ -385,9 +385,9 @@ impl Builder<'_> {
              <caption class=\"sr-only\">MCP servers ranked by mcpgrader score. Column headers sort the table.</caption>\n        \
              <thead class=\"bg-subtle/50\">\n          <tr>\n            {head}\n          </tr>\n        </thead>\n        <tbody>\n{}\n        </tbody>\n      </table>\n      \
              <p id=\"lb-empty\" class=\"hidden border-t border-line px-5 py-10 text-center text-sm text-muted\">No servers match. <button type=\"button\" data-reset class=\"cursor-pointer font-medium text-accent underline underline-offset-4\">Clear filters</button></p>\n    </div>\n    \
-             <p class=\"mt-3 text-xs text-faint\">Token cost is the <code class=\"code\">tools/list</code> array in o200k_base tokens: what a client puts in the model&rsquo;s context before any work. Bar scale is square-root. <a class=\"text-accent hover:underline\" href=\"{}#tokens\">Token bands</a></p>{}\n  </section>",
+             <p class=\"mt-3 text-xs text-faint\">Token cost is the <code class=\"code\">tools/list</code> array in o200k_base tokens: what a client puts in the model&rsquo;s context before any work. Bar scale is square-root. <a class=\"text-accent hover:underline\" href=\"{}\">Token bands</a></p>{}\n  </section>",
             rows.join("\n"),
-            self.about_href(0),
+            self.about_anchor(0, "tokens"),
             self.not_graded(),
             n = rows.len(),
             servers = plural(rows.len() as u64, "server"),

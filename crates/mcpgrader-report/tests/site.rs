@@ -917,3 +917,71 @@ fn counts_are_pluralised() {
     assert!(index.contains(">1 server</span>"));
     assert!(index.contains("title=\"1 token (o200k_base)"));
 }
+
+#[test]
+fn a_stored_score_exact_must_round_to_the_score() {
+    let report = serde_json::json!({
+        "scores": {"spec": 100, "quality": 100, "security": 100, "performance": 58},
+    });
+    let row = |name: &str, score: u64, exact: serde_json::Value| {
+        let mut row = serde_json::json!({"name": name, "grade": "A", "score": score});
+        row["scoreExact"] = exact;
+        row
+    };
+    let input = input_of(
+        vec![
+            row("liar", 70, serde_json::json!(99.0)),
+            row("honest", 90, serde_json::json!(90.2)),
+            row("big", 90, serde_json::json!(1e9)),
+            row("neg", 90, serde_json::json!(-5.0)),
+        ],
+        vec![
+            ("liar", serde_json::json!({})),
+            ("honest", report.clone()),
+            ("big", report.clone()),
+            ("neg", report),
+        ],
+    );
+    // A report without scores leaves the liar on its integer score, 70.
+    assert_eq!(
+        table_order(&build(&input)),
+        ["honest", "big", "neg", "liar"]
+    );
+    assert!(
+        page(&build(&input), "servers/honest.html")
+            .contains("Ranked above big on: unrounded score 90.2 vs 89.5")
+    );
+}
+
+#[test]
+fn methodology_anchors_exist_only_when_the_page_has_them() {
+    let build_with = |md: &'static str| {
+        let pages = [PageSource {
+            slug: "methodology",
+            markdown: md,
+        }];
+        let options = SiteOptions::new(SiteSettings {
+            title: "t",
+            base_url: None,
+            issues_url: None,
+            site_url: None,
+            policy_url: None,
+            date: "2026-12-08",
+            notice: None,
+            pages: &pages,
+            hide_distribution: false,
+        })
+        .unwrap();
+        build_site(&options, &fixture())
+    };
+    let bare = build_with("# M\n\ntext\n");
+    for path in ["index.html", "servers/github.html", "methodology.html"] {
+        let html = page(&bare, path);
+        assert!(!html.contains("methodology.html#"), "{path}");
+    }
+    assert!(page(&bare, "servers/github.html").contains("href=\"../methodology.html\""));
+    let rich = build_with("# M\n\n## Policy\n\n## Tokens\n");
+    assert!(page(&rich, "index.html").contains("href=\"methodology.html#tokens\""));
+    assert!(page(&rich, "servers/github.html").contains("href=\"../methodology.html#tokens\""));
+    assert!(page(&built(false), "index.html").contains("href=\"about.html#tokens\""));
+}
