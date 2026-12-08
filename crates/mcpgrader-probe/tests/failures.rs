@@ -78,7 +78,10 @@ fn assert_one_clean_line(text: &str) {
 
 #[tokio::test]
 async fn a_refused_connection_names_the_host_and_port() {
-    let port = free_port();
+    // Port 1 (tcpmux) has no listener on a normal machine or CI runner. A port from
+    // free_port() is released before the probe connects, so a test running in parallel could
+    // take it and turn the refusal into a different error.
+    let port = 1;
     let error = http_failure(&format!("http://127.0.0.1:{port}/mcp")).await;
     assert_eq!(
         error.kind(),
