@@ -126,10 +126,23 @@ fn writes_the_site_in_index_order() {
         assert!(out.join(path).is_file(), "{path} missing");
     }
     assert!(!out.join("servers/broken.html").exists());
-    assert_eq!(
-        read(&out, "data/index.json"),
-        std::fs::read_to_string(batch.join("index.json")).unwrap()
-    );
+    let source: Vec<Value> =
+        serde_json::from_str(&std::fs::read_to_string(batch.join("index.json")).unwrap()).unwrap();
+    let copied: Vec<Value> = serde_json::from_str(&read(&out, "data/index.json")).unwrap();
+    for (from, to) in source.iter().zip(&copied) {
+        let mut expected = from.clone();
+        if !from["grade"].is_null() {
+            let report: Value = serde_json::from_str(&read(
+                &batch,
+                &format!("{}/report.json", from["name"].as_str().unwrap()),
+            ))
+            .unwrap();
+            expected["scoreExact"] = report["scoreExact"].clone();
+            expected["findingCounts"] = to["findingCounts"].clone();
+            assert!(to["findingCounts"]["error"].is_u64());
+        }
+        assert_eq!(to, &expected);
+    }
 
     let index = read(&out, "index.html");
     let good = index.find("servers/good.html").unwrap();
@@ -470,7 +483,79 @@ fn a_dropped_page_is_removed_and_other_files_stay() {
     assert_eq!(second.status.code(), Some(0), "{second:?}");
     assert!(!out.join("privacy.html").exists());
     assert_eq!(read(&out, "extra.html"), "mine");
-    assert_eq!(read(&out, "data/pages.json"), "[]");
+    assert_eq!(read(&out, "data/pages.json"), "[\"about\"]");
+}
+
+#[test]
+fn a_methodology_page_replaces_about_and_a_stale_about_is_removed() {
+    let batch = batch("site-methodology-batch");
+    let dir = scratch("site-methodology-files");
+    let md = dir.join("m.md");
+    std::fs::write(&md, "# How we grade\n").unwrap();
+    let out = scratch("site-methodology-out");
+    let first = site(&batch, &out, &["--date", "2026-12-07"]);
+    assert_eq!(first.status.code(), Some(0), "{first:?}");
+    assert!(out.join("about.html").is_file());
+    let arg = format!("methodology={}", md.display());
+    let second = site(&batch, &out, &["--page", &arg, "--date", "2026-12-07"]);
+    assert_eq!(second.status.code(), Some(0), "{second:?}");
+    assert!(!out.join("about.html").exists());
+    assert!(out.join("methodology.html").is_file());
+    assert!(read(&out, "index.html").contains("href=\"methodology.html\""));
+    assert!(!read(&out, "index.html").contains("about.html"));
+    assert_eq!(read(&out, "data/pages.json"), "[\"methodology\"]");
+    // A build that has no methodology page writes about.html again.
+    let third = site(&batch, &out, &["--date", "2026-12-07"]);
+    assert_eq!(third.status.code(), Some(0), "{third:?}");
+    assert!(out.join("about.html").is_file());
+    assert!(!out.join("methodology.html").exists());
+}
+
+#[test]
+fn an_about_file_in_a_built_site_is_removed_even_when_the_manifest_lacks_it() {
+    let batch = batch("site-methodology-old-batch");
+    let dir = scratch("site-methodology-old-files");
+    let md = dir.join("m.md");
+    std::fs::write(&md, "# M\n").unwrap();
+    let out = scratch("site-methodology-old-out");
+    let arg = format!("methodology={}", md.display());
+    assert_eq!(site(&batch, &out, &["--page", &arg]).status.code(), Some(0));
+    // A site from before the manifest listed `about`.
+    std::fs::write(out.join("about.html"), "old").unwrap();
+    std::fs::write(out.join("data/pages.json"), "[]").unwrap();
+    assert_eq!(site(&batch, &out, &["--page", &arg]).status.code(), Some(0));
+    assert!(!out.join("about.html").exists());
+}
+
+#[test]
+fn about_html_is_left_alone_in_a_directory_the_tool_did_not_build() {
+    let batch = batch("site-methodology-hand-batch");
+    let dir = scratch("site-methodology-hand-files");
+    let md = dir.join("m.md");
+    std::fs::write(&md, "# M\n").unwrap();
+    let out = scratch("site-methodology-hand-out");
+    std::fs::write(out.join("about.html"), "mine").unwrap();
+    let arg = format!("methodology={}", md.display());
+    assert_eq!(site(&batch, &out, &["--page", &arg]).status.code(), Some(0));
+    assert_eq!(read(&out, "about.html"), "mine");
+}
+
+#[test]
+fn hide_distribution_drops_the_grade_summary() {
+    let batch = batch("site-hide-distribution-batch");
+    let out = scratch("site-hide-distribution-out");
+    let shown = site(&batch, &out, &["--date", "2026-12-07"]);
+    assert_eq!(shown.status.code(), Some(0), "{shown:?}");
+    assert!(read(&out, "index.html").contains("Grade distribution"));
+    let hidden = site(
+        &batch,
+        &out,
+        &["--hide-distribution", "--date", "2026-12-07"],
+    );
+    assert_eq!(hidden.status.code(), Some(0), "{hidden:?}");
+    let index = read(&out, "index.html");
+    assert!(!index.contains("Grade distribution"));
+    assert!(index.contains("id=\"lb-table\""));
 }
 
 /// Every `.html` file under `dir`, as paths relative to it.

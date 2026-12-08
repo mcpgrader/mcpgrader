@@ -6,7 +6,8 @@ use std::fmt::Write as _;
 
 use super::html::{
     Head, Nav, band, band_label, category_label, cmd, community_tag, days_between, esc, escape,
-    fmt_int, fmt_tokens, grade_badge, human_date, icon, official_tag, shell_quote, token_width,
+    fmt_int, fmt_tokens, grade_badge, human_date, icon, official_tag, plural, shell_quote,
+    token_width,
 };
 use super::{Builder, Row, valid_site_name};
 
@@ -118,7 +119,15 @@ impl Builder<'_> {
         let login = if self.login.is_empty() {
             String::new()
         } else {
-            format!(" &middot; {} need login", self.login.len())
+            format!(
+                " &middot; {} {} login",
+                self.login.len(),
+                if self.login.len() == 1 {
+                    "needs"
+                } else {
+                    "need"
+                }
+            )
         };
         format!(
             "<div class=\"rounded-(--radius-card) border border-line bg-surface p-5 shadow-[0_1px_0_0_var(--color-line),0_12px_32px_-16px_rgb(11_18_32/0.18)] sm:p-6\">\n      \
@@ -151,7 +160,9 @@ impl Builder<'_> {
         }
     }
 
-    fn table_row(&self, rank: usize, row: &Row, has: &Columns) -> String {
+    fn table_row(&self, pos: usize, row: &Row, has: &Columns) -> String {
+        let rank = self.ranks[pos - 1];
+        let rank_text = format!("{}{}", if rank.shared { "=" } else { "" }, rank.number);
         let category = self.category_of(row);
         let name = if self.is_linked(row) {
             format!(
@@ -189,14 +200,15 @@ impl Builder<'_> {
         });
         let mut out = format!(
             "<tr class=\"group border-t border-line hover:bg-subtle/60\" data-cat=\"{}\" data-official=\"{}\" data-search=\"{}\"\n        \
-             data-rank=\"{rank}\" data-score=\"{}\" data-name=\"{}\" data-tools=\"{}\" data-tokens=\"{}\" data-changed=\"{}\">\n      \
-             <td class=\"py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5\">{rank}</td>\n      \
+             data-rank=\"{}\" data-pos=\"{pos}\" data-score=\"{}\" data-name=\"{}\" data-tools=\"{}\" data-tokens=\"{}\" data-changed=\"{}\">\n      \
+             <td class=\"py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5\">{rank_text}</td>\n      \
              <td class=\"px-2 py-3\">{}</td>\n      \
              <td class=\"min-w-0 px-2 py-3\">\n        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n          {name}\n          {tag}\n        </div>\n        \
              <div class=\"mt-0.5 text-xs text-faint\">{vendor}{compact_tokens}</div>\n      </td>\n",
             row.category.unwrap_or_default(),
             row.official,
             esc(&search),
+            rank.number,
             row.score.map_or(-1, i64::from),
             esc(&row.name.to_lowercase()),
             number_key(row.tools),
@@ -223,10 +235,11 @@ impl Builder<'_> {
                 let b = band(t);
                 let _ = writeln!(
                     out,
-                    "      <td class=\"hidden px-2 py-3 md:table-cell\">\n        <div class=\"flex items-center justify-end gap-2\" title=\"{} tokens (o200k_base), {}\">\n          \
+                    "      <td class=\"hidden px-2 py-3 md:table-cell\">\n        <div class=\"flex items-center justify-end gap-2\" title=\"{} {} (o200k_base), {}\">\n          \
                      <span class=\"text-sm tabular-nums text-muted\">{}</span>\n          \
                      <span class=\"meter w-16\" aria-hidden=\"true\"><span data-band=\"{b}\" style=\"width:{}%\"></span></span>\n        </div>\n      </td>",
                     fmt_int(t),
+                    plural(t, "token"),
                     band_label(b),
                     fmt_tokens(t),
                     token_width(t),
@@ -367,16 +380,17 @@ impl Builder<'_> {
         format!(
             "<section id=\"leaderboard\" class=\"mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14\" aria-labelledby=\"lb-title\">\n    \
              <div class=\"flex flex-wrap items-end justify-between gap-4\">\n      <div>\n        <h2 id=\"lb-title\" class=\"text-2xl font-semibold tracking-tight\">Leaderboard</h2>\n        \
-             <p class=\"mt-1 text-sm text-muted\"><span id=\"lb-count\">{n} servers</span>, ranked by score. Open a server for its full report card.</p>\n      </div>\n      {search}\n    </div>{chips}\n\n    \
+             <p class=\"mt-1 text-sm text-muted\"><span id=\"lb-count\">{n} {servers}</span>, ranked by score. Open a server for its full report card.</p>\n      </div>\n      {search}\n    </div>{chips}\n\n    \
              <div class=\"mt-5 overflow-x-auto rounded-(--radius-card) border border-line bg-surface\">\n      <table id=\"lb-table\" class=\"w-full border-collapse text-left\">\n        \
              <caption class=\"sr-only\">MCP servers ranked by mcpgrader score. Column headers sort the table.</caption>\n        \
              <thead class=\"bg-subtle/50\">\n          <tr>\n            {head}\n          </tr>\n        </thead>\n        <tbody>\n{}\n        </tbody>\n      </table>\n      \
              <p id=\"lb-empty\" class=\"hidden border-t border-line px-5 py-10 text-center text-sm text-muted\">No servers match. <button type=\"button\" data-reset class=\"cursor-pointer font-medium text-accent underline underline-offset-4\">Clear filters</button></p>\n    </div>\n    \
-             <p class=\"mt-3 text-xs text-faint\">Token cost is the <code class=\"code\">tools/list</code> array in o200k_base tokens: what a client puts in the model&rsquo;s context before any work. Bar scale is square-root. <a class=\"text-accent hover:underline\" href=\"{}#tokens\">Token bands</a></p>{}\n  </section>",
+             <p class=\"mt-3 text-xs text-faint\">Token cost is the <code class=\"code\">tools/list</code> array in o200k_base tokens: what a client puts in the model&rsquo;s context before any work. Bar scale is square-root. <a class=\"text-accent hover:underline\" href=\"{}\">Token bands</a></p>{}\n  </section>",
             rows.join("\n"),
-            self.href(0, "about.html"),
+            self.about_anchor(0, "tokens"),
             self.not_graded(),
             n = rows.len(),
+            servers = plural(rows.len() as u64, "server"),
         )
     }
 
@@ -497,10 +511,16 @@ impl Builder<'_> {
     pub(super) fn index_page(&self) -> String {
         let tracked = self.ranked.len() + self.login.len() + self.other.len();
         let date = esc(&self.options.date);
-        let distribution = if self.ranked.is_empty() {
+        let tracked_servers = plural(tracked as u64, "server");
+        let distribution = if self.ranked.is_empty() || self.options.hide_distribution {
             String::new()
         } else {
             format!("\n      {}", self.distribution())
+        };
+        let columns = if distribution.is_empty() {
+            ""
+        } else {
+            "lg:grid-cols-[1.1fr_1fr]"
         };
         let leaderboard = if self.ranked.is_empty() {
             String::new()
@@ -511,9 +531,9 @@ impl Builder<'_> {
             "<main id=\"main\">\n  <section class=\"relative overflow-hidden border-b border-line\">\n    \
              <div class=\"glow pointer-events-none absolute inset-0\" aria-hidden=\"true\"></div>\n    \
              <div class=\"hero-grid pointer-events-none absolute inset-0\" aria-hidden=\"true\"></div>\n    \
-             <div class=\"relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:py-20\">\n      <div class=\"min-w-0\">\n        \
+             <div class=\"relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 {columns} lg:gap-14 lg:py-20\">\n      <div class=\"min-w-0\">\n        \
              <p class=\"inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted\">\n          \
-             <span class=\"live-dot size-1.5 rounded-full bg-accent-solid\"></span>{} &middot; {tracked} servers tracked\n        </p>\n        \
+             <span class=\"live-dot size-1.5 rounded-full bg-accent-solid\"></span>{} &middot; {tracked} {tracked_servers} tracked\n        </p>\n        \
              <h1 class=\"mt-5 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]\">Report cards for MCP&nbsp;servers</h1>\n        \
              <p class=\"mt-4 max-w-xl text-lg text-pretty text-muted\">Spec conformance, tool-description quality, security heuristics and token cost. Graded A to F, every finding with a fix.</p>\n        \
              <div class=\"mt-7 max-w-xl\">\n          <p class=\"mb-2 text-xs font-medium text-faint\">Grade your own server</p>\n          {}\n          \

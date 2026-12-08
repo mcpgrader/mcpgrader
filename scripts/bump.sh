@@ -132,6 +132,7 @@ fi
 created=0
 pushed=0
 start=""
+# shellcheck disable=SC2317,SC2329 # invoked by the EXIT trap below (older shellcheck calls this SC2317)
 recovery_hint() {
   local code=$?
   if [ "$code" -ne 0 ] && [ "$created" -eq 1 ]; then

@@ -29,7 +29,10 @@ manifest="$root/plugins/mcpgrader/.claude-plugin/plugin.json"
 version="$(node -p "require('$pkg').version")"
 cli="$(node -p "require('$pkg').mcpgrader.cli")"
 schema="$(node -p "require('$pkg').mcpgrader.reportSchema")"
-[ -n "$version" ] && [ -n "$cli" ] && [ -n "$schema" ] || { echo "$pkg needs version, mcpgrader.cli and mcpgrader.reportSchema" >&2; exit 1; }
+if [ -z "$version" ] || [ -z "$cli" ] || [ -z "$schema" ]; then
+  echo "$pkg needs version, mcpgrader.cli and mcpgrader.reportSchema" >&2
+  exit 1
+fi
 
 status=0
 drift() { echo "drift: $*" >&2; status=1; }

@@ -10,7 +10,7 @@ use anyhow::Context;
 use mcpgrader_checks::{Grade, Readiness, SeverityOverrides};
 use mcpgrader_core::{Era, Snapshot, Target, clean, excerpt, redact_args, redact_url};
 use mcpgrader_probe::ProbeError;
-use mcpgrader_report::{Report, Scores, TokenCounts, tools_noun};
+use mcpgrader_report::{FindingCounts, Report, Scores, TokenCounts, tools_noun};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::Semaphore;
@@ -160,6 +160,12 @@ struct IndexEntry {
     target: Target,
     grade: Option<Grade>,
     score: Option<u32>,
+    /// `score` before rounding, and the findings by severity: the keys that rank servers
+    /// with the same score.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    score_exact: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    finding_counts: Option<FindingCounts>,
     scores: Option<Scores>,
     era: Option<Era>,
     migration: Option<Readiness>,
@@ -182,6 +188,8 @@ pub(crate) fn skipped_entry(name: &str, target: Target, note: String) -> Value {
         target,
         grade: None,
         score: None,
+        score_exact: None,
+        finding_counts: None,
         scores: None,
         era: None,
         migration: None,
@@ -256,6 +264,8 @@ fn grade_and_write(
             target: report.target.clone(),
             grade: Some(report.grade),
             score: Some(report.score),
+            score_exact: Some(report.score_exact),
+            finding_counts: Some(FindingCounts::of(&report.findings)),
             scores: Some(report.scores.clone()),
             era: Some(report.era),
             migration: Some(report.migration.clone()),
@@ -378,6 +388,8 @@ async fn grade_job(
                     target,
                     grade: None,
                     score: None,
+                    score_exact: None,
+                    finding_counts: None,
                     scores: None,
                     era: None,
                     migration: None,

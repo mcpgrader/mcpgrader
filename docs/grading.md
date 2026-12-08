@@ -6,6 +6,10 @@
 - Quality is share-based: each rule costs `1.45 × weight × sqrt(share of tools it affects)`, so a problem on every tool costs far more than one on a single tool. Security takes 40 per error, 15 per warning (at most 30 per rule) and 3 per info (at most 6 per rule). Spec takes 20 per error, 6 per warning and 1 per info. Performance starts from a band on the `tools/list` token count (100 up to 1,500 tokens, 30 above 20,000) and loses points for heavy tools and slow responses. MIG findings only count for a server that claims 2026-07-28.
 - Letters: A from 90, B from 80, C from 70, D from 60, otherwise F.
 
+## Ranking
+
+The leaderboard ranks servers by the unrounded overall score (`scoreExact` in `report.json`, to 4 decimals), then by fewer errors, warnings and info findings (in that order), then by a lower `tools/list` token count. Servers level on all of these share a rank (`=3`, then 5). See [leaderboard.md](leaderboard.md#ranking).
+
 ## Caps
 
 - Caps: one error caps the grade at B and two at C. Any security error caps it at D, an SEC001 error at F, a tool list over 20,000 tokens at C, and a failed `tools/list` gives F. F never rests on heuristic warnings alone: such a server gets a D. Caps are listed under the score bars.

@@ -137,7 +137,7 @@ expression: "page(&built(true), \"index.html\")"
         </thead>
         <tbody>
 <tr class="group border-t border-line hover:bg-subtle/60" data-cat="source-control" data-official="true" data-search="github github source control github"
-        data-rank="1" data-score="84" data-name="github" data-tools="14" data-tokens="2771" data-changed="2026-12-02">
+        data-rank="1" data-pos="1" data-score="84" data-name="github" data-tools="14" data-tokens="2771" data-changed="2026-12-02">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">1</td>
       <td class="px-2 py-3"><span class="grade" data-grade="B" aria-label="Grade B"><span aria-hidden="true">B</span></span></td>
       <td class="min-w-0 px-2 py-3">
@@ -163,7 +163,7 @@ expression: "page(&built(true), \"index.html\")"
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell"><time datetime="2026-12-02">2 Dec</time></td>
     </tr>
 <tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="true" data-search="&lt;script&gt;alert(1)&lt;/script&gt; &quot;onmouseover=&quot;alert(1) evil"
-        data-rank="2" data-score="70" data-name="&lt;script&gt;alert(1)&lt;/script&gt;" data-tools="4" data-tokens="371" data-changed="">
+        data-rank="2" data-pos="2" data-score="70" data-name="&lt;script&gt;alert(1)&lt;/script&gt;" data-tools="4" data-tokens="371" data-changed="">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">2</td>
       <td class="px-2 py-3"><span class="grade" data-grade="F" aria-label="Grade F"><span aria-hidden="true">F</span></span></td>
       <td class="min-w-0 px-2 py-3">
@@ -189,7 +189,7 @@ expression: "page(&built(true), \"index.html\")"
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
     </tr>
 <tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="false" data-search="sloppy-server sloppy"
-        data-rank="3" data-score="68" data-name="sloppy-server" data-tools="9" data-tokens="535" data-changed="">
+        data-rank="3" data-pos="3" data-score="68" data-name="sloppy-server" data-tools="9" data-tokens="535" data-changed="">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">3</td>
       <td class="px-2 py-3"><span class="grade" data-grade="D" aria-label="Grade D"><span aria-hidden="true">D</span></span></td>
       <td class="min-w-0 px-2 py-3">

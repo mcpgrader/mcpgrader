@@ -60,7 +60,9 @@ jobs:
           (cd dist && zip -r "mcpgrader-skill-$version.zip" mcpgrader)
           unzip -l "dist/mcpgrader-skill-$version.zip"
           [ "$(unzip -Z1 "dist/mcpgrader-skill-$version.zip" | head -n 1)" = "mcpgrader/" ] || { echo "::error::unexpected zip layout"; exit 1; }
-          unzip -Z1 "dist/mcpgrader-skill-$version.zip" | grep -qx 'mcpgrader/SKILL.md'
+          # grep -q on a pipe can end the writer early and fail under pipefail (SC2337), so list into a variable first.
+          entries="$(unzip -Z1 "dist/mcpgrader-skill-$version.zip")"
+          grep -qx 'mcpgrader/SKILL.md' <<<"$entries" || { echo "::error::SKILL.md is missing from the zip"; exit 1; }
       - name: Extract the changelog section
         env:
           VERSION: ${{ steps.check.outputs.version }}
@@ -168,5 +170,6 @@ jobs:
           name="$(node -p "require('./npm-dist/skill/package.json').name")"
           version="$(node -p "require('./npm-dist/skill/package.json').version")"
           case "$version" in *-*) exit 0 ;; esac
+          # shellcheck disable=SC2016 # the backticks are Markdown for the step summary, not a command substitution
           printf '### npm `next` tag\n\n' >>"$GITHUB_STEP_SUMMARY"
           npm_move_next "$name" "$version"

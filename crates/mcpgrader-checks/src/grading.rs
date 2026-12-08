@@ -375,9 +375,9 @@ impl TokenScore {
     }
 }
 
-/// Weighted mean of the category scores, rounded half up, in integers. Without a quality
-/// score the other weights are renormalised to add up to 100.
-fn overall(scores: &CategoryScores) -> u32 {
+/// The weighted sum of the category scores and the weights it is divided by. Without a
+/// quality score the other weights are renormalised to add up to 100.
+fn weighted_sum(scores: &CategoryScores) -> (u32, u32) {
     let mut weighted = SPEC_WEIGHT * scores.spec
         + SECURITY_WEIGHT * scores.security
         + PERFORMANCE_WEIGHT * scores.performance;
@@ -386,7 +386,20 @@ fn overall(scores: &CategoryScores) -> u32 {
         weighted += QUALITY_WEIGHT * quality;
         total += QUALITY_WEIGHT;
     }
+    (weighted, total)
+}
+
+/// Weighted mean of the category scores, rounded half up, in integers.
+fn overall(scores: &CategoryScores) -> u32 {
+    let (weighted, total) = weighted_sum(scores);
     (weighted + total / 2) / total
+}
+
+/// The overall score before rounding, to 4 decimals: what `overall` rounds. The
+/// leaderboard uses it to break ties between servers with the same score.
+pub fn exact_score(scores: &CategoryScores) -> f64 {
+    let (weighted, total) = weighted_sum(scores);
+    (f64::from(weighted) / f64::from(total) * 10_000.0).round() / 10_000.0
 }
 
 /// The share of the overall score a category carries, with the weights scaled to add to 1.
@@ -944,6 +957,22 @@ mod tests {
         };
         // (12 + 30 + 12.5) / 0.7 = 77.9.
         assert_eq!(overall(&no_quality), 78);
+    }
+
+    #[test]
+    fn exact_score_is_the_unrounded_overall() {
+        let scores = CategoryScores {
+            spec: 80,
+            quality: Some(60),
+            security: 100,
+            performance: 50,
+        };
+        assert_eq!(exact_score(&scores), 72.5);
+        let no_quality = CategoryScores {
+            quality: None,
+            ..scores
+        };
+        assert_eq!(exact_score(&no_quality), 77.8571);
     }
 
     #[test]
