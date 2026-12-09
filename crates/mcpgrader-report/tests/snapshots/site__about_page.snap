@@ -8,11 +8,11 @@ expression: "page(&built(true), \"about.html\")"
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Methodology · MCP server leaderboard</title>
-<meta name="description" content="How mcpgrader grades MCP servers: rubric v2 weights, caps, token bands, calibration on 47 real servers, and the maintainer policy.">
+<meta name="description" content="How mcpgrader grades MCP servers: rubric v3 weights, caps, token bands, calibration on real servers, and the maintainer policy.">
 <link rel="canonical" href="https://o.github.io/leaderboard/about.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Methodology · MCP server leaderboard">
-<meta property="og:description" content="How mcpgrader grades MCP servers: rubric v2 weights, caps, token bands, calibration on 47 real servers, and the maintainer policy.">
+<meta property="og:description" content="How mcpgrader grades MCP servers: rubric v3 weights, caps, token bands, calibration on real servers, and the maintainer policy.">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -41,7 +41,7 @@ expression: "page(&built(true), \"about.html\")"
   <div class="max-w-2xl">
     <p class="text-sm font-medium text-accent">Methodology</p>
     <h1 class="mt-2 text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl">How the grades work</h1>
-    <p class="mt-4 text-lg text-muted text-pretty">mcpgrader connects to a server, lists what it advertises, and scores that against rubric v2. It never calls a tool. Every number on this site can be reproduced with one command.</p>
+    <p class="mt-4 text-lg text-muted text-pretty">mcpgrader connects to a server, lists what it advertises, and scores that against rubric v3. It never calls a tool. Every number on this site can be reproduced with one command.</p>
   </div>
 
   <div class="mt-12 grid gap-12 lg:grid-cols-[12rem_minmax(0,1fr)]">
@@ -123,7 +123,7 @@ expression: "page(&built(true), \"about.html\")"
 
       <section id="calibration" aria-labelledby="cal-h">
         <h2 id="cal-h" class="scroll-mt-20 text-2xl font-semibold tracking-tight">Calibration</h2>
-        <p class="mt-3">Rubric v2 was tuned against <strong>47 real servers</strong> before this leaderboard existed: A 7, B 23, C 12, D 5, F 0. The full table, with every server&rsquo;s caps and &ldquo;Why not A&rdquo;, is in <a href="https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md">docs/calibration.md</a>. Rule changes are re-run against that set and the grade diff is reviewed before it reaches this site.</p>
+        <p class="mt-3">Rubric v3 is calibrated against a fixed set of real servers. The grade distribution and the full table, with every server&rsquo;s caps and &ldquo;Why not A&rdquo;, are in <a href="https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md">docs/calibration.md</a>. Rule changes are re-run against that set and the grade diff is reviewed before it reaches this site.</p>
       </section>
 
       <section id="daily" aria-labelledby="daily-h">
