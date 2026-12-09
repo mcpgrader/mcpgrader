@@ -7,29 +7,38 @@ name: Tag release
 #   cli     [workspace.package] in Cargo.toml   vX.Y.Z[-pre]    release.yml
 #   skill   skills/mcpgrader/package.json       skill-vX.Y.Z    release-skill.yml
 #
-# A stream whose version file does not exist yet is skipped. Waiting for CI means the required checks
-# have passed before anything is tagged. See docs/releasing.md.
+# A stream whose version file does not exist yet is skipped. Nothing is tagged until the required checks
+# of main (REQUIRED_CHECKS below, the same names as the branch protection) have passed on the commit. It
+# runs when either workflow that holds a required check finishes, and does nothing while one is still
+# pending. Jobs that are not required (the macOS ones) are ignored, so a macOS job that never gets a runner
+# cannot hold back a release tag. See docs/releasing.md.
 #
 # A tag pushed with the default GITHUB_TOKEN does not trigger the release workflow's push event, so this
 # starts it with workflow_dispatch on the tag. Nothing is published here: the release workflows publish
 # only after a maintainer approves the `release` environment.
 on:
   workflow_run:
-    workflows: [CI]
+    workflows: [CI, Action test]
     types: [completed]
     branches: [main]
 
 permissions:
   contents: write   # push the tag
   actions: write    # start the release workflow
+  checks: read      # read the required check runs
 
 concurrency:
   group: tag-release
 
+env:
+  # Keep in sync with the required status checks of main.
+  REQUIRED_CHECKS: |-
+    fmt + clippy + test (ubuntu-latest)
+    test
+
 jobs:
   tag:
     if: >-
-      github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main'
@@ -41,7 +50,22 @@ jobs:
           fetch-depth: 0   # needs the existing tags
           persist-credentials: false
 
+      - name: Required checks
+        id: required
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          state="$(scripts/required-checks.sh)"
+          echo "state=$state" >>"$GITHUB_OUTPUT"
+          case "$state" in
+            passed) echo "Required checks passed on $HEAD_SHA." >>"$GITHUB_STEP_SUMMARY" ;;
+            pending) echo "Required checks still running on $HEAD_SHA: nothing tagged yet. The other workflow's completion runs this again." >>"$GITHUB_STEP_SUMMARY" ;;
+            failed) echo "::warning::A required check failed on $HEAD_SHA: nothing tagged." ;;
+          esac
+
       - name: Tag new versions and start their releases
+        if: steps.required.outputs.state == 'passed'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ github.event.workflow_run.head_sha }}

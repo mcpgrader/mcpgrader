@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### CI
+- `tag-release.yml` tags a release once the required checks (`fmt + clippy + test (ubuntu-latest)` and `test`) pass on the commit, instead of waiting for the whole CI workflow to succeed, so a macOS job that never gets a runner can no longer hold back a release tag. `scripts/required-checks.sh` reads the check runs and is tested.
+
 ## 0.4.0
 
 ### CI
