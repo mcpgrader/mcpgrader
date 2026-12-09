@@ -12,6 +12,7 @@ use anstyle::{AnsiColor, Style};
 use mcpgrader_checks::{CliGroup, cli_rule, grade_cli, is_known_cli_rule};
 use mcpgrader_core::{
     CliSnapshot, Finding, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_COMMANDS, Severity, clean, excerpt,
+    json_error_text, precheck_json,
 };
 use mcpgrader_probe::{CliProbeError, CliProbeOptions, probe_cli, rebuild_cli_snapshot};
 use mcpgrader_report::CliReport;
@@ -297,6 +298,36 @@ pub fn is_cli_snapshot(text: &str) -> bool {
     serde_json::from_str::<Kind>(text).is_ok_and(|probe| probe.kind.as_deref() == Some("cli"))
 }
 
+/// Whether the file is over [`MAX_SNAPSHOT_BYTES`] and declares `"kind": "cli"`, found by
+/// streaming it, so such a file is refused without being read into memory.
+pub fn oversize_cli(path: &Path) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Kind {
+        kind: Option<String>,
+    }
+    use std::io::Read;
+    let Ok(file) = std::fs::File::open(path) else {
+        return false;
+    };
+    let Ok(metadata) = file.metadata() else {
+        return false;
+    };
+    if metadata.len() <= MAX_SNAPSHOT_BYTES as u64 {
+        return false;
+    }
+    let reader = std::io::BufReader::new(file.take(crate::MAX_SNAPSHOT_BYTES));
+    serde_json::from_reader::<_, Kind>(reader)
+        .is_ok_and(|probe| probe.kind.as_deref() == Some("cli"))
+}
+
+/// The message for a CLI snapshot file over [`MAX_SNAPSHOT_BYTES`].
+pub fn oversize_message(path: &Path) -> String {
+    format!(
+        "{} is larger than 5 MiB, too big to be a CLI snapshot",
+        clean(&path.display().to_string())
+    )
+}
+
 /// Parse and harden the text of a CLI snapshot file from an untrusted job. The error is a
 /// message for the user, shown with exit code 3.
 pub fn parse_snapshot(text: &str, path: &Path) -> Result<CliSnapshot, String> {
@@ -306,10 +337,11 @@ pub fn parse_snapshot(text: &str, path: &Path) -> Result<CliSnapshot, String> {
             "{shown} is larger than 5 MiB, too big to be a CLI snapshot"
         ));
     }
+    precheck_json(text).map_err(|message| format!("{shown}: {message}"))?;
     let mut snapshot: CliSnapshot = serde_json::from_str(text).map_err(|error| {
         format!(
             "{shown} is not a valid CLI snapshot: {}",
-            excerpt(&error.to_string(), LINE_CHARS)
+            json_error_text(&error)
         )
     })?;
     if snapshot.kind != "cli" {
@@ -324,8 +356,7 @@ pub fn parse_snapshot(text: &str, path: &Path) -> Result<CliSnapshot, String> {
 
 /// Grade a snapshot again with this binary's rules.
 pub fn regrade(snapshot: &CliSnapshot, disabled: &[String]) -> CliReport {
-    CliReport::new(snapshot, grade_cli(snapshot, disabled), disabled)
-        .from_snapshot(&snapshot.mcpgrader_version)
+    CliReport::new(snapshot, grade_cli(snapshot, disabled), disabled).from_snapshot(snapshot)
 }
 
 /// `mcpgrader check --snapshot <file>` for a CLI snapshot: the report of a live `mcpgrader cli`.

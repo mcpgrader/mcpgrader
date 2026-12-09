@@ -93,6 +93,7 @@ fn without_source(mut report: Value) -> Value {
     let object = report.as_object_mut().unwrap();
     object.remove("source");
     object.remove("snapshotVersion");
+    object.remove("snapshotMcpgraderVersion");
     report
 }
 
@@ -120,7 +121,11 @@ fn a_snapshot_regrades_to_the_report_of_the_live_run() {
         let live: Value = serde_json::from_slice(&live.stdout).unwrap();
         let regraded = check_json(&path);
         assert_eq!(regraded["source"], "snapshot");
-        assert_eq!(regraded["snapshotVersion"], env!("CARGO_PKG_VERSION"));
+        assert_eq!(regraded["snapshotVersion"], "1");
+        assert_eq!(
+            regraded["snapshotMcpgraderVersion"],
+            env!("CARGO_PKG_VERSION")
+        );
         assert_eq!(without_source(regraded), live, "{tool}");
 
         let markdown = check(&path, &["--format", "markdown"]);
@@ -350,10 +355,7 @@ fn oversize_and_overfull_snapshots_are_refused() {
     let mut many = value.clone();
     let command = many["commands"][1].clone();
     many["commands"] = json!(vec![command; 201]);
-    refused(
-        &write(&dir, "many.json", &many),
-        "more than the limit of 200",
-    );
+    refused(&write(&dir, "many.json", &many), "than the limit of 200");
 
     let mut runs = value.clone();
     let run = runs["commands"][1]["invocations"][0].clone();
@@ -395,6 +397,9 @@ fn missing_fields_do_not_panic() {
     let (_, mut value) = snapshot_of("good", &dir);
     value.as_object_mut().unwrap().remove("commands");
     value.as_object_mut().unwrap().remove("rootHelp");
+    value.as_object_mut().unwrap().remove("noArgs");
+    value.as_object_mut().unwrap().remove("rootHelpMs");
+    value.as_object_mut().unwrap().remove("version");
     let output = check(&write(&dir, "gone.json", &value), &["--format", "json"]);
     assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
 }
@@ -417,8 +422,8 @@ fn hostile_strings_come_out_cleaned() {
     let (_, mut value) = snapshot_of("good", &dir);
     let hostile = "\u{1b}[31mred\u{1b}]0;title\u{7}\u{202e}evil\u{0}";
     value["name"] = json!(hostile);
-    value["command"] = json!([hostile, format!("{hostile}{}", "z".repeat(200_000))]);
-    value["notes"] = json!([hostile, "n".repeat(200_000)]);
+    value["command"] = json!([hostile, format!("{hostile}{}", "z".repeat(300))]);
+    value["notes"] = json!([hostile, "n".repeat(300)]);
     value["errors"] = json!([hostile]);
     let help = value["rootHelp"][0]["stdout"].as_str().unwrap().to_string();
     value["rootHelp"][0]["stdout"] = json!(format!("{help}\n{hostile}\n"));
@@ -508,4 +513,251 @@ fn batch_regrade_handles_a_directory_of_cli_and_mcp_snapshots() {
         assert!(!row["grade"].is_null(), "{ok}");
         assert!(dir.join(ok).join("report.json").is_file());
     }
+}
+
+/// A minimal snapshot of a tool whose root help failed, like the forgeries under review.
+fn minimal(cut: bool) -> Value {
+    json!({
+        "kind": "cli", "snapshotVersion": "1", "mcpgraderVersion": "x",
+        "command": ["foo"], "name": "foo",
+        "rootHelp": [{ "args": ["--help"], "exitCode": 1, "stdout": "", "stderr": "",
+                       "durationMs": 5, "cutByBudget": cut }],
+        "unknownFlag": { "args": ["--mcpgrader-probe-unknown-flag"], "exitCode": 0,
+                         "stdout": "", "stderr": "", "durationMs": 5 },
+        "commands": [{ "path": [], "invocations": [] }]
+    })
+}
+
+#[test]
+fn a_forged_cut_by_budget_cannot_hide_findings() {
+    let dir = dir("cut");
+    let honest = check_json(&write(&dir, "b.json", &minimal(false)));
+    assert!(
+        honest["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["id"] == "CLI001")
+    );
+    let note = "marked as cut by the time limit";
+    refused(&write(&dir, "a.json", &minimal(true)), note);
+
+    let mut timed_out = minimal(true);
+    timed_out["truncated"] = json!(true);
+    timed_out["rootHelp"][0]["timedOut"] = json!(true);
+    refused(&write(&dir, "t.json", &timed_out), note);
+
+    // Truncated, so a cut run is allowed, but a later run that was not cut is not.
+    let mut gap = minimal(true);
+    gap["truncated"] = json!(true);
+    refused(&write(&dir, "gap.json", &gap), "follows one that was cut");
+
+    let mut suffix = minimal(true);
+    suffix["truncated"] = json!(true);
+    suffix["unknownFlag"]["cutByBudget"] = json!(true);
+    let report = check_json(&write(&dir, "ok.json", &suffix));
+    assert!(report["findings"].is_array());
+}
+
+#[test]
+fn recorded_facts_the_probe_cannot_produce_are_refused() {
+    let dir = dir("facts");
+    let (_, good) = snapshot_of("good", &dir);
+
+    let mut timing = good.clone();
+    timing["rootHelpMs"] = json!(0);
+    check_json(&write(&dir, "zero.json", &timing));
+    let fastest = good["rootHelp"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|run| run["durationMs"].as_u64().unwrap())
+        .min()
+        .unwrap();
+    timing["rootHelpMs"] = json!(fastest + 1);
+    refused(&write(&dir, "slow.json", &timing), "timing does not match");
+
+    let mut no_run = minimal(false);
+    no_run["rootHelpMs"] = json!(1);
+    refused(&write(&dir, "none.json", &no_run), "timing does not match");
+
+    let mut dropped = good.clone();
+    dropped.as_object_mut().unwrap().remove("noArgs");
+    refused(&write(&dir, "noargs.json", &dropped), "no-arguments run");
+
+    let mut extra = minimal(false);
+    extra["noArgs"] = json!({ "args": [], "exitCode": 0, "stdout": "", "stderr": "" });
+    refused(&write(&dir, "extra.json", &extra), "no-arguments run");
+
+    let mut version = good.clone();
+    version["version"] = json!([{ "args": ["version"], "exitCode": 0, "stdout": "1.0.0",
+                                   "stderr": "", "durationMs": 1 }]);
+    let help = version["rootHelp"][0]["stdout"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    if !help.contains("  version") {
+        refused(&write(&dir, "ver.json", &version), "version run used");
+    }
+    let mut dash_v = minimal(false);
+    dash_v["version"] = json!([{ "args": ["-V"], "exitCode": 0, "stdout": "", "stderr": "" }]);
+    refused(&write(&dir, "dashv.json", &dash_v), "version run used");
+}
+
+#[test]
+fn a_snapshot_cannot_make_the_reader_allocate_what_it_describes() {
+    let dir = dir("amplify");
+    let mut text = String::from("{\"kind\":\"cli\",\"snapshotVersion\":\"1\",\"commands\":[");
+    while text.len() < 5 * 1024 * 1024 - 8 {
+        text.push_str("{},");
+    }
+    text.push_str("{}]}");
+    let path = dir.join("c.json");
+    std::fs::write(&path, text).unwrap();
+    refused(&path, "more commands than the limit of 200");
+
+    let mut notes = String::from("{\"kind\":\"cli\",\"snapshotVersion\":\"1\",\"notes\":[");
+    while notes.len() < 5 * 1024 * 1024 - 8 {
+        notes.push_str("\"a\",");
+    }
+    notes.push_str("\"a\"]}");
+    let path = dir.join("g.json");
+    std::fs::write(&path, notes).unwrap();
+    refused(&path, "more notes or errors than the limit of 50");
+
+    let (_, mut value) = snapshot_of("good", &dir);
+    value["name"] = json!("n".repeat(201));
+    refused(&write(&dir, "name.json", &value), "over the size limits");
+    let (_, mut value) = snapshot_of("good", &dir);
+    value["errors"] = json!(["e".repeat(401)]);
+    refused(&write(&dir, "err.json", &value), "400 bytes");
+}
+
+#[test]
+fn flags_that_do_not_apply_to_a_cli_snapshot_are_refused() {
+    let dir = dir("flags-na");
+    let (path, _) = snapshot_of("good", &dir);
+    for flag in [
+        &["--locked"][..],
+        &["--no-locked"],
+        &["--lockfile", "x.lock"],
+        &["--config", "x.toml"],
+        &["--no-config"],
+    ] {
+        let output = check(&path, flag);
+        assert_eq!(output.status.code(), Some(3), "{flag:?}");
+        assert!(stderr(&output).contains("do not apply to a CLI snapshot"));
+    }
+}
+
+#[test]
+fn batch_regrade_turns_every_bad_directory_into_a_failed_row() {
+    let dir = dir("batch-bad");
+    let (_, good) = snapshot_of("good", &dir);
+    let put = |name: &str, bytes: &[u8]| {
+        let sub = dir.join(name);
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::write(sub.join("snapshot.json"), bytes).unwrap();
+    };
+    put("ok", &serde_json::to_vec(&good).unwrap());
+    put("not-json", b"this is not json \x1b[31m");
+    put("not-utf8", &[0xff, 0xfe, 0x00, 0x80]);
+    put("dup-kind", br#"{"kind":"cli","kind":"cli"}"#);
+    put("mcp-bad", br#"{"tools": 5}"#);
+    let mut big = String::from("{\"kind\":\"cli\",\"pad\":\"");
+    big.push_str(&"x".repeat(5 * 1024 * 1024));
+    big.push_str("\"}");
+    put("big", big.as_bytes());
+    put("a\u{1b}b", br#"{"kind":"cli"}"#);
+
+    let output = mcpgrader(&["batch", "--regrade", dir.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    let index: Vec<Value> =
+        serde_json::from_slice(&std::fs::read(dir.join("index.json")).unwrap()).unwrap();
+    let row = |name: &str| {
+        index
+            .iter()
+            .find(|row| row["name"] == name)
+            .unwrap_or_else(|| panic!("no row {name}: {index:?}"))
+    };
+    assert!(!row("ok")["grade"].is_null());
+    for name in ["not-json", "not-utf8", "dup-kind", "mcp-bad", "big"] {
+        let row = row(name);
+        assert!(row["grade"].is_null(), "{name}");
+        assert_eq!(row["errorKind"], "invalid_snapshot", "{name}");
+        let error = row["error"].as_str().unwrap();
+        assert!(!error.contains("mcpgrader-cli-snapshot"), "{name}: {error}");
+        assert!(!error.chars().any(char::is_control), "{name}: {error}");
+        assert!(dir.join(name).join("error.txt").is_file());
+    }
+    assert!(row("not-json").get("kind").is_none());
+    assert!(row("mcp-bad").get("kind").is_none());
+    assert_eq!(row("big")["kind"], "cli");
+    assert!(
+        index
+            .iter()
+            .all(|row| { !row["name"].as_str().unwrap().chars().any(char::is_control) })
+    );
+    assert_eq!(index.len(), 7);
+}
+
+#[test]
+fn batch_regrade_never_follows_symlinks() {
+    use std::os::unix::fs::symlink;
+    let dir = dir("symlinks");
+    let outside = dir.join("outside");
+    std::fs::create_dir_all(&outside).unwrap();
+    let (_, good) = snapshot_of("good", &outside);
+    let victim = outside.join("victim.txt");
+    std::fs::write(&victim, "keep me").unwrap();
+    let mcp_victim = outside.join("mcp-victim.txt");
+    std::fs::write(&mcp_victim, "keep me too").unwrap();
+    let batch = dir.join("batch");
+    let make = |name: &str| {
+        let sub = batch.join(name);
+        std::fs::create_dir_all(&sub).unwrap();
+        sub
+    };
+
+    // A symlinked snapshot.json.
+    symlink(
+        outside.join("good.json"),
+        make("linked").join("snapshot.json"),
+    )
+    .unwrap();
+    // Output files that are symlinks to files outside the directory.
+    let cli_dir = make("cli");
+    std::fs::write(
+        cli_dir.join("snapshot.json"),
+        serde_json::to_vec(&good).unwrap(),
+    )
+    .unwrap();
+    symlink(&victim, cli_dir.join("report.json")).unwrap();
+    symlink(&victim, cli_dir.join("report.md")).unwrap();
+    let mcp_dir = make("mcp");
+    std::fs::copy(
+        root().join("fixtures/snapshots/good.json"),
+        mcp_dir.join("snapshot.json"),
+    )
+    .unwrap();
+    symlink(&mcp_victim, mcp_dir.join("report.json")).unwrap();
+    symlink(&mcp_victim, mcp_dir.join("report.md")).unwrap();
+    // A directory that is a symlink.
+    symlink(&cli_dir, batch.join("dirlink")).unwrap();
+
+    let output = mcpgrader(&["batch", "--regrade", batch.to_str().unwrap()]);
+    assert_eq!(output.status.code(), Some(2), "{}", stderr(&output));
+    assert_eq!(std::fs::read_to_string(&victim).unwrap(), "keep me");
+    assert_eq!(std::fs::read_to_string(&mcp_victim).unwrap(), "keep me too");
+    for file in [cli_dir.join("report.json"), mcp_dir.join("report.md")] {
+        assert!(!file.symlink_metadata().unwrap().file_type().is_symlink());
+    }
+    let index: Vec<Value> =
+        serde_json::from_slice(&std::fs::read(batch.join("index.json")).unwrap()).unwrap();
+    let names: Vec<&str> = index.iter().map(|r| r["name"].as_str().unwrap()).collect();
+    assert_eq!(index.len(), 3, "{names:?}");
+    assert!(!names.contains(&"dirlink"));
+    let linked = index.iter().find(|r| r["name"] == "linked").unwrap();
+    assert!(linked["grade"].is_null());
+    assert!(linked["error"].as_str().unwrap().contains("symbolic link"));
 }

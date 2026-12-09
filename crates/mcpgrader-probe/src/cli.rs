@@ -651,8 +651,15 @@ pub fn probe_cli(
     probe.snapshot.unknown_flag = probe.run(&strings(&[UNKNOWN_FLAG]))?;
 
     // 4. No arguments, only for a tool with subcommands, for the hang check.
-    if !root_parsed.commands.is_empty() && !probe.out_of_time() {
-        probe.snapshot.no_args = Some(probe.run(&[])?);
+    if !root_parsed.commands.is_empty() {
+        if probe.out_of_time() {
+            probe.snapshot.truncated = true;
+            probe.snapshot.notes.push(
+                "the overall time limit passed: the run without arguments was skipped".to_string(),
+            );
+        } else {
+            probe.snapshot.no_args = Some(probe.run(&[])?);
+        }
     }
 
     // 5. Subcommands, breadth first.
@@ -671,6 +678,7 @@ pub fn probe_cli(
     }
 
     let mut snapshot = probe.snapshot;
+    snapshot.limit_labels();
     trim_to_budget(&mut snapshot);
     derive(&mut snapshot);
     Ok(snapshot)

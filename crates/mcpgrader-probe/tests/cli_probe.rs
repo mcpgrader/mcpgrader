@@ -245,12 +245,22 @@ fn runs_stopped_by_the_overall_budget_are_not_blamed_on_the_tool() {
             .iter()
             .any(|note| note.contains("overall time limit"))
     );
+    let mut rebuilt: CliSnapshot =
+        serde_json::from_str(&serde_json::to_string(&snapshot).unwrap()).unwrap();
+    mcpgrader_probe::rebuild_cli_snapshot(&mut rebuilt).unwrap();
+    assert_eq!(rebuilt, snapshot);
 }
 
 #[test]
 fn a_live_snapshot_is_what_the_rebuild_derives_from_its_raw_runs() {
-    for name in ["good", "bad", "sideeffect"] {
-        let snapshot = probe(name, &CliProbeOptions::default());
+    for name in ["good", "bad", "sideeffect", "hang"] {
+        let snapshot = probe(
+            name,
+            &CliProbeOptions {
+                invocation_timeout: Duration::from_millis(500),
+                ..CliProbeOptions::default()
+            },
+        );
         let mut rebuilt: CliSnapshot =
             serde_json::from_str(&serde_json::to_string(&snapshot).unwrap()).unwrap();
         mcpgrader_probe::rebuild_cli_snapshot(&mut rebuilt).unwrap();

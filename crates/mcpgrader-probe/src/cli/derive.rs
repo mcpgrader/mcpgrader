@@ -10,11 +10,12 @@ use std::collections::{HashMap, HashSet};
 
 use mcpgrader_core::{
     CliSnapshot, CommandProbe, CommandRoute, Confidence, Invocation, ParsedHelp, excerpt,
-    version_like,
+    strip_ansi, version_like,
 };
 
 use super::{
-    NEVER_PROBED, UNKNOWN_FLAG, has_help_command, is_risky, parse_invocations, valid_name,
+    NEVER_PROBED, UNKNOWN_FLAG, has_help_command, is_risky, mentions_flag, parse_invocations,
+    valid_name,
 };
 
 /// Why a command was listed but not run.
@@ -86,6 +87,39 @@ pub fn rebuild_cli_snapshot(snapshot: &mut CliSnapshot) -> Result<(), String> {
     validate(snapshot)
 }
 
+/// `cutByBudget` is only for runs the overall time limit stopped: the snapshot says it was cut
+/// short, the run did not time out, and every later run in probe order was cut too.
+fn check_budget_cuts(snapshot: &CliSnapshot) -> Result<(), String> {
+    let in_order = snapshot
+        .root_help
+        .iter()
+        .chain(&snapshot.version)
+        .chain((snapshot.unknown_flag != Invocation::default()).then_some(&snapshot.unknown_flag))
+        .chain(&snapshot.no_args)
+        .chain(
+            snapshot
+                .commands
+                .iter()
+                .skip(1)
+                .flat_map(|command| &command.invocations),
+        );
+    let mut cut = false;
+    for run in in_order {
+        if run.cut_by_budget {
+            if !snapshot.truncated || run.timed_out {
+                return Err(
+                    "a run is marked as cut by the time limit, which the snapshot does not support"
+                        .into(),
+                );
+            }
+            cut = true;
+        } else if cut {
+            return Err("a run follows one that was cut by the time limit".into());
+        }
+    }
+    Ok(())
+}
+
 fn strs(run: &Invocation) -> Vec<&str> {
     run.args.iter().map(String::as_str).collect()
 }
@@ -102,8 +136,22 @@ fn validate(snapshot: &CliSnapshot) -> Result<(), String> {
             return Err("the root help was run with arguments the probe never uses".into());
         }
     }
+    let root_parsed = parse_invocations(&snapshot.root_help);
+    let help_text: String = snapshot
+        .root_help
+        .iter()
+        .find(|run| run.worked())
+        .or_else(|| snapshot.root_help.iter().find(|run| run.has_output()))
+        .map(|run| strip_ansi(run.help_text()))
+        .unwrap_or_default();
     for run in &snapshot.version {
-        if !matches!(strs(run).as_slice(), ["--version"] | ["-V"] | ["version"]) {
+        let allowed = match strs(run).as_slice() {
+            ["--version"] => true,
+            ["-V"] => mentions_flag(&help_text, "-V"),
+            ["version"] => root_parsed.commands.iter().any(|e| e.name == "version"),
+            _ => false,
+        };
+        if !allowed {
             return Err("a version run used arguments the probe never uses".into());
         }
     }
@@ -119,6 +167,22 @@ fn validate(snapshot: &CliSnapshot) -> Result<(), String> {
     {
         return Err("the no-arguments run has arguments".into());
     }
+    let lists_commands = !root_parsed.commands.is_empty();
+    if snapshot.no_args.is_some() != lists_commands && (!lists_commands || !snapshot.truncated) {
+        return Err("the no-arguments run does not match the commands the root help lists".into());
+    }
+    let fastest = snapshot
+        .root_help
+        .iter()
+        .filter(|run| run.worked())
+        .map(|run| run.duration_ms)
+        .min();
+    if let Some(ms) = snapshot.root_help_ms
+        && fastest.is_none_or(|fastest| ms > fastest)
+    {
+        return Err("the root help timing does not match the recorded runs".into());
+    }
+    check_budget_cuts(snapshot)?;
 
     let mut index: HashMap<&[String], usize> = HashMap::new();
     for (at, command) in snapshot.commands.iter().enumerate() {

@@ -811,10 +811,16 @@ fn read_snapshot_text(path: &Path, limit: u64) -> Result<String, String> {
         };
         format!(
             "{} is larger than {size}, too big to be a snapshot",
-            path.display()
+            clean(&path.display().to_string())
         )
     };
-    let unreadable = |error: std::io::Error| format!("cannot read {}: {error}", path.display());
+    let unreadable = |error: std::io::Error| {
+        format!(
+            "cannot read {}: {}",
+            clean(&path.display().to_string()),
+            excerpt(&error.to_string(), LINE_CHARS)
+        )
+    };
     let file = std::fs::File::open(path).map_err(unreadable)?;
     if file.metadata().map_err(unreadable)?.len() > limit {
         return Err(too_big());
@@ -831,8 +837,13 @@ fn read_snapshot_text(path: &Path, limit: u64) -> Result<String, String> {
 }
 
 fn parse_snapshot_text(text: &str, path: &Path) -> Result<Snapshot, String> {
-    serde_json::from_str(text)
-        .map_err(|error| format!("{} is not a valid snapshot: {error}", path.display()))
+    serde_json::from_str(text).map_err(|error| {
+        format!(
+            "{} is not a valid snapshot: {}",
+            clean(&path.display().to_string()),
+            mcpgrader_core::json_error_text(&error)
+        )
+    })
 }
 
 /// Files SARIF results point at when `--sarif-file` is not given, in order of preference.
@@ -1222,12 +1233,25 @@ async fn grade_live(
 /// `mcpgrader check --snapshot <file>`: grade a saved snapshot. A `"kind": "cli"` snapshot is
 /// graded with the CLI rules, like `mcpgrader cli`.
 fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> anyhow::Result<u8> {
-    let text = read_snapshot_text(&args.snapshot, MAX_SNAPSHOT_BYTES);
+    let text = if cli::oversize_cli(&args.snapshot) {
+        eprintln!("error: {}", cli::oversize_message(&args.snapshot));
+        return Ok(EXIT_USAGE);
+    } else {
+        read_snapshot_text(&args.snapshot, MAX_SNAPSHOT_BYTES)
+    };
     if let Ok(text) = &text
         && cli::is_cli_snapshot(text)
     {
-        if args.locked.locked || args.locked.lockfile.is_some() || args.config.config.is_some() {
-            eprintln!("error: --locked, --lockfile and --config do not apply to a CLI snapshot");
+        let (locked, config) = (&args.locked, &args.config);
+        if locked.locked
+            || locked.no_locked
+            || locked.lockfile.is_some()
+            || config.config.is_some()
+            || config.no_config
+        {
+            eprintln!(
+                "error: --locked, --no-locked, --lockfile, --config and --no-config do not apply to a CLI snapshot"
+            );
             return Ok(EXIT_USAGE);
         }
         return cli::check(text, &args.snapshot, args.output, color, mode, verbose);

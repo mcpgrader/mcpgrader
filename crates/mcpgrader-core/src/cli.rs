@@ -220,6 +220,17 @@ pub const MAX_SNAPSHOT_BYTES: usize = 5 * 1024 * 1024;
 /// Size the live probe keeps a serialized snapshot under, below [`MAX_SNAPSHOT_BYTES`].
 pub const SNAPSHOT_BUDGET_BYTES: usize = 4_718_592;
 
+/// Most notes, and most errors, a snapshot may list, and the bytes of each.
+pub const MAX_NOTES: usize = 50;
+pub const MAX_NOTE_BYTES: usize = 400;
+/// Bytes of the shown name, most arguments in the shown command, and the bytes of each.
+pub const MAX_NAME_BYTES: usize = 200;
+pub const MAX_COMMAND_ARGS: usize = 64;
+pub const MAX_ARG_BYTES: usize = 400;
+
+/// Prefix of the errors [`precheck_json`] raises, so a caller can tell them from syntax errors.
+const LIMIT_PREFIX: &str = "snapshot limit: ";
+
 /// Cut `text` to at most `max` bytes at a char boundary. Whether it was cut.
 pub fn cut_text(text: &mut String, max: usize) -> bool {
     if text.len() <= max {
@@ -233,7 +244,170 @@ pub fn cut_text(text: &mut String, max: usize) -> bool {
     true
 }
 
+/// Which part of a snapshot a [`Shape`] checks.
+#[derive(Clone, Copy)]
+enum Part {
+    Top,
+    Commands,
+    Command,
+    Runs,
+    Run,
+    Stream,
+    Notes,
+    Args,
+    Short,
+}
+
+/// Walks the JSON of a snapshot without building it, so the limits hold before anything large
+/// is allocated.
+struct Shape(Part);
+
+impl<'de> serde::de::DeserializeSeed<'de> for Shape {
+    type Value = ();
+    fn deserialize<D: serde::Deserializer<'de>>(self, deserializer: D) -> Result<(), D::Error> {
+        deserializer.deserialize_any(Both(self.0))
+    }
+}
+
+struct Both(Part);
+
+impl<'de> serde::de::Visitor<'de> for Both {
+    type Value = ();
+    fn expecting(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("a snapshot")
+    }
+    fn visit_str<E: serde::de::Error>(self, text: &str) -> Result<(), E> {
+        let (max, what) = match self.0 {
+            Part::Stream => (MAX_STREAM_BYTES, "captured output over 256 KiB"),
+            Part::Short => (MAX_NOTE_BYTES, "a note, error or argument over 400 bytes"),
+            _ => return Ok(()),
+        };
+        if text.len() > max {
+            return Err(E::custom(format!("{LIMIT_PREFIX}{what}")));
+        }
+        Ok(())
+    }
+    fn visit_bool<E>(self, _: bool) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_i64<E>(self, _: i64) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_u64<E>(self, _: u64) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_f64<E>(self, _: f64) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_unit<E>(self) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_none<E>(self) -> Result<(), E> {
+        Ok(())
+    }
+    fn visit_some<D: serde::Deserializer<'de>>(self, d: D) -> Result<(), D::Error> {
+        serde::de::DeserializeSeed::deserialize(Shape(self.0), d)
+    }
+    fn visit_seq<A: serde::de::SeqAccess<'de>>(self, mut seq: A) -> Result<(), A::Error> {
+        let (limit, item, what) = match self.0 {
+            Part::Commands => (
+                MAX_SNAPSHOT_COMMANDS,
+                Part::Command,
+                "more commands than the limit of",
+            ),
+            Part::Runs => (
+                MAX_RUNS,
+                Part::Run,
+                "more runs of one command than the limit of",
+            ),
+            Part::Notes => (
+                MAX_NOTES,
+                Part::Short,
+                "more notes or errors than the limit of",
+            ),
+            Part::Args => (
+                MAX_COMMAND_ARGS,
+                Part::Short,
+                "more command arguments than the limit of",
+            ),
+            _ => (usize::MAX, Part::Top, ""),
+        };
+        let mut count = 0usize;
+        while seq.next_element_seed(Shape(item))?.is_some() {
+            count += 1;
+            if count > limit {
+                return Err(serde::de::Error::custom(format!(
+                    "{LIMIT_PREFIX}{what} {limit}"
+                )));
+            }
+        }
+        Ok(())
+    }
+    fn visit_map<A: serde::de::MapAccess<'de>>(self, mut map: A) -> Result<(), A::Error> {
+        while let Some(key) = map.next_key::<std::borrow::Cow<'de, str>>()? {
+            let part = match (self.0, key.as_ref()) {
+                (Part::Top, "commands") => Part::Commands,
+                (Part::Top, "rootHelp" | "version") | (Part::Command, "invocations") => Part::Runs,
+                (Part::Top, "unknownFlag" | "noArgs") => Part::Run,
+                (Part::Top, "notes" | "errors") => Part::Notes,
+                (Part::Top, "command") => Part::Args,
+                (Part::Run, "stdout" | "stderr") => Part::Stream,
+                _ => {
+                    map.next_value::<serde::de::IgnoredAny>()?;
+                    continue;
+                }
+            };
+            map.next_value_seed(Shape(part))?;
+        }
+        Ok(())
+    }
+}
+
+/// Check the limits on the text of a snapshot file (at most [`MAX_SNAPSHOT_BYTES`]) before it is
+/// deserialized, without allocating what it describes: too many commands, runs of one command,
+/// or a captured stream that is too long.
+pub fn precheck_json(text: &str) -> Result<(), String> {
+    use serde::de::DeserializeSeed;
+    let mut deserializer = serde_json::Deserializer::from_str(text);
+    Shape(Part::Top)
+        .deserialize(&mut deserializer)
+        .map_err(|error| {
+            let text = error.to_string();
+            text.strip_prefix(LIMIT_PREFIX).map_or_else(
+                || json_error_text(&error),
+                |rest| rest.split(" at line ").next().unwrap_or(rest).to_string(),
+            )
+        })
+}
+
+/// What went wrong in a JSON error, without the text of the file that the error may quote.
+pub fn json_error_text(error: &serde_json::Error) -> String {
+    let what = match error.classify() {
+        serde_json::error::Category::Io => "cannot be read",
+        serde_json::error::Category::Syntax => "is not valid JSON",
+        serde_json::error::Category::Data => "has a field of the wrong type",
+        serde_json::error::Category::Eof => "ends too early",
+    };
+    format!("{what} (line {}, column {})", error.line(), error.column())
+}
+
 impl CliSnapshot {
+    /// Keep the labels a snapshot carries within [`check_limits`](Self::check_limits): the
+    /// shown name and command, the notes and the errors.
+    pub fn limit_labels(&mut self) {
+        cut_text(&mut self.name, MAX_NAME_BYTES);
+        self.command.truncate(MAX_COMMAND_ARGS);
+        for arg in &mut self.command {
+            cut_text(arg, MAX_ARG_BYTES);
+        }
+        for list in [&mut self.notes, &mut self.errors] {
+            list.truncate(MAX_NOTES);
+            for text in list.iter_mut() {
+                cut_text(text, MAX_NOTE_BYTES);
+            }
+        }
+    }
+
     /// Refuse a snapshot read from an untrusted file that breaks a limit of the format: an
     /// unknown version, too many commands or runs, or a captured stream over
     /// [`MAX_STREAM_BYTES`]. The file size is checked by the reader.
@@ -249,6 +423,17 @@ impl CliSnapshot {
                 "the snapshot lists {} commands, more than the limit of {MAX_SNAPSHOT_COMMANDS}",
                 self.commands.len()
             ));
+        }
+        if self.name.len() > MAX_NAME_BYTES
+            || self.command.len() > MAX_COMMAND_ARGS
+            || self.command.iter().any(|arg| arg.len() > MAX_ARG_BYTES)
+            || [&self.notes, &self.errors]
+                .iter()
+                .any(|list| list.len() > MAX_NOTES || list.iter().any(|t| t.len() > MAX_NOTE_BYTES))
+        {
+            return Err(
+                "the snapshot's name, command, notes or errors are over the size limits".into(),
+            );
         }
         let lists = [&self.root_help, &self.version]
             .into_iter()
