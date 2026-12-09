@@ -190,7 +190,8 @@ jobs:
           done
           scripts/npm-smoke.sh "$version" "$RUNNER_TEMP/npm-tarballs"
 
-  # The agent skill: the installer, and the plugin copy of SKILL.md that must not drift from skills/mcpgrader.
+  # The agent skill: the installer, the plugin copy of SKILL.md that must not drift from skills/mcpgrader, and the
+  # CLI version that must stay inside the CLI range the skill declares.
   skill:
     name: skill (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -212,6 +213,8 @@ jobs:
       - name: Plugin copy is in sync with the skill
         if: runner.os != 'Windows'
         run: scripts/sync-skill.sh --check
+      - name: CLI version is inside the skill's declared range
+        run: node scripts/check-skill-range.js
       # The same smoke test release-skill.yml runs before publishing, on the packed tarball.
       - name: Smoke test the packed tarball
         if: runner.os != 'Windows'

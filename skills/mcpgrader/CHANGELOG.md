@@ -6,7 +6,11 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
-- Note: the CLI now has an experimental `mcpgrader cli -- <command>` that grades command-line tools. The skill does not use it yet.
+- Fix: the supported CLI range is now `>=0.2.0-alpha.7 <1.0.0` (was `<0.4.0`), so the skill works with CLI 0.4.x. The report `schemaVersion` is the contract: section 1 asks to upgrade only a CLI below the minimum, goes on with a newer CLI, and stops only on a `schemaVersion` mismatch (`"2"` for a server report, `"1"` with `kind` `"cli"` for a command-line tool report).
+- New section "Non-interactive use": always `--format json --out <file>`, `CI=1`, `NO_COLOR=1` and `MCPGRADER_NO_PROGRESS=1` for every run (works on every supported CLI), never wait for input, and the exit codes of both modes. Every example command uses them.
+- New section "Grade a CLI": build the user's tool, run `mcpgrader cli --format json --out ... -- <command>` (experimental, CLI 0.4.0 or newer), read the report and fix the `CLI001` to `CLI303` findings in the tool's source. `CLI4xx` hints and anything that changes behaviour are proposed, not applied. Never runs the tool's real subcommands. Offline regrade with `mcpgrader cli snapshot` and `mcpgrader check --snapshot`.
+- "Add mcpgrader to CI" shows the Action's `cli:` input.
+- The description and compatibility fields cover command-line tools.
 
 ## 0.3.0
 

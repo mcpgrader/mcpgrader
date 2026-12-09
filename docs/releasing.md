@@ -310,7 +310,7 @@ Releasing:
    - creates the GitHub release "mcpgrader skill v<version>" with the changelog section and the zip attached (not marked "Latest", so the CLI's "latest release" lookups in `install.sh` and `action.yml` are unaffected; both also ignore `skill-v*` tags);
    - the `npm` job (environment `release`, so it waits for approval) runs the installer tests, stages `@mcpgrader/skill` with `npm/skill/scripts/stage.js`, packs it, installs the tarball into an empty home and checks the installed `SKILL.md`, then publishes the same tarball with `npm publish --provenance --access public --tag <tag>` (`next` for a pre-release, see `scripts/npm-lib.sh`). A version already on npm is skipped.
 
-CI (`ci.yml`, job `skill`) runs `node --test` in `npm/skill` and `scripts/sync-skill.sh --check`, so a PR that edits `skills/mcpgrader/SKILL.md` without running `scripts/sync-skill.sh` fails.
+CI (`ci.yml`, job `skill`) runs `node --test` in `npm/skill`, `scripts/sync-skill.sh --check` and `node scripts/check-skill-range.js`. A PR that edits `skills/mcpgrader/SKILL.md` without running `scripts/sync-skill.sh` fails, and so does a CLI version in `Cargo.toml` that is outside the CLI range in `skills/mcpgrader/package.json` (for example a `1.0.0` bump): widen the range, after checking that the skill still works with the new CLI, in `package.json` and in `SKILL.md`, then run `scripts/sync-skill.sh`.
 
 Why `0.1.0`: the skill reads the CLI's JSON report (`schemaVersion` "2"), which may still change before the CLI is stable. The skill stays `0.x` until the report schema is settled, and each release declares the CLI range it supports.
 
