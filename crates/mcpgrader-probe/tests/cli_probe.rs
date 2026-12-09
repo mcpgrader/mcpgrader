@@ -278,3 +278,20 @@ fn captured_output_is_cut_at_256_kib_when_it_is_recorded() {
     assert!(run.stdout_truncated);
     snapshot.check_limits().unwrap();
 }
+
+#[test]
+fn a_skipped_risky_command_is_named_in_a_note() {
+    let snapshot = probe("issue72-helpcmd", &CliProbeOptions::default());
+    let run = command(&snapshot, &["run"]);
+    assert!(run.invocations.is_empty());
+    assert!(
+        run.skipped
+            .as_deref()
+            .is_some_and(|reason| reason.starts_with("risky name"))
+    );
+    assert!(command(&snapshot, &["show"]).probed());
+    assert_eq!(
+        snapshot.notes,
+        ["Skipped 1 listed command (run): risky name and no `help` command to read it through"]
+    );
+}

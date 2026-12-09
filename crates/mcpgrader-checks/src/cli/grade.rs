@@ -1,4 +1,4 @@
-//! Scoring and grading for `mcpgrader cli`, rubric `cli-v0`.
+//! Scoring and grading for `mcpgrader cli`, rubric `cli-v1`.
 //!
 //! - Conventions: 100 minus 20 per error and 6 per warn, at most 3 findings per rule counted.
 //! - Quality: share-based, like the MCP rubric: per rule `1.45 x W x sqrt(share of probed
@@ -13,12 +13,12 @@ use std::collections::BTreeSet;
 
 use mcpgrader_core::{CliSnapshot, Confidence, Finding, Severity};
 
-use super::rules::{CliGroup, cli_rule, run_cli_checks};
+use super::rules::{CliGroup, cli_rule, run_cli_checks, version_not_checked_note};
 use super::{CliMetrics, cli_metrics};
 use crate::Grade;
 
 /// Printed in every CLI report so results stay comparable over time.
-pub const CLI_RUBRIC_VERSION: &str = "cli-v0";
+pub const CLI_RUBRIC_VERSION: &str = "cli-v1";
 
 const CONVENTION_DEDUCTIONS: (u32, u32) = (20, 6);
 /// Findings of one rule that count towards Conventions.
@@ -79,6 +79,8 @@ pub struct CliGrading {
     pub why_not_a: Vec<String>,
     pub metrics: CliMetrics,
     pub commands: Vec<CliCommandSummary>,
+    /// Remarks about what grading did not check. They cost nothing.
+    pub notes: Vec<String>,
 }
 
 fn by_rule(findings: &[&Finding]) -> Vec<Vec<Finding>> {
@@ -345,6 +347,11 @@ pub fn grade_cli(snapshot: &CliSnapshot, disabled: &[String]) -> CliGrading {
         snapshot, &findings, &scores, &penalties, &metrics, score, grade, &cap_lines,
     );
     let commands = summaries(snapshot, &metrics, &findings);
+    let notes = if disabled.iter().any(|id| id.eq_ignore_ascii_case("CLI003")) {
+        Vec::new()
+    } else {
+        version_not_checked_note(snapshot).into_iter().collect()
+    };
     CliGrading {
         findings,
         scores,
@@ -355,6 +362,7 @@ pub fn grade_cli(snapshot: &CliSnapshot, disabled: &[String]) -> CliGrading {
         why_not_a,
         metrics,
         commands,
+        notes,
     }
 }
 

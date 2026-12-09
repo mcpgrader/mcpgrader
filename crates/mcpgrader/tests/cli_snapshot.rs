@@ -761,3 +761,22 @@ fn batch_regrade_never_follows_symlinks() {
     assert!(linked["grade"].is_null());
     assert!(linked["error"].as_str().unwrap().contains("symbolic link"));
 }
+
+#[test]
+fn a_regraded_report_shows_the_skipped_note_once() {
+    let dir = dir("skipped-note");
+    let (path, value) = snapshot_of("issue72-helpcmd", &dir);
+    assert_eq!(value["notes"].as_array().unwrap().len(), 1, "{value}");
+    let live = mcpgrader(&["cli", "--format", "json", "--", &fixture("issue72-helpcmd")]);
+    let live: Value = serde_json::from_slice(&live.stdout).unwrap();
+    let regraded = check_json(&path);
+    assert_eq!(regraded["probeNotes"], live["probeNotes"]);
+    assert_eq!(regraded["probeNotes"].as_array().unwrap().len(), 1);
+    assert_eq!(regraded["skipped"], live["skipped"]);
+
+    // A snapshot without the note (an older one) still gets it in the report, once.
+    let mut older = value.clone();
+    older["notes"] = json!([]);
+    let older = write(&dir, "older.json", &older);
+    assert_eq!(check_json(&older)["probeNotes"], live["probeNotes"]);
+}

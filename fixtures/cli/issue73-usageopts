@@ -1,0 +1,7 @@
+#!/bin/sh
+# usageopts
+case "$1" in
+  --version) echo "usageopts 1.0.0"; exit 0;;
+  --help|-h|help|"") printf 'Usage: usageopts [--format text|json] <path>\n\nPrint a summary of <path>.\n'; exit 0;;
+esac
+echo "error: unknown argument" >&2; exit 2

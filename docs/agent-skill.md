@@ -1,10 +1,14 @@
-# Fix your server with an agent
+# Fix your server or CLI with an agent
 
-mcpgrader ships an agent skill. Ask your coding agent (Claude Code, Codex, Copilot, Gemini CLI, OpenCode and others) to grade your MCP server and it runs the CLI, reads the JSON report, fixes the findings in your server's source with small edits, and re-runs until your target grade (A by default). It reports the before and after grade, what it changed, and what it left alone and why.
+mcpgrader ships an agent skill. Ask your coding agent (Claude Code, Codex, Copilot, Gemini CLI, OpenCode and others) to grade your MCP server, or your command-line tool, and it runs the CLI, reads the JSON report, fixes the findings in your source with small edits, and re-runs until your target grade (A by default). It reports the before and after grade, what it changed, and what it left alone and why.
 
-Example prompt:
+For a command-line tool it builds the tool, runs [`mcpgrader cli`](cli-grading.md) (experimental, CLI 0.4.0 or newer), and fixes the conventions, help quality and help size findings (`CLI001` to `CLI303`). Findings that would add a feature, such as a `--json` option (`CLI401`), are proposed and not added unasked.
+
+Example prompts:
 
 > Grade my MCP server with mcpgrader and fix the findings. Target grade B. The server starts with `node build/index.js`.
+
+> Grade my CLI with mcpgrader and fix what it finds. Build it with `cargo build --release`.
 
 ## Which install should I use?
 
@@ -88,14 +92,17 @@ Exit codes:
 
 `npx skills add mcpgrader/mcpgrader` [looks for](https://github.com/vercel-labs/skills/blob/main/docs/creating-skills.md) `skills/<name>/SKILL.md` at the repo root, which is where the skill lives. It also reads `.claude-plugin/marketplace.json`, so it can see the plugin copy under `plugins/mcpgrader/skills/`. Both have the same name. The skills.sh docs say, in their section on custom discovery paths, "If two skills have the same name, only the first one found is kept." They do not say that this covers skills declared in a manifest, so the plugin copy may still be listed twice (unverified). There is no `skills.sh.json` here: its `paths` field only adds directories to search, so it would not exclude the plugin copy either way.
 
-The skill needs the `mcpgrader` CLI (version range in its [`package.json`](../skills/mcpgrader/package.json)) and checks the version and the report schema before it does anything. If the CLI is missing it shows the install commands and waits for your OK.
+The skill needs the `mcpgrader` CLI (version range in its [`package.json`](../skills/mcpgrader/package.json)). The report `schemaVersion` is the real contract: the skill asks you to upgrade a CLI older than the minimum, carries on with a newer CLI, and stops only when the report's `schemaVersion` is not the one it reads (`"2"` for a server, `"1"` with `kind` `"cli"` for a command-line tool), asking you to update the skill. If the CLI is missing it shows the install commands and waits for your OK. CI fails when the CLI version in `Cargo.toml` leaves the skill's declared range (`scripts/check-skill-range.js`), so the range is updated before a release.
+
+**Non-interactive.** The agent always writes the report to a file (`--format json --out`), never opens the interactive view, never waits for input, and sets `CI=1`, `NO_COLOR=1` and `MCPGRADER_NO_PROGRESS=1` for every mcpgrader run. The only step that needs you is the browser login of a server graded through `mcp-remote`.
 
 **Where it works.** The skill runs the local `mcpgrader` binary against a server it starts on your machine, so it needs local command access. It works in the agents above and in any other agent that supports Agent Skills and can run shell commands. In a claude.ai chat sandbox it cannot start your server, so use the CLI there instead.
 
 **Guardrails.**
-- It edits only your own server source, never `node_modules`, vendored or generated code.
+- It edits only your own source, never `node_modules`, vendored or generated code.
 - It does not rename tools or change behaviour or parameters without asking, because renames break clients. It only adds `enum` when a description already states a closed set.
-- It never calls your server's tools (`[[probe.fixture]]` stays off unless you ask).
+- It never calls your server's tools (`[[probe.fixture]]` stays off unless you ask). For a command-line tool, mcpgrader only runs help and version probes, and the agent never runs the tool's real subcommands.
+- It does not rename or remove a tool's flags or subcommands, change what an exit code means or change an output format without asking.
 - It never commits, pushes or publishes without asking.
 - INFO findings are advisory. It skips the ones that are wrong for your server and says why, and it never deletes tools to save tokens.
 
