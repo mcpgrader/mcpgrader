@@ -147,6 +147,7 @@ not test what a tool does when it runs.
 - [Checks](https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md): every rule.
 - [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md): `mcpgrader cli`, the experimental grade for command-line tools.
 - [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md): inputs, outputs and examples.
+- [Report cards](https://github.com/mcpgrader/mcpgrader/blob/main/docs/report-cards.md): `--card`, a shareable PNG of a grade, and `mcpgrader card verify`.
 - [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md): the plugin, the fix loop and guardrails.
 - [OAuth/SSO servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grading servers behind a browser login through `mcp-remote`.
 - [Leaderboard](https://github.com/mcpgrader/mcpgrader/blob/main/docs/leaderboard.md): the `site` command and the publishing workflow. The live demo is at [mcpgrader.github.io/leaderboard](https://mcpgrader.github.io/leaderboard/).

@@ -61,7 +61,7 @@ pub struct SiteArgs {
 }
 
 /// Today's date in UTC as `YYYY-MM-DD`.
-fn today_utc() -> String {
+pub fn today_utc() -> String {
     let secs = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());

@@ -1,6 +1,7 @@
 //! The `mcpgrader` command line tool.
 
 mod batch;
+mod card;
 mod cli;
 mod config;
 mod progress;
@@ -178,6 +179,8 @@ enum Command {
     /// Grade a command-line tool A to F from its help and error behaviour (experimental).
     #[command(long_about = cli::LONG_ABOUT)]
     Cli(cli::CliArgs),
+    /// Work with report cards written by `--card`.
+    Card(card::CardArgs),
 }
 
 /// Probe time limit in seconds when neither a flag nor the config sets one.
@@ -231,6 +234,9 @@ struct OutputArgs {
     /// addition to the normal output, even when the grade is below `--fail-under`.
     #[arg(long = "report", value_name = "FORMAT=PATH", value_parser = parse_report)]
     report: Vec<(Format, PathBuf)>,
+
+    #[command(flatten)]
+    card: card::CardFlags,
 
     /// Rule id to skip, e.g. QUAL011 (repeatable).
     #[arg(long = "disable", value_name = "ID")]
@@ -439,6 +445,8 @@ const TOP_LEVEL_ONLY_FLAGS: &[&str] = &[
     "format",
     "out",
     "report",
+    "card",
+    "card_theme",
     "disable",
     "fail_under",
     "env",
@@ -466,6 +474,7 @@ fn parse_cli() -> Result<Cli, clap::Error> {
             Command::Scan(_) => "scan",
             Command::Site(_) => "site",
             Command::Cli(_) => "cli",
+            Command::Card(_) => "card",
         };
         for flag in TOP_LEVEL_ONLY_FLAGS {
             if matches.value_source(flag) == Some(ValueSource::CommandLine) {
@@ -532,7 +541,11 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
         );
         return Ok(EXIT_USAGE);
     }
-    if cli.user_agent.is_some() && matches!(cli.command, Some(Command::Check(_) | Command::Site(_)))
+    if cli.user_agent.is_some()
+        && matches!(
+            cli.command,
+            Some(Command::Check(_) | Command::Site(_) | Command::Card(_))
+        )
     {
         eprintln!("error: --user-agent does not apply to this command: nothing is probed");
         return Ok(EXIT_USAGE);
@@ -542,7 +555,9 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
         return Ok(EXIT_USAGE);
     }
     match cli.command {
-        Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_)) if cli.interactive => {
+        Some(Command::Snapshot(_) | Command::Lock(_) | Command::Site(_) | Command::Card(_))
+            if cli.interactive =>
+        {
             eprintln!("error: --interactive does not apply to this command");
             Ok(EXIT_USAGE)
         }
@@ -559,6 +574,7 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
         },
         Some(Command::Site(args)) => site::run(args),
         Some(Command::Cli(args)) => cli::run(args, cli.color, mode, cli.verbose > 0).await,
+        Some(Command::Card(args)) => card::run(args),
         None => grade_top(cli, mode).await,
     }
 }
@@ -1222,6 +1238,10 @@ async fn grade_live(
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
     }
+    if let Err(message) = card::prepare(&output.card) {
+        eprintln!("error: {message}");
+        return Ok(EXIT_USAGE);
+    }
     let interactive = match decide_interactive(mode, &output, verbose) {
         Ok(interactive) => interactive,
         Err(message) => {
@@ -1273,6 +1293,7 @@ async fn grade_live(
     );
     drop(spinner);
     emit(&report, &output, verbose, color, interactive)?;
+    card::write_server(&output.card, &report, &snapshot)?;
     // A list that failed means the report is incomplete (and graded F), so say
     // so in the exit code too, after printing it. Notes do not count.
     if !snapshot.errors.is_empty() {
@@ -1326,6 +1347,10 @@ fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> a
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
     }
+    if let Err(message) = card::prepare(&output.card) {
+        eprintln!("error: {message}");
+        return Ok(EXIT_USAGE);
+    }
     let interactive = match decide_interactive(mode, &output, verbose) {
         Ok(interactive) => interactive,
         Err(message) => {
@@ -1359,6 +1384,7 @@ fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> a
         config_use,
     );
     emit(&report, &output, verbose, color, interactive)?;
+    card::write_server(&output.card, &report, &snapshot)?;
     Ok(exit_for_grade(&report, output.fail_under))
 }
 
@@ -1494,6 +1520,7 @@ mod tests {
             format: Format::Sarif,
             out: None,
             report: Vec::new(),
+            card: card::CardFlags::default(),
             sarif_file: Some("docs/x.md".to_string()),
             disable: Vec::new(),
             fail_under: None,

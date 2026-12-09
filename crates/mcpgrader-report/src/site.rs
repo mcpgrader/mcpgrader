@@ -17,7 +17,7 @@ use mcpgrader_core::{clean, excerpt};
 use serde_json::Value;
 use url::Url;
 
-use crate::og_card::OgCard;
+use crate::card::CardData;
 
 mod about;
 mod history;
@@ -29,7 +29,6 @@ mod server;
 pub use history::{HistoryPoint, parse_history};
 pub use page::{PAGE_MAX_BYTES, PageSource, valid_page_slug};
 
-pub(crate) use html::plural;
 use html::{valid_date, valid_slug};
 use page::{ExtraPage, render_pages};
 
@@ -218,17 +217,6 @@ impl SiteOptions {
         url.query_pairs_mut().append_pair("template", form);
         Some(url.into())
     }
-
-    /// The site's host and path without a scheme, for the social card footer.
-    fn site_label(&self) -> String {
-        self.site_url
-            .as_deref()
-            .and_then(|url| url.split_once("://"))
-            .map_or_else(
-                || "github.com/mcpgrader/mcpgrader".to_string(),
-                |(_, rest)| rest.to_string(),
-            )
-    }
 }
 
 /// One file of the site, at a path relative to the site directory.
@@ -250,7 +238,7 @@ impl SiteFile {
 pub struct Site {
     pub files: Vec<SiteFile>,
     /// Server id and card, in page order.
-    pub og_cards: Vec<(String, OgCard)>,
+    pub og_cards: Vec<(String, CardData)>,
 }
 
 /// The results of a batch, read from disk by [`load_batch`].
@@ -903,9 +891,9 @@ pub fn data_index(input: &SiteInput) -> Vec<u8> {
 
 /// Write the social card `og/<id>.png` of a server below `out`. Dark is the card X shows.
 /// `id` must already have passed [`valid_site_name`].
-pub fn write_og(out: &Path, id: &str, card: &OgCard) -> anyhow::Result<()> {
+pub fn write_og(out: &Path, id: &str, card: &CardData) -> anyhow::Result<()> {
     anyhow::ensure!(valid_site_name(id), "invalid server id for a social card");
-    let png = crate::og::render_png(card, crate::og::Theme::Dark)?;
+    let png = crate::card::render_png(card, crate::card::Theme::Dark)?;
     let dir = out.join("og");
     std::fs::create_dir_all(&dir)?;
     std::fs::write(dir.join(format!("{id}.png")), png)?;
@@ -968,7 +956,6 @@ mod tests {
             opts.issue_link("regrade.yml", "a-b").as_deref(),
             Some("https://h.io/o/r/issues/new?template=regrade.yml&server=a-b")
         );
-        assert_eq!(opts.site_label(), "h.io/m");
     }
 
     #[test]

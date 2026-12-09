@@ -1,4 +1,4 @@
-//! The social card (OG image) for one server: a 1200x630 SVG, and its PNG.
+//! The card as a 1200x630 SVG, and its pixels.
 //!
 //! The SVG is plain shapes and text with attributes only, no CSS, so `resvg`
 //! can rasterise it with just the embedded Geist subsets and no browser.
@@ -10,14 +10,11 @@ use mcpgrader_core::clean;
 use resvg::{tiny_skia, usvg};
 use ttf_parser::Face;
 
-use crate::og_card::OgCard;
+use super::{CardData, CardKind, HEIGHT, Theme, WIDTH};
 
-const WIDTH: u32 = 1200;
-const HEIGHT: u32 = 630;
-
-const GEIST_400: &[u8] = include_bytes!("../site/fonts/geist-400.ttf");
-const GEIST_600: &[u8] = include_bytes!("../site/fonts/geist-600.ttf");
-const GEIST_700: &[u8] = include_bytes!("../site/fonts/geist-700.ttf");
+const GEIST_400: &[u8] = include_bytes!("../../site/fonts/geist-400.ttf");
+const GEIST_600: &[u8] = include_bytes!("../../site/fonts/geist-600.ttf");
+const GEIST_700: &[u8] = include_bytes!("../../site/fonts/geist-700.ttf");
 
 /// Width of the text column, from x = 560 to x = 1100.
 const COLUMN: f32 = 540.0;
@@ -30,13 +27,6 @@ const MAX_CATEGORIES: usize = 5;
 const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
-
-/// Colour scheme of the card.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Theme {
-    Dark,
-    Light,
-}
 
 struct Palette {
     name: &'static str,
@@ -204,14 +194,19 @@ fn long_date(date: &str) -> String {
     parsed.unwrap_or_else(|| date.to_string())
 }
 
+fn plural(n: u64, noun: &str) -> String {
+    format!("{} {noun}{}", thousands(n), if n == 1 { "" } else { "s" })
+}
+
 /// The card as a 1200x630 SVG document.
 ///
 /// Fails when `card.grade` is not a letter from A to F.
-pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
+pub fn svg(card: &CardData, theme: Theme) -> Result<String> {
     let grade = match card.grade {
-        'A'..='F' if card.grade != 'E' => card.grade,
+        'A'..='D' | 'F' => card.grade,
         other => bail!("grade {other:?} is not one of A, B, C, D, F"),
     };
+    let cli = card.kind == CardKind::Cli;
     let metrics = Metrics::new()?;
     let p = theme.palette();
     let t = p.name;
@@ -242,53 +237,42 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
     let spacing = -0.03 * size as f32;
 
     let score = card.score.min(100);
-    let (noun, heading) = if card.cli {
-        ("command", "CLI report card (experimental)")
-    } else {
-        ("tool", "MCP server report card")
-    };
-    let tools = format!(
-        "{} {}",
-        card.tools,
-        crate::site::plural(card.tools as u64, noun)
-    );
-    let mut rest = format!(" · {score}/100 · {tools}");
-    if let Some(tokens) = card.tokens {
-        let _ = write!(
-            rest,
-            " · {} {}",
+    let mut rest = format!(" · {score}/100");
+    let tokens = card.tokens.map(|tokens| {
+        format!(
+            " · {} {} {}",
             thousands(tokens),
-            crate::site::plural(tokens, "token")
-        );
+            if cli { "help" } else { "tools/list" },
+            if tokens == 1 { "token" } else { "tokens" }
+        )
+    });
+    if let Some(tokens) = &tokens {
+        rest.push_str(tokens);
     }
-    let vendor_room = COLUMN - metrics.width(&metrics.regular, &rest, 26.0, 0.0) - 6.0;
-    let vendor = card
-        .vendor
+    let version = card
+        .version
         .as_deref()
         .map(|v| metrics.prepare(v))
         .filter(|v| !v.is_empty())
-        .map(|v| xml(&metrics.fit(&metrics.regular, &v, 26.0, 0.0, vendor_room)));
+        .map(|v| {
+            let room = COLUMN - metrics.width(&metrics.regular, &rest, 26.0, 0.0) - 6.0;
+            xml(&metrics.fit(&metrics.regular, &format!("v{v}"), 26.0, 0.0, room))
+        });
     let mut meta = String::new();
-    if let Some(vendor) = &vendor {
-        let _ = write!(meta, "{vendor} · ");
+    if let Some(version) = &version {
+        let _ = write!(meta, "{version} · ");
     }
     let _ = write!(
         meta,
-        "<tspan fill=\"{ink}\" font-weight=\"600\">{score}</tspan>/100 · {}",
-        xml(&tools)
+        "<tspan fill=\"{ink}\" font-weight=\"600\">{score}</tspan>/100"
     );
-    if let Some(tokens) = card.tokens {
-        let _ = write!(
-            meta,
-            " · {} {}",
-            thousands(tokens),
-            crate::site::plural(tokens, "token")
-        );
+    if let Some(tokens) = &tokens {
+        meta.push_str(&xml(tokens));
     }
 
     let mut bars = String::new();
     for (i, (label, value)) in card.categories.iter().take(MAX_CATEGORIES).enumerate() {
-        let y = 300 + i * 52;
+        let y = 298 + i * 50;
         let value = (*value).min(100);
         let label = metrics.prepare(label);
         let label = xml(&metrics.fit(&metrics.regular, &label, 22.0, 0.0, 400.0));
@@ -311,19 +295,62 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
         }
     }
 
-    let site = metrics.prepare(&card.site_label);
-    let site = xml(&metrics.fit(&metrics.semibold, &site, 22.0, 0.0, 520.0));
-    let date = xml(&long_date(&metrics.prepare(&card.date)));
-    let (prefix, suffix) = ("Re-checked daily".to_string(), format!(" · {date}"));
-    let footer = match card.version.as_deref().map(|v| metrics.prepare(v)) {
-        Some(version) if !version.is_empty() => {
-            let fixed = format!("{prefix} · v{suffix}");
-            let room = 470.0 - metrics.width(&metrics.regular, &fixed, 22.0, 0.0);
-            let version = xml(&metrics.fit(&metrics.regular, &version, 22.0, 0.0, room));
-            format!("{prefix} · v{version}{suffix}")
-        }
-        _ => format!("{prefix}{suffix}"),
+    let mut counts = String::new();
+    for (i, (n, noun, color)) in [
+        (card.errors, "error", p.solid[4]),
+        (card.warnings, "warning", p.solid[2]),
+        (card.infos, "info", muted),
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        let x = 560 + i * 185;
+        let text = xml(&metrics.fit(
+            &metrics.regular,
+            &if noun == "info" {
+                format!("{} info", thousands(n))
+            } else {
+                plural(n, noun)
+            },
+            22.0,
+            0.0,
+            150.0,
+        ));
+        let _ = write!(
+            counts,
+            "  <circle cx=\"{cx}\" cy=\"509\" r=\"6\" fill=\"{color}\"/>\n  \
+             <text x=\"{tx}\" y=\"516\" font-size=\"22\" fill=\"{ink}\">{text}</text>\n",
+            cx = x + 6,
+            tx = x + 20,
+        );
+    }
+
+    let (heading, pill) = if cli {
+        let pill_text = "EXPERIMENTAL";
+        let heading_width = metrics.width(&metrics.regular, "CLI report card", 22.0, 0.0);
+        let text_width = metrics.width(&metrics.semibold, pill_text, 13.0, 1.0);
+        let pill_width = (text_width + 24.0).ceil();
+        let x = (1120.0 - heading_width - 14.0 - pill_width).floor();
+        let c = p.solid[2];
+        (
+            "CLI report card",
+            format!(
+                "  <rect x=\"{x}\" y=\"82\" width=\"{pill_width}\" height=\"28\" rx=\"14\" fill=\"none\" stroke=\"{c}\" stroke-width=\"1.5\"/>\n  \
+                 <text x=\"{tx}\" y=\"101\" font-size=\"13\" font-weight=\"600\" fill=\"{c}\" letter-spacing=\"1\">{pill_text}</text>\n",
+                tx = x + 12.0,
+            ),
+        )
+    } else {
+        ("MCP server report card", String::new())
     };
+
+    let date = xml(&long_date(&metrics.prepare(&card.date)));
+    let rubric = metrics.prepare(&card.rubric_label());
+    let footer = format!(
+        "{} · graded {date}",
+        xml(&metrics.fit(&metrics.regular, &rubric, 22.0, 0.0, 220.0))
+    );
+    let provenance = card.provenance.label();
 
     let title = xml(&title);
     Ok(format!(
@@ -344,7 +371,7 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
   </g>
   <text x="136" y="104" font-size="30" font-weight="600" fill="{ink}" letter-spacing="-0.5">mcpgrader</text>
   <text x="1120" y="104" font-size="22" fill="{muted}" text-anchor="end">{heading}</text>
-
+{pill}
   <g transform="translate(80 196)">
     <path d="M0 24A24 24 0 0 1 24 0H222L300 78V276A24 24 0 0 1 276 300H24A24 24 0 0 1 0 276Z" fill="{gsolid}"/>
     <path d="M222 0V54A24 24 0 0 0 246 78H300Z" fill="#fff" fill-opacity="0.42"/>
@@ -353,17 +380,18 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
 
   <text x="560" y="214" font-size="{size}" font-weight="600" fill="{ink}" letter-spacing="{spacing:.2}">{title}</text>
   <text x="560" y="254" font-size="26" fill="{muted}">{meta}</text>
-{bars}
+{bars}{counts}
   <line x1="80" y1="548" x2="1120" y2="548" stroke="{line}"/>
   <text x="80" y="586" font-size="22" fill="{muted}">{footer}</text>
-  <text x="1120" y="586" font-size="22" font-weight="600" fill="{ink}" text-anchor="end">{site}</text>
+  <text x="1120" y="586" font-size="22" font-weight="600" fill="{ink}" text-anchor="end">{provenance}</text>
 </svg>
 "##
     ))
 }
 
-/// The card as a 1200x630 PNG, drawn with only the embedded font.
-pub fn render_png(card: &OgCard, theme: Theme) -> Result<Vec<u8>> {
+/// The card drawn as 1200x630 RGBA pixels (the card is opaque, so premultiplied and straight
+/// alpha are the same), with only the embedded font.
+pub fn rasterize(card: &CardData, theme: Theme) -> Result<Vec<u8>> {
     let svg = svg(card, theme)?;
     let mut db = usvg::fontdb::Database::new();
     for data in [GEIST_400, GEIST_600, GEIST_700] {
@@ -387,54 +415,101 @@ pub fn render_png(card: &OgCard, theme: Theme) -> Result<Vec<u8>> {
         tiny_skia::Transform::identity(),
         &mut pixmap.as_mut(),
     );
-    pixmap.encode_png().context("encoding the card PNG")
+    Ok(pixmap.take())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::card::Provenance;
 
-    fn sample() -> OgCard {
-        OgCard {
+    fn sample() -> CardData {
+        CardData {
+            kind: CardKind::Server,
             name: "github-mcp-server".into(),
-            vendor: Some("GitHub".into()),
+            version: Some("1.0.0".into()),
             grade: 'B',
             score: 80,
-            cli: false,
-            tools: 41,
-            tokens: Some(8940),
-            version: Some("1.0.0".into()),
-            date: "2026-12-08".into(),
-            site_label: "mcpgrader.github.io/leaderboard".into(),
             categories: vec![
                 ("Spec".into(), 100),
                 ("Quality".into(), 71),
                 ("Security".into(), 85),
                 ("Performance".into(), 72),
             ],
+            errors: 0,
+            warnings: 5,
+            infos: 12,
+            tokens: Some(8940),
+            rubric: "v3".into(),
+            date: "2026-12-08".into(),
+            provenance: Provenance::SelfGraded,
+            snapshot_sha256: None,
+        }
+    }
+
+    fn cli_sample() -> CardData {
+        CardData {
+            kind: CardKind::Cli,
+            name: "gh".into(),
+            version: Some("2.60.0".into()),
+            categories: vec![
+                ("Conventions".into(), 100),
+                ("Quality".into(), 90),
+                ("Security".into(), 100),
+                ("Performance".into(), 80),
+            ],
+            tokens: Some(1200),
+            rubric: "v1".into(),
+            ..sample()
         }
     }
 
     #[test]
-    fn svg_snapshot() {
+    fn svg_snapshot_server_dark() {
         insta::assert_snapshot!(svg(&sample(), Theme::Dark).unwrap());
     }
 
     #[test]
-    fn a_cli_card_says_commands() {
-        let mut card = sample();
-        card.cli = true;
-        card.tools = 1;
-        card.categories = vec![("Conventions".into(), 100), ("Quality".into(), 90)];
-        let out = svg(&card, Theme::Dark).unwrap();
-        assert!(out.contains("CLI report card (experimental)"));
+    fn svg_snapshot_cli_light() {
+        insta::assert_snapshot!(svg(&cli_sample(), Theme::Light).unwrap());
+    }
+
+    #[test]
+    fn a_cli_card_is_marked_experimental() {
+        let out = svg(&cli_sample(), Theme::Dark).unwrap();
+        assert!(out.contains("CLI report card"));
+        assert!(out.contains(">EXPERIMENTAL</text>"));
         assert!(!out.contains("MCP server report card"));
-        assert!(out.contains("1 command"));
-        assert!(!out.contains("1 commands") && !out.contains("tool"));
         assert!(out.contains(">Conventions</text>"));
-        card.tools = 12;
-        assert!(svg(&card, Theme::Dark).unwrap().contains("12 commands"));
-        assert!(svg(&sample(), Theme::Dark).unwrap().contains("41 tools"));
+        assert!(out.contains("CLI rubric v1"));
+        assert!(out.contains("1,200 help tokens"));
+        let server = svg(&sample(), Theme::Dark).unwrap();
+        assert!(server.contains("MCP server report card"));
+        assert!(!server.contains("EXPERIMENTAL") && !server.contains("CLI"));
+        assert!(server.contains("8,940 tools/list tokens"));
+        assert!(server.contains("rubric v3 · graded 8 Dec 2026"));
+    }
+
+    #[test]
+    fn counts_and_provenance_are_drawn() {
+        let out = svg(&sample(), Theme::Dark).unwrap();
+        assert!(out.contains(">0 errors</text>"));
+        assert!(out.contains(">5 warnings</text>"));
+        assert!(out.contains(">12 info</text>"));
+        assert!(out.contains(">self-graded</text>"));
+        let mut card = sample();
+        card.errors = 1;
+        card.warnings = 1;
+        card.provenance = Provenance::CiAttested;
+        let out = svg(&card, Theme::Light).unwrap();
+        assert!(out.contains(">1 error</text>") && out.contains(">1 warning</text>"));
+        assert!(out.contains(">CI-attested</text>"));
+        card.provenance = Provenance::Leaderboard;
+        assert!(
+            svg(&card, Theme::Dark)
+                .unwrap()
+                .contains(">leaderboard</text>")
+        );
     }
 
     #[test]
@@ -442,9 +517,9 @@ mod tests {
         let mut card = sample();
         let hostile = "<script>&\"'\u{202e}x\u{0}y";
         card.name = hostile.into();
-        card.vendor = Some(hostile.into());
         card.version = Some(hostile.into());
-        card.site_label = hostile.into();
+        card.rubric = hostile.into();
+        card.date = hostile.into();
         card.categories = vec![(hostile.into(), 50)];
         let out = svg(&card, Theme::Light).unwrap();
         assert!(!out.contains("<script"));
@@ -452,6 +527,7 @@ mod tests {
         assert!(!out.contains('\0'));
         assert!(out.contains("&lt;script&gt;&amp;&quot;&apos;"));
         assert_only_known_tags(&out);
+        assert_only_known_tags(&svg(&cli_sample(), Theme::Dark).unwrap());
     }
 
     /// Every `<` in the document opens a tag we wrote.
@@ -475,6 +551,7 @@ mod tests {
                     "pattern",
                     "linearGradient",
                     "line",
+                    "circle",
                     "svg",
                 ]
                 .contains(&tag),
@@ -513,24 +590,15 @@ mod tests {
     fn a_huge_name_is_cut_before_it_is_measured() {
         let mut card = sample();
         card.name = "n".repeat(1 << 20);
-        card.vendor = Some(card.name.clone());
+        card.version = Some(card.name.clone());
         card.categories = vec![(card.name.clone(), u32::MAX)];
+        card.rubric = card.name.clone();
         card.tokens = Some(u64::MAX);
-        card.tools = usize::MAX;
+        card.errors = u64::MAX;
         let start = std::time::Instant::now();
         let out = svg(&card, Theme::Dark).unwrap();
         assert!(start.elapsed() < std::time::Duration::from_secs(5));
         assert!(out.len() < 20_000);
-    }
-
-    #[test]
-    fn png_is_deterministic_and_sized() {
-        let a = render_png(&sample(), Theme::Dark).unwrap();
-        let b = render_png(&sample(), Theme::Dark).unwrap();
-        assert_eq!(a, b);
-        assert_eq!(&a[..8], b"\x89PNG\r\n\x1a\n");
-        assert_eq!(u32::from_be_bytes(a[16..20].try_into().unwrap()), 1200);
-        assert_eq!(u32::from_be_bytes(a[20..24].try_into().unwrap()), 630);
     }
 
     #[test]
@@ -539,21 +607,20 @@ mod tests {
             let mut card = sample();
             card.grade = grade;
             assert!(svg(&card, Theme::Dark).is_err());
-            assert!(render_png(&card, Theme::Dark).is_err());
+            assert!(rasterize(&card, Theme::Dark).is_err());
         }
     }
 
     #[test]
     fn optional_parts_and_clamps() {
         let mut card = sample();
-        card.vendor = None;
         card.tokens = None;
         card.version = None;
         card.score = 250;
         card.categories = vec![("Spec".into(), 900)];
         let out = svg(&card, Theme::Dark).unwrap();
-        assert!(out.contains("Re-checked daily · 8 Dec 2026"));
-        assert!(!out.contains("tokens"));
+        assert!(!out.contains("token"));
+        assert!(!out.contains(">v"));
         assert!(out.contains("width=\"540\" height=\"10\" rx=\"5\" fill=\"#34D399\""));
         assert!(out.contains(">100</tspan>/100"));
     }
@@ -567,12 +634,33 @@ mod tests {
     }
 
     #[test]
+    fn the_render_is_deterministic() {
+        assert_eq!(
+            rasterize(&sample(), Theme::Dark).unwrap(),
+            rasterize(&sample(), Theme::Dark).unwrap()
+        );
+        assert_ne!(
+            rasterize(&sample(), Theme::Dark).unwrap(),
+            rasterize(&sample(), Theme::Light).unwrap()
+        );
+    }
+
+    #[test]
     #[ignore = "writes sample PNGs for a visual check"]
     fn write_samples() {
-        let dir = std::env::var("OG_SAMPLE_DIR").unwrap();
-        for (theme, name) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
-            let png = render_png(&sample(), theme).unwrap();
-            std::fs::write(format!("{dir}/og-sample-{name}.png"), png).unwrap();
+        let dir = std::env::var("CARD_SAMPLE_DIR").unwrap();
+        let mut c = sample();
+        c.grade = 'C';
+        c.score = 74;
+        for (card, name) in [
+            (sample(), "server-b"),
+            (c, "server-c"),
+            (cli_sample(), "cli"),
+        ] {
+            for (theme, theme_name) in [(Theme::Dark, "dark"), (Theme::Light, "light")] {
+                let png = crate::card::render_png(&card, theme).unwrap();
+                std::fs::write(format!("{dir}/sample-{name}-{theme_name}.png"), png).unwrap();
+            }
         }
     }
 }

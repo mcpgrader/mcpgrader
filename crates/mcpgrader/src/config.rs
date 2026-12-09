@@ -665,6 +665,7 @@ sarif_file = "mcpgrader.toml"
             out: None,
             sarif_file: None,
             report: Vec::new(),
+            card: crate::card::CardFlags::default(),
             disable: Vec::new(),
             fail_under: None,
         };

@@ -117,6 +117,8 @@ The JSON report (`schemaVersion` `1`, `kind` `cli`, `experimental` true) has the
 
 All text that came from the tool is cleaned before it is written.
 
+`--card <path.png>` (with `--card-theme dark|light`) also writes a shareable 1200x630 report card with an "experimental" tag. It shows the name, version, grade, score, category bars, finding counts and root help tokens, and never the command line, a path or any help text. See [Report cards](report-cards.md).
+
 ## Snapshots and offline regrade
 
 `mcpgrader cli snapshot [--out FILE] [--max-depth N] [--max-commands N] [--invocation-timeout SECS] [--timeout SECS] [--env KEY=VALUE] -- <command> [args...]` probes exactly like `mcpgrader cli` and writes the raw snapshot as JSON, without grading it. Without `--out` it goes to stdout. `mcpgrader cli --snapshot-out FILE -- <command>` grades and saves the snapshot in one run. Exit codes are those of `cli`: 2 when the command cannot be started, 3 for usage errors.

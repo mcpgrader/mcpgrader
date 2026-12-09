@@ -147,6 +147,10 @@ fn prepare(mode: tui::Mode, output: &OutputArgs, verbose: bool) -> Result<bool, 
         eprintln!("error: the junit format is not supported by `mcpgrader cli`");
         return Err(EXIT_USAGE);
     }
+    if let Err(message) = crate::card::prepare(&output.card) {
+        eprintln!("error: {message}");
+        return Err(EXIT_USAGE);
+    }
     decide_interactive(mode, &tui::Env::current(), output, verbose).map_err(|message| {
         eprintln!("error: {message}");
         EXIT_USAGE
@@ -289,7 +293,7 @@ pub async fn run(
         &output.disable,
     );
     drop(spinner);
-    finish(&report, &output, color, interactive)
+    finish(&report, &snapshot, &output, color, interactive)
 }
 
 /// `mcpgrader cli snapshot`: probe and write the raw snapshot, ungraded.
@@ -312,11 +316,13 @@ async fn snapshot(args: SnapshotArgs, mode: tui::Mode) -> anyhow::Result<u8> {
 /// Print the report, then the exit code for `--fail-under`.
 fn finish(
     report: &CliReport,
+    snapshot: &CliSnapshot,
     output: &OutputArgs,
     color: ColorMode,
     interactive: bool,
 ) -> anyhow::Result<u8> {
     emit(report, output, color, interactive)?;
+    crate::card::write_cli(&output.card, report, snapshot)?;
     Ok(match output.fail_under {
         Some(threshold) if report.grade.is_below(threshold) => EXIT_BELOW_THRESHOLD,
         _ => EXIT_OK,
@@ -414,7 +420,7 @@ pub fn check(
         }
     };
     let report = regrade(&snapshot, &output.disable);
-    finish(&report, &output, color, interactive)
+    finish(&report, &snapshot, &output, color, interactive)
 }
 
 fn render(report: &CliReport, format: Format, output: &OutputArgs) -> anyhow::Result<String> {
@@ -721,6 +727,7 @@ mod tests {
             out: out.map(Into::into),
             sarif_file: None,
             report: Vec::new(),
+            card: crate::card::CardFlags::default(),
             disable: Vec::new(),
             fail_under: None,
         }

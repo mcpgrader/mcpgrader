@@ -181,6 +181,8 @@ the grade is below `--fail-under`. An unknown format or a value that is not
   and warnings are `<failure>` elements, infos are `<system-out>`, and each check that ran without findings is a
   passing test case. A grouped finding's failure text ends with an `affected tools:` line.
 
+`--card <path.png>` also writes a shareable report card (1200x630 PNG) next to any format, with `--card-theme dark|light`. See [Report cards](report-cards.md).
+
 ## Lockfile
 
 Pin the tool definitions you reviewed, then fail CI when a server changes them
@@ -528,7 +530,7 @@ the token in `--header` or `--env`.
 
 ## Grade a CLI (experimental)
 
-`mcpgrader cli [OPTIONS] -- <COMMAND> [ARGS...]` grades a command-line tool instead of an MCP server, for example `mcpgrader cli -- gh` or `mcpgrader cli -- python3 -m pip`. It takes `--format` (terminal, json, markdown, sarif), `--out`, `--report`, `--disable`, `--fail-under` and `--sarif-file` like the other commands, plus `--max-depth`, `--max-commands`, `--invocation-timeout`, `--timeout` and `--env`. It opens the interactive view under the same rules as an MCP grade (see [CLI grading](cli-grading.md#interactive-view)) and has no junit format. See [CLI grading](cli-grading.md).
+`mcpgrader cli [OPTIONS] -- <COMMAND> [ARGS...]` grades a command-line tool instead of an MCP server, for example `mcpgrader cli -- gh` or `mcpgrader cli -- python3 -m pip`. It takes `--format` (terminal, json, markdown, sarif), `--out`, `--report`, `--disable`, `--fail-under` and `--sarif-file` like the other commands, plus `--max-depth`, `--max-commands`, `--invocation-timeout`, `--timeout` and `--env`. `--card` writes a [report card](report-cards.md). It opens the interactive view under the same rules as an MCP grade (see [CLI grading](cli-grading.md#interactive-view)) and has no junit format. See [CLI grading](cli-grading.md).
 
 ```bash
 mcpgrader cli -- gh                                          # grade an installed CLI
@@ -542,6 +544,10 @@ mcpgrader check --snapshot snap.json                         # grade it again of
 ```
 
 `mcpgrader cli snapshot` and `mcpgrader cli --snapshot-out FILE` save the raw snapshot, and `mcpgrader check --snapshot FILE` and `mcpgrader batch --regrade DIR` grade a snapshot with `"kind": "cli"` again with the CLI rules. The snapshot is treated as untrusted input; see [Snapshots and offline regrade](cli-grading.md#snapshots-and-offline-regrade).
+
+## Report cards
+
+`--card <path.png>` and `--card-theme dark|light` work with `mcpgrader`, `mcpgrader cli` and `mcpgrader check --snapshot`, and `mcpgrader card verify <card.png>` checks a card against the data embedded in it. See [Report cards](report-cards.md).
 
 ## Exit codes
 
