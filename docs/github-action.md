@@ -313,6 +313,9 @@ How it works:
 - The card is written for every target (`command`, `url`, `snapshot` and `cli`) even when
   `fail-under` trips, and not when the probe failed (there is nothing to draw). A relative
   `card` path is relative to `working-directory`. The `card` output is its absolute path.
+- `card` needs mcpgrader 0.4.5 or newer: with an older `version` the action stops with an
+  input error. Any file already at the `card` path is deleted before grading, so a card left by
+  an earlier step is never uploaded or attested. The path must not contain `[`, `]`, `*` or `?`.
 - The card is uploaded with `actions/upload-artifact` under `card-artifact-name`, with
   `overwrite: true` so that a re-run of the same workflow replaces it. An artifact name
   is unique per workflow run, so give each job of a matrix its own `card-artifact-name`

@@ -334,6 +334,24 @@ runs:
             /*|[A-Za-z]:*) card="$MCPGRADER_CARD" ;;
             *) card="$(pwd -W 2>/dev/null || pwd)/${MCPGRADER_CARD#./}" ;;
           esac
+          # upload-artifact and attest run in Node, which cannot read /d/a/... paths on Windows.
+          if [ "$RUNNER_OS" = Windows ] && command -v cygpath >/dev/null 2>&1; then
+            card="$(cygpath -m "$card")"
+          fi
+          case "$card" in
+            *'['*|*']'*|*'*'*|*'?'*)
+              echo "::error::The card path must not contain [, ], * or ?."
+              exit 3 ;;
+          esac
+          # Older releases have no --card. Read the help into a variable: a pipe into grep -q can fail under pipefail.
+          help="$("$MCPGRADER_BIN" --help 2>/dev/null || true)"
+          case "$help" in
+            *--card*) ;;
+            *) echo "::error::The card input needs mcpgrader 0.4.5 or newer. Remove the version input or set it to 0.4.5 or later."
+               exit 3 ;;
+          esac
+          # Never publish or attest a card left over from an earlier step or committed to the repository.
+          rm -f "$card"
           flags+=(--card "$card" --card-theme "$MCPGRADER_CARD_THEME")
         fi
         # The label is only set for an attested card. Anyone can set it, so it proves nothing without the attestation.

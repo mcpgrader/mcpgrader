@@ -954,6 +954,37 @@ jobs:
           comment: "false"
           binary: target/debug/mcpgrader${{ matrix.exe }}
 
+      - name: A failing grade still writes and uploads its card
+        id: failing
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/sloppy.json
+          fail-under: A
+          card: out/failing.png
+          card-artifact-name: mcpgrader-card-failing-test-${{ matrix.os }}
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Download the failing grade's card
+        uses: actions/download-artifact@v7
+        with:
+          name: mcpgrader-card-failing-test-${{ matrix.os }}
+          path: downloaded
+
+      - name: Leave a stale card behind
+        run: mkdir -p out && printf 'not a card' > out/stale.png
+
+      - name: A run that writes no card does not publish a stale one
+        id: stale
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/does-not-exist.json
+          card: out/stale.png
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
       - name: Check the cards
         env:
           EXE: ${{ matrix.exe }}
@@ -964,6 +995,11 @@ jobs:
           BAD_THEME_CARD: ${{ steps.bad-theme.outputs.card }}
           NO_CARD_OUTCOME: ${{ steps.attest-no-card.outcome }}
           BAD_ATTEST_OUTCOME: ${{ steps.bad-attest.outcome }}
+          FAILING_OUTCOME: ${{ steps.failing.outcome }}
+          FAILING_GRADE: ${{ steps.failing.outputs.grade }}
+          FAILING_CARD: ${{ steps.failing.outputs.card }}
+          STALE_OUTCOME: ${{ steps.stale.outcome }}
+          STALE_CARD: ${{ steps.stale.outputs.card }}
         run: |
           fail() { echo "$1"; exit 1; }
           bin="target/debug/mcpgrader$EXE"
@@ -985,6 +1021,15 @@ jobs:
           [ ! -e out/bad.png ] || fail "invalid card-theme or attest still wrote a card"
           [ "$NO_CARD_OUTCOME" = failure ] || fail "attest without card outcome was '$NO_CARD_OUTCOME', expected failure"
           [ "$BAD_ATTEST_OUTCOME" = failure ] || fail "attest: maybe outcome was '$BAD_ATTEST_OUTCOME', expected failure"
+          [ "$FAILING_OUTCOME" = failure ] || fail "fail-under A on a sloppy snapshot had outcome '$FAILING_OUTCOME', expected failure"
+          [ "$FAILING_GRADE" = D ] || fail "the sloppy snapshot graded '$FAILING_GRADE', expected D"
+          [ -n "$FAILING_CARD" ] && [ -f "$FAILING_CARD" ] || fail "a failing grade set no card output"
+          [ -f downloaded/failing.png ] || fail "the failing grade's card was not uploaded as an artifact"
+          cmp -s downloaded/failing.png out/failing.png || fail "the uploaded card differs from the one written"
+          "$bin" card verify downloaded/failing.png >/dev/null || fail "the uploaded card does not verify"
+          [ "$STALE_OUTCOME" = failure ] || fail "a missing snapshot had outcome '$STALE_OUTCOME', expected failure"
+          [ -z "$STALE_CARD" ] || fail "a run that wrote no card published '$STALE_CARD'"
+          [ ! -e out/stale.png ] || fail "a stale card was left in place"
 
   # The attested card: needs a token that can mint an OIDC identity and write attestations, which a
   # pull request from a fork does not get. So it runs on pushes to main and by hand only.
