@@ -1,0 +1,93 @@
+[
+  {
+    "name": "gh-cli",
+    "kind": "cli",
+    "displayName": "gh",
+    "vendor": "GitHub",
+    "target": {
+      "type": "stdio",
+      "command": [
+        "gh"
+      ]
+    },
+    "grade": "A",
+    "score": 97,
+    "scoreExact": 97.2,
+    "findingCounts": {
+      "error": 0,
+      "warning": 1,
+      "info": 1
+    },
+    "tokens": {
+      "o200k_base": 504,
+      "cl100k_base": 497,
+      "claude_est": 534
+    },
+    "toolsCount": 4,
+    "scores": {
+      "conventions": 100,
+      "quality": 90,
+      "security": 100,
+      "performance": 100
+    },
+    "lastChecked": "2026-12-08",
+    "lastChanged": "2026-12-05",
+    "detectedVersion": "2.69.0",
+    "source": "probe"
+  },
+  {
+    "name": "evil-cli",
+    "target": {
+      "command": [
+        "evil-tool",
+        "it's",
+        "<img src=x onerror=alert(1)>",
+        "a b"
+      ]
+    },
+    "grade": "C",
+    "score": 73,
+    "scores": {
+      "conventions": 60,
+      "quality": 70,
+      "security": 100,
+      "performance": 86
+    },
+    "commandsCount": 2,
+    "tokens": {
+      "o200k_base": 3000,
+      "cl100k_base": 2900,
+      "claude_est": 3200
+    }
+  },
+  {
+    "name": "kubectl-cli",
+    "kind": "cli",
+    "target": {
+      "command": [
+        "kubectl"
+      ]
+    },
+    "grade": "A",
+    "score": 96,
+    "scoreExact": 96.4,
+    "findingCounts": {
+      "error": 0,
+      "warning": 1,
+      "info": 1
+    },
+    "tokens": {
+      "o200k_base": 642,
+      "cl100k_base": 630,
+      "claude_est": 690
+    },
+    "toolsCount": 2,
+    "scores": {
+      "conventions": 94,
+      "quality": 100,
+      "security": 100,
+      "performance": 100
+    },
+    "lastChecked": "2026-12-08"
+  }
+]

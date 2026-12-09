@@ -197,6 +197,7 @@ placeholder:text-faint
 pointer-events-none
 pr-1
 pr-10
+pr-2
 pr-4
 pt-10
 pt-4
