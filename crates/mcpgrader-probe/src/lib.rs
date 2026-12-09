@@ -16,6 +16,7 @@ mod collect;
 mod error;
 mod http;
 mod options;
+mod progress;
 mod raw;
 mod scrub;
 mod signals;
@@ -28,6 +29,7 @@ pub use cli::{
 };
 pub use error::{DETAIL_CHARS, Failure, FailureKind, ProbeError};
 pub use options::{CallFixture, ProbeOptions};
+pub use progress::{Phase, Progress};
 pub use signals::request_shutdown;
 pub use stderr::{STDERR_TAIL_BYTES, TailBuffer};
 
@@ -62,6 +64,7 @@ use url::Url;
 pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapshot, ProbeError> {
     let mut signals = ShutdownSignals::install().map_err(ProbeError::Signals)?;
     let overall = Instant::now();
+    Progress::report(&opts.progress, Phase::Starting);
     let package_runner = stdio::is_package_runner(&cmd);
     let warm = package_runner
         && opts.warmup
@@ -72,6 +75,14 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
     let collect_total = opts.total_timeout.saturating_sub(overall.elapsed());
     let (connect_timeout, reported_timeout) = stdio_connect_timeout(&cmd, &opts, collect_total);
     let login_hint = stdio::is_mcp_remote(&cmd);
+    if login_hint {
+        Progress::report(
+            &opts.progress,
+            Phase::WaitingForLogin {
+                secs: reported_timeout.as_secs(),
+            },
+        );
+    }
     let collect_opts = ProbeOptions {
         total_timeout: collect_total,
         connect_timeout: Some(connect_timeout),
@@ -130,6 +141,7 @@ pub async fn probe_stdio(cmd: Vec<String>, opts: ProbeOptions) -> Result<Snapsho
     };
     collected.set_startup_context(warm, package_runner && !warm);
     if opts.raw {
+        Progress::report(&opts.progress, Phase::RawProbes);
         let (raw, notes) = raw_stdio(&cmd, &opts, &collected, overall, &mut signals).await?;
         collected.set_raw(raw, notes);
     }
@@ -153,6 +165,7 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
     let started = Instant::now();
     let url = Url::parse(url).map_err(|_| ProbeError::InvalidUrl)?;
     let mut signals = ShutdownSignals::install().map_err(ProbeError::Signals)?;
+    Progress::report(&opts.progress, Phase::Connecting);
     let (transport, redirects) = http::connect(&url, &opts.headers, opts.user_agent.as_deref())?;
 
     let outcome = tokio::select! {
@@ -188,6 +201,7 @@ pub async fn probe_http(url: &str, opts: ProbeOptions) -> Result<Snapshot, Probe
         }
     }
     if opts.raw {
+        Progress::report(&opts.progress, Phase::RawProbes);
         let (raw, notes) = raw_http(&url, &opts, &collected, started, &mut signals).await?;
         collected.set_raw(raw, notes);
     }

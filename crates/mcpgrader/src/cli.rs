@@ -14,9 +14,10 @@ use mcpgrader_core::{
     CliSnapshot, Finding, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_COMMANDS, Severity, clean, excerpt,
     json_error_text, precheck_json,
 };
-use mcpgrader_probe::{CliProbeError, CliProbeOptions, probe_cli, rebuild_cli_snapshot};
+use mcpgrader_probe::{CliProbeError, CliProbeOptions, Phase, probe_cli, rebuild_cli_snapshot};
 use mcpgrader_report::CliReport;
 
+use crate::progress::{self, Spinner, Status};
 use crate::render::{Glyphs, bar, fg, grade_style, group_thousands, paint, score_style};
 use crate::{
     ColorMode, EXIT_BELOW_THRESHOLD, EXIT_INTERNAL, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED,
@@ -158,6 +159,7 @@ async fn probe(
     args: ProbeArgs,
     command: Vec<String>,
     for_snapshot: bool,
+    spinner: &mut Option<Spinner>,
 ) -> Result<CliSnapshot, u8> {
     let cancel = Arc::new(AtomicBool::new(false));
     let options = CliProbeOptions {
@@ -173,6 +175,7 @@ async fn probe(
         total_timeout: Duration::from_secs(args.timeout),
         env: args.env,
         cancel: Some(Arc::clone(&cancel)),
+        progress: spinner.as_ref().map(Spinner::progress),
     };
     let mut task = tokio::task::spawn_blocking(move || probe_cli(command, &options));
     let probed = tokio::select! {
@@ -182,6 +185,9 @@ async fn probe(
             task.await
         }
     };
+    if !matches!(probed, Ok(Ok(_))) {
+        spinner.take();
+    }
     match probed {
         Ok(Ok(snapshot)) => Ok(snapshot),
         Ok(Err(CliProbeError::Interrupted)) => {
@@ -243,18 +249,46 @@ pub async fn run(
         Ok(interactive) => interactive,
         Err(code) => return Ok(code),
     };
-    let snapshot = match probe(args.probe, args.command, args.snapshot_out.is_some()).await {
+    let tool = args.command.first().map_or_else(String::new, |program| {
+        Path::new(program).file_name().map_or_else(
+            || program.clone(),
+            |name| name.to_string_lossy().into_owned(),
+        )
+    });
+    let mut spinner = progress::start(
+        progress::terminal_report(&output),
+        verbose,
+        false,
+        color,
+        &tool,
+        Phase::CliCommand { index: 1, total: 1 },
+    );
+    let snapshot = match probe(
+        args.probe,
+        args.command,
+        args.snapshot_out.is_some(),
+        &mut spinner,
+    )
+    .await
+    {
         Ok(snapshot) => snapshot,
         Err(code) => return Ok(code),
     };
     if let Some(path) = &args.snapshot_out {
+        // Its "wrote" line goes to stderr, which the spinner would overwrite.
+        spinner = None;
         write_snapshot(path, &snapshot)?;
+    }
+    if let Some(spinner) = &mut spinner {
+        spinner.exit_on_ctrl_c();
+        spinner.set(Status::Grading);
     }
     let report = CliReport::new(
         &snapshot,
         grade_cli(&snapshot, &output.disable),
         &output.disable,
     );
+    drop(spinner);
     finish(&report, &output, color, interactive)
 }
 
@@ -264,7 +298,7 @@ async fn snapshot(args: SnapshotArgs, mode: tui::Mode) -> anyhow::Result<u8> {
         eprintln!("error: --interactive does not apply to this command");
         return Ok(EXIT_USAGE);
     }
-    let snapshot = match probe(args.probe, args.command, true).await {
+    let snapshot = match probe(args.probe, args.command, true, &mut None).await {
         Ok(snapshot) => snapshot,
         Err(code) => return Ok(code),
     };

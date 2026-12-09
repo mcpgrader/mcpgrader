@@ -140,6 +140,12 @@ The view captures the mouse. A click on the header, the key line or the empty sp
 
 It opens by itself only when all of these hold: stdout and stdin are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and for a single server the format is `terminal` with no `--out`. `--interactive` forces it on (and exits with 3 if there is no terminal, the output goes to a file or another format, or `-v` is given, because the debug log would draw over the screen). `--no-interactive` turns it off. Server text in the view is cleaned and cut the same way as in the printed report. Text renderings are in [docs/tui.md](tui.md).
 
+## Progress spinner
+
+While `mcpgrader` probes a server (a command or a URL) or `mcpgrader cli` probes a tool, a one-line spinner on stderr names the phase, such as `⠋ Starting server…`, `⠙ Listing tools (42)…`, `⠹ Running raw probes…`, `⠸ Counting tokens…` or `⠼ Grading…`. A command with an `mcp-remote` argument reads `Waiting for browser login (up to 120s)…`, and `cli` reads `Probing <tool> help (3/12 commands)…`. After 2 seconds the elapsed seconds are appended (`Grading… 5s`). The line is cleared before the report or the interactive view appears, however the run ends (success, error, Ctrl-C or panic), so nothing is left in your scrollback. With a terminal that is not UTF-8 it draws `|/-\` and `...`. `NO_COLOR` and `--color never` remove the colour of the glyph, and it still animates.
+
+It shows only when stderr is a terminal, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, no call fixtures are configured (their announce lines go to stderr), and the report goes to the terminal (the `terminal` format, no `--out`). It never shows for `--format json|sarif|markdown|junit` on stdout, with `--out`, or when stderr is redirected. `--no-progress` turns it off, and so does `MCPGRADER_NO_PROGRESS` set to anything but empty, `0`, `false`, `no` or `off`. There is no config file key for it. `scan`, `batch`, `lock` and the `snapshot` commands have no spinner: `scan --grade` and `batch` show the live list or print a line per server.
+
 ## Output formats
 
 `--format terminal|json|markdown|sarif|junit` works with `--out` for every format.

@@ -122,13 +122,18 @@ static MOUSE_ON: AtomicBool = AtomicBool::new(false);
 /// `MCPGRADER_NO_MOUSE` is set to anything but empty, `0`, `false`, `no` or `off`.
 /// Either one turns it off; there is no way to turn it back on over the other.
 pub fn mouse_enabled(no_mouse_flag: bool, env: Option<&str>) -> bool {
-    let env_off = env.is_some_and(|value| {
+    !(no_mouse_flag || env_flag_set(env))
+}
+
+/// Whether an `MCPGRADER_NO_*` variable asks for the feature to be off: it is set to
+/// anything but empty, `0`, `false`, `no` or `off`.
+pub fn env_flag_set(env: Option<&str>) -> bool {
+    env.is_some_and(|value| {
         !matches!(
             value.trim().to_ascii_lowercase().as_str(),
             "" | "0" | "false" | "no" | "off"
         )
-    });
-    !(no_mouse_flag || env_off)
+    })
 }
 
 /// Set once at startup, before any view opens.

@@ -94,7 +94,12 @@ impl Session {
         command.args(args);
         command.cwd(env!("CARGO_TARGET_TMPDIR"));
         // Do not let the machine running the tests decide how the view behaves.
-        for key in ["CI", "NO_COLOR", "MCPGRADER_NO_MOUSE"] {
+        for key in [
+            "CI",
+            "NO_COLOR",
+            "MCPGRADER_NO_MOUSE",
+            "MCPGRADER_NO_PROGRESS",
+        ] {
             command.env_remove(key);
         }
         command.env("TERM", "xterm-256color");
@@ -540,4 +545,101 @@ fn ctrl_c_in_a_running_batch_view_behaves_like_q() {
         !still_running(marker),
         "the server survived Ctrl-C in the view"
     );
+}
+
+/// Arguments that grade the fixture server (slow to start, so the spinner draws) in the
+/// plain terminal format.
+fn grade_args(extra: &[&str]) -> Vec<String> {
+    let server = fixture_server();
+    let tools = fixture("good.json");
+    let mut args: Vec<String> = ["--no-config", "--no-interactive"]
+        .into_iter()
+        .chain(extra.iter().copied())
+        .map(String::from)
+        .collect();
+    args.extend(
+        [
+            "--",
+            server.to_str().unwrap(),
+            "--tools",
+            tools.to_str().unwrap(),
+            "--startup-delay-ms",
+            "600",
+        ]
+        .map(String::from),
+    );
+    args
+}
+
+fn grade_under_a_pty(extra: &[&str], env: &[(&str, &str)]) -> (u32, Vec<u8>) {
+    let args = grade_args(extra);
+    let refs: Vec<&str> = args.iter().map(String::as_str).collect();
+    Session::start(&refs, env).finish()
+}
+
+/// Whether `text` holds a braille spinner frame.
+fn has_braille(text: &str) -> bool {
+    text.chars().any(|c| ('\u{2800}'..='\u{28ff}').contains(&c))
+}
+
+const CLEAR_LINE: &[u8] = b"\r\x1b[2K";
+
+#[test]
+fn a_terminal_report_run_draws_a_spinner_and_clears_it_before_the_report() {
+    let (code, out) = grade_under_a_pty(&[], &[]);
+    let text = String::from_utf8_lossy(&out);
+    assert_eq!(code, 0, "exit code; output: {text:?}");
+    assert!(has_braille(&text), "no spinner frame; output: {text:?}");
+    assert!(text.contains("Starting server"), "{text:?}");
+    let cleared = out
+        .windows(CLEAR_LINE.len())
+        .rposition(|window| window == CLEAR_LINE)
+        .unwrap_or_else(|| panic!("the spinner line was never cleared; output: {text:?}"));
+    let report = String::from_utf8_lossy(&out[cleared + CLEAR_LINE.len()..]);
+    assert!(report.contains("Grade"), "{report:?}");
+    assert!(
+        !has_braille(&report) && !report.contains("Grading") && !report.contains("Starting"),
+        "spinner text after the clear: {report:?}"
+    );
+    assert!(
+        report.starts_with("\u{1b}[2mmcpgrader") || report.starts_with("mcpgrader"),
+        "the report does not start the line: {report:?}"
+    );
+}
+
+#[test]
+fn no_progress_flag_and_variable_leave_the_terminal_without_a_spinner() {
+    for (extra, env) in [
+        (&["--no-progress"][..], &[][..]),
+        (&[][..], &[("MCPGRADER_NO_PROGRESS", "1")][..]),
+        (&[][..], &[("CI", "1")][..]),
+        (&["--format", "json"][..], &[][..]),
+    ] {
+        let (code, out) = grade_under_a_pty(extra, env);
+        let text = String::from_utf8_lossy(&out);
+        assert_eq!(code, 0, "{extra:?} {env:?}; output: {text:?}");
+        assert!(!has_braille(&text), "{extra:?} {env:?}: {text:?}");
+        assert!(
+            !text.contains("\u{1b}[2K") && !text.contains("Starting server"),
+            "{extra:?} {env:?}: {text:?}"
+        );
+    }
+}
+
+#[test]
+fn without_a_terminal_on_stderr_nothing_is_drawn() {
+    let output = Command::new(env!("CARGO_BIN_EXE_mcpgrader"))
+        .args(grade_args(&[]))
+        .env_remove("CI")
+        .env_remove("MCPGRADER_NO_PROGRESS")
+        .env("TERM", "xterm-256color")
+        .output()
+        .expect("run mcpgrader");
+    assert_eq!(output.status.code(), Some(0));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    assert!(
+        !stderr.contains(['\u{1b}', '\r']) && !has_braille(&stderr),
+        "{stderr:?}"
+    );
+    assert!(!stderr.contains("Starting server"), "{stderr:?}");
 }

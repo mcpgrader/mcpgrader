@@ -2,6 +2,8 @@ use std::time::Duration;
 
 use serde_json::{Map, Value};
 
+use crate::progress::Progress;
+
 /// One configured tool-call fixture: call `tool` `calls` times with `args`.
 /// The arguments may hold secrets, so `Debug` never shows them.
 #[derive(Clone)]
@@ -53,6 +55,8 @@ pub struct ProbeOptions {
     pub allow_destructive: bool,
     /// Call tools that are not read-only and not marked idempotent with `destructiveHint: false`.
     pub allow_side_effects: bool,
+    /// Told which phase the probe is in. `None` (the default) reports nothing.
+    pub progress: Option<Progress>,
 }
 
 impl ProbeOptions {
@@ -93,6 +97,7 @@ impl Default for ProbeOptions {
             fixtures: Vec::new(),
             allow_destructive: false,
             allow_side_effects: false,
+            progress: None,
         }
     }
 }
@@ -117,6 +122,7 @@ impl std::fmt::Debug for ProbeOptions {
             .field("fixtures", &self.fixtures)
             .field("allow_destructive", &self.allow_destructive)
             .field("allow_side_effects", &self.allow_side_effects)
+            .field("progress", &self.progress.is_some())
             .finish()
     }
 }

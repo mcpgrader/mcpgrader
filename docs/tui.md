@@ -39,6 +39,10 @@ scrolls to follow. It does not scroll the view on its own.
 
 `mcpgrader cli` opens the same view, under the same rules, with the keys and mouse above. The header has the CLI name and version, the grade with an `(experimental)` tag, four score bars (the Performance line shows the root help tokens), the `Why not A` and `Caps` lines and the probe notes. The tree has the categories (Conventions, Quality, Security, Performance, and Agent hints for the unscored `CLI4xx` rules), each with its score and finding counts. Under a category are the command paths that have findings, with their help tokens (o200k), and under a path its findings, each with its fix. A last node, `Commands (N probed)`, lists every probed command with its tokens, framework or parse confidence and quality, most tokens first. `f` narrows the tree to errors and warnings.
 
+## Progress spinner
+
+Before the view opens, a one-line spinner on stderr names the phase of the probe. It is cleared before the view takes the screen, so it never shows inside the view. See [the usage guide](usage.md#progress-spinner) for when it shows and how to turn it off (`--no-progress`, `MCPGRADER_NO_PROGRESS`).
+
 ## Single server, collapsed (`mcp-atlassian`)
 
 ```text
