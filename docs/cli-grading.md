@@ -37,7 +37,7 @@ Limits: `--max-depth` (default 2, the root is 0), `--max-commands` (default 50, 
 Every run has:
 
 - stdin closed and no terminal;
-- stdout and stderr read on their own threads, each capped at 1 MiB;
+- stdout and stderr read on their own threads, each capped at 256 KiB;
 - a cleared environment with only `PATH` (and on Windows `SystemRoot`, `PATHEXT`, `windir`, `COMSPEC`), `LANG` and `LC_ALL` from your environment, then `NO_COLOR=1`, `TERM=dumb`, `PAGER=cat`, `MANPAGER=cat`, `GIT_PAGER=cat`, `BROWSER=true` (unix), `DO_NOT_TRACK=1`, `NO_UPDATE_NOTIFIER=1`, `HOMEBREW_NO_AUTO_UPDATE=1` and `COLUMNS=100`, then your `--env KEY=VALUE` values;
 - `HOME`, `USERPROFILE`, `XDG_CONFIG_HOME`, `XDG_CACHE_HOME`, `XDG_DATA_HOME`, `XDG_STATE_HOME` and `TMPDIR` pointing into one fresh temporary directory, and an empty directory inside it as the working directory. The directory is removed when the probe ends;
 - its own process group on unix, killed as a whole when the run ends, times out or mcpgrader is interrupted.
@@ -93,7 +93,7 @@ Below A, the report gives up to three reasons, biggest first, with rule ids, the
 | 0 | OK |
 | 1 | Grade below `--fail-under` |
 | 2 | The command could not be started at all (not found, not executable), or the temporary directory for the probe could not be created |
-| 3 | Usage error (no command, an unknown rule id for `--disable`, `--format junit`) |
+| 3 | Usage error (no command, an unknown rule id for `--disable`, `--format junit`, or a snapshot that is refused, see [Snapshots](#snapshots-and-offline-regrade)) |
 | 4 | Internal error |
 | 130 | Interrupted |
 
@@ -109,9 +109,27 @@ The JSON report (`schemaVersion` `1`, `kind` `cli`, `experimental` true) has the
 - `metrics`: `rootHelpTokens` and `helpTreeTokens` (each with `o200k_base`, `cl100k_base`, `claude_est`), `rootHelpMs`, `commandsProbed`, `commandsDiscovered`, `commandsSkipped`, `truncated`;
 - `findings`: rule id, severity, category (`spec` is Conventions), the command in `tool`, message, `fix`, `specUrl` and the quality `deduction`;
 - `commands`: for each probed command `path`, `description`, `tokens`, `framework`, `confidence` and `quality`;
-- `probeErrors` and `probeNotes`.
+- `probeErrors` and `probeNotes`;
+- `source` (`snapshot`) and `snapshotVersion` (the mcpgrader version that wrote the snapshot), only when the report was regraded from a snapshot.
 
 All text that came from the tool is cleaned before it is written.
+
+## Snapshots and offline regrade
+
+`mcpgrader cli snapshot [--out FILE] [--max-depth N] [--max-commands N] [--invocation-timeout SECS] [--timeout SECS] [--env KEY=VALUE] -- <command> [args...]` probes exactly like `mcpgrader cli` and writes the raw snapshot as JSON, without grading it. Without `--out` it goes to stdout. `mcpgrader cli --snapshot-out FILE -- <command>` grades and saves the snapshot in one run. Exit codes are those of `cli`: 2 when the command cannot be started, 3 for usage errors.
+
+`mcpgrader check --snapshot FILE` reads a snapshot with `"kind": "cli"` and grades it again with this binary's CLI rules, giving the report a live `mcpgrader cli` gives, in every format (terminal, the interactive view, json, markdown, sarif) with `--out`, `--report`, `--disable` and `--fail-under`. The JSON report adds `source: "snapshot"` and `snapshotVersion`. `--locked`, `--lockfile` and `--config` do not apply to a CLI snapshot. An MCP snapshot (no `kind`, or another kind) is checked as before. `mcpgrader batch --regrade DIR` does the same for every `DIR/<name>/snapshot.json`, in a directory that mixes MCP and CLI snapshots: a CLI directory gets `report.json` (`kind` `cli`) and `report.md`, and its `index.json` row has `kind: "cli"`, `name`, `target`, `grade`, `score`, `scoreExact`, `findingCounts`, `scores`, `toolsCount` (the commands probed) and `tokens` (the root help tokens). MCP rows have `kind: "mcp"`. A CLI snapshot that is refused does not stop the run: its directory gets an `error.txt` and a failed row (`kind: "cli"`, `grade` null, a short `error`, `errorKind` `invalid_snapshot`), its old reports are removed, the other directories are graded, and the exit code is 2 as for any failed row.
+
+### Trust model
+
+A tool you do not trust should be graded in an isolated job, for example a container without network access, and only the raw snapshot should leave it. The trusted side then regrades the snapshot with a binary it pins, and never uses a `report.json` made in the sandbox. The snapshot is hostile input, so regrading does not take its word for anything derived:
+
+- The parsed help, the route of each command, the skipped commands, the version text and the discovered count are not read from the file. They are rebuilt from the recorded stdout and stderr by the same code the live probe uses, so a live run and a regrade of its snapshot give the same report.
+- Every recorded run must be one the probe can make: `--help`, `-h` or `help` for the root, `--version`, `-V` or `version`, the unknown flag, no arguments, and `help <name>` or `<name> --help` under the parent's path (the `help` form only when the parent lists a `help` command, and a risky name never through `<name> --help`). Every command path must be made of names that pass the probe's name check, and each command must be listed by the re-parsed help of a parent that was probed. Otherwise the snapshot is refused with exit 3, so a forged snapshot cannot add findings or claim commands that were never probed.
+- Limits: a file over 5 MiB, more than 200 commands, more than 4 runs of one command, a stream over 256 KiB and an unknown `snapshotVersion` (this build writes and reads `"1"`) are refused. The live probe keeps its output within them: it cuts each stream at 256 KiB when it records it, stops crawling near 4.5 MiB (setting `truncated` and adding a note), and, for a snapshot, stops at 200 commands even with a higher `--max-commands`.
+- Missing fields take their defaults; a wrong type is a clear error and never a panic. Every string is cleaned before it reaches the terminal, the interactive view or a report.
+
+What a snapshot can still claim is what the tool printed, since nobody can check that offline: the stdout, stderr, exit codes and timings of the allowed runs, and the flags `truncated`, `timedOut` and `cutByBudget`, which the rules just read. A forged snapshot can therefore describe a tool that does not exist, and a pinned binary only guarantees that the grade follows from the recorded runs.
 
 ## Interactive view
 

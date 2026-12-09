@@ -3,21 +3,24 @@
 
 use std::fmt::Write as _;
 use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 use anstyle::{AnsiColor, Style};
 use mcpgrader_checks::{CliGroup, cli_rule, grade_cli, is_known_cli_rule};
-use mcpgrader_core::{Finding, Severity, clean, excerpt};
-use mcpgrader_probe::{CliProbeError, CliProbeOptions, probe_cli};
+use mcpgrader_core::{
+    CliSnapshot, Finding, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_COMMANDS, Severity, clean, excerpt,
+};
+use mcpgrader_probe::{CliProbeError, CliProbeOptions, probe_cli, rebuild_cli_snapshot};
 use mcpgrader_report::CliReport;
 
 use crate::render::{Glyphs, bar, fg, grade_style, group_thousands, paint, score_style};
 use crate::{
-    ColorMode, EXIT_BELOW_THRESHOLD, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED, EXIT_USAGE,
-    Format, LINE_CHARS, OutputArgs, batch, create_parent_dirs, parse_env, sarif_file, tui,
-    write_report_file,
+    ColorMode, EXIT_BELOW_THRESHOLD, EXIT_INTERNAL, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED,
+    EXIT_USAGE, Format, LINE_CHARS, OutputArgs, batch, create_parent_dirs, parse_env, sarif_file,
+    tui, write_report_file,
 };
 
 const BAR_WIDTH: usize = 20;
@@ -36,10 +39,11 @@ with a risky-sounding name (delete, install, push, ...) is only read through a `
 has stdin closed, a scrubbed environment, a throwaway HOME and working directory, capped output and a \
 timeout. This is not a sandbox: a tool that ignores `--help` and acts anyway still acts. Run untrusted \
 tools in a container without network access.\n\n\
-Example: mcpgrader cli -- gh\nExample: mcpgrader cli -- python3 -m pip";
+Example: mcpgrader cli -- gh\nExample: mcpgrader cli -- python3 -m pip\nExample: mcpgrader cli snapshot --out snapshot.json -- gh";
 
+/// What to run and how far to crawl it: shared by `cli` and `cli snapshot`.
 #[derive(Debug, clap::Args)]
-pub struct CliArgs {
+pub struct ProbeArgs {
     /// Deepest subcommand path to probe. The root is 0.
     #[arg(long, value_name = "N", default_value_t = 2)]
     max_depth: usize,
@@ -59,12 +63,47 @@ pub struct CliArgs {
     /// Environment variable for the tool (repeatable), added to the scrubbed environment.
     #[arg(long = "env", value_name = "KEY=VALUE", value_parser = parse_env)]
     env: Vec<(String, String)>,
+}
+
+#[derive(Debug, clap::Args)]
+#[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
+pub struct CliArgs {
+    #[command(flatten)]
+    probe: ProbeArgs,
 
     #[command(flatten)]
     output: OutputArgs,
 
+    /// Also write the raw snapshot (JSON, ungraded) to this file, for `mcpgrader check --snapshot`.
+    #[arg(long, value_name = "FILE")]
+    snapshot_out: Option<PathBuf>,
+
     /// The command to grade, after `--`. Arguments are a fixed prefix: `-- python3 -m pip`
     /// grades `python3 -m pip`.
+    #[arg(last = true, required = true, value_name = "COMMAND")]
+    command: Vec<String>,
+
+    #[command(subcommand)]
+    sub: Option<CliSub>,
+}
+
+#[derive(Debug, clap::Subcommand)]
+pub enum CliSub {
+    /// Probe a command-line tool and write the raw snapshot as JSON, without grading it.
+    /// Grade it later, offline, with `mcpgrader check --snapshot FILE`.
+    Snapshot(SnapshotArgs),
+}
+
+#[derive(Debug, clap::Args)]
+pub struct SnapshotArgs {
+    #[command(flatten)]
+    probe: ProbeArgs,
+
+    /// Write the snapshot to this file instead of stdout.
+    #[arg(long, value_name = "FILE")]
+    out: Option<PathBuf>,
+
+    /// The command to probe, after `--`.
     #[arg(last = true, required = true, value_name = "COMMAND")]
     command: Vec<String>,
 }
@@ -96,39 +135,44 @@ fn decide_interactive(
     tui::decide(mode, env, plain_output, verbose)
 }
 
-pub async fn run(
-    args: CliArgs,
-    color: ColorMode,
-    mode: tui::Mode,
-    verbose: bool,
-) -> anyhow::Result<u8> {
-    let output = args.output;
+/// Check the output flags and decide whether the interactive view opens. The error is the exit code.
+fn prepare(mode: tui::Mode, output: &OutputArgs, verbose: bool) -> Result<bool, u8> {
     if let Some(id) = output.disable.iter().find(|id| !is_known_cli_rule(id)) {
         eprintln!("error: unknown CLI rule id `{id}` for --disable");
-        return Ok(EXIT_USAGE);
+        return Err(EXIT_USAGE);
     }
     if output.format == Format::Junit || output.report.iter().any(|(f, _)| *f == Format::Junit) {
         eprintln!("error: the junit format is not supported by `mcpgrader cli`");
-        return Ok(EXIT_USAGE);
+        return Err(EXIT_USAGE);
     }
-    let interactive = match decide_interactive(mode, &tui::Env::current(), &output, verbose) {
-        Ok(interactive) => interactive,
-        Err(message) => {
-            eprintln!("error: {message}");
-            return Ok(EXIT_USAGE);
-        }
-    };
+    decide_interactive(mode, &tui::Env::current(), output, verbose).map_err(|message| {
+        eprintln!("error: {message}");
+        EXIT_USAGE
+    })
+}
 
+/// Probe the tool. The error is the exit code, already reported.
+/// With `for_snapshot` the crawl stops at the most commands a snapshot may list.
+async fn probe(
+    args: ProbeArgs,
+    command: Vec<String>,
+    for_snapshot: bool,
+) -> Result<CliSnapshot, u8> {
     let cancel = Arc::new(AtomicBool::new(false));
     let options = CliProbeOptions {
         max_depth: args.max_depth,
-        max_commands: usize::try_from(args.max_commands).unwrap_or(usize::MAX),
+        max_commands: usize::try_from(args.max_commands)
+            .unwrap_or(usize::MAX)
+            .min(if for_snapshot {
+                MAX_SNAPSHOT_COMMANDS
+            } else {
+                usize::MAX
+            }),
         invocation_timeout: Duration::from_secs(args.invocation_timeout),
         total_timeout: Duration::from_secs(args.timeout),
         env: args.env,
         cancel: Some(Arc::clone(&cancel)),
     };
-    let command = args.command;
     let mut task = tokio::task::spawn_blocking(move || probe_cli(command, &options));
     let probed = tokio::select! {
         joined = &mut task => joined,
@@ -137,25 +181,175 @@ pub async fn run(
             task.await
         }
     };
-    let snapshot = match probed? {
-        Ok(snapshot) => snapshot,
-        Err(CliProbeError::Interrupted) => {
+    match probed {
+        Ok(Ok(snapshot)) => Ok(snapshot),
+        Ok(Err(CliProbeError::Interrupted)) => {
             eprintln!("interrupted");
-            return Ok(EXIT_INTERRUPTED);
+            Err(EXIT_INTERRUPTED)
+        }
+        Ok(Err(error)) => {
+            eprintln!("error: {}", excerpt(&error.to_string(), LINE_CHARS));
+            Err(EXIT_PROBE_FAILED)
         }
         Err(error) => {
-            eprintln!("error: {}", excerpt(&error.to_string(), LINE_CHARS));
-            return Ok(EXIT_PROBE_FAILED);
+            eprintln!("error: the probe task failed: {error}");
+            Err(EXIT_INTERNAL)
         }
-    };
+    }
+}
 
-    let grading = grade_cli(&snapshot, &output.disable);
-    let report = CliReport::new(&snapshot, grading, &output.disable);
-    emit(&report, &output, color, interactive)?;
+/// The raw snapshot as pretty JSON with a trailing newline.
+fn snapshot_json(snapshot: &CliSnapshot) -> anyhow::Result<String> {
+    use anyhow::Context;
+    let mut json = serde_json::to_string_pretty(snapshot).context("serializing snapshot")?;
+    json.push('\n');
+    Ok(json)
+}
+
+fn write_snapshot(path: &Path, snapshot: &CliSnapshot) -> anyhow::Result<()> {
+    use anyhow::Context;
+    create_parent_dirs(path)?;
+    std::fs::write(path, snapshot_json(snapshot)?)
+        .with_context(|| format!("writing {}", path.display()))?;
+    let separator = if batch::utf8_locale(|key| std::env::var(key).ok()) {
+        "·"
+    } else {
+        "|"
+    };
+    eprintln!(
+        "wrote {} {separator} {} probed",
+        clean(&path.display().to_string()),
+        pluralize(snapshot.commands.len(), "command"),
+    );
+    Ok(())
+}
+
+fn pluralize(n: usize, noun: &str) -> String {
+    format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
+}
+
+pub async fn run(
+    args: CliArgs,
+    color: ColorMode,
+    mode: tui::Mode,
+    verbose: bool,
+) -> anyhow::Result<u8> {
+    if let Some(CliSub::Snapshot(args)) = args.sub {
+        return snapshot(args, mode).await;
+    }
+    let output = args.output;
+    let interactive = match prepare(mode, &output, verbose) {
+        Ok(interactive) => interactive,
+        Err(code) => return Ok(code),
+    };
+    let snapshot = match probe(args.probe, args.command, args.snapshot_out.is_some()).await {
+        Ok(snapshot) => snapshot,
+        Err(code) => return Ok(code),
+    };
+    if let Some(path) = &args.snapshot_out {
+        write_snapshot(path, &snapshot)?;
+    }
+    let report = CliReport::new(
+        &snapshot,
+        grade_cli(&snapshot, &output.disable),
+        &output.disable,
+    );
+    finish(&report, &output, color, interactive)
+}
+
+/// `mcpgrader cli snapshot`: probe and write the raw snapshot, ungraded.
+async fn snapshot(args: SnapshotArgs, mode: tui::Mode) -> anyhow::Result<u8> {
+    if mode == tui::Mode::On {
+        eprintln!("error: --interactive does not apply to this command");
+        return Ok(EXIT_USAGE);
+    }
+    let snapshot = match probe(args.probe, args.command, true).await {
+        Ok(snapshot) => snapshot,
+        Err(code) => return Ok(code),
+    };
+    match &args.out {
+        Some(path) => write_snapshot(path, &snapshot)?,
+        None => print!("{}", snapshot_json(&snapshot)?),
+    }
+    Ok(EXIT_OK)
+}
+
+/// Print the report, then the exit code for `--fail-under`.
+fn finish(
+    report: &CliReport,
+    output: &OutputArgs,
+    color: ColorMode,
+    interactive: bool,
+) -> anyhow::Result<u8> {
+    emit(report, output, color, interactive)?;
     Ok(match output.fail_under {
         Some(threshold) if report.grade.is_below(threshold) => EXIT_BELOW_THRESHOLD,
         _ => EXIT_OK,
     })
+}
+
+/// Whether the snapshot file text is a CLI snapshot: it has `"kind": "cli"`.
+pub fn is_cli_snapshot(text: &str) -> bool {
+    #[derive(serde::Deserialize)]
+    struct Kind {
+        kind: Option<String>,
+    }
+    serde_json::from_str::<Kind>(text).is_ok_and(|probe| probe.kind.as_deref() == Some("cli"))
+}
+
+/// Parse and harden the text of a CLI snapshot file from an untrusted job. The error is a
+/// message for the user, shown with exit code 3.
+pub fn parse_snapshot(text: &str, path: &Path) -> Result<CliSnapshot, String> {
+    let shown = clean(&path.display().to_string());
+    if text.len() > MAX_SNAPSHOT_BYTES {
+        return Err(format!(
+            "{shown} is larger than 5 MiB, too big to be a CLI snapshot"
+        ));
+    }
+    let mut snapshot: CliSnapshot = serde_json::from_str(text).map_err(|error| {
+        format!(
+            "{shown} is not a valid CLI snapshot: {}",
+            excerpt(&error.to_string(), LINE_CHARS)
+        )
+    })?;
+    if snapshot.kind != "cli" {
+        return Err(format!(
+            "{shown} has kind `{}`, expected `cli`",
+            excerpt(&snapshot.kind, 40)
+        ));
+    }
+    rebuild_cli_snapshot(&mut snapshot).map_err(|message| format!("{shown}: {message}"))?;
+    Ok(snapshot)
+}
+
+/// Grade a snapshot again with this binary's rules.
+pub fn regrade(snapshot: &CliSnapshot, disabled: &[String]) -> CliReport {
+    CliReport::new(snapshot, grade_cli(snapshot, disabled), disabled)
+        .from_snapshot(&snapshot.mcpgrader_version)
+}
+
+/// `mcpgrader check --snapshot <file>` for a CLI snapshot: the report of a live `mcpgrader cli`.
+pub fn check(
+    text: &str,
+    path: &Path,
+    output: OutputArgs,
+    color: ColorMode,
+    mode: tui::Mode,
+    verbose: bool,
+) -> anyhow::Result<u8> {
+    let interactive = match prepare(mode, &output, verbose) {
+        Ok(interactive) => interactive,
+        Err(code) => return Ok(code),
+    };
+    let snapshot = match parse_snapshot(text, path) {
+        Ok(snapshot) => snapshot,
+        Err(message) => {
+            eprintln!("error: {message}");
+            return Ok(EXIT_USAGE);
+        }
+    };
+    let report = regrade(&snapshot, &output.disable);
+    finish(&report, &output, color, interactive)
 }
 
 fn render(report: &CliReport, format: Format, output: &OutputArgs) -> anyhow::Result<String> {

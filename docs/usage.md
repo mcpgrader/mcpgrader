@@ -531,7 +531,11 @@ mcpgrader cli --format json --out cli-report.json -- uv      # save a JSON repor
 mcpgrader cli --format markdown --out cli-report.md -- jq    # a Markdown report
 mcpgrader cli --fail-under B -- ./target/release/mytool      # CI: exit 1 when below B
 mcpgrader cli --max-commands 200 --max-depth 3 -- kubectl    # crawl more of a large tree
+mcpgrader cli snapshot --out snap.json -- gh                 # save the raw probe, ungraded
+mcpgrader check --snapshot snap.json                         # grade it again offline
 ```
+
+`mcpgrader cli snapshot` and `mcpgrader cli --snapshot-out FILE` save the raw snapshot, and `mcpgrader check --snapshot FILE` and `mcpgrader batch --regrade DIR` grade a snapshot with `"kind": "cli"` again with the CLI rules. The snapshot is treated as untrusted input; see [Snapshots and offline regrade](cli-grading.md#snapshots-and-offline-regrade).
 
 ## Exit codes
 

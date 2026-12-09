@@ -260,7 +260,7 @@ enum Format {
 
 #[derive(Debug, clap::Args)]
 struct CheckArgs {
-    /// Snapshot JSON file, as written by `mcpgrader snapshot`.
+    /// Snapshot JSON file, as written by `mcpgrader snapshot` or `mcpgrader cli snapshot`.
     #[arg(long, value_name = "FILE")]
     snapshot: PathBuf,
 
@@ -797,6 +797,11 @@ fn load_snapshot(path: &Path) -> Result<Snapshot, String> {
 
 /// Read a snapshot file of at most `limit` bytes, checking its size before reading it.
 fn load_snapshot_capped(path: &Path, limit: u64) -> Result<Snapshot, String> {
+    parse_snapshot_text(&read_snapshot_text(path, limit)?, path)
+}
+
+/// The text of a snapshot file of at most `limit` bytes, size-checked before it is read.
+fn read_snapshot_text(path: &Path, limit: u64) -> Result<String, String> {
     use std::io::Read;
     let too_big = || {
         let size = if limit.is_multiple_of(1024 * 1024) {
@@ -822,7 +827,11 @@ fn load_snapshot_capped(path: &Path, limit: u64) -> Result<Snapshot, String> {
     if text.len() as u64 > limit {
         return Err(too_big());
     }
-    serde_json::from_str(&text)
+    Ok(text)
+}
+
+fn parse_snapshot_text(text: &str, path: &Path) -> Result<Snapshot, String> {
+    serde_json::from_str(text)
         .map_err(|error| format!("{} is not a valid snapshot: {error}", path.display()))
 }
 
@@ -1210,8 +1219,19 @@ async fn grade_live(
     Ok(exit_for_grade(&report, output.fail_under))
 }
 
-/// `mcpgrader check --snapshot <file>`: grade a saved snapshot.
+/// `mcpgrader check --snapshot <file>`: grade a saved snapshot. A `"kind": "cli"` snapshot is
+/// graded with the CLI rules, like `mcpgrader cli`.
 fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> anyhow::Result<u8> {
+    let text = read_snapshot_text(&args.snapshot, MAX_SNAPSHOT_BYTES);
+    if let Ok(text) = &text
+        && cli::is_cli_snapshot(text)
+    {
+        if args.locked.locked || args.locked.lockfile.is_some() || args.config.config.is_some() {
+            eprintln!("error: --locked, --lockfile and --config do not apply to a CLI snapshot");
+            return Ok(EXIT_USAGE);
+        }
+        return cli::check(text, &args.snapshot, args.output, color, mode, verbose);
+    }
     let config = match Config::load(&args.config) {
         Ok(config) => config,
         Err(message) => {
@@ -1249,7 +1269,7 @@ fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> a
             return Ok(EXIT_USAGE);
         }
     };
-    let snapshot = match load_snapshot(&args.snapshot) {
+    let snapshot = match text.and_then(|text| parse_snapshot_text(&text, &args.snapshot)) {
         Ok(snapshot) => snapshot,
         Err(message) => {
             eprintln!("error: {message}");

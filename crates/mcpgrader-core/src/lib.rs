@@ -11,8 +11,9 @@ mod sanitize;
 mod snapshot;
 
 pub use cli::{
-    CliSnapshot, CommandProbe, CommandRoute, Confidence, Entry, Invocation, ParsedHelp, strip_ansi,
-    version_like,
+    CLI_SNAPSHOT_VERSION, CliSnapshot, CommandProbe, CommandRoute, Confidence, Entry, Invocation,
+    MAX_RUNS, MAX_SNAPSHOT_BYTES, MAX_SNAPSHOT_COMMANDS, MAX_STREAM_BYTES, ParsedHelp,
+    SNAPSHOT_BUDGET_BYTES, cut_text, strip_ansi, version_like,
 };
 pub use finding::{Category, Finding, Severity};
 pub use redact::{redact_args, redact_text, redact_url};

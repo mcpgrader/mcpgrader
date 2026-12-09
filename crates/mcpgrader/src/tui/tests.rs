@@ -205,6 +205,8 @@ fn cli_report() -> CliReport {
         ],
         probe_errors: Vec::new(),
         probe_notes: vec!["Stopped at 50 commands (6 not probed).".to_string()],
+        source: None,
+        snapshot_version: None,
         disabled_rules: Vec::new(),
     }
 }

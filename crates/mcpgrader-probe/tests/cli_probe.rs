@@ -246,3 +246,25 @@ fn runs_stopped_by_the_overall_budget_are_not_blamed_on_the_tool() {
             .any(|note| note.contains("overall time limit"))
     );
 }
+
+#[test]
+fn a_live_snapshot_is_what_the_rebuild_derives_from_its_raw_runs() {
+    for name in ["good", "bad", "sideeffect"] {
+        let snapshot = probe(name, &CliProbeOptions::default());
+        let mut rebuilt: CliSnapshot =
+            serde_json::from_str(&serde_json::to_string(&snapshot).unwrap()).unwrap();
+        mcpgrader_probe::rebuild_cli_snapshot(&mut rebuilt).unwrap();
+        assert_eq!(rebuilt, snapshot, "{name}");
+    }
+}
+
+#[test]
+fn captured_output_is_cut_at_256_kib_when_it_is_recorded() {
+    let script = "head -c 600000 /dev/zero | tr '\\0' x";
+    let command = vec!["sh".to_string(), "-c".to_string(), script.to_string()];
+    let snapshot = probe_cli(command, &CliProbeOptions::default()).unwrap();
+    let run = &snapshot.root_help[0];
+    assert_eq!(run.stdout.len(), 256 * 1024);
+    assert!(run.stdout_truncated);
+    snapshot.check_limits().unwrap();
+}

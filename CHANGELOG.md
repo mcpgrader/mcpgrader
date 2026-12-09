@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- `mcpgrader cli snapshot [--out FILE] -- <command>` (experimental) probes a command-line tool like `mcpgrader cli` and writes the raw snapshot without grading it, and `mcpgrader cli --snapshot-out FILE` saves it while grading. `mcpgrader check --snapshot FILE` and `mcpgrader batch --regrade DIR` grade a snapshot with `"kind": "cli"` again, offline, in every format; the JSON report has `source: "snapshot"` and `snapshotVersion`. Regrading treats the snapshot as hostile input: parsed help, routes, skipped commands, the version text and the discovered count are rebuilt from the recorded output, every recorded run and command must be one the probe can make, and a file over 5 MiB, more than 200 commands, more than 4 runs of a command, a stream over 256 KiB or an unknown `snapshotVersion` is refused with exit 3. `batch --regrade` writes `report.json` and `report.md` for CLI snapshots and an `index.json` row with `kind: "cli"`, `scores`, `toolsCount` (commands probed) and `tokens` (root help); MCP rows now have `kind: "mcp"`. See `docs/cli-grading.md`.
+
+### Changed
+- `mcpgrader cli` captures at most 256 KiB of each of stdout and stderr per run (was 1 MiB). `commandsDiscovered` now counts the distinct commands listed in the help of the probed commands, including those beyond `--max-depth`.
+
 ### CI
 - `tag-release.yml` tags a release once the required checks (`fmt + clippy + test (ubuntu-latest)` and `test`) pass on the commit, instead of waiting for the whole CI workflow to succeed, so a macOS job that never gets a runner can no longer hold back a release tag. `scripts/required-checks.sh` reads the check runs and is tested.
 

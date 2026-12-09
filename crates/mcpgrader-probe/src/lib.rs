@@ -23,7 +23,8 @@ mod stderr;
 mod stdio;
 
 pub use cli::{
-    CliProbeError, CliProbeOptions, UNKNOWN_FLAG, is_risky, parse_help, probe_cli, valid_name,
+    CliProbeError, CliProbeOptions, UNKNOWN_FLAG, is_risky, parse_help, probe_cli,
+    rebuild_cli_snapshot, valid_name,
 };
 pub use error::{DETAIL_CHARS, Failure, FailureKind, ProbeError};
 pub use options::{CallFixture, ProbeOptions};

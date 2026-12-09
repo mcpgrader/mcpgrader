@@ -9,6 +9,7 @@
 //! This is not a sandbox: a tool that ignores `--help` and acts anyway still acts. Run
 //! untrusted tools in a container without network access.
 
+mod derive;
 mod help;
 
 use std::io::Read;
@@ -20,15 +21,18 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 use mcpgrader_core::{
-    CliSnapshot, CommandProbe, CommandRoute, Confidence, Entry, Invocation, ParsedHelp, clean,
-    excerpt, redact_args, strip_ansi, version_like,
+    CLI_SNAPSHOT_VERSION, CliSnapshot, CommandProbe, CommandRoute, Confidence, Entry, Invocation,
+    MAX_STREAM_BYTES, ParsedHelp, SNAPSHOT_BUDGET_BYTES, clean, cut_text, redact_args, strip_ansi,
+    version_like,
 };
 use process_wrap::std::CommandWrap;
 
+use derive::derive;
+pub use derive::rebuild_cli_snapshot;
 pub use help::{parse_help, valid_name};
 
 /// Bytes kept of each of stdout and stderr per run.
-const OUTPUT_CAP: usize = 1024 * 1024;
+const OUTPUT_CAP: usize = MAX_STREAM_BYTES;
 /// A run is not started with less overall time than this left.
 const MIN_RUN: Duration = Duration::from_millis(100);
 /// How often a running child is checked.
@@ -354,8 +358,13 @@ impl Runner {
         for done in [&out_done, &err_done] {
             let _ = done.recv_timeout(grace.saturating_duration_since(Instant::now()));
         }
-        let (stdout, stdout_truncated) = take_collected(&out_buffer);
-        let (stderr, stderr_truncated) = take_collected(&err_buffer);
+        let (stdout, mut stdout_truncated) = take_collected(&out_buffer);
+        let (stderr, mut stderr_truncated) = take_collected(&err_buffer);
+        // Invalid bytes become three-byte replacement characters, so cut again.
+        let mut stdout = String::from_utf8_lossy(&stdout).into_owned();
+        let mut stderr = String::from_utf8_lossy(&stderr).into_owned();
+        stdout_truncated |= cut_text(&mut stdout, OUTPUT_CAP);
+        stderr_truncated |= cut_text(&mut stderr, OUTPUT_CAP);
         if interrupted {
             return Err(std::io::Error::new(
                 std::io::ErrorKind::Interrupted,
@@ -366,8 +375,8 @@ impl Runner {
             args: args.to_vec(),
             exit_code: status.and_then(|status| status.code()),
             signal: status.and_then(signal_of),
-            stdout: String::from_utf8_lossy(&stdout).into_owned(),
-            stderr: String::from_utf8_lossy(&stderr).into_owned(),
+            stdout,
+            stderr,
             duration_ms,
             timed_out,
             stdout_truncated,
@@ -580,6 +589,7 @@ pub fn probe_cli(
         snapshot: CliSnapshot {
             mcpgrader_version: env!("CARGO_PKG_VERSION").to_string(),
             kind: "cli".to_string(),
+            snapshot_version: CLI_SNAPSHOT_VERSION.to_string(),
             command: display_command(&command),
             name: display_name(&command),
             ..CliSnapshot::default()
@@ -635,11 +645,6 @@ pub fn probe_cli(
     let versions = probe.first_working(&version_forms, |run| {
         run.succeeded() && version_like(&run.stdout)
     })?;
-    probe.snapshot.version_text = versions
-        .iter()
-        .find(|run| run.succeeded() && version_like(&run.stdout))
-        .and_then(|run| run.stdout.lines().find(|line| !line.trim().is_empty()))
-        .map(|line| excerpt(line, 100));
     probe.snapshot.version = versions;
 
     // 3. One unknown flag.
@@ -665,7 +670,38 @@ pub fn probe_cli(
         return Err(CliProbeError::Interrupted);
     }
 
-    Ok(probe.snapshot)
+    let mut snapshot = probe.snapshot;
+    trim_to_budget(&mut snapshot);
+    derive(&mut snapshot);
+    Ok(snapshot)
+}
+
+/// Bytes of captured output recorded so far, a cheap measure of the snapshot's size.
+fn recorded_bytes(snapshot: &CliSnapshot) -> usize {
+    let runs = snapshot
+        .root_help
+        .iter()
+        .chain(&snapshot.version)
+        .chain(std::iter::once(&snapshot.unknown_flag))
+        .chain(&snapshot.no_args)
+        .chain(snapshot.commands.iter().flat_map(|c| &c.invocations));
+    runs.map(|run| run.stdout.len() + run.stderr.len()).sum()
+}
+
+/// Drop the last commands until the serialized snapshot is under [`SNAPSHOT_BUDGET_BYTES`].
+fn trim_to_budget(snapshot: &mut CliSnapshot) {
+    let size = |snapshot: &CliSnapshot| serde_json::to_vec(snapshot).map_or(0, |json| json.len());
+    let mut cut = false;
+    while snapshot.commands.len() > 1 && size(snapshot) > SNAPSHOT_BUDGET_BYTES {
+        snapshot.commands.pop();
+        cut = true;
+    }
+    if cut {
+        snapshot.truncated = true;
+        snapshot.notes.push(
+            "the snapshot size limit was reached: the last commands were left out".to_string(),
+        );
+    }
 }
 
 /// A command waiting to be probed: the parent's index in `snapshot.commands` and the entry.
@@ -681,6 +717,7 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
     let mut depth_cut = false;
     let mut count_cut = false;
     let mut time_cut = false;
+    let mut size_cut = false;
 
     // `queue` holds children of commands already probed. Process parents in the order found.
     let mut next_parent = 0usize;
@@ -728,7 +765,6 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
         if !seen.insert(path.clone()) {
             continue;
         }
-        probe.snapshot.discovered += 1;
         let parent_path = parent.path.clone();
         let parent_has_help = has_help_command(&parent.parsed);
         let risky = is_risky(&pending.entry.name);
@@ -739,10 +775,7 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
                 route: CommandRoute::HelpCommand,
                 invocations: Vec::new(),
                 parsed: ParsedHelp::default(),
-                skipped: Some(
-                    "name suggests it changes things and its parent has no `help` command to read its help safely"
-                        .to_string(),
-                ),
+                skipped: Some(derive::SKIPPED_REASON.to_string()),
             });
             continue;
         }
@@ -752,6 +785,10 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
         }
         if probe.out_of_time() {
             time_cut = true;
+            continue;
+        }
+        if recorded_bytes(&probe.snapshot) > SNAPSHOT_BUDGET_BYTES {
+            size_cut = true;
             continue;
         }
 
@@ -807,6 +844,12 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
             probe.opts.max_commands
         ));
     }
+    if size_cut {
+        probe.snapshot.truncated = true;
+        probe.snapshot.notes.push(
+            "the snapshot size limit was reached: the remaining commands were skipped".to_string(),
+        );
+    }
     if time_cut {
         probe.snapshot.truncated = true;
         probe
@@ -839,5 +882,35 @@ mod display_tests {
             assert_eq!(display_name(&command), "node cli.js");
             assert_eq!(display_command(&command), ["node", "cli.js"]);
         }
+    }
+}
+
+#[cfg(test)]
+mod size_tests {
+    use super::*;
+
+    #[test]
+    fn the_last_commands_are_dropped_to_keep_a_snapshot_under_the_budget() {
+        let mut snapshot = CliSnapshot::default();
+        for index in 0..40 {
+            snapshot.commands.push(CommandProbe {
+                path: if index == 0 {
+                    Vec::new()
+                } else {
+                    vec![format!("c{index}")]
+                },
+                invocations: vec![Invocation {
+                    stdout: "x".repeat(MAX_STREAM_BYTES),
+                    ..Invocation::default()
+                }],
+                ..CommandProbe::default()
+            });
+        }
+        trim_to_budget(&mut snapshot);
+        let size = serde_json::to_vec(&snapshot).unwrap().len();
+        assert!(size <= SNAPSHOT_BUDGET_BYTES, "{size}");
+        assert!(snapshot.truncated);
+        assert!(!snapshot.notes.is_empty());
+        assert!(snapshot.commands.len() > 10);
     }
 }
