@@ -2,8 +2,7 @@
 
 ## Unreleased
 
-### Fixed
-- `site`: the built-in methodology page no longer hard-codes "rubric v2" and the v2 calibration counts. It names the MCP rubric of the build and points to `docs/calibration.md` for the distribution.
+## 0.4.4
 
 ### Fixes
 - QUAL011 (rubric v3) counts only the fields the negotiated protocol defines. On 2024-11-05 a missing `title` and `annotations` is `info` and costs no Quality points, and on 2025-03-26 a missing `title` alone is too. The fix says to negotiate 2025-06-18 or later, which defines them. From 2025-06-18 nothing changes. Real servers on older protocol versions grade higher in `docs/calibration.md`.
@@ -16,6 +15,7 @@
 ### Fixed
 - CLI401 no longer fires for a tool whose usage line or help offers JSON through a format flag with a value list, such as `[--format text|json]`, `--format=json`, `--output <json|yaml>`, `-o json` or `[possible values: text, json]` (#73).
 - CLI003 no longer penalises a command graded through prefix arguments (`mcpgrader cli -- tool sub`) for not answering `--version` when the prefix's own help does not offer a version flag or command. The report adds a "Version not checked" note instead. `python3 -m pip` is still checked (#75).
+- `site`: the built-in methodology page no longer hard-codes "rubric v2" and the v2 calibration counts. It names the MCP rubric of the build and points to `docs/calibration.md` for the distribution.
 
 ## 0.4.3
 
