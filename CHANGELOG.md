@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.2
+
 ### Added
 - A progress spinner on stderr for `mcpgrader` (a command or URL target) and `mcpgrader cli`. It names the phase (`Starting server…`, `Connecting…`, `Listing tools (N)…`, `Listing prompts and resources…`, `Running raw probes…`, `Counting tokens…`, `Grading…`, `Waiting for browser login (up to Ns)…` for an `mcp-remote` command, and `Probing <tool> help (i/N commands)…`), shows the elapsed seconds after 2 seconds, and is cleared before the report or the interactive view. It shows only when stderr is a terminal, `CI` is unset, `TERM` is not `dumb`, `-v` is not given, no call fixtures are configured and the report goes to the terminal. `--no-progress` and `MCPGRADER_NO_PROGRESS` (anything but empty, `0`, `false`, `no` or `off`) turn it off. `ProbeOptions` and `CliProbeOptions` get an optional `progress` callback (default `None`) for library users. See `docs/usage.md`.
 
