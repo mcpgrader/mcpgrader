@@ -1,4 +1,4 @@
-//! Quality rubric v2 (QUAL001 to QUAL015). Weights live in [`crate::rubric`].
+//! Quality rubric v3 (QUAL001 to QUAL015). Weights live in [`crate::rubric`].
 
 pub mod description;
 pub mod params;

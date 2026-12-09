@@ -48,7 +48,7 @@ pub struct Report {
     pub tool: String,
     /// Version of mcpgrader that produced the report.
     pub version: String,
-    /// Quality rubric version, e.g. `v2`.
+    /// Quality rubric version, e.g. `v3`.
     pub rubric: String,
     /// Security rules version, e.g. `v1`.
     pub security_rules: String,
@@ -586,7 +586,7 @@ mod tests {
     fn json_has_the_documented_keys() {
         let value = serde_json::to_value(report_for(GOOD)).unwrap();
         assert_eq!(value["tool"], "mcpgrader");
-        assert_eq!(value["rubric"], "v2");
+        assert_eq!(value["rubric"], "v3");
         assert_eq!(value["performanceRules"], "v5");
         assert_eq!(value["target"]["type"], "stdio");
         assert_eq!(value["era"], "legacy");

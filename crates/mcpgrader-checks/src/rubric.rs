@@ -1,4 +1,4 @@
-//! Quality rubric v2: every weight, threshold and word list in one place.
+//! Quality rubric v3: every weight, threshold and word list in one place.
 //!
 //! Changing any value here changes grades, so bump [`RUBRIC_VERSION`] when you do.
 //!
@@ -9,7 +9,7 @@
 //! finding displays are the rule penalty, assigned when a report is built.
 
 /// Printed in every report so grades stay comparable over time.
-pub const RUBRIC_VERSION: &str = "v2";
+pub const RUBRIC_VERSION: &str = "v3";
 
 /// Multiplier on `weight * sqrt(share)` for a rule that affects tools.
 pub const PENALTY_SCALE: f64 = 1.45;

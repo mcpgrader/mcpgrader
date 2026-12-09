@@ -129,7 +129,7 @@ expression: "report_for(\"memory.json\")"
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v2",
+  "rubric": "v3",
   "schemaVersion": "2",
   "score": 89,
   "scoreExact": 88.9,

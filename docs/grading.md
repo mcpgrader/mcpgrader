@@ -1,6 +1,6 @@
 # How grading works
 
-## Rubric v2 summary
+## Rubric v3 summary
 
 - Overall score = 30% Security + 30% Quality + 25% Performance + 15% Spec, rounded.
 - Quality is share-based: each rule costs `1.45 × weight × sqrt(share of tools it affects)`, so a problem on every tool costs far more than one on a single tool. Security takes 40 per error, 15 per warning (at most 30 per rule) and 3 per info (at most 6 per rule). Spec takes 20 per error, 6 per warning and 1 per info. Performance starts from a band on the `tools/list` token count (100 up to 1,500 tokens, 30 above 20,000) and loses points for heavy tools and slow responses. MIG findings only count for a server that claims 2026-07-28.

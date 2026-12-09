@@ -216,7 +216,34 @@ fn pairwise_skipped(rule: &Rule, what: &str, tools: usize) -> Finding {
     finding.with_pointer("/tools")
 }
 
+/// The first protocol version that defines tool `annotations`.
+const ANNOTATIONS_SINCE: (u32, u32, u32) = (2025, 3, 26);
+/// The first protocol version that defines tool `title`.
+const TITLE_SINCE: (u32, u32, u32) = (2025, 6, 18);
+
+const HINT_NAMES: &str = "readOnlyHint, destructiveHint, idempotentHint, openWorldHint";
+
+/// A `YYYY-MM-DD` protocol version as a comparable date.
+fn protocol_date(version: &str) -> Option<(u32, u32, u32)> {
+    let mut parts = version.split('-');
+    let date = (
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+        parts.next()?.parse().ok()?,
+    );
+    parts.next().is_none().then_some(date)
+}
+
+/// A tool field counts only when the negotiated protocol defines it. A version that
+/// cannot be read as a date counts as defining it, so no finding is dropped.
+fn defined_since(version: &str, since: (u32, u32, u32)) -> bool {
+    protocol_date(version).is_none_or(|date| date >= since)
+}
+
 fn missing_metadata(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
+    let version = snapshot.protocol_version.as_str();
+    let title_defined = defined_since(version, TITLE_SINCE);
+    let annotations_defined = defined_since(version, ANNOTATIONS_SINCE);
     tools(snapshot)
         .filter_map(|tool| {
             // MCP puts the display name in `title`; `annotations.title` is the older spot.
@@ -226,19 +253,58 @@ fn missing_metadata(rule: &Rule, snapshot: &Snapshot) -> Vec<Finding> {
                     .pointer("/annotations/title")
                     .is_some_and(Value::is_string);
             let has_annotations = tool.value.get("annotations").is_some_and(Value::is_object);
-            let missing: Vec<&str> = [(!has_title, "title"), (!has_annotations, "annotations")]
-                .into_iter()
-                .filter_map(|(missing, label)| missing.then_some(label))
-                .collect();
-            if missing.is_empty() {
+            let title_missing = !has_title;
+            let annotations_missing = !has_annotations;
+            if !title_missing && !annotations_missing {
                 return None;
             }
+            let counted_title = title_missing && title_defined;
+            let counted_annotations = annotations_missing && annotations_defined;
+            let labels = |title: bool, annotations: bool| {
+                [(title, "title"), (annotations, "annotations")]
+                    .into_iter()
+                    .filter_map(|(on, label)| on.then_some(label))
+                    .collect::<Vec<_>>()
+                    .join(" and ")
+            };
+            let finding = if counted_title || counted_annotations {
+                // The fields the negotiated version does not define are not asked for yet.
+                let message = format!(
+                    "Tool is missing {}",
+                    labels(counted_title, counted_annotations)
+                );
+                let fix = if title_defined {
+                    format!("Add a `title` and `annotations` ({HINT_NAMES})")
+                } else if title_missing {
+                    format!(
+                        "Add `annotations` ({HINT_NAMES}). A `title` needs protocol 2025-06-18 or later, which defines it"
+                    )
+                } else {
+                    format!("Add `annotations` ({HINT_NAMES})")
+                };
+                tool.finding(rule, message)
+                    .with_fix(fix)
+                    .with_deduction(rubric::MISSING_METADATA)
+            } else {
+                let missing = labels(title_missing, annotations_missing);
+                let fix = if annotations_missing {
+                    format!(
+                        "Negotiate protocol 2025-06-18 or later, which defines `title` and `annotations`, then add them ({HINT_NAMES})"
+                    )
+                } else {
+                    "Negotiate protocol 2025-06-18 or later, which defines `title`, then add it"
+                        .to_string()
+                };
+                tool.finding(
+                    rule,
+                    format!("Tool is missing {missing}, which protocol {version} does not define"),
+                )
+                .with_fix(fix)
+            };
             Some(
-                tool.finding(rule, format!("Tool is missing {}", missing.join(" and ")))
-                    .with_fix("Add a `title` and `annotations` (readOnlyHint, destructiveHint, idempotentHint, openWorldHint)")
+                finding
                     .with_spec_url(TOOLS_SPEC_URL)
-                    .with_pointer(tool.pointer(""))
-                    .with_deduction(rubric::MISSING_METADATA),
+                    .with_pointer(tool.pointer("")),
             )
         })
         .collect()
@@ -397,6 +463,51 @@ mod tests {
             json!({ "name": "a", "title": "A" }),
         ]));
         assert!(only_annotations[0].message.ends_with("annotations"));
+    }
+
+    fn qual011_at(version: &str, tool: Value) -> Vec<Finding> {
+        let mut snapshot = snapshot_with_tools(vec![tool]);
+        snapshot.protocol_version = version.into();
+        QUAL011.run(&snapshot)
+    }
+
+    #[test]
+    fn qual011_is_readiness_only_before_annotations_exist() {
+        let found = qual011_at("2024-11-05", json!({ "name": "a" }));
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].severity, Severity::Info);
+        assert_eq!(found[0].deduction, None);
+        assert!(found[0].message.contains("2024-11-05 does not define"));
+        assert!(found[0].fix.as_deref().unwrap().contains("2025-06-18"));
+    }
+
+    #[test]
+    fn qual011_counts_annotations_but_not_title_from_2025_03_26() {
+        let title_only = qual011_at("2025-03-26", json!({ "name": "a", "annotations": {} }));
+        assert_eq!(title_only[0].deduction, None);
+        assert!(title_only[0].fix.as_deref().unwrap().contains("2025-06-18"));
+        let annotations_only = qual011_at("2025-03-26", json!({ "name": "a", "title": "A" }));
+        assert_eq!(annotations_only[0].deduction, Some(3));
+        let both = qual011_at("2025-03-26", json!({ "name": "a" }));
+        assert_eq!(both[0].deduction, Some(3));
+        assert_eq!(both[0].message, "Tool is missing annotations");
+        assert!(both[0].fix.as_deref().unwrap().contains("2025-06-18"));
+    }
+
+    #[test]
+    fn qual011_counts_everything_from_2025_06_18_and_for_unknown_versions() {
+        for version in [
+            "2025-06-18",
+            "2025-11-25",
+            "2026-07-28",
+            "",
+            "latest",
+            "2024-11",
+        ] {
+            let found = qual011_at(version, json!({ "name": "a" }));
+            assert_eq!(found[0].deduction, Some(3), "{version}");
+            assert_eq!(found[0].message, "Tool is missing title and annotations");
+        }
     }
 
     #[test]

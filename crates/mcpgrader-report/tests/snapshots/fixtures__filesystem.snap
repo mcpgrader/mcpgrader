@@ -237,7 +237,7 @@ expression: "report_for(\"filesystem.json\")"
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v2",
+  "rubric": "v3",
   "schemaVersion": "2",
   "score": 84,
   "scoreExact": 84.1,

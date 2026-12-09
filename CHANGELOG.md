@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixes
+- QUAL011 (rubric v3) counts only the fields the negotiated protocol defines. On 2024-11-05 a missing `title` and `annotations` is `info` and costs no Quality points, and on 2025-03-26 a missing `title` alone is too. The fix says to negotiate 2025-06-18 or later, which defines them. From 2025-06-18 nothing changes. Real servers on older protocol versions grade higher in `docs/calibration.md`.
+
 ### Changed
 - The CLI rubric is now `cli-v1`, because CLI003 and CLI401 changed (see Fixed). Reports say `rubric: "cli-v1"`.
 - `mcpgrader cli` names the commands it listed but did not run (#72). The JSON report has `skipped`, a list of `{ path, reason }`, and a probe note such as "Skipped 1 listed command (run): risky name and no `help` command to read it through". The live probe records the same note in the snapshot, and a regraded report does not repeat it. The Markdown, terminal and interactive reports show each skipped command with its reason.
