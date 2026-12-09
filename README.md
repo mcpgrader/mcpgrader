@@ -20,7 +20,21 @@ for a selection of popular MCP servers, re-checked daily.
 [![homebrew](https://img.shields.io/github/v/release/mcpgrader/mcpgrader?label=homebrew&logo=homebrew)](https://github.com/mcpgrader/homebrew-tap)
 [![skill](https://img.shields.io/npm/v/@mcpgrader/skill?label=skill)](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md)
 
+<p align="center"><img src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/readme/cards.png" alt="mcpgrader report cards: an MCP server at A, the same server at C, and jq at A" width="720"></p>
+
 ![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/docs/demo.svg)
+
+## Share your report card
+
+Add `--card` to any grade to also write a 1200x630 PNG card (grade, score, category bars, finding counts) for your README or a post:
+
+```bash
+mcpgrader --card card.png -- node build/index.js
+mcpgrader cli --card card.png -- gh
+mcpgrader card verify card.png   # check a card against the data embedded in it
+```
+
+The card never shows a URL, path, header or description. See [Report cards](https://github.com/mcpgrader/mcpgrader/blob/main/docs/report-cards.md).
 
 ## Why
 
