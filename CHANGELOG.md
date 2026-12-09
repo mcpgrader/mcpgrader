@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.4
+
 ### Fixes
 - QUAL011 (rubric v3) counts only the fields the negotiated protocol defines. On 2024-11-05 a missing `title` and `annotations` is `info` and costs no Quality points, and on 2025-03-26 a missing `title` alone is too. The fix says to negotiate 2025-06-18 or later, which defines them. From 2025-06-18 nothing changes. Real servers on older protocol versions grade higher in `docs/calibration.md`.
 
