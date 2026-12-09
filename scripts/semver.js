@@ -5,6 +5,7 @@
 //
 //   node scripts/semver.js gt <a> <b>        exit 0 if a > b, else 1
 //   node scripts/semver.js valid <version>   exit 0 if it is a semver version, else 1
+//   node scripts/semver.js satisfies <version> <range>   exit 0 if version is in the range, else 1
 //   node scripts/semver.js max               newest valid version among stdin lines (empty if none)
 //   node scripts/semver.js bump <version> <patch|minor|major|pre>
 //
@@ -55,6 +56,26 @@ function max(versions) {
   return best;
 }
 
+// A range is comparators separated by whitespace, all of which must hold: ">=0.2.0-alpha.7 <1.0.0".
+// Operators: >=, >, <=, <, = (or none). No ||, ^, ~ or x-ranges.
+function satisfies(version, range) {
+  if (!parse(version)) throw new Error(`not a semver version: ${version}`);
+  const comparators = String(range).trim().split(/\s+/).filter(Boolean);
+  if (!comparators.length) throw new Error('empty range');
+  return comparators.every((c) => {
+    const m = /^(>=|<=|>|<|=)?(.+)$/.exec(c);
+    if (!parse(m[2])) throw new Error(`not a supported range comparator: ${c}`);
+    const d = compare(version, m[2]);
+    switch (m[1] || '=') {
+      case '>=': return d >= 0;
+      case '>': return d > 0;
+      case '<=': return d <= 0;
+      case '<': return d < 0;
+      default: return d === 0;
+    }
+  });
+}
+
 function bump(version, kind) {
   const v = parse(version);
   if (!v) throw new Error(`not a semver version: ${version}`);
@@ -95,7 +116,7 @@ function bump(version, kind) {
   return `${major}.${minor}.${patch}${pre.length ? `-${pre.join('.')}` : ''}`;
 }
 
-module.exports = { parse, compare, max, bump };
+module.exports = { parse, compare, max, bump, satisfies };
 
 if (require.main === module) {
   const [cmd, ...args] = process.argv.slice(2);
@@ -104,13 +125,15 @@ if (require.main === module) {
       process.exit(compare(args[0], args[1]) > 0 ? 0 : 1);
     } else if (cmd === 'valid' && args.length === 1) {
       process.exit(parse(args[0]) ? 0 : 1);
+    } else if (cmd === 'satisfies' && args.length === 2) {
+      process.exit(satisfies(args[0], args[1]) ? 0 : 1);
     } else if (cmd === 'max') {
       const input = require('node:fs').readFileSync(0, 'utf8').split('\n');
       process.stdout.write(`${max(input)}\n`);
     } else if (cmd === 'bump' && args.length === 2) {
       process.stdout.write(`${bump(args[0], args[1])}\n`);
     } else {
-      process.stderr.write('usage: semver.js gt <a> <b> | valid <version> | max | bump <version> <patch|minor|major|pre>\n');
+      process.stderr.write('usage: semver.js gt <a> <b> | valid <version> | satisfies <version> <range> | max | bump <version> <patch|minor|major|pre>\n');
       process.exit(2);
     }
   } catch (e) {

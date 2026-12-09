@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- Agent skill: the supported CLI range is `>=0.2.0-alpha.7 <1.0.0`, with the report `schemaVersion` as the compatibility contract, and the skill can grade a command-line tool with `mcpgrader cli`. CI now fails when the CLI version in `Cargo.toml` is outside the skill's range (`scripts/check-skill-range.js`, `semver.js satisfies`). See `docs/agent-skill.md`.
+
 ## 0.4.3
 
 ### Changed

@@ -2,7 +2,7 @@
 
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { compare, max, bump, parse } = require('./semver.js');
+const { compare, max, bump, parse, satisfies } = require('./semver.js');
 
 test('orders the semver 2.0.0 spec example chain', () => {
   const chain = [
@@ -57,4 +57,26 @@ test('compares numeric identifiers beyond 2^53 exactly', () => {
   assert.equal(compare('9007199254740993.0.0', '9007199254740992.0.0'), 1);
   assert.equal(bump('1.0.0-alpha.9007199254740993', 'pre'), '1.0.0-alpha.9007199254740994');
   assert.equal(bump('9007199254740993.0.0', 'patch'), '9007199254740993.0.1');
+});
+
+test('satisfies checks every comparator of a range', () => {
+  const range = '>=0.2.0-alpha.7 <1.0.0';
+  assert.equal(satisfies('0.4.3', range), true);
+  assert.equal(satisfies('0.2.0-alpha.7', range), true);
+  assert.equal(satisfies('0.2.0-alpha.6', range), false);
+  assert.equal(satisfies('0.99.99', range), true);
+  assert.equal(satisfies('1.0.0', range), false);
+  assert.equal(satisfies('1.0.0-rc.1', range), true);
+  assert.equal(satisfies('2.3.4', range), false);
+  assert.equal(satisfies('1.2.3', '1.2.3'), true);
+  assert.equal(satisfies('1.2.4', '=1.2.3'), false);
+  assert.equal(satisfies('1.2.3', '>1.2.3'), false);
+  assert.equal(satisfies('1.2.3', '<=1.2.3'), true);
+});
+
+test('satisfies rejects input it cannot read', () => {
+  assert.throws(() => satisfies('1.0', '>=1.0.0'));
+  assert.throws(() => satisfies('1.0.0', ''));
+  assert.throws(() => satisfies('1.0.0', '^1.0.0'));
+  assert.throws(() => satisfies('1.0.0', '>=1.0.0 || <0.5.0'));
 });
