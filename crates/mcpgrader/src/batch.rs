@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use anyhow::Context;
 use mcpgrader_checks::{Grade, Readiness, SeverityOverrides};
-use mcpgrader_core::{Era, Snapshot, Target, clean, excerpt, redact_args, redact_url};
+use mcpgrader_core::{CliSnapshot, Era, Snapshot, Target, clean, excerpt, redact_args, redact_url};
 use mcpgrader_probe::ProbeError;
 use mcpgrader_report::{FindingCounts, Report, Scores, TokenCounts, tools_noun};
 use serde::{Deserialize, Serialize};
@@ -20,11 +20,12 @@ use url::Url;
 
 use crate::config::{ServerSpec, parse_toml};
 use crate::render::group_thousands;
-use crate::tui;
 use crate::{
     CallPolicy, DEFAULT_TIMEOUT, EXIT_INTERRUPTED, EXIT_OK, EXIT_PROBE_FAILED, EXIT_USAGE,
-    LINE_CHARS, ProbeFailure, ProbeRequest, grade, load_snapshot, try_probe, write_report_file,
+    LINE_CHARS, MAX_SNAPSHOT_BYTES, ProbeFailure, ProbeRequest, grade, parse_snapshot_text,
+    read_snapshot_text, try_probe, write_report_file,
 };
+use crate::{cli, tui};
 
 /// Characters of a server's name shown in the one-line-per-server summary.
 pub const NAME_WIDTH: usize = 64;
@@ -60,7 +61,8 @@ pub struct BatchArgs {
     fail_under: Option<Grade>,
 
     /// Grade the snapshot.json of every server in DIR again, offline with the current rules.
-    /// Rewrites report.json, report.md and index.json; nothing is probed.
+    /// Rewrites report.json, report.md and index.json; nothing is probed. A snapshot with
+    /// `"kind": "cli"` (from `mcpgrader cli snapshot`) is graded with the CLI rules.
     #[arg(long, value_name = "DIR")]
     regrade: Option<PathBuf>,
 }
@@ -157,6 +159,8 @@ fn valid_name(name: &str) -> bool {
 #[serde(rename_all = "camelCase")]
 struct IndexEntry {
     name: String,
+    /// What was graded: `mcp` here, `cli` for the rows of a CLI snapshot.
+    kind: &'static str,
     target: Target,
     grade: Option<Grade>,
     score: Option<u32>,
@@ -185,6 +189,7 @@ struct IndexEntry {
 pub(crate) fn skipped_entry(name: &str, target: Target, note: String) -> Value {
     let entry = IndexEntry {
         name: name.to_string(),
+        kind: "mcp",
         target,
         grade: None,
         score: None,
@@ -261,6 +266,7 @@ fn grade_and_write(
     let graded = graded(
         IndexEntry {
             name: name.to_string(),
+            kind: "mcp",
             target: report.target.clone(),
             grade: Some(report.grade),
             score: Some(report.score),
@@ -385,6 +391,7 @@ async fn grade_job(
             let graded = graded(
                 IndexEntry {
                     name,
+                    kind: "mcp",
                     target,
                     grade: None,
                     score: None,
@@ -810,6 +817,112 @@ pub(crate) fn apply_default_user_agent(jobs: &mut [Job], user_agent: Option<&str
     }
 }
 
+/// A snapshot read back by `--regrade`.
+enum Loaded {
+    Mcp(Box<Snapshot>),
+    Cli(Box<CliSnapshot>),
+    /// A snapshot that was refused or could not be read: the kind it declared, if any, and a
+    /// short reason.
+    Refused(Option<&'static str>, String),
+}
+
+/// The failed row and `error.txt` of a snapshot that was refused or could not be read.
+fn refused(dir: &Path, name: &str, kind: Option<&str>, message: &str) -> anyhow::Result<Graded> {
+    clear_outputs(dir);
+    for stale in ["report.json", "report.md"] {
+        let _ = std::fs::remove_file(dir.join(stale));
+    }
+    write_text(&dir.join("error.txt"), &format!("{message}\n"))?;
+    let mut entry = serde_json::json!({
+        "name": name,
+        "target": Target::Stdio { command: Vec::new() },
+        "grade": null,
+        "score": null,
+        "error": message,
+        "errorKind": "invalid_snapshot",
+    });
+    if let Some(kind) = kind {
+        entry["kind"] = kind.into();
+    }
+    Ok(Graded {
+        entry,
+        failed: true,
+        label: name.to_string(),
+        detail: None,
+        report: None,
+    })
+}
+
+/// Remove what an earlier grade or a job left where this grade writes: a symlink (the link, never
+/// its target) or anything that is not a regular file. Directories come from untrusted jobs.
+fn clear_outputs(dir: &Path) {
+    for name in ["report.json", "report.md", "error.txt"] {
+        let path = dir.join(name);
+        let Ok(metadata) = path.symlink_metadata() else {
+            continue;
+        };
+        if metadata.is_dir() {
+            let _ = std::fs::remove_dir_all(&path);
+        } else if !metadata.is_file() {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// Read and parse `<dir>/snapshot.json` for `--regrade`. Anything wrong with it is a `Refused`.
+fn load_for_regrade(path: &Path) -> Loaded {
+    let shown = clean(&path.display().to_string());
+    let short = |message: String| excerpt(&message.replace(&shown, "snapshot.json"), LINE_CHARS);
+    let (display, label) = (Path::new("snapshot.json"), Some("cli"));
+    if cli::oversize_cli(path) {
+        return Loaded::Refused(label, short(cli::oversize_message(path)));
+    }
+    let text = match read_snapshot_text(path, MAX_SNAPSHOT_BYTES) {
+        Ok(text) => text,
+        Err(message) => return Loaded::Refused(None, short(message)),
+    };
+    if cli::is_cli_snapshot(&text) {
+        return match cli::parse_snapshot(&text, display) {
+            Ok(snapshot) => Loaded::Cli(Box::new(snapshot)),
+            Err(message) => Loaded::Refused(label, short(message)),
+        };
+    }
+    match parse_snapshot_text(&text, display) {
+        Ok(snapshot) => Loaded::Mcp(Box::new(snapshot)),
+        Err(message) => Loaded::Refused(None, short(message)),
+    }
+}
+
+/// Grade a CLI snapshot again, write report.json and report.md into `dir`, and build its index
+/// row: the keys of an MCP row, with `toolsCount` the commands probed and `tokens` the root help.
+fn regrade_cli(dir: &Path, name: &str, snapshot: &CliSnapshot) -> anyhow::Result<Graded> {
+    let report = cli::regrade(snapshot, &[]);
+    write_text(
+        &dir.join("report.json"),
+        &report.to_json().context("serializing report")?,
+    )?;
+    write_report_file(&dir.join("report.md"), &report.to_markdown())?;
+    let entry = serde_json::json!({
+        "name": name,
+        "kind": "cli",
+        "target": Target::Stdio { command: report.target.command.clone() },
+        "grade": report.grade,
+        "score": report.score,
+        "scoreExact": report.score_exact,
+        "findingCounts": FindingCounts::of(&report.findings),
+        "scores": report.scores,
+        "toolsCount": report.metrics.commands_probed,
+        "tokens": report.metrics.root_help_tokens,
+    });
+    Ok(Graded {
+        entry,
+        failed: false,
+        label: name.to_string(),
+        detail: None,
+        report: None,
+    })
+}
+
 /// Grade every `<dir>/*/snapshot.json` again and rewrite the reports and the
 /// index. Servers that could not be probed at all (no snapshot, only error.txt)
 /// keep their row from the old index.json.
@@ -818,39 +931,52 @@ fn regrade(dir: &Path, verbose: bool) -> anyhow::Result<u8> {
         Ok(listing) => listing,
         Err(error) => return usage(&format!("cannot read {}: {error}", dir.display())),
     };
+    // A directory that is a symlink is not followed.
     let mut subdirs: Vec<PathBuf> = listing
         .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
         .map(|entry| entry.path())
-        .filter(|path| path.is_dir())
         .collect();
     subdirs.sort();
 
     let mut snapshots = Vec::new();
     for subdir in &subdirs {
         let path = subdir.join("snapshot.json");
-        if !path.is_file() {
-            continue;
-        }
-        match load_snapshot(&path) {
-            Ok(snapshot) => snapshots.push((subdir, snapshot)),
-            Err(message) => return usage(&message),
-        }
+        let loaded = match path.symlink_metadata() {
+            Err(_) => continue,
+            Ok(metadata) if metadata.file_type().is_symlink() => Loaded::Refused(
+                None,
+                "snapshot.json is a symbolic link, which is not followed".to_string(),
+            ),
+            Ok(metadata) if !metadata.is_file() => continue,
+            Ok(_) => load_for_regrade(&path),
+        };
+        snapshots.push((subdir, loaded));
     }
     if snapshots.is_empty() {
         return usage(&format!(
             "no <server>/snapshot.json found in {}",
-            dir.display()
+            clean(&dir.display().to_string())
         ));
     }
 
     let mut entries = Vec::new();
     let mut failed = false;
     for (subdir, snapshot) in &snapshots {
-        let name = subdir
-            .file_name()
-            .map(|name| name.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        let graded = grade_and_write(Some(subdir), &name, snapshot, false)?;
+        let name = clean(
+            &subdir
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+        );
+        if !matches!(snapshot, Loaded::Refused(..)) {
+            clear_outputs(subdir);
+        }
+        let graded = match snapshot {
+            Loaded::Mcp(snapshot) => grade_and_write(Some(subdir), &name, snapshot, false)?,
+            Loaded::Cli(snapshot) => regrade_cli(subdir, &name, snapshot)?,
+            Loaded::Refused(kind, message) => refused(subdir, &name, *kind, message)?,
+        };
         failed |= graded.failed;
         entries.push(graded.entry);
     }

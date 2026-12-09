@@ -97,6 +97,15 @@ pub struct CliReport {
     pub commands: Vec<CliCommandReport>,
     pub probe_errors: Vec<String>,
     pub probe_notes: Vec<String>,
+    /// `snapshot` when the report was regraded offline from a saved snapshot. Absent for a live run.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub source: Option<String>,
+    /// The layout version of the snapshot this report was regraded from.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snapshot_version: Option<String>,
+    /// The mcpgrader version that wrote that snapshot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub snapshot_mcpgrader_version: Option<String>,
     /// Rule ids switched off for this run. Not part of the JSON.
     #[serde(skip)]
     pub disabled_rules: Vec<String>,
@@ -169,7 +178,7 @@ impl CliReport {
                     path: command.path.iter().map(|part| clean(part)).collect(),
                     description: excerpt(&command.description, EXCERPT_CHARS),
                     tokens: command.tokens,
-                    framework: command.framework,
+                    framework: command.framework.as_deref().map(clean),
                     confidence: command.confidence,
                     quality: command.quality,
                 })
@@ -184,8 +193,20 @@ impl CliReport {
                 .iter()
                 .map(|text| excerpt(text, EXCERPT_CHARS))
                 .collect(),
+            source: None,
+            snapshot_version: None,
+            snapshot_mcpgrader_version: None,
             disabled_rules: disabled.to_vec(),
         }
+    }
+
+    /// Mark the report as regraded offline from `snapshot`.
+    #[must_use]
+    pub fn from_snapshot(mut self, snapshot: &CliSnapshot) -> Self {
+        self.source = Some("snapshot".to_string());
+        self.snapshot_version = Some(excerpt(&snapshot.snapshot_version, 64));
+        self.snapshot_mcpgrader_version = Some(excerpt(&snapshot.mcpgrader_version, 64));
+        self
     }
 
     /// The name the CLI is shown by, with its version when it printed one.
