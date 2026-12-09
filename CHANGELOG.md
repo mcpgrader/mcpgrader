@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Changed
+- The CLI rubric is now `cli-v1`, because CLI003 and CLI401 changed (see Fixed). Reports say `rubric: "cli-v1"`.
+- `mcpgrader cli` names the commands it listed but did not run (#72). The JSON report has `skipped`, a list of `{ path, reason }`, and a probe note such as "Skipped 1 listed command (run): risky name and no `help` command to read it through". The live probe records the same note in the snapshot, and a regraded report does not repeat it. The Markdown, terminal and interactive reports show each skipped command with its reason.
+
+### Fixed
+- CLI401 no longer fires for a tool whose usage line or help offers JSON through a format flag with a value list, such as `[--format text|json]`, `--format=json`, `--output <json|yaml>`, `-o json` or `[possible values: text, json]` (#73).
+- CLI003 no longer penalises a command graded through prefix arguments (`mcpgrader cli -- tool sub`) for not answering `--version` when the prefix's own help does not offer a version flag or command. The report adds a "Version not checked" note instead. `python3 -m pip` is still checked (#75).
+
 ## 0.4.3
 
 ### Changed

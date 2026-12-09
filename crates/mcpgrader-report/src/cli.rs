@@ -70,6 +70,14 @@ pub struct CliCommandReport {
     pub quality: u32,
 }
 
+/// A command that was listed in help but not run, and why.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CliSkippedCommand {
+    pub path: Vec<String>,
+    pub reason: String,
+}
+
 /// The graded result for one command-line tool, in the shape of the JSON report.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -95,6 +103,8 @@ pub struct CliReport {
     pub metrics: CliReportMetrics,
     pub findings: Vec<Finding>,
     pub commands: Vec<CliCommandReport>,
+    /// Commands listed in help that were not run, each with its reason.
+    pub skipped: Vec<CliSkippedCommand>,
     pub probe_errors: Vec<String>,
     pub probe_notes: Vec<String>,
     /// `snapshot` when the report was regraded offline from a saved snapshot. Absent for a live run.
@@ -133,6 +143,16 @@ impl CliReport {
                 ..finding
             })
             .collect();
+        let mut probe_notes: Vec<String> = snapshot.notes.clone();
+        let derived = snapshot
+            .skipped_note()
+            .into_iter()
+            .chain(grading.notes.iter().cloned());
+        for note in derived {
+            if !probe_notes.contains(&note) {
+                probe_notes.push(note);
+            }
+        }
         Self {
             schema_version: SCHEMA_VERSION.to_string(),
             tool: "mcpgrader".to_string(),
@@ -188,8 +208,14 @@ impl CliReport {
                 .iter()
                 .map(|text| excerpt(text, EXCERPT_CHARS))
                 .collect(),
-            probe_notes: snapshot
-                .notes
+            skipped: snapshot
+                .skipped_commands()
+                .map(|(path, reason)| CliSkippedCommand {
+                    path: path.iter().map(|part| clean(part)).collect(),
+                    reason: excerpt(reason, EXCERPT_CHARS),
+                })
+                .collect(),
+            probe_notes: probe_notes
                 .iter()
                 .map(|text| excerpt(text, EXCERPT_CHARS))
                 .collect(),
@@ -289,6 +315,7 @@ impl CliReport {
 
         out.push_str(&self.findings_markdown());
         out.push_str(&self.commands_markdown());
+        out.push_str(&self.skipped_markdown());
         let _ = writeln!(out, "_{MARKDOWN_FOOTER}_");
         if out.chars().count() > max_chars {
             let mut cut: String = out.chars().take(max_chars.saturating_sub(40)).collect();
@@ -359,6 +386,26 @@ impl CliReport {
                     Confidence::Low => "low confidence",
                 }
             );
+        }
+        out.push('\n');
+        out
+    }
+
+    fn skipped_markdown(&self) -> String {
+        if self.skipped.is_empty() {
+            return String::new();
+        }
+        let mut out = String::from("### Skipped commands\n\n");
+        for command in self.skipped.iter().take(TOP_COMMANDS) {
+            let _ = writeln!(
+                out,
+                "- `{}`: {}",
+                command.path.join(" ").replace('`', "'"),
+                escape(&command.reason)
+            );
+        }
+        if self.skipped.len() > TOP_COMMANDS {
+            let _ = writeln!(out, "- and {} more", self.skipped.len() - TOP_COMMANDS);
         }
         out.push('\n');
         out
@@ -490,13 +537,14 @@ mod tests {
             "metrics",
             "findings",
             "commands",
+            "skipped",
             "probeErrors",
             "probeNotes",
         ] {
             assert!(value.get(key).is_some(), "{key}");
         }
         assert_eq!(value["kind"], "cli");
-        assert_eq!(value["rubric"], "cli-v0");
+        assert_eq!(value["rubric"], "cli-v1");
         assert_eq!(value["target"]["command"][2], "<redacted>");
         assert!(!value.to_string().contains("u001b"));
         assert!(

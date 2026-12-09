@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 
 use mcpgrader_core::{
     Category, CliSnapshot, CommandProbe, Confidence, Finding, Invocation, Severity, excerpt,
+    strip_ansi,
 };
 
 use super::{CliMetrics, help_text, path_label};
@@ -144,7 +145,7 @@ rule!(
     Warn,
     false,
     Some(GNU_STANDARDS),
-    "No version form (`--version`, `-V`, `version`) exits 0 with a version number on stdout",
+    "No version form (`--version`, `-V`, `version`) exits 0 with a version number on stdout. A command graded through prefix arguments (`tool sub`) is only checked when the prefix's own help offers one",
     no_version
 );
 rule!(
@@ -324,7 +325,7 @@ rule!(
     Info,
     true,
     Some(CLIG_OUTPUT),
-    "No JSON output option in any probed help text",
+    "No JSON output option in any probed help text (`--json`, or `--format`, `--output`, `-o` taking `json`)",
     no_json
 );
 rule!(
@@ -515,12 +516,56 @@ fn help_stream(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -> Vec<Fi
     )]
 }
 
-fn no_version(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -> Vec<Finding> {
-    let found = snapshot
+/// Whether the command was given arguments after the program, such as `pr` in `gh pr`.
+fn has_prefix(snapshot: &CliSnapshot) -> bool {
+    snapshot.command.len() > 1
+}
+
+/// Whether the help of the graded command offers a version form: a `--version` or `-V` flag, or a
+/// `version` command.
+fn help_offers_version(snapshot: &CliSnapshot) -> bool {
+    let text = snapshot
+        .root_help
+        .iter()
+        .find(|run| run.worked())
+        .or_else(|| snapshot.root_help.iter().find(|run| run.has_output()))
+        .map(|run| strip_ansi(run.help_text()))
+        .unwrap_or_default();
+    text.split(|c: char| !(c.is_ascii_alphanumeric() || c == '-'))
+        .any(|word| word == "--version" || word == "-V")
+        || snapshot
+            .commands
+            .first()
+            .is_some_and(|root| root.parsed.commands.iter().any(|e| e.name == "version"))
+}
+
+fn version_found(snapshot: &CliSnapshot) -> bool {
+    snapshot
         .version
         .iter()
-        .any(|run| run.succeeded() && mcpgrader_core::version_like(&run.stdout));
-    if found || snapshot.version.iter().any(|run| run.cut_by_budget) {
+        .any(|run| run.succeeded() && mcpgrader_core::version_like(&run.stdout))
+}
+
+/// CLI003 does not apply to a prefix whose own help offers no version form.
+fn version_not_expected(snapshot: &CliSnapshot) -> bool {
+    has_prefix(snapshot) && !help_offers_version(snapshot)
+}
+
+/// The note that says CLI003 was not applied, when it was not and no version was found anyway.
+pub fn version_not_checked_note(snapshot: &CliSnapshot) -> Option<String> {
+    (version_not_expected(snapshot) && !version_found(snapshot)).then(|| {
+        format!(
+            "Version not checked: `{}` is graded through a prefix whose help does not offer a version flag",
+            snapshot.name
+        )
+    })
+}
+
+fn no_version(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -> Vec<Finding> {
+    if version_found(snapshot)
+        || snapshot.version.iter().any(|run| run.cut_by_budget)
+        || version_not_expected(snapshot)
+    {
         return Vec::new();
     }
     let tried: Vec<String> = snapshot
@@ -979,6 +1024,71 @@ fn has_help(snapshot: &CliSnapshot) -> bool {
     probed(snapshot).any(|(_, command)| !help_text(command).trim().is_empty())
 }
 
+/// Flags that choose the output format.
+const FORMAT_FLAGS: &[&str] = &[
+    "--format",
+    "--output",
+    "-o",
+    "--out-format",
+    "--output-format",
+];
+
+/// Whether `text` offers JSON output anywhere: a `--json` flag, or a format flag (`--format`,
+/// `--output`, `-o`, `--out-format`, `--output-format`) followed by `json` or a list of values that
+/// has it (`text|json`, `<text|json>`, `{text,json}`, `[possible values: text, json]`).
+fn mentions_json_output(text: &str) -> bool {
+    let text = text.to_lowercase();
+    if text.contains("--json") {
+        return true;
+    }
+    let bytes = text.as_bytes();
+    FORMAT_FLAGS.iter().any(|flag| {
+        text.match_indices(flag).any(|(at, _)| {
+            let before_ok = at == 0
+                || !(bytes[at - 1].is_ascii_alphanumeric() || matches!(bytes[at - 1], b'-' | b'_'));
+            before_ok && json_after_flag(&text[at + flag.len()..])
+        })
+    })
+}
+
+/// Whether the text right after a format flag names `json` as its value, or lists it among the
+/// possible values on the same line.
+fn json_after_flag(after: &str) -> bool {
+    let line = after.lines().next().unwrap_or("");
+    let Some(first) = line.chars().next() else {
+        return false;
+    };
+    if !(first == '=' || first.is_whitespace()) {
+        return false;
+    }
+    let value = line.trim_start_matches(|c: char| c == '=' || c.is_whitespace());
+    if let Some(list) = value.strip_prefix(['<', '{', '[', '(']) {
+        let end = list.find(['>', '}', ']', ')']).unwrap_or(list.len());
+        if is_value_list(&list[..end]) {
+            return true;
+        }
+    } else {
+        let token = value.split(char::is_whitespace).next().unwrap_or("");
+        let token = token.trim_end_matches(['>', '}', ']', ')', ',', '.', ';']);
+        if is_value_list(token) {
+            return true;
+        }
+    }
+    line.find("possible values").is_some_and(|at| {
+        let rest = &line[at + "possible values".len()..];
+        let rest = rest.trim_start_matches(|c: char| c == ':' || c.is_whitespace());
+        let end = rest.find(']').unwrap_or(rest.len());
+        is_value_list(&rest[..end])
+    })
+}
+
+/// Whether a list such as `text|json`, `text, json` or `json` has `json` as one of its values.
+fn is_value_list(list: &str) -> bool {
+    list.split(|c: char| matches!(c, '|' | ',' | '/') || c.is_whitespace())
+        .map(|value| value.trim_matches(['"', '\'', '`', '<', '>', '[', ']', '{', '}']))
+        .any(|value| value == "json")
+}
+
 fn no_json(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -> Vec<Finding> {
     if !has_help(snapshot) {
         return Vec::new();
@@ -988,18 +1098,7 @@ fn no_json(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -> Vec<Findin
             let both = format!("{} {}", option.name, option.description).to_lowercase();
             both.contains("json")
         });
-        let text = help_text(command).to_lowercase();
-        in_options
-            || [
-                "--json",
-                "--format json",
-                "--output json",
-                "-o json",
-                "--format=json",
-                "--output=json",
-            ]
-            .iter()
-            .any(|needle| text.contains(needle))
+        in_options || mentions_json_output(&help_text(command))
     });
     if mentions {
         return Vec::new();
@@ -1101,4 +1200,54 @@ fn no_tree_description(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -
             "No machine-readable description of the command tree (a `schema`, `describe`, `spec` or `manifest` command, or `--help-json`)",
         )
         .with_fix("Offer a command that prints the command tree as JSON, so agents need not parse help text.")]
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mentions_json_output;
+
+    #[test]
+    fn json_output_is_found_in_flags_and_value_lists() {
+        for text in [
+            "Usage: tool --json",
+            "Usage: usageopts [--format text|json] <path>",
+            "  --format=json  Output",
+            "  --format json",
+            "  --format <text|json>",
+            "Usage: tool {text,json} --format {text,json}",
+            "  --format {text, json}",
+            "  --output <json|yaml>",
+            "  -o json",
+            "  -o, --output <FORMAT>  Output format [possible values: text, json]",
+            "  --format <FORMAT>  [default: text] [possible values: text, json, yaml]",
+            "  --out-format json",
+            "  --output-format=text|json",
+            "tool run [--format text|json]  Run it",
+            "  --format JSON",
+            "  --format \"json\"",
+        ] {
+            assert!(mentions_json_output(text), "{text}");
+        }
+    }
+
+    #[test]
+    fn json_in_prose_or_unrelated_flags_is_not_json_output() {
+        for text in [
+            "Prints a summary of the JSON file.",
+            "Reads json from stdin.",
+            "  --format text|yaml",
+            "  --format <FORMAT>  Output format [possible values: text, yaml]",
+            "  --format <FORMAT>  Output format. See the json docs.",
+            "  -o, --output <FILE>  Write the result to FILE, not json",
+            "  --output file.txt  json is not supported here",
+            "  --formatted json",
+            "  --no-output json",
+            "  foo-o json",
+            "  --format text|jsonl",
+            "  --format\n  json lines are not supported",
+            "",
+        ] {
+            assert!(!mentions_json_output(text), "{text}");
+        }
+    }
 }

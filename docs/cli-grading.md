@@ -2,7 +2,7 @@
 
 `mcpgrader cli` grades a command-line tool A to F for use by people and coding agents. It reads how the tool behaves when asked for help, a version and an option it does not know, and how big and tidy its help text is. It never runs a real subcommand.
 
-This is **experimental**. The rules, weights, grades and the JSON layout may change between releases. The rubric is called `cli-v0` and is printed in every report.
+This is **experimental**. The rules, weights, grades and the JSON layout may change between releases. The rubric is called `cli-v1` and is printed in every report.
 
 ```bash
 mcpgrader cli -- gh
@@ -21,14 +21,16 @@ Only these invocations, each with the arguments shown after the command you gave
 | Step | Invocation | Used for |
 |---|---|---|
 | Root help | `--help`, then `-h`, then `help` (as an argument), stopping at the first that exits 0 with output. Run once more to time it | CLI001, CLI002, CLI301, CLI303 and the help parser |
-| Version | `--version`, then `-V` and `version` only when the root help mentions them | CLI003 |
+| Version | `--version`, then `-V` and `version` only when the root help mentions them | CLI003 (see below) |
 | Unknown flag | `--mcpgrader-probe-unknown-flag` | CLI004, CLI005, CLI009 |
 | No arguments | nothing, only when the root help lists subcommands | the hang check (CLI007) |
 | Subcommand help | `<parent> help <name>` when the parent lists a `help` command, else `<parent> <name> --help`. When the `help` route fails, `<parent> <name> --help` is tried once | per command checks |
 
+A command graded through prefix arguments (`mcpgrader cli -- gh pr`, `python3 -m pip`) is still asked `--version` with the prefix, but CLI003 only applies when the prefix's own help offers a version form: a `--version` or `-V` flag, or a `version` command. `gh pr --version` is not expected to work, so CLI003 does not fire and the report adds the probe note "Version not checked: `gh pr` is graded through a prefix whose help does not offer a version flag". `python3 -m pip` is checked, because pip's help lists `-V, --version`. The root program is never asked for its version, because the prefix is fixed. With no prefix nothing changes.
+
 Subcommands are crawled breadth first from the commands the help parser finds. Names must match `^[A-Za-z0-9][A-Za-z0-9_.:-]{0,63}$`, and `help`, `completion`, `completions` and `__complete` are never probed. A help text that was not parsed with confidence is not crawled, so made-up subcommands are never run.
 
-A command whose name contains one of these words (a whole word, split on `-`, `_`, `.` and `:`) is **risky**: `delete`, `remove`, `rm`, `destroy`, `drop`, `purge`, `reset`, `prune`, `kill`, `uninstall`, `install`, `upgrade`, `update`, `login`, `logout`, `auth`, `init`, `apply`, `deploy`, `publish`, `push`, `send`, `exec`, `run`, `start`, `stop`, `restart`. A risky command is only ever read through `<parent> help <name>`. If the parent has no `help` command, the command is recorded as discovered but skipped, with the reason, and is never run.
+A command whose name contains one of these words (a whole word, split on `-`, `_`, `.` and `:`) is **risky**: `delete`, `remove`, `rm`, `destroy`, `drop`, `purge`, `reset`, `prune`, `kill`, `uninstall`, `install`, `upgrade`, `update`, `login`, `logout`, `auth`, `init`, `apply`, `deploy`, `publish`, `push`, `send`, `exec`, `run`, `start`, `stop`, `restart`. A risky command is only ever read through `<parent> help <name>`. If the parent has no `help` command, the command is recorded as discovered but skipped, and is never run. The JSON report lists it in `skipped` with its `path` and `reason`, adds a probe note naming it (`Skipped 1 listed command (run): ...`), and the Markdown, terminal and interactive reports show it with its reason. The live probe records the same note in the snapshot's `notes`, and a regraded report adds it only when the snapshot lacks it, so it shows once.
 
 Limits: `--max-depth` (default 2, the root is 0), `--max-commands` (default 50, the root included), `--invocation-timeout` (default 5 seconds per run) and `--timeout` (default 120 seconds for the whole probe, after which the remaining commands are skipped). When a limit cuts the crawl short, the report says so and `truncated` is true. A run that the overall `--timeout` stopped, or that it left under 100 ms to start, is marked `cutByBudget` in the snapshot and every rule and cap ignores it, so the tool is not blamed for the probe's own budget. After a run ends, the process group is killed and the output is collected for at most one more second, so a descendant that left the group cannot stall the probe.
 
@@ -61,7 +63,7 @@ Confidence is **high** when a usage line and at least one command, option or arg
 
 ## Rules
 
-The rules are in [Checks](checks.md#cli-rules-experimental). Conventions rules (CLI001 to CLI009) read what the tool did, quality rules (CLI101 to CLI105) read the parsed help, security rules (CLI201 to CLI203) read the help text, performance rules (CLI301 to CLI303) read its size and speed, and agent rules (CLI401 to CLI403) are hints that never cost points.
+The rules are in [Checks](checks.md#cli-rules-experimental). Conventions rules (CLI001 to CLI009) read what the tool did, quality rules (CLI101 to CLI105) read the parsed help, security rules (CLI201 to CLI203) read the help text, performance rules (CLI301 to CLI303) read its size and speed, and agent rules (CLI401 to CLI403) are hints that never cost points. CLI401 looks for JSON output anywhere in the probed help text: a `--json` flag, or `--format`, `--output`, `-o`, `--out-format` or `--output-format` followed by `json` or a list of values that includes it (`--format text|json`, `--format=json`, `--format <text|json>`, `[--format text|json]`, `--format {text,json}`, `[possible values: text, json]`), including in usage lines.
 
 Notes:
 
@@ -71,7 +73,7 @@ Notes:
 - CLI104 looks for the word "usage" or "synopsis" in the help text, whatever the parse confidence.
 - Only `--disable` is supported. Severity overrides and `fail_under` from `mcpgrader.toml` are not read by `cli`.
 
-## Scoring (`cli-v0`)
+## Scoring (`cli-v1`)
 
 | Part | Weight | How it is scored |
 |---|---|---|
@@ -109,6 +111,7 @@ The JSON report (`schemaVersion` `1`, `kind` `cli`, `experimental` true) has the
 - `metrics`: `rootHelpTokens` and `helpTreeTokens` (each with `o200k_base`, `cl100k_base`, `claude_est`), `rootHelpMs`, `commandsProbed`, `commandsDiscovered`, `commandsSkipped`, `truncated`;
 - `findings`: rule id, severity, category (`spec` is Conventions), the command in `tool`, message, `fix`, `specUrl` and the quality `deduction`;
 - `commands`: for each probed command `path`, `description`, `tokens`, `framework`, `confidence` and `quality`;
+- `skipped`: for each command that was listed but not run, `path` and `reason`;
 - `probeErrors` and `probeNotes`;
 - `source` (`snapshot`), `snapshotVersion` (the layout version of the file, `1`) and `snapshotMcpgraderVersion` (the mcpgrader version that wrote it), only when the report was regraded from a snapshot.
 
@@ -140,7 +143,7 @@ What a snapshot can still claim is what the tool printed, since nobody can check
 
 `mcpgrader cli` opens the same interactive view as an MCP grade, under the same rules: stdin and stdout are terminals, `CI` is not set, `TERM` is not `dumb`, `-v` is not given, and the report goes to the terminal (the `terminal` format, no `--out`). `--interactive` forces it on, and exits with 3 when those do not hold. `--no-interactive` prints the plain report. `--no-mouse` and `MCPGRADER_NO_MOUSE` turn mouse capture off. The tool is probed first and the view opens on the finished report, so it is only a viewer: `--report` files are still written, the plain report is printed after you quit, and the exit code and `--fail-under` do not change. Keys and mouse are listed in [the interactive view](tui.md). While it probes, a [progress spinner](usage.md#progress-spinner) on stderr shows `Probing <tool> help (i/N commands)…`.
 
-The header shows the CLI name and version, `CLI grade` with the letter and score and an `(experimental)` tag, the Conventions, Quality, Security and Performance bars (Performance with the root help tokens, o200k), the `Why not A` and `Caps` lines and the probe notes, such as a truncated probe. The tree has one node per category (Conventions, Quality, Security, Performance, and Agent hints for the `CLI4xx` rules, which are not scored). Under a category are the command paths that have findings, such as `gh issue  · 612 tokens`, with the root named by the CLI's own name, and under each path its findings with the severity, rule id, message and fix. A last node, `Commands (N probed)`, lists every probed command with its help tokens, framework or parse confidence and quality, most tokens first, so the cost of a command is visible even when it has no findings.
+The header shows the CLI name and version, `CLI grade` with the letter and score and an `(experimental)` tag, the Conventions, Quality, Security and Performance bars (Performance with the root help tokens, o200k), the `Why not A` and `Caps` lines and the probe notes, such as a truncated probe. The tree has one node per category (Conventions, Quality, Security, Performance, and Agent hints for the `CLI4xx` rules, which are not scored). Under a category are the command paths that have findings, such as `gh issue  · 612 tokens`, with the root named by the CLI's own name, and under each path its findings with the severity, rule id, message and fix. A last node, `Commands (N probed)`, lists every probed command with its help tokens, framework or parse confidence and quality, most tokens first, so the cost of a command is visible even when it has no findings, then one `skipped: <reason>` row for each command that was listed but not run.
 
 ## Sample grades
 

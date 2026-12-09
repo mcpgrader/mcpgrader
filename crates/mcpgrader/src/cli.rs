@@ -661,6 +661,29 @@ pub fn terminal(report: &CliReport, utf8: bool) -> String {
         let _ = writeln!(out);
     }
 
+    if !report.skipped.is_empty() {
+        let _ = writeln!(out, "  {}", paint(bold, "Skipped commands"));
+        for command in report.skipped.iter().take(LISTED_FINDINGS) {
+            let _ = writeln!(
+                out,
+                "      {}: {}",
+                excerpt(&command.path.join(" "), 40),
+                excerpt(&command.reason, MESSAGE_CHARS)
+            );
+        }
+        if report.skipped.len() > LISTED_FINDINGS {
+            let _ = writeln!(
+                out,
+                "      {}",
+                paint(
+                    dim,
+                    format!("+{} more", report.skipped.len() - LISTED_FINDINGS)
+                )
+            );
+        }
+        let _ = writeln!(out);
+    }
+
     let _ = writeln!(
         out,
         "  {}",

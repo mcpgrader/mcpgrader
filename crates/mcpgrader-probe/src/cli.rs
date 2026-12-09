@@ -687,6 +687,9 @@ pub fn probe_cli(
     snapshot.limit_labels();
     trim_to_budget(&mut snapshot);
     derive(&mut snapshot);
+    if let Some(note) = snapshot.skipped_note() {
+        snapshot.notes.push(note);
+    }
     Ok(snapshot)
 }
 

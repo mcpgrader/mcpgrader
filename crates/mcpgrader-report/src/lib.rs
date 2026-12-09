@@ -22,7 +22,10 @@ mod og_card;
 mod sarif;
 mod site;
 
-pub use cli::{CliCommandReport, CliInfo, CliReport, CliReportMetrics, CliReportScores, CliTarget};
+pub use cli::{
+    CliCommandReport, CliInfo, CliReport, CliReportMetrics, CliReportScores, CliSkippedCommand,
+    CliTarget,
+};
 pub use og_card::OgCard;
 pub use site::{
     HistoryPoint, PAGE_MAX_BYTES, PageSource, Site, SiteFile, SiteInput, SiteOptions, SiteSettings,

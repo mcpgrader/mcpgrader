@@ -290,6 +290,26 @@ fn commands_nodes(report: &CliReport, glyphs: Glyphs) -> Vec<Node> {
         Vec::new(),
     )];
     let sep = glyphs.separator;
+    let skipped = report.skipped.iter().map(|command| {
+        Node::new(
+            1,
+            Kind::Command,
+            vec![
+                Seg::new(
+                    display_name(report, &command_key(report, &command.path)),
+                    Tone::Plain,
+                ),
+                Seg::new(
+                    format!(
+                        "  {sep} skipped: {}",
+                        excerpt(&command.reason, MESSAGE_CHARS)
+                    ),
+                    Tone::Dim,
+                ),
+            ],
+            Vec::new(),
+        )
+    });
     for command in commands {
         let parsed = match (&command.framework, command.confidence) {
             (Some(framework), Confidence::High) => {
@@ -319,5 +339,6 @@ fn commands_nodes(report: &CliReport, glyphs: Glyphs) -> Vec<Node> {
             Vec::new(),
         ));
     }
+    nodes.extend(skipped);
     nodes
 }
