@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Leaderboard site
+- `mcpgrader site` reads CLI reports (experimental). A row is an MCP server or a CLI by `kind` in the index row, else `kind` in its `report.json`, else MCP. Ranks, shared ranks and the tie-break explanation on a server page are computed within a kind (a CLI's last tie-break is its root help tokens), and a CLI row needs a valid `scoreExact` (else its `score` is used, never the MCP weights). The index page gets an "MCP" or "CLI" chip on every row, "All | MCP servers | CLIs" tabs when both kinds are present (`?kind=cli`), per-kind stats and a per-kind rank next to the kind in the "All" view. A CLI server page has the CLI category weights, a "Commands" panel, a reproduce command (`npx -y mcpgrader@<version> cli -- <command>`) and an "experimental" tag, and its social card says "commands".
+- The footer and the "About this leaderboard" card link "Maintainer policy" to a `--page maintainers` page when there is one and no `--policy-url`, instead of to the methodology page, and list that page once.
+
 ### CI
 - `tag-release.yml` tags a release once the required checks (`fmt + clippy + test (ubuntu-latest)` and `test`) pass on the commit, instead of waiting for the whole CI workflow to succeed, so a macOS job that never gets a runner can no longer hold back a release tag. `scripts/required-checks.sh` reads the check runs and is tested.
 

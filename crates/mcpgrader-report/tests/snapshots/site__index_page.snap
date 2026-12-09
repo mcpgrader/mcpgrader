@@ -100,7 +100,7 @@ expression: "page(&built(true), \"index.html\")"
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h2 id="lb-title" class="text-2xl font-semibold tracking-tight">Leaderboard</h2>
-        <p class="mt-1 text-sm text-muted"><span id="lb-count">3 servers</span>, ranked by score. Open a server for its full report card.</p>
+        <p class="mt-1 text-sm text-muted"><span id="lb-count" data-one="server" data-many="servers">3 servers</span>, ranked by score. Open a server for its full report card.</p>
       </div>
       <div class="js-only flex w-full items-center gap-2 sm:w-auto">
         <label class="relative flex-1 sm:w-72 sm:flex-none">
@@ -136,13 +136,14 @@ expression: "page(&built(true), \"index.html\")"
           </tr>
         </thead>
         <tbody>
-<tr class="group border-t border-line hover:bg-subtle/60" data-cat="source-control" data-official="true" data-search="github github source control github"
+<tr class="group border-t border-line hover:bg-subtle/60" data-kind="mcp" data-cat="source-control" data-official="true" data-search="github github source control github"
         data-rank="1" data-pos="1" data-score="84" data-name="github" data-tools="14" data-tokens="2771" data-changed="2026-12-02">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">1</td>
       <td class="px-2 py-3"><span class="grade" data-grade="B" aria-label="Grade B"><span aria-hidden="true">B</span></span></td>
       <td class="min-w-0 px-2 py-3">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a href="servers/github.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">GitHub</a>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-faint" title="MCP server">MCP</span>
           <span class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>official</span>
         </div>
         <div class="mt-0.5 text-xs text-faint">GitHub<span class="md:hidden"> &middot; 2.8k tok</span></div>
@@ -162,13 +163,14 @@ expression: "page(&built(true), \"index.html\")"
       <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><time datetime="2026-12-08" title="8 Dec">today</time></td>
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell"><time datetime="2026-12-02">2 Dec</time></td>
     </tr>
-<tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="true" data-search="&lt;script&gt;alert(1)&lt;/script&gt; &quot;onmouseover=&quot;alert(1) evil"
+<tr class="group border-t border-line hover:bg-subtle/60" data-kind="mcp" data-cat="" data-official="true" data-search="&lt;script&gt;alert(1)&lt;/script&gt; &quot;onmouseover=&quot;alert(1) evil"
         data-rank="2" data-pos="2" data-score="70" data-name="&lt;script&gt;alert(1)&lt;/script&gt;" data-tools="4" data-tokens="371" data-changed="">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">2</td>
       <td class="px-2 py-3"><span class="grade" data-grade="F" aria-label="Grade F"><span aria-hidden="true">F</span></span></td>
       <td class="min-w-0 px-2 py-3">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a href="servers/evil.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">&lt;script&gt;alert(1)&lt;/script&gt;</a>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-faint" title="MCP server">MCP</span>
           <span class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>official</span>
         </div>
         <div class="mt-0.5 text-xs text-faint">&quot;onmouseover=&quot;alert(1)<span class="md:hidden"> &middot; 371 tok</span></div>
@@ -188,13 +190,14 @@ expression: "page(&built(true), \"index.html\")"
       <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><span class="inline-flex items-center gap-1 text-warn" title="The latest check didn't complete or is late. Showing the last good result."><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg><time datetime="2026-12-05">3d ago</time><span class="sr-only">, last successful check</span></span></td>
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
     </tr>
-<tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="false" data-search="sloppy-server sloppy"
+<tr class="group border-t border-line hover:bg-subtle/60" data-kind="mcp" data-cat="" data-official="false" data-search="sloppy-server sloppy"
         data-rank="3" data-pos="3" data-score="68" data-name="sloppy-server" data-tools="9" data-tokens="535" data-changed="">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">3</td>
       <td class="px-2 py-3"><span class="grade" data-grade="D" aria-label="Grade D"><span aria-hidden="true">D</span></span></td>
       <td class="min-w-0 px-2 py-3">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a href="servers/sloppy.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">sloppy-server</a>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-faint" title="MCP server">MCP</span>
           <span class="rounded-full border border-line px-1.5 py-px text-[11px] text-faint">community</span>
         </div>
         <div class="mt-0.5 text-xs text-faint"><span class="md:hidden"> &middot; 535 tok</span></div>

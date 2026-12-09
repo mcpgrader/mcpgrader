@@ -242,10 +242,15 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
     let spacing = -0.03 * size as f32;
 
     let score = card.score.min(100);
+    let (noun, heading) = if card.cli {
+        ("command", "CLI report card (experimental)")
+    } else {
+        ("tool", "MCP server report card")
+    };
     let tools = format!(
         "{} {}",
         card.tools,
-        crate::site::plural(card.tools as u64, "tool")
+        crate::site::plural(card.tools as u64, noun)
     );
     let mut rest = format!(" · {score}/100 · {tools}");
     if let Some(tokens) = card.tokens {
@@ -338,7 +343,7 @@ pub fn svg(card: &OgCard, theme: Theme) -> Result<String> {
     <path fill="#fff" fill-rule="evenodd" d="M27.5 15H36.5L48 50H39.5L37.2 42H26.8L24.5 50H16ZM28.8 35H35.2L32 24.1Z"/>
   </g>
   <text x="136" y="104" font-size="30" font-weight="600" fill="{ink}" letter-spacing="-0.5">mcpgrader</text>
-  <text x="1120" y="104" font-size="22" fill="{muted}" text-anchor="end">MCP server report card</text>
+  <text x="1120" y="104" font-size="22" fill="{muted}" text-anchor="end">{heading}</text>
 
   <g transform="translate(80 196)">
     <path d="M0 24A24 24 0 0 1 24 0H222L300 78V276A24 24 0 0 1 276 300H24A24 24 0 0 1 0 276Z" fill="{gsolid}"/>
@@ -395,6 +400,7 @@ mod tests {
             vendor: Some("GitHub".into()),
             grade: 'B',
             score: 80,
+            cli: false,
             tools: 41,
             tokens: Some(8940),
             version: Some("1.0.0".into()),
@@ -412,6 +418,23 @@ mod tests {
     #[test]
     fn svg_snapshot() {
         insta::assert_snapshot!(svg(&sample(), Theme::Dark).unwrap());
+    }
+
+    #[test]
+    fn a_cli_card_says_commands() {
+        let mut card = sample();
+        card.cli = true;
+        card.tools = 1;
+        card.categories = vec![("Conventions".into(), 100), ("Quality".into(), 90)];
+        let out = svg(&card, Theme::Dark).unwrap();
+        assert!(out.contains("CLI report card (experimental)"));
+        assert!(!out.contains("MCP server report card"));
+        assert!(out.contains("1 command"));
+        assert!(!out.contains("1 commands") && !out.contains("tool"));
+        assert!(out.contains(">Conventions</text>"));
+        card.tools = 12;
+        assert!(svg(&card, Theme::Dark).unwrap().contains("12 commands"));
+        assert!(svg(&sample(), Theme::Dark).unwrap().contains("41 tools"));
     }
 
     #[test]

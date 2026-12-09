@@ -100,7 +100,7 @@ expression: "page(&noted(LATE, \"2026-12-06\"), \"index.html\")"
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h2 id="lb-title" class="text-2xl font-semibold tracking-tight">Leaderboard</h2>
-        <p class="mt-1 text-sm text-muted"><span id="lb-count">1 server</span>, ranked by score. Open a server for its full report card.</p>
+        <p class="mt-1 text-sm text-muted"><span id="lb-count" data-one="server" data-many="servers">1 server</span>, ranked by score. Open a server for its full report card.</p>
       </div>
       <div class="js-only flex w-full items-center gap-2 sm:w-auto">
         <label class="relative flex-1 sm:w-72 sm:flex-none">
@@ -129,13 +129,14 @@ expression: "page(&noted(LATE, \"2026-12-06\"), \"index.html\")"
           </tr>
         </thead>
         <tbody>
-<tr class="group border-t border-line hover:bg-subtle/60" data-cat="" data-official="false" data-search="late late"
+<tr class="group border-t border-line hover:bg-subtle/60" data-kind="mcp" data-cat="" data-official="false" data-search="late late"
         data-rank="1" data-pos="1" data-score="80" data-name="late" data-tools="-1" data-tokens="-1" data-changed="">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5">1</td>
       <td class="px-2 py-3"><span class="grade" data-grade="B" aria-label="Grade B"><span aria-hidden="true">B</span></span></td>
       <td class="min-w-0 px-2 py-3">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
           <a href="servers/late.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">Late</a>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-faint" title="MCP server">MCP</span>
           
         </div>
         <div class="mt-0.5 text-xs text-faint"></div>

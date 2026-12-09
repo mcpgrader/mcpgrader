@@ -17,6 +17,21 @@ fn fixture() -> SiteInput {
     load_batch(&dir, &mut |warning| panic!("unexpected warning: {warning}")).unwrap()
 }
 
+/// The MCP fixture batch with the CLI fixture batch (`site-batch-cli`) added to it.
+fn mixed_fixture() -> SiteInput {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/site-batch-cli");
+    let cli = load_batch(&dir, &mut |warning| panic!("unexpected warning: {warning}")).unwrap();
+    let mut input = fixture();
+    input.index.extend(cli.index);
+    input.reports.extend(cli.reports);
+    input.index_bytes = serde_json::to_vec(&input.index).unwrap();
+    input
+}
+
+fn mixed() -> Site {
+    build_site(&options(true), &mixed_fixture())
+}
+
 fn options(full: bool) -> SiteOptions {
     SiteOptions::new(SiteSettings {
         title: "MCP server leaderboard",
@@ -335,6 +350,19 @@ fn history_is_tolerant_and_draws_a_sparkline() {
 #[test]
 fn hostile_text_is_escaped_everywhere() {
     let site = built(true);
+    assert_escaped(&site);
+    let index = page(&site, "index.html");
+    assert!(index.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    let evil = page(&site, "servers/evil.html");
+    assert!(evil.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
+    assert!(evil.contains("\\x1b"));
+    assert!(evil.contains("\\u{202e}"));
+    // A slug with a space or a bracket is not a category.
+    assert!(!index.contains("Bad Slug"));
+    assert!(!index.contains("data-filter-cat=\"bad"));
+}
+
+fn assert_escaped(site: &Site) {
     for file in &site.files {
         let html = file.text();
         if !file.path.ends_with(".html") {
@@ -378,15 +406,6 @@ fn hostile_text_is_escaped_everywhere() {
             );
         }
     }
-    let index = page(&site, "index.html");
-    assert!(index.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
-    let evil = page(&site, "servers/evil.html");
-    assert!(evil.contains("&lt;script&gt;alert(1)&lt;/script&gt;"));
-    assert!(evil.contains("\\x1b"));
-    assert!(evil.contains("\\u{202e}"));
-    // A slug with a space or a bracket is not a category.
-    assert!(!index.contains("Bad Slug"));
-    assert!(!index.contains("data-filter-cat=\"bad"));
 }
 
 #[test]
@@ -426,6 +445,7 @@ fn every_class_is_in_the_allowlist() {
     let sites = [
         built(false),
         built(true),
+        mixed(),
         with_privacy(),
         build_site(&extras(&pages, Some(NOTICE)), &fixture()),
     ];
@@ -1050,4 +1070,436 @@ fn the_server_page_marks_a_late_check_only_when_it_is_late() {
     assert!(page(&late, "servers/late.html").contains(", last successful check"));
     let on_time = noted("", "2026-12-08");
     assert!(!page(&on_time, "servers/late.html").contains("last successful check"));
+}
+
+// ---- CLI reports and per-kind ranks
+
+fn kinded(name: &str, kind: &str, exact: f64, counts: [u64; 3], tokens: u64) -> serde_json::Value {
+    let mut row = tied(name, exact, counts, tokens);
+    row["kind"] = serde_json::json!(kind);
+    row
+}
+
+fn ids_in_rank_order(site: &Site) -> Vec<(String, String)> {
+    page(site, "index.html")
+        .split("data-kind=\"")
+        .skip(1)
+        .map(|rest| {
+            let kind = rest.split('"').next().unwrap().to_string();
+            let rank = rest
+                .split("data-rank=\"")
+                .nth(1)
+                .and_then(|r| r.split('"').next())
+                .unwrap()
+                .to_string();
+            (kind, rank)
+        })
+        .collect()
+}
+
+#[test]
+fn the_mixed_index_has_kind_tabs_chips_and_per_kind_stats() {
+    insta::assert_snapshot!(page(&mixed(), "index.html"));
+}
+
+#[test]
+fn a_cli_server_page() {
+    insta::assert_snapshot!(page(&mixed(), "servers/gh-cli.html"));
+}
+
+#[test]
+fn a_cli_page_shows_the_cli_weights_commands_and_version() {
+    let site = mixed();
+    let html = page(&site, "servers/gh-cli.html");
+    for (name, weight) in [
+        ("Conventions", "35%"),
+        ("Quality", "30%"),
+        ("Security", "15%"),
+        ("Performance", "20%"),
+    ] {
+        assert!(
+            html.contains(&format!(
+                "{name} <span class=\"text-xs font-normal text-faint\">{weight}</span>"
+            )),
+            "{name}"
+        );
+    }
+    assert!(!html.contains("Spec <span"));
+    assert!(html.contains("<span class=\"font-mono text-[13px]\">2.69.0</span>"));
+    assert!(html.contains("Commands probed"));
+    assert!(html.contains("Root help tokens"));
+    assert!(html.contains("Most expensive commands"));
+    assert!(html.contains("experimental"));
+    assert!(html.contains("1 of 2 CLIs"));
+    assert!(html.contains("npx -y mcpgrader@0.4.0 cli -- gh</code>"));
+    // Most tokens first, and the root is named by the CLI.
+    let panel = &html[html.find("id=\"commands-title\"").unwrap()..];
+    let order: Vec<usize> = ["issue list", "issue", "gh", "pr"]
+        .map(|name| {
+            panel
+                .find(&format!("<code class=\"code text-xs\">{name}</code>"))
+                .unwrap()
+        })
+        .to_vec();
+    assert!(order.is_sorted(), "{order:?}");
+    assert!(html.contains(">high</td>") && html.contains(">low</td>"));
+    assert!(!html.contains("Transport"));
+    assert!(html.contains("Commands</h4>"));
+}
+
+#[test]
+fn rank_is_computed_within_a_kind() {
+    let site = ranked_site(vec![
+        kinded("m", "mcp", 95.0, [0, 1, 2], 500),
+        kinded("c", "cli", 95.0, [0, 1, 2], 500),
+    ]);
+    assert_eq!(
+        ids_in_rank_order(&site),
+        [("mcp".into(), "1".into()), ("cli".into(), "1".into())]
+    );
+    let m = page(&site, "servers/m.html");
+    let c = page(&site, "servers/c.html");
+    assert!(m.contains("<span class=\"tabular-nums\">1 of 1 MCP servers</span>"));
+    assert!(c.contains("<span class=\"tabular-nums\">1 of 1 CLIs</span>"));
+    for html in [m, c] {
+        assert!(!html.contains("Shares rank"));
+        assert!(!html.contains("Ranked above"));
+        assert!(!html.contains("Ranked below"));
+    }
+    let index = page(&site, "index.html");
+    assert!(!index.contains("sm:pl-5\">=1"));
+    assert!(index.contains("title=\"Rank 1 among CLIs\""));
+    assert!(index.contains("data-filter-kind=\"cli\""));
+}
+
+#[test]
+fn shared_ranks_and_tie_notes_stay_inside_a_kind() {
+    let site = ranked_site(vec![
+        kinded("m1", "mcp", 99.0, [0, 0, 0], 10),
+        kinded("c1", "cli", 98.0, [0, 1, 2], 500),
+        kinded("c2", "cli", 98.0, [0, 1, 2], 500),
+        kinded("m2", "mcp", 97.0, [0, 0, 0], 10),
+        kinded("c3", "cli", 97.0, [0, 0, 0], 700),
+        kinded("c4", "cli", 97.0, [0, 0, 0], 600),
+    ]);
+    assert_eq!(table_order(&site), ["m1", "c1", "c2", "m2", "c4", "c3"]);
+    let ranks: Vec<String> = ids_in_rank_order(&site)
+        .into_iter()
+        .map(|(_, r)| r)
+        .collect();
+    assert_eq!(ranks, ["1", "1", "1", "2", "3", "4"]);
+    let c1 = page(&site, "servers/c1.html");
+    assert!(c1.contains("Shares rank 1 with c2, level on score, findings and root help tokens."));
+    assert!(c1.contains("<span class=\"tabular-nums\">=1 of 4 CLIs</span>"));
+    // c4 and m2 have the same score and are neighbours in the combined list, but not in a kind.
+    let m2 = page(&site, "servers/m2.html");
+    assert!(!m2.contains("Ranked"));
+    assert!(m2.contains("2 of 2 MCP servers"));
+    let c4 = page(&site, "servers/c4.html");
+    assert!(c4.contains("Ranked above c3 on: fewer root help tokens (600 vs 700)"));
+    assert!(!c4.contains("m2"));
+}
+
+#[test]
+fn the_all_view_orders_by_unrounded_score_in_a_stable_order() {
+    let site = ranked_site(vec![
+        kinded("c", "cli", 95.4, [0, 0, 0], 1),
+        kinded("m", "mcp", 95.2, [0, 0, 0], 1),
+        kinded("m2", "mcp", 95.6, [0, 0, 0], 1),
+        kinded("b", "cli", 95.2, [0, 0, 0], 1),
+    ]);
+    // Level scores list MCP first, then by name: never a combined rank.
+    assert_eq!(table_order(&site), ["m2", "c", "m", "b"]);
+    assert_eq!(
+        ids_in_rank_order(&site)
+            .into_iter()
+            .map(|(_, r)| r)
+            .collect::<Vec<_>>(),
+        ["1", "1", "2", "2"]
+    );
+}
+
+#[test]
+fn a_missing_kind_means_mcp() {
+    let cli_report = serde_json::json!({"kind": "cli", "cli": {"name": "tool"}});
+    let input = input_of(
+        vec![
+            serde_json::json!({"name": "plain", "grade": "A", "score": 90}),
+            serde_json::json!({"name": "from-report", "grade": "A", "score": 90}),
+            serde_json::json!({"name": "index-wins", "kind": "mcp", "grade": "A", "score": 90}),
+            serde_json::json!({"name": "unknown", "kind": "<b>", "grade": "A", "score": 90}),
+        ],
+        vec![
+            ("plain", serde_json::json!({})),
+            ("from-report", cli_report.clone()),
+            ("index-wins", cli_report),
+            ("unknown", serde_json::json!({})),
+        ],
+    );
+    let site = build(&input);
+    let kinds: Vec<(String, String)> = ids_in_rank_order(&site);
+    assert_eq!(
+        kinds.iter().map(|(k, _)| k.as_str()).collect::<Vec<_>>(),
+        ["mcp", "mcp", "mcp", "cli"]
+    );
+    assert!(page(&site, "servers/from-report.html").contains("tool</h1>"));
+    assert!(page(&site, "servers/plain.html").contains(">MCP</span>"));
+    assert!(!page(&site, "servers/plain.html").contains(">experimental</span>"));
+    assert!(page(&site, "servers/from-report.html").contains(">experimental</span>"));
+}
+
+#[test]
+fn a_cli_needs_a_valid_score_exact() {
+    let scores = serde_json::json!({
+        "scores": {"conventions": 0, "quality": 0, "security": 0, "performance": 0},
+        "kind": "cli",
+    });
+    let row = |name: &str, exact: serde_json::Value| {
+        let mut row = serde_json::json!({"name": name, "kind": "cli", "grade": "A", "score": 90});
+        if !exact.is_null() {
+            row["scoreExact"] = exact;
+        }
+        row
+    };
+    let input = input_of(
+        vec![
+            row("bad-high", serde_json::json!(95.0)),
+            row("bad-text", serde_json::json!("90.4")),
+            row("none", serde_json::Value::Null),
+            row("good", serde_json::json!(90.4)),
+        ],
+        ["bad-high", "bad-text", "none", "good"]
+            .map(|n| (n, scores.clone()))
+            .to_vec(),
+    );
+    let site = build(&input);
+    // The MCP weights would give 0 for these category scores. The CLI falls back to `score`.
+    assert_eq!(table_order(&site), ["good", "bad-high", "bad-text", "none"]);
+    assert!(
+        page(&site, "servers/good.html")
+            .contains("Ranked above bad-high on: unrounded score 90.4 vs 90")
+    );
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_slice(&mcpgrader_report::data_index(&input)).unwrap();
+    assert_eq!(rows[2]["scoreExact"], 90.0);
+    assert_eq!(rows[0]["scoreExact"], 95.0);
+}
+
+#[test]
+fn hostile_cli_text_is_escaped() {
+    let site = mixed();
+    assert_escaped(&site);
+    let evil = page(&site, "servers/evil-cli.html");
+    assert!(evil.contains("&lt;b&gt;x&lt;/b&gt;</h1>"));
+    assert!(evil.contains("2.0 javascript:alert(1)\\u{202e}"));
+    assert!(evil.contains("&lt;img src=x onerror=alert(1)&gt; sub \\x1b[31mred"));
+    assert!(evil.contains("&lt;tool&gt;"));
+    assert!(evil.contains("&lt;u&gt;bad&lt;/u&gt;"));
+    // The row's own kind: the index row has no kind, the report says cli.
+    assert!(evil.contains("title=\"Command-line tool."));
+    let index = page(&site, "index.html");
+    assert!(index.contains("&lt;b&gt;x&lt;/b&gt;"));
+}
+
+#[test]
+fn the_cli_reproduce_command_is_quoted_and_bounded() {
+    let site = mixed();
+    let evil = page(&site, "servers/evil-cli.html");
+    assert!(evil.contains(
+        "npx -y mcpgrader@0.4.0 cli -- evil-tool &#39;it&#39;\\&#39;&#39;s&#39; &#39;&lt;img src=x onerror=alert(1)&gt;&#39; &#39;a b&#39;</code>"
+    ));
+
+    let report = |version: serde_json::Value| serde_json::json!({"kind": "cli", "version": version, "target": {"command": ["tool"]}});
+    let row = |name: &str, command: serde_json::Value| {
+        serde_json::json!({"name": name, "kind": "cli", "grade": "A", "score": 90,
+            "target": {"command": command}})
+    };
+    let long = "x".repeat(3000);
+    let input = input_of(
+        vec![
+            row("odd-version", serde_json::json!(["tool", "$(id)"])),
+            row("no-version", serde_json::json!(["tool"])),
+            row("control", serde_json::json!(["tool", "a\u{1b}[0m"])),
+            row("bidi", serde_json::json!(["tool", "a\u{202e}b"])),
+            row("long", serde_json::json!(["tool", long])),
+        ],
+        vec![
+            ("odd-version", report(serde_json::json!("1.0; rm -rf /"))),
+            ("no-version", report(serde_json::Value::Null)),
+            ("control", report(serde_json::json!("1.0.0"))),
+            ("bidi", report(serde_json::json!("1.0.0"))),
+            ("long", report(serde_json::json!("1.0.0"))),
+        ],
+    );
+    let site = build(&input);
+    assert!(
+        page(&site, "servers/odd-version.html")
+            .contains("npx -y mcpgrader cli -- tool &#39;$(id)&#39;</code>")
+    );
+    assert!(page(&site, "servers/no-version.html").contains("npx -y mcpgrader cli -- tool</code>"));
+    for id in ["control", "bidi", "long"] {
+        let html = page(&site, &format!("servers/{id}.html"));
+        assert!(!html.contains("id=\"cmd-repro\""), "{id}");
+        assert!(html.contains("Command not shown"), "{id}");
+    }
+}
+
+#[test]
+fn the_tabs_need_both_kinds() {
+    let only_mcp = built(true);
+    let index = page(&only_mcp, "index.html");
+    assert!(!index.contains("data-filter-kind"));
+    assert!(!index.contains("Filter by kind"));
+    // Every row still has a chip and a kind to filter on.
+    assert!(index.contains(">MCP</span>"));
+    assert!(index.contains("data-kind=\"mcp\""));
+
+    let only_cli = ranked_site(vec![kinded("c", "cli", 95.0, [0, 0, 0], 10)]);
+    let index = page(&only_cli, "index.html");
+    assert!(!index.contains("data-filter-kind"));
+    assert!(index.contains("Median help tokens"));
+    assert!(index.contains("1 CLI</span>"));
+    // The CLI tab and chip are marked experimental.
+    let mixed_site = mixed();
+    let both = page(&mixed_site, "index.html");
+    assert!(both.contains(
+        "data-filter-kind=\"cli\" aria-pressed=\"false\" title=\"CLI grading is experimental\""
+    ));
+    assert!(both.contains("Median tokens (MCP)"));
+    assert!(both.contains("Median help tokens (CLI)"));
+    assert!(both.contains("class=\"js-only -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0\" role=\"group\" aria-label=\"Filter by kind\""));
+}
+
+#[test]
+fn a_cli_gets_a_social_card_with_commands() {
+    let site = mixed();
+    let card = &site
+        .og_cards
+        .iter()
+        .find(|(id, _)| id == "gh-cli")
+        .unwrap()
+        .1;
+    assert!(card.cli);
+    assert_eq!(card.tools, 4);
+    assert_eq!(card.tokens, Some(504));
+    assert_eq!(card.version.as_deref(), Some("2.69.0"));
+    assert_eq!(
+        card.categories,
+        [
+            ("Conventions".to_string(), 100),
+            ("Quality".to_string(), 90),
+            ("Security".to_string(), 100),
+            ("Performance".to_string(), 100),
+        ]
+    );
+    let github = &site
+        .og_cards
+        .iter()
+        .find(|(id, _)| id == "github")
+        .unwrap()
+        .1;
+    assert!(!github.cli);
+}
+
+fn policy_site(pages: &[PageSource], policy_url: Option<&str>) -> Site {
+    let options = SiteOptions::new(SiteSettings {
+        title: "MCP server leaderboard",
+        base_url: None,
+        issues_url: None,
+        site_url: None,
+        policy_url,
+        date: "2026-12-08",
+        notice: None,
+        pages,
+        hide_distribution: false,
+    })
+    .unwrap();
+    build_site(&options, &fixture())
+}
+
+/// The `href` of each link with the text `label`.
+fn links_to(html: &str, label: &str) -> Vec<String> {
+    html.split("<a ")
+        .skip(1)
+        .filter(|a| {
+            a.split("</a>")
+                .next()
+                .unwrap()
+                .ends_with(&format!(">{label}"))
+        })
+        .map(|a| {
+            a.split("href=\"")
+                .nth(1)
+                .unwrap()
+                .split('"')
+                .next()
+                .unwrap()
+                .to_string()
+        })
+        .collect()
+}
+
+#[test]
+fn the_maintainer_policy_link_follows_a_maintainers_page() {
+    let maintainers = PageSource {
+        slug: "maintainers",
+        markdown: "# For maintainers\n\nHow to get a listing fixed.\n",
+    };
+    let methodology = PageSource {
+        slug: "methodology",
+        markdown: "# How we grade\n\n## Policy\n\nText.\n",
+    };
+
+    // A maintainers page, no policy URL: the policy link goes there, and the page is listed once.
+    let site = policy_site(&[maintainers], None);
+    for (path, prefix) in [("index.html", ""), ("servers/github.html", "../")] {
+        let html = page(&site, path);
+        let policy = links_to(html, "Maintainer policy");
+        assert!(!policy.is_empty(), "{path}");
+        assert!(
+            policy
+                .iter()
+                .all(|href| *href == format!("{prefix}maintainers.html")),
+            "{path}"
+        );
+        assert!(links_to(html, "For maintainers").is_empty(), "{path}");
+    }
+
+    // With a replacement methodology page as well, the policy link is still the maintainers page.
+    let site = policy_site(&[methodology, maintainers], None);
+    let html = page(&site, "index.html");
+    assert_eq!(
+        links_to(html, "Maintainer policy"),
+        ["maintainers.html".to_string()]
+    );
+    assert_eq!(
+        links_to(html, "How we grade"),
+        ["methodology.html".to_string()]
+    );
+    assert_eq!(
+        links_to(page(&site, "servers/github.html"), "Maintainer policy"),
+        ["../maintainers.html"; 2].map(String::from)
+    );
+
+    // A policy URL wins, and the maintainers page is then an ordinary page.
+    let url = "https://h.io/POLICY.md";
+    let site = policy_site(&[maintainers], Some(url));
+    let html = page(&site, "index.html");
+    assert_eq!(links_to(html, "Maintainer policy"), [url.to_string()]);
+    assert_eq!(
+        links_to(html, "For maintainers"),
+        ["maintainers.html".to_string()]
+    );
+
+    // Without a maintainers page nothing changes.
+    let site = policy_site(&[], None);
+    assert_eq!(
+        links_to(page(&site, "index.html"), "Maintainer policy"),
+        ["about.html#policy".to_string()]
+    );
+    let site = policy_site(&[methodology], None);
+    assert_eq!(
+        links_to(page(&site, "index.html"), "Maintainer policy"),
+        ["methodology.html#policy".to_string()]
+    );
 }

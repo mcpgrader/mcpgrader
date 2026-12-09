@@ -9,10 +9,10 @@ use serde_json::Value;
 use super::history::{self, HistoryPoint, changes};
 use super::html::{
     CHECKS_DOC, Head, Nav, band, band_label, category_label, cmd, days_between, esc, escape,
-    fmt_int, grade_of, human_date, icon, note_line, official_tag, plural, shell_quote, stale_mark,
-    token_width,
+    experimental_tag, fmt_int, grade_of, human_date, icon, kind_chip, note_line, official_tag,
+    plural, shell_quote, stale_mark, token_width,
 };
-use super::{Builder, MAX_FINDING_GROUPS, Row, Signal, decide};
+use super::{Builder, Kind, MAX_FINDING_GROUPS, Row, Signal, decide};
 use crate::og_card::OgCard;
 
 const CARD: &str = "rounded-(--radius-card) border border-line bg-surface";
@@ -44,6 +44,37 @@ const CATEGORIES: [(&str, &str, &str, &str); 4] = [
     ),
 ];
 
+/// CLI category, weight (`WEIGHTS` in `mcpgrader-checks/src/cli/grade.rs`), what it measures, and
+/// the key in `scores`.
+const CLI_CATEGORIES: [(&str, &str, &str, &str); 4] = [
+    (
+        "Conventions",
+        "35%",
+        "Help, version and error behaviour",
+        "conventions",
+    ),
+    ("Quality", "30%", "Command help and options", "quality"),
+    (
+        "Security",
+        "15%",
+        "Instructions hidden in help text",
+        "security",
+    ),
+    ("Performance", "20%", "Help size and speed", "performance"),
+];
+
+/// Commands a CLI server page lists before "+N more".
+const MAX_COMMANDS_LISTED: usize = 100;
+
+fn categories(
+    kind: Kind,
+) -> &'static [(&'static str, &'static str, &'static str, &'static str); 4] {
+    match kind {
+        Kind::Mcp => &CATEGORIES,
+        Kind::Cli => &CLI_CATEGORIES,
+    }
+}
+
 /// The signal that put `winner` ahead of `loser`, with both values, the winner's first.
 fn signal_text(signal: Signal, winner: &Row, loser: &Row) -> String {
     let count = |row: &Row, pick: fn((u64, u64, u64)) -> u64| row.counts.map_or(0, pick);
@@ -63,6 +94,11 @@ fn signal_text(signal: Signal, winner: &Row, loser: &Row) -> String {
         Signal::Errors => fewer("errors", |c| c.0),
         Signal::Warnings => fewer("warnings", |c| c.1),
         Signal::Info => fewer("info findings", |c| c.2),
+        Signal::Tokens if winner.kind == Kind::Cli => format!(
+            "fewer root help tokens ({} vs {})",
+            winner.tokens.map_or("unknown".to_string(), fmt_int),
+            loser.tokens.map_or("unknown".to_string(), fmt_int)
+        ),
         Signal::Tokens => format!(
             "lower token cost ({} vs {})",
             winner.tokens.map_or("unknown".to_string(), fmt_int),
@@ -254,13 +290,69 @@ fn reproduce_command(target: &Value) -> Option<String> {
     }
 }
 
+/// Whether `version` is safe in `npx -y mcpgrader@<version>`: a short semver-like word.
+fn valid_version(version: &str) -> bool {
+    !version.is_empty()
+        && version.len() <= 32
+        && version
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || ".-+".contains(c))
+}
+
+/// The command that grades the same CLI, from the report's target. `version` is the mcpgrader
+/// version that made the report.
+fn cli_reproduce_command(target: &Value, version: Option<&str>) -> Option<String> {
+    let parts: Vec<String> = target["command"]
+        .as_array()?
+        .iter()
+        .filter_map(Value::as_str)
+        .take(64)
+        .map(shell_quote)
+        .collect();
+    let at = version
+        .filter(|v| valid_version(v))
+        .map_or(String::new(), |v| format!("@{v}"));
+    (!parts.is_empty()).then(|| format!("npx -y mcpgrader{at} cli -- {}", parts.join(" ")))
+}
+
+/// A command path as one string: the words joined by spaces, or the CLI's own name for the root.
+fn command_name(path: &Value, root: &str) -> String {
+    let words: Vec<&str> = path
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_str)
+        .collect();
+    if words.is_empty() {
+        root.to_string()
+    } else {
+        words.join(" ")
+    }
+}
+
+/// Probed commands of a CLI report with their help tokens, most tokens first.
+fn commands_by_tokens<'a>(report: &'a Value, root: &str) -> Vec<(String, u64, &'a Value)> {
+    let mut commands: Vec<(String, u64, &Value)> = report["commands"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|c| c.is_object())
+        .map(|c| {
+            (
+                command_name(&c["path"], root),
+                c["tokens"].as_u64().unwrap_or(0),
+                c,
+            )
+        })
+        .collect();
+    commands.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+    commands
+}
+
 impl Builder<'_> {
     /// Links to the methodology, the maintainer policy and every extra page.
     fn policy_links(&self) -> String {
-        let policy = match &self.options.policy_url {
-            Some(url) => escape(url),
-            None => self.about_anchor(1, "policy"),
-        };
+        let policy = self.policy_href(1);
         let mut items = format!(
             "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">{}</a></li>\n          \
              <li><a class=\"text-accent hover:underline\" href=\"{policy}\">Maintainer policy</a></li>",
@@ -268,12 +360,7 @@ impl Builder<'_> {
             self.methodology()
                 .map_or("Methodology".to_string(), |page| esc(&page.title)),
         );
-        for page in self
-            .options
-            .pages
-            .iter()
-            .filter(|page| !self.is_methodology(page))
-        {
+        for page in self.listed_pages() {
             let _ = write!(
                 items,
                 "\n          <li><a class=\"text-accent hover:underline\" href=\"{}\">{}</a></li>",
@@ -306,10 +393,14 @@ impl Builder<'_> {
         )
     }
 
-    fn category_bars(&self, scores: &Value) -> String {
+    fn category_bars(&self, scores: &Value, kind: Kind) -> String {
         let mut out = String::new();
-        for (name, weight, what, key) in CATEGORIES {
-            match score(&scores[key]) {
+        let missing = match kind {
+            Kind::Mcp => "Not scored: no tools",
+            Kind::Cli => "Not scored",
+        };
+        for (name, weight, what, key) in categories(kind) {
+            match score(&scores[*key]) {
                 Some(value) => {
                     let g = grade_of(value);
                     let _ = write!(
@@ -327,7 +418,7 @@ impl Builder<'_> {
                         "<li>\n          <div class=\"flex items-baseline justify-between gap-3 text-sm\">\n            \
                          <span class=\"font-medium\">{name} <span class=\"text-xs font-normal text-faint\">{weight}</span></span>\n            \
                          <span class=\"text-faint\">-</span>\n          </div>\n          \
-                         <p class=\"mt-1 text-xs text-faint\">Not scored: no tools</p>\n        </li>"
+                         <p class=\"mt-1 text-xs text-faint\">{missing}</p>\n        </li>"
                     );
                 }
             }
@@ -371,7 +462,11 @@ impl Builder<'_> {
         )
     }
 
-    fn findings(&self, report: &Value) -> String {
+    fn findings(&self, report: &Value, kind: Kind) -> String {
+        let what = match kind {
+            Kind::Mcp => "Tools",
+            Kind::Cli => "Commands",
+        };
         let all = report["findings"].as_array().map_or(&[][..], Vec::as_slice);
         let count = |rank: usize| all.iter().filter(|f| severity_rank(f) == rank).count();
         let groups = groups(report);
@@ -401,7 +496,7 @@ impl Builder<'_> {
                 String::new()
             } else {
                 format!(
-                    "\n            <div><h4 class=\"text-xs font-medium text-faint\">Tools</h4><ul class=\"mt-1.5 flex flex-wrap gap-1.5\">{tool_items}{more}</ul></div>"
+                    "\n            <div><h4 class=\"text-xs font-medium text-faint\">{what}</h4><ul class=\"mt-1.5 flex flex-wrap gap-1.5\">{tool_items}{more}</ul></div>"
                 )
             };
             let fix_block = fix.map_or(String::new(), |fix| {
@@ -552,32 +647,56 @@ impl Builder<'_> {
             return String::new();
         };
         let b = band(tokens);
-        let claude = report["metrics"]["toolsListTokens"]["claude_est"]
-            .as_u64()
-            .map_or(String::new(), |c| {
-                format!("&asymp; {} Claude (est.)", fmt_int(c))
-            });
-        let per_tool = row.tools.filter(|t| *t > 0).map_or(String::new(), |t| {
-            format!(
-                "{} per tool",
-                fmt_int(
-                    u64::try_from((u128::from(tokens) + u128::from(t) / 2) / u128::from(t))
-                        .unwrap_or(u64::MAX)
-                )
-            )
+        let cli = row.kind == Kind::Cli;
+        let counts = if cli {
+            &report["metrics"]["rootHelpTokens"]
+        } else {
+            &report["metrics"]["toolsListTokens"]
+        };
+        let claude = counts["claude_est"].as_u64().map_or(String::new(), |c| {
+            format!("&asymp; {} Claude (est.)", fmt_int(c))
         });
+        let per_tool = if cli {
+            report["metrics"]["helpTreeTokens"]["o200k_base"]
+                .as_u64()
+                .map_or(String::new(), |t| {
+                    format!("{} in the whole help tree", fmt_int(t))
+                })
+        } else {
+            row.tools.filter(|t| *t > 0).map_or(String::new(), |t| {
+                format!(
+                    "{} per tool",
+                    fmt_int(
+                        u64::try_from((u128::from(tokens) + u128::from(t) / 2) / u128::from(t))
+                            .unwrap_or(u64::MAX)
+                    )
+                )
+            })
+        };
         let sub = [claude, per_tool]
             .into_iter()
             .filter(|s| !s.is_empty())
             .collect::<Vec<_>>()
             .join(" &middot; ");
-        let mut tools: Vec<(&str, u64)> = report["tools"]
-            .as_array()
-            .into_iter()
-            .flatten()
-            .filter_map(|t| Some((t["name"].as_str()?, t["tokens"].as_u64()?)))
-            .collect();
-        tools.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(b.0)));
+        let (unit, expensive) = if cli {
+            ("o200k tokens (root help)", "Most expensive commands")
+        } else {
+            ("o200k tokens", "Most expensive tools")
+        };
+        let mut tools: Vec<(String, u64)> = if cli {
+            commands_by_tokens(report, row.name)
+                .into_iter()
+                .map(|(name, n, _)| (name, n))
+                .collect()
+        } else {
+            report["tools"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|t| Some((t["name"].as_str()?.to_string(), t["tokens"].as_u64()?)))
+                .collect()
+        };
+        tools.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         let max = tools.first().map_or(1, |t| t.1.max(1));
         let top: String = tools
             .iter()
@@ -596,13 +715,13 @@ impl Builder<'_> {
             String::new()
         } else {
             format!(
-                "\n        <h3 class=\"mt-5 text-xs font-medium text-faint\">Most expensive tools</h3>\n        <ul class=\"mt-2 space-y-2.5\">{top}\n        </ul>"
+                "\n        <h3 class=\"mt-5 text-xs font-medium text-faint\">{expensive}</h3>\n        <ul class=\"mt-2 space-y-2.5\">{top}\n        </ul>"
             )
         };
         format!(
             "<section class=\"{CARD} p-5\" aria-labelledby=\"tok-title\">\n        \
              <div class=\"flex items-baseline justify-between\"><h2 id=\"tok-title\" class=\"font-semibold\">Token cost</h2><a href=\"{}\" class=\"text-xs text-accent hover:underline\">bands</a></div>\n        \
-             <p class=\"mt-2 text-2xl font-semibold tabular-nums tracking-tight\">{} <span class=\"text-sm font-normal text-faint\">o200k tokens</span></p>\n        \
+             <p class=\"mt-2 text-2xl font-semibold tabular-nums tracking-tight\">{} <span class=\"text-sm font-normal text-faint\">{unit}</span></p>\n        \
              <p class=\"text-xs text-faint\">{sub}</p>\n        \
              <span class=\"meter meter-lg mt-4\" aria-hidden=\"true\"><span data-band=\"{b}\" style=\"width:{}%\"></span></span>\n        \
              <p class=\"mt-1.5 text-xs text-faint\">Band: {}</p>{top}\n      </section>\n\n      ",
@@ -610,6 +729,47 @@ impl Builder<'_> {
             fmt_int(tokens),
             token_width(tokens),
             band_label(b),
+        )
+    }
+
+    /// The probed commands of a CLI: path, help tokens and how sure the help parser was.
+    fn commands_panel(&self, row: &Row, report: &Value) -> String {
+        let commands = commands_by_tokens(report, row.name);
+        if commands.is_empty() {
+            return String::new();
+        }
+        let th = "py-2.5 text-xs font-medium uppercase tracking-wide text-faint";
+        let mut body = String::new();
+        for (name, tokens, command) in commands.iter().take(MAX_COMMANDS_LISTED) {
+            let confidence = match command["confidence"].as_str() {
+                Some("high") => "high",
+                _ => "low",
+            };
+            let _ = write!(
+                body,
+                "\n          <tr class=\"border-t border-line\"><th scope=\"row\" class=\"py-2.5 pl-4 pr-2 text-left text-sm font-normal [overflow-wrap:anywhere] sm:pl-5\"><code class=\"code text-xs\">{}</code></th>\
+                 <td class=\"px-2 py-2.5 text-right text-sm tabular-nums text-muted\">{}</td>\
+                 <td class=\"py-2.5 pl-2 pr-4 text-right text-sm text-muted sm:pr-5\">{confidence}</td></tr>",
+                esc(name),
+                fmt_int(*tokens),
+            );
+        }
+        let more = commands.len().saturating_sub(MAX_COMMANDS_LISTED);
+        let footer = if more > 0 {
+            format!(
+                "\n        <p class=\"border-t border-line px-5 py-3 text-sm text-muted sm:px-6\">+{more} more in report.json.</p>"
+            )
+        } else {
+            String::new()
+        };
+        format!(
+            "\n\n      <section class=\"{CARD} overflow-hidden\" aria-labelledby=\"commands-title\">\n        \
+             <div class=\"flex flex-wrap items-baseline justify-between gap-3 px-5 pb-3 pt-5 sm:px-6\">\n          <h2 id=\"commands-title\" class=\"text-lg font-semibold tracking-tight\">Commands</h2>\n          \
+             <p class=\"text-xs text-faint\"><span class=\"tabular-nums\">{}</span> probed, most help tokens first</p>\n        </div>\n        \
+             <table class=\"w-full border-collapse text-left\">\n          <caption class=\"sr-only\">Probed commands with their help tokens and parse confidence</caption>\n          \
+             <thead class=\"bg-subtle/50\"><tr><th scope=\"col\" class=\"{th} pl-4 pr-2 text-left sm:pl-5\">Command</th><th scope=\"col\" class=\"{th} px-2 text-right\">Tokens</th><th scope=\"col\" class=\"{th} pl-2 pr-4 text-right sm:pr-5\">Parse confidence</th></tr></thead>\n          \
+             <tbody>{body}\n          </tbody>\n        </table>{footer}\n      </section>",
+            commands.len(),
         )
     }
 
@@ -621,37 +781,39 @@ impl Builder<'_> {
         let line =
             |text: String| format!("\n        <p class=\"mt-3 text-xs text-faint\">{text}</p>");
         let rank = self.ranks[pos];
+        let (prev, next) = (self.prev_same[pos], self.next_same[pos]);
         if rank.shared {
-            let with = if pos + 1 < self.ranked.len() && self.ranks[pos + 1].number == rank.number {
-                other(pos + 1)
-            } else {
-                other(pos - 1)
+            let with = match next {
+                Some(n) if self.ranks[n].number == rank.number => other(n),
+                _ => other(prev.unwrap_or(pos)),
+            };
+            let cost = match row.kind {
+                Kind::Mcp => "token cost",
+                Kind::Cli => "root help tokens",
             };
             return line(format!(
-                "Shares rank {} with {}, level on score, findings and token cost.",
+                "Shares rank {} with {}, level on score, findings and {cost}.",
                 rank.number,
                 esc(with.name)
             ));
         }
-        if pos + 1 < self.ranked.len() && other(pos + 1).score == row.score {
-            let below = other(pos + 1);
-            if let Some((signal, _)) = decide(row, below) {
-                return line(format!(
-                    "Ranked above {} on: {}",
-                    esc(below.name),
-                    signal_text(signal, row, below)
-                ));
-            }
+        if let Some(below) = next.map(other).filter(|b| b.score == row.score)
+            && let Some((signal, _)) = decide(row, below)
+        {
+            return line(format!(
+                "Ranked above {} on: {}",
+                esc(below.name),
+                signal_text(signal, row, below)
+            ));
         }
-        if pos > 0 && other(pos - 1).score == row.score {
-            let above = other(pos - 1);
-            if let Some((signal, _)) = decide(above, row) {
-                return line(format!(
-                    "Ranked below {} on: {}",
-                    esc(above.name),
-                    signal_text(signal, above, row)
-                ));
-            }
+        if let Some(above) = prev.map(other).filter(|a| a.score == row.score)
+            && let Some((signal, _)) = decide(above, row)
+        {
+            return line(format!(
+                "Ranked below {} on: {}",
+                esc(above.name),
+                signal_text(signal, above, row)
+            ));
         }
         String::new()
     }
@@ -668,6 +830,13 @@ impl Builder<'_> {
             let rank = self.ranks[p];
             format!("{}{}", if rank.shared { "=" } else { "" }, rank.number)
         });
+        let kind = row.kind;
+        let cli = kind == Kind::Cli;
+        let of_kind = match (self.mixed(), kind) {
+            (false, _) => "",
+            (true, Kind::Mcp) => " MCP servers",
+            (true, Kind::Cli) => " CLIs",
+        };
         let rank_note = position.map_or(String::new(), |p| self.rank_note(p));
         let check_note = row
             .note
@@ -701,6 +870,11 @@ impl Builder<'_> {
             Some("http") => "http",
             _ => "-",
         };
+        let (count_label, tokens_label) = if cli {
+            ("Commands probed", "Root help tokens")
+        } else {
+            ("Tools", "Token cost")
+        };
         let caps: Vec<&str> = report["caps"]
             .as_array()
             .into_iter()
@@ -725,14 +899,14 @@ impl Builder<'_> {
             ("Last changed", time(changed_date.as_deref())),
             ("Transport", transport.to_string()),
             (
-                "Tools",
+                count_label,
                 format!(
                     "<span class=\"tabular-nums\">{}</span>",
                     row.tools.map_or("-".to_string(), |t| t.to_string())
                 ),
             ),
             (
-                "Token cost",
+                tokens_label,
                 format!(
                     "<span class=\"tabular-nums\">{}</span>",
                     row.tokens.map_or("-".to_string(), fmt_int)
@@ -741,12 +915,15 @@ impl Builder<'_> {
             (
                 "Rank",
                 format!(
-                    "<span class=\"tabular-nums\">{rank} of {}</span>",
-                    self.ranked.len()
+                    "<span class=\"tabular-nums\">{rank} of {}{of_kind}</span>",
+                    self.kind_total[kind as usize]
                 ),
             ),
             ("Cap", format!("<span class=\"text-muted\">{cap}</span>")),
         ];
+        if cli {
+            facts.retain(|(label, _)| *label != "Transport");
+        }
         if let Some(source) = row.source {
             facts.push(("Source", source.to_string()));
         }
@@ -769,6 +946,14 @@ impl Builder<'_> {
         } else {
             String::new()
         };
+        let tags = [
+            Some(kind_chip(kind)),
+            cli.then(|| experimental_tag().to_string()),
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join("\n          ");
         let vendor = row.vendor.map_or(String::new(), |v| {
             format!("\n        <p class=\"mt-1 text-muted\">by {}</p>", esc(v))
         });
@@ -776,15 +961,23 @@ impl Builder<'_> {
             format!("<div class=\"text-xs text-faint\">rubric {}</div>", esc(r))
         });
 
-        let reproduce = row
-            .reproduce
-            .map(str::to_string)
-            .or_else(|| reproduce_command(row.target));
+        let reproduce = row.reproduce.map(str::to_string).or_else(|| {
+            if cli {
+                cli_reproduce_command(row.target, report["version"].as_str())
+            } else {
+                reproduce_command(row.target)
+            }
+        });
+        let reproduce_note = if cli {
+            "Same checks, no credentials: only help, version and unknown-flag invocations are run."
+        } else {
+            "Same checks, no credentials: tools are listed, never called."
+        };
         let reproduce = reproduce.map_or(String::new(), |command| {
             format!(
                 "\n\n      <section class=\"{CARD} p-5 sm:p-6\" aria-labelledby=\"repro-title\">\n        \
                  <h2 id=\"repro-title\" class=\"flex items-center gap-2 text-lg font-semibold tracking-tight\">{} Reproduce</h2>\n        \
-                 <p class=\"mt-1 text-sm text-muted\">Same checks, no credentials: tools are listed, never called.</p>\n        \
+                 <p class=\"mt-1 text-sm text-muted\">{reproduce_note}</p>\n        \
                  <div class=\"mt-4\">{}</div>\n      </section>",
                 icon("terminal", "size-5 text-faint"),
                 cmd("cmd-repro", &command, true)
@@ -844,28 +1037,34 @@ impl Builder<'_> {
              <div class=\"flex items-center gap-5 lg:flex-col lg:items-center lg:gap-3\">\n        \
              <div class=\"grade-tile size-24 rounded-2xl text-6xl sm:size-28 sm:text-7xl\" data-grade=\"{letter}\" role=\"img\" aria-label=\"Grade {letter}\"><span aria-hidden=\"true\">{letter}</span></div>\n        \
              <div class=\"lg:text-center\"><div class=\"text-3xl font-semibold tabular-nums tracking-tight\">{score_text}<span class=\"text-base font-normal text-faint\"> / 100</span></div>{rubric}</div>\n      </div>\n      \
-             <div class=\"min-w-0\">\n        <div class=\"flex flex-wrap items-center gap-2\">\n          <h1 id=\"server-title\" class=\"text-3xl font-semibold tracking-tight sm:text-4xl [overflow-wrap:anywhere]\">{name}</h1>\n          {official}\n        </div>{vendor}\n        \
+             <div class=\"min-w-0\">\n        <div class=\"flex flex-wrap items-center gap-2\">\n          <h1 id=\"server-title\" class=\"text-3xl font-semibold tracking-tight sm:text-4xl [overflow-wrap:anywhere]\">{name}</h1>\n          {tags}\n          {official}\n        </div>{vendor}\n        \
              <dl class=\"mt-5 grid grid-cols-2 gap-x-6 gap-y-3 text-sm sm:grid-cols-4\">{facts}\n        </dl>{check_note}{rank_note}\n      </div>\n      \
              <ul class=\"space-y-4 lg:border-l lg:border-line lg:pl-10\" aria-label=\"Category scores\">\n        {bars}\n      </ul>\n    </div>\n  </section>\n\n  \
              <div class=\"mt-6 grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]\">\n    <div class=\"min-w-0 space-y-6\">\n      \
-             {why}{findings}{probe}{reproduce}\n    </div>\n\n    <aside class=\"space-y-6\">\n      {history}{tokens}{help}{policies}\n    </aside>\n  </div>\n</main>\n",
+             {why}{findings}{commands}{probe}{reproduce}\n    </div>\n\n    <aside class=\"space-y-6\">\n      {history}{tokens}{help}{policies}\n    </aside>\n  </div>\n</main>\n",
             home = self.href(1, "index.html"),
             back = icon("arrow-left", "size-3.5"),
-            bars = self.category_bars(&report["scores"]),
+            bars = self.category_bars(&report["scores"], kind),
             why = self.why_not_a(report),
-            findings = self.findings(report),
+            findings = self.findings(report, kind),
+            commands = if cli {
+                self.commands_panel(row, report)
+            } else {
+                String::new()
+            },
             probe = self.probe_notes(report),
             tokens = self.token_card(row, report),
             policies = self.policy_links(),
         );
 
+        let noun = if cli { "CLI" } else { "MCP server" };
         let description = format!(
-            "{} MCP server report card: grade {letter}, score {score_text}/100. Findings, fixes and grade history.",
+            "{} {noun} report card: grade {letter}, score {score_text}/100. Findings, fixes and grade history.",
             row.name
         );
         let head = Head {
             title: format!(
-                "{} MCP server: {letter} ({score_text}) \u{b7} {}",
+                "{} {noun}: {letter} ({score_text}) \u{b7} {}",
                 row.name, self.options.title
             ),
             description,
@@ -884,7 +1083,7 @@ impl Builder<'_> {
         let row = &self.rows[index];
         let report = &self.input.reports[row.id];
         let cap = |text: &str| excerpt(text, OG_TEXT_MAX);
-        let categories = CATEGORIES
+        let categories = categories(row.kind)
             .iter()
             .filter_map(|(name, _, _, key)| Some((cap(name), score(&report["scores"][*key])?)))
             .collect();
@@ -893,6 +1092,7 @@ impl Builder<'_> {
             vendor: row.vendor.map(cap),
             grade: row.grade?,
             score: row.score?,
+            cli: row.kind == Kind::Cli,
             tools: usize::try_from(row.tools.unwrap_or(0)).unwrap_or(usize::MAX),
             tokens: row.tokens,
             version: row.version.map(cap),

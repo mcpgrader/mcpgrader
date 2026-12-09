@@ -1,0 +1,85 @@
+{
+  "schemaVersion": "1",
+  "tool": "mcpgrader",
+  "kind": "cli",
+  "experimental": true,
+  "version": "0.4.0",
+  "rubric": "cli-v0",
+  "target": {
+    "command": [
+      "evil-tool",
+      "it's",
+      "<img src=x onerror=alert(1)>",
+      "a b"
+    ]
+  },
+  "cli": {
+    "name": "<b>x</b>",
+    "version": "2.0 javascript:alert(1)\u202e"
+  },
+  "grade": "C",
+  "score": 73,
+  "scoreExact": 73.4,
+  "caps": [
+    "capped at C: <b>1 error</b>"
+  ],
+  "whyNotA": [
+    "Conventions 60: <script>x</script> (-40)"
+  ],
+  "scores": {
+    "conventions": 60,
+    "quality": 70,
+    "security": 100,
+    "performance": 86
+  },
+  "metrics": {
+    "rootHelpTokens": {
+      "o200k_base": 3000,
+      "cl100k_base": 2900,
+      "claude_est": 3200
+    },
+    "helpTreeTokens": {
+      "o200k_base": 11000,
+      "cl100k_base": 10500,
+      "claude_est": 11500
+    },
+    "rootHelpMs": 42,
+    "commandsProbed": 2,
+    "commandsDiscovered": 2,
+    "commandsSkipped": 0,
+    "truncated": false
+  },
+  "findings": [
+    {
+      "id": "CLI101",
+      "severity": "error",
+      "category": "quality",
+      "tool": "<tool>",
+      "message": "<u>bad</u> \u001b[1m",
+      "fix": "<b>fix</b>"
+    }
+  ],
+  "commands": [
+    {
+      "path": [],
+      "description": "<b>root</b> \u202e",
+      "tokens": 3000,
+      "framework": "<i>x</i>",
+      "confidence": "high",
+      "quality": 50
+    },
+    {
+      "path": [
+        "<img src=x onerror=alert(1)>",
+        "sub \u001b[31mred"
+      ],
+      "description": "<script>alert(1)</script>",
+      "tokens": 8000,
+      "framework": null,
+      "confidence": "low",
+      "quality": 10
+    }
+  ],
+  "probeErrors": [],
+  "probeNotes": []
+}
