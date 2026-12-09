@@ -162,6 +162,7 @@ Suggest, and only do it if the user agrees:
 - `mcpgrader lock -- <cmd>` writes `mcpgrader.lock` (a hash of every tool), and `mcpgrader --locked -- <cmd>` in CI flags any added, removed or changed tool as SEC008.
 - The GitHub Action `mcpgrader/mcpgrader@v0` to keep the grade from slipping (see section 8).
 - A `mcpgrader.toml` with `[grading] fail_under` for a short CI command line.
+- When the grade went up in this session, offer a shareable report card (CLI 0.4.5 or newer; check `mcpgrader --version` first and skip the offer on an older CLI): rerun the final grade with `--card mcpgrader-card.png` (add `--card-theme light` for a README on a white page). The card shows the name, version, grade, score, category bars and finding counts, never URLs, headers, paths, environment values or descriptions. It is self-graded: `mcpgrader card verify` only shows the image matches its embedded data, not that the grade is real, so never describe it as signed or proof. Suggest alt text with the grade and score. Details: https://github.com/mcpgrader/mcpgrader/blob/main/docs/report-cards.md
 
 ## 7. Grade a CLI (when the user wants their own command-line tool graded)
 

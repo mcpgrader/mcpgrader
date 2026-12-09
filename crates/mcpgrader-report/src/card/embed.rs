@@ -39,8 +39,9 @@ const SMALL_MAX_BYTES: usize = 64;
 const SNAPSHOT_MAX_BYTES: usize = 128;
 /// Most text chunks (of any kind) a card may have. A card writes five.
 const TEXT_CHUNKS_MAX: usize = 16;
-/// Largest file `verify` reads. A card is well under 1 MiB.
-pub const FILE_MAX_BYTES: usize = 16 * 1024 * 1024;
+/// Largest file `verify` reads. A card is well under 1 MiB, and a small cap also bounds the memory
+/// the decoder spends on chunks before they are counted.
+pub const FILE_MAX_BYTES: usize = 2 * 1024 * 1024;
 /// Most memory the PNG decoder may use.
 const DECODE_LIMIT_BYTES: usize = 32 * 1024 * 1024;
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -279,8 +280,12 @@ pub fn verify(bytes: &[u8]) -> Result<Verified, VerifyError> {
             REPORT_MAX_BYTES / 1024
         )));
     }
-    let embedded: Embedded = serde_json::from_str(report)
-        .map_err(|e| VerifyError::Invalid(format!("`{KEY_REPORT}` is not card data ({e})")))?;
+    let embedded: Embedded = serde_json::from_str(report).map_err(|e| {
+        VerifyError::Invalid(format!(
+            "`{KEY_REPORT}` is not card data ({})",
+            super::shown(&excerpt(&e.to_string(), 200))
+        ))
+    })?;
     if embedded.schema != SCHEMA {
         return Err(VerifyError::Invalid(format!(
             "`{KEY_REPORT}` has schema {}, expected {SCHEMA}",
@@ -692,6 +697,23 @@ mod tests {
         assert!(
             matches!(&error, VerifyError::NotACard(why) if why.contains("too big")),
             "{error}"
+        );
+    }
+
+    #[test]
+    fn a_json_error_does_not_echo_control_characters() {
+        let png = render_png(&card(), Theme::Dark).unwrap();
+        let (rgba, mut text) = parts(&png);
+        text.retain(|(k, _)| k != KEY_REPORT);
+        text.push((
+            KEY_REPORT.to_string(),
+            r#"{"\u001b]0;PWNED\u0007": 1}"#.into(),
+        ));
+        let error = verify(&rebuild(&rgba, &text)).unwrap_err().to_string();
+        assert!(error.contains("not card data"), "{error}");
+        assert!(
+            !error.contains('\u{1b}') && !error.contains('\u{7}'),
+            "{error:?}"
         );
     }
 
