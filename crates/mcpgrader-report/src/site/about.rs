@@ -55,6 +55,8 @@ const SECTIONS: [(&str, &str); 6] = [
 
 impl Builder<'_> {
     pub(super) fn about_page(&self) -> String {
+        // The MCP rubric of this build: every report on the site was graded or regraded with it.
+        let mcp_rubric = mcpgrader_checks::rubric::RUBRIC_VERSION;
         let categories: String = CATEGORIES
             .iter()
             .map(|(name, weight, rules, text)| {
@@ -138,7 +140,7 @@ impl Builder<'_> {
             "<main id=\"main\" class=\"mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14\">\n  \
              <div class=\"max-w-2xl\">\n    <p class=\"text-sm font-medium text-accent\">Methodology</p>\n    \
              <h1 class=\"mt-2 text-4xl font-semibold tracking-[-0.03em] text-balance sm:text-5xl\">How the grades work</h1>\n    \
-             <p class=\"mt-4 text-lg text-muted text-pretty\">mcpgrader connects to a server, lists what it advertises, and scores that against rubric v2. It never calls a tool. Every number on this site can be reproduced with one command.</p>\n  </div>\n\n  \
+             <p class=\"mt-4 text-lg text-muted text-pretty\">mcpgrader connects to a server, lists what it advertises, and scores that against rubric {mcp_rubric}. It never calls a tool. Every number on this site can be reproduced with one command.</p>\n  </div>\n\n  \
              <div class=\"mt-12 grid gap-12 lg:grid-cols-[12rem_minmax(0,1fr)]\">\n    \
              <nav aria-label=\"On this page\" class=\"hidden lg:block\">\n      <ul class=\"sticky top-20 space-y-0.5 text-sm\">{toc}</ul>\n    </nav>\n\n    \
              <div class=\"prose min-w-0 max-w-3xl space-y-16\">\n      \
@@ -161,7 +163,7 @@ impl Builder<'_> {
              <thead><tr><th scope=\"col\" class=\"py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint\">tools/list tokens</th><th scope=\"col\" class=\"py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint\"><span class=\"sr-only\">Band</span></th><th scope=\"col\" class=\"py-2.5 text-right text-xs font-medium uppercase tracking-wide text-faint\">Starts at</th></tr></thead>\n            \
              <tbody>{bands}</tbody>\n          </table>\n        </div>\n      </section>\n\n      \
              {cli_section}<section id=\"calibration\" aria-labelledby=\"cal-h\">\n        <h2 id=\"cal-h\" class=\"{H2}\">Calibration</h2>\n        \
-             <p class=\"mt-3\">Rubric v2 was tuned against <strong>47 real servers</strong> before this leaderboard existed: A 7, B 23, C 12, D 5, F 0. The full table, with every server&rsquo;s caps and &ldquo;Why not A&rdquo;, is in <a href=\"{CALIBRATION_DOC}\">docs/calibration.md</a>. Rule changes are re-run against that set and the grade diff is reviewed before it reaches this site.</p>\n      </section>\n\n      \
+             <p class=\"mt-3\">Rubric {mcp_rubric} is calibrated against a fixed set of real servers. The grade distribution and the full table, with every server&rsquo;s caps and &ldquo;Why not A&rdquo;, are in <a href=\"{CALIBRATION_DOC}\">docs/calibration.md</a>. Rule changes are re-run against that set and the grade diff is reviewed before it reaches this site.</p>\n      </section>\n\n      \
              <section id=\"daily\" aria-labelledby=\"daily-h\">\n        <h2 id=\"daily-h\" class=\"{H2}\">The daily run</h2>\n        \
              <p class=\"mt-3\">Every server that can be graded without credentials is re-checked daily, each in its own sandboxed VM, with no secrets and no network for stdio servers. A server&rsquo;s page changes only when something material changes: a new version, a new tool list, a new grade, or a new mcpgrader release.</p>\n        \
              <p>If a check fails, the last good result stays up for 7 days, marked with the date of the last successful check. Servers that need an OAuth login are listed separately, unranked, until someone submits a snapshot.</p>\n      </section>\n\n      \
@@ -175,7 +177,10 @@ impl Builder<'_> {
         );
         let head = Head {
             title: format!("Methodology \u{b7} {}", self.options.title),
-            description: "How mcpgrader grades MCP servers: rubric v2 weights, caps, token bands, calibration on 47 real servers, and the maintainer policy.".into(),
+            description: format!(
+                "How mcpgrader grades MCP servers: rubric {} weights, caps, token bands, calibration on real servers, and the maintainer policy.",
+                mcpgrader_checks::rubric::RUBRIC_VERSION
+            ),
             path: "about.html".into(),
             og_image: None,
         };
