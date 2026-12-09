@@ -60,6 +60,7 @@ expression: "page(&built(true), \"servers/github.html\")"
       <div class="min-w-0">
         <div class="flex flex-wrap items-center gap-2">
           <h1 id="server-title" class="text-3xl font-semibold tracking-tight sm:text-4xl [overflow-wrap:anywhere]">GitHub</h1>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-faint" title="MCP server">MCP</span>
           <span class="inline-flex items-center gap-1 rounded-full bg-accent-soft px-1.5 py-px text-[11px] font-medium text-accent"><svg class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>official</span>
         </div>
         <p class="mt-1 text-muted">by GitHub</p>

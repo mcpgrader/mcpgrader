@@ -6,10 +6,10 @@ use std::fmt::Write as _;
 
 use super::html::{
     Head, Nav, band, band_label, category_label, cmd, community_tag, days_between, esc, escape,
-    fmt_int, fmt_tokens, grade_badge, human_date, icon, note_line, official_tag, plural,
+    fmt_int, fmt_tokens, grade_badge, human_date, icon, kind_chip, note_line, official_tag, plural,
     shell_quote, stale_mark, token_width,
 };
-use super::{Builder, Row, valid_site_name};
+use super::{Builder, Kind, Row, valid_site_name};
 
 const GRADE_RANGES: [(char, &str); 5] = [
     ('A', "90 and up"),
@@ -110,12 +110,40 @@ impl Builder<'_> {
                 .filter_map(|&i| self.rows[i].score.map(u64::from))
                 .collect(),
         );
-        let median_tokens = median(
-            self.ranked
-                .iter()
-                .filter_map(|&i| self.rows[i].tokens)
-                .collect(),
-        );
+        let median_tokens = |kind: Kind| {
+            let tokens = median(
+                self.ranked
+                    .iter()
+                    .filter(|&&i| self.rows[i].kind == kind)
+                    .filter_map(|&i| self.rows[i].tokens)
+                    .collect(),
+            );
+            tokens.map_or("-".to_string(), fmt_tokens)
+        };
+        let stat = |label: &str, value: &str| {
+            format!(
+                "<div><dt class=\"text-xs text-faint\">{label}</dt><dd class=\"mt-0.5 text-lg font-semibold tabular-nums\">{value}</dd></div>"
+            )
+        };
+        let median_score = median_score.map_or("-".to_string(), |v| v.to_string());
+        let stats = match (self.kind_total[0] > 0, self.kind_total[1] > 0) {
+            (true, true) => [
+                stat("Median score", &median_score),
+                stat("Median tokens (MCP)", &median_tokens(Kind::Mcp)),
+                stat("Median help tokens (CLI)", &median_tokens(Kind::Cli)),
+            ],
+            (false, true) => [
+                stat("Median score", &median_score),
+                stat("Median help tokens", &median_tokens(Kind::Cli)),
+                stat("Rubric", &esc(&self.cli_rubric)),
+            ],
+            _ => [
+                stat("Median score", &median_score),
+                stat("Median tokens", &median_tokens(Kind::Mcp)),
+                stat("Calibrated on", "47"),
+            ],
+        }
+        .join("\n        ");
         let login = if self.login.is_empty() {
             String::new()
         } else {
@@ -136,11 +164,7 @@ impl Builder<'_> {
              <div class=\"mt-4 flex h-7 overflow-hidden rounded-md\" aria-hidden=\"true\">{segments}</div>\n      \
              <ul class=\"mt-5 space-y-2.5\" aria-label=\"Servers per grade\">{list}</ul>\n      \
              <dl class=\"mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4 text-center\">\n        \
-             <div><dt class=\"text-xs text-faint\">Median score</dt><dd class=\"mt-0.5 text-lg font-semibold tabular-nums\">{}</dd></div>\n        \
-             <div><dt class=\"text-xs text-faint\">Median tokens</dt><dd class=\"mt-0.5 text-lg font-semibold tabular-nums\">{}</dd></div>\n        \
-             <div><dt class=\"text-xs text-faint\">Calibrated on</dt><dd class=\"mt-0.5 text-lg font-semibold tabular-nums\">47</dd></div>\n      </dl>\n    </div>",
-            median_score.map_or("-".to_string(), |v| v.to_string()),
-            median_tokens.map_or("-".to_string(), fmt_tokens),
+             {stats}\n      </dl>\n    </div>",
         )
     }
 
@@ -160,6 +184,18 @@ impl Builder<'_> {
     fn table_row(&self, pos: usize, row: &Row, has: &Columns) -> String {
         let rank = self.ranks[pos - 1];
         let rank_text = format!("{}{}", if rank.shared { "=" } else { "" }, rank.number);
+        let rank_cell = if self.mixed() {
+            format!(
+                "<span title=\"Rank {rank_text} among {}\">{rank_text}</span><span class=\"block text-[11px]\">{}</span>",
+                match row.kind {
+                    Kind::Mcp => "MCP servers",
+                    Kind::Cli => "CLIs",
+                },
+                row.kind.label()
+            )
+        } else {
+            rank_text
+        };
         let category = self.category_of(row);
         let name = if self.is_linked(row) {
             format!(
@@ -195,16 +231,18 @@ impl Builder<'_> {
                 fmt_tokens(t)
             )
         });
+        let chip = kind_chip(row.kind);
         let note = row.note.map_or(String::new(), |n| {
             format!("\n        {}", note_line(n, "mt-0.5"))
         });
         let mut out = format!(
-            "<tr class=\"group border-t border-line hover:bg-subtle/60\" data-cat=\"{}\" data-official=\"{}\" data-search=\"{}\"\n        \
+            "<tr class=\"group border-t border-line hover:bg-subtle/60\" data-kind=\"{}\" data-cat=\"{}\" data-official=\"{}\" data-search=\"{}\"\n        \
              data-rank=\"{}\" data-pos=\"{pos}\" data-score=\"{}\" data-name=\"{}\" data-tools=\"{}\" data-tokens=\"{}\" data-changed=\"{}\">\n      \
-             <td class=\"py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5\">{rank_text}</td>\n      \
+             <td class=\"py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5\">{rank_cell}</td>\n      \
              <td class=\"px-2 py-3\">{}</td>\n      \
-             <td class=\"min-w-0 px-2 py-3\">\n        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n          {name}\n          {tag}\n        </div>\n        \
+             <td class=\"min-w-0 px-2 py-3\">\n        <div class=\"flex flex-wrap items-center gap-x-2 gap-y-1\">\n          {name}\n          {chip}\n          {tag}\n        </div>\n        \
              <div class=\"mt-0.5 text-xs text-faint\">{vendor}{compact_tokens}</div>{note}\n      </td>\n",
+            row.kind.slug(),
             row.category.unwrap_or_default(),
             row.official,
             esc(&search),
@@ -308,6 +346,21 @@ impl Builder<'_> {
         } else {
             ""
         };
+        let kinds = if self.mixed() {
+            let [mcp, cli] = self.kind_total;
+            let count = |n: usize| format!(" <span class=\"opacity-60 tabular-nums\">{n}</span>");
+            format!(
+                "\n    <div class=\"js-only -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0\" role=\"group\" aria-label=\"Filter by kind\">\n      \
+                 {chip}data-filter-kind=\"\" aria-pressed=\"true\">All{}</button>\n      \
+                 {chip}data-filter-kind=\"mcp\" aria-pressed=\"false\">MCP servers{}</button>\n      \
+                 {chip}data-filter-kind=\"cli\" aria-pressed=\"false\" title=\"CLI grading is experimental\">CLIs{} <span class=\"text-[11px] opacity-60\">experimental</span></button>\n    </div>",
+                count(mcp + cli),
+                count(mcp),
+                count(cli),
+            )
+        } else {
+            String::new()
+        };
         let chip_row = if has.category {
             format!(
                 "\n    <div class=\"js-only -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0\" role=\"group\" aria-label=\"Filter by category\">\n      {chips}\n    </div>"
@@ -315,6 +368,7 @@ impl Builder<'_> {
         } else {
             String::new()
         };
+        let chip_row = format!("{kinds}{chip_row}");
         let search = format!(
             "<div class=\"js-only flex w-full items-center gap-2 sm:w-auto\">\n        \
              <label class=\"relative flex-1 sm:w-72 sm:flex-none\">\n          <span class=\"sr-only\">Search servers</span>\n          \
@@ -336,6 +390,32 @@ impl Builder<'_> {
             .enumerate()
             .map(|(n, &i)| self.table_row(n + 1, &self.rows[i], &has))
             .collect();
+        let (one, many, ranked_by) = match self.kind_total.map(|n| n > 0) {
+            [true, true] => (
+                "entry",
+                "entries",
+                "ranked by score, with ranks counted within each kind",
+            ),
+            [false, true] => ("CLI", "CLIs", "ranked by score"),
+            _ => ("server", "servers", "ranked by score"),
+        };
+        let count_text = if rows.len() == 1 {
+            format!("1 {one}")
+        } else {
+            format!("{} {many}", rows.len())
+        };
+        let caption = match self.kind_total.map(|n| n > 0) {
+            [true, true] => "MCP servers and CLIs",
+            [false, true] => "CLIs",
+            _ => "MCP servers",
+        };
+        let token_what = match self.kind_total.map(|n| n > 0) {
+            [true, true] => {
+                "<code class=\"code\">tools/list</code> array (for a CLI, the root help text)"
+            }
+            [false, true] => "root help text",
+            _ => "<code class=\"code\">tools/list</code> array",
+        };
         let mut head = String::from(
             "<th scope=\"col\" class=\"w-10 py-2.5 pl-4 pr-1 text-right text-xs font-medium text-faint sm:pl-5\"><span class=\"sr-only\">Rank</span>#</th>\n            \
              <th scope=\"col\" class=\"w-12 px-2 py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint\">Grade</th>\n            ",
@@ -346,8 +426,13 @@ impl Builder<'_> {
             columns.push(th("Category", None, "hidden lg:table-cell", false, None));
         }
         columns.push(th("Score", Some("score"), "w-16", true, Some("descending")));
+        let tools_label = match self.kind_total.map(|n| n > 0) {
+            [true, true] => "Tools / cmds",
+            [false, true] => "Commands",
+            _ => "Tools",
+        };
         columns.push(th(
-            "Tools",
+            tools_label,
             Some("tools"),
             "hidden md:table-cell w-16",
             true,
@@ -380,17 +465,15 @@ impl Builder<'_> {
         format!(
             "<section id=\"leaderboard\" class=\"mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-14\" aria-labelledby=\"lb-title\">\n    \
              <div class=\"flex flex-wrap items-end justify-between gap-4\">\n      <div>\n        <h2 id=\"lb-title\" class=\"text-2xl font-semibold tracking-tight\">Leaderboard</h2>\n        \
-             <p class=\"mt-1 text-sm text-muted\"><span id=\"lb-count\">{n} {servers}</span>, ranked by score. Open a server for its full report card.</p>\n      </div>\n      {search}\n    </div>{chips}\n\n    \
+             <p class=\"mt-1 text-sm text-muted\"><span id=\"lb-count\" data-one=\"{one}\" data-many=\"{many}\">{count_text}</span>, {ranked_by}. Open a server for its full report card.</p>\n      </div>\n      {search}\n    </div>{chips}\n\n    \
              <div class=\"mt-5 overflow-x-auto rounded-(--radius-card) border border-line bg-surface\">\n      <table id=\"lb-table\" class=\"w-full border-collapse text-left\">\n        \
-             <caption class=\"sr-only\">MCP servers ranked by mcpgrader score. Column headers sort the table.</caption>\n        \
+             <caption class=\"sr-only\">{caption} ranked by mcpgrader score. Column headers sort the table.</caption>\n        \
              <thead class=\"bg-subtle/50\">\n          <tr>\n            {head}\n          </tr>\n        </thead>\n        <tbody>\n{}\n        </tbody>\n      </table>\n      \
              <p id=\"lb-empty\" class=\"hidden border-t border-line px-5 py-10 text-center text-sm text-muted\">No servers match. <button type=\"button\" data-reset class=\"cursor-pointer font-medium text-accent underline underline-offset-4\">Clear filters</button></p>\n    </div>\n    \
-             <p class=\"mt-3 text-xs text-faint\">Token cost is the <code class=\"code\">tools/list</code> array in o200k_base tokens: what a client puts in the model&rsquo;s context before any work. Bar scale is square-root. <a class=\"text-accent hover:underline\" href=\"{}\">Token bands</a></p>{}\n  </section>",
+             <p class=\"mt-3 text-xs text-faint\">Token cost is the {token_what} in o200k_base tokens: what a client puts in the model&rsquo;s context before any work. Bar scale is square-root. <a class=\"text-accent hover:underline\" href=\"{}\">Token bands</a></p>{}\n  </section>",
             rows.join("\n"),
             self.about_anchor(0, "tokens"),
             self.not_graded(),
-            n = rows.len(),
-            servers = plural(rows.len() as u64, "server"),
         )
     }
 

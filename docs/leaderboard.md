@@ -47,7 +47,7 @@ The live leaderboard names real servers and their grades. Publish it only after 
 
 ## The `site` command
 
-`mcpgrader site` turns the output of `batch` into a static leaderboard: a hero
+`mcpgrader site` turns the output of `batch` into a static leaderboard of MCP servers and, experimentally, of command-line tools graded with `mcpgrader cli` (see [Kinds](#kinds)): a hero
 with the grade distribution, a sortable and filterable table, a "Requires login"
 section for unranked servers, one report card per graded server (category meters,
 why not A, findings grouped by rule with tools and fix, grade history, a command
@@ -72,7 +72,7 @@ from servers is sanitized and HTML-escaped.
 | `--base-url <path>` | Serve from a sub-path, for example `/mcpgrader/`. Links are relative without it |
 | `--issues-url <url>` | New-issue page of the repository that holds the issue forms, for example `https://github.com/<owner>/<repo>/issues/new`, with no query. Adds the issue links below. Left out without it |
 | `--site-url <url>` | Absolute URL the site is served at. Adds canonical links and `og:image` (`<url>/og/<id>.png`). Left out without it |
-| `--policy-url <url>` | Maintainer policy, linked from the footer and the methodology page. Left out without it |
+| `--policy-url <url>` | Maintainer policy, linked from the footer and the methodology page. Without it the link goes to the `maintainers` page when there is one, else to the methodology page |
 | `--page <slug>=<file>` | Add a page from a Markdown file, written to `<slug>.html` and linked from the footer of every page and from the "About this leaderboard" card of every server page. Repeatable; the order is kept. See below |
 | `--notice <text>` | Plain-text banner (at most 300 characters, no control or invisible characters) shown under the header of every page, escaped |
 | `--hide-distribution` | Leave the grade distribution card (servers per grade, medians) off the index page. The hero keeps one column. Off by default |
@@ -90,6 +90,8 @@ become plain text. Headings get ids for anchors, and tables and strikethrough wo
 or reserved slug, a bad slug, a missing, unreadable or oversize file, or a missing title is a
 usage error (exit 3). The pages use the same layout and `.prose` column as `about.html`.
 
+A page named `maintainers` is the target of every "Maintainer policy" link (footer and the "About this leaderboard" card) when no `--policy-url` is given, and is then not listed a second time under its own title. With a `--policy-url`, that URL wins and the `maintainers` page is listed like any other page.
+
 A page named `methodology` replaces the built-in methodology page: `about.html` is not written, every built-in link to it (the header "Methodology" link, the footer, the server pages, the token bands link, the policy fallback) goes to `methodology.html`, with `#tokens` or `#policy` added only when the page has a heading with that id, and the footer and the "About this leaderboard" card list that page once, under its own title.
 
 Each server page links to `<issues-url>?template=<form>&server=<id>`:
@@ -103,6 +105,8 @@ Each server page links to `<issues-url>?template=<form>&server=<id>`:
 The input is the batch directory: the rows of `index.json`, `<id>/report.json` for
 each graded row, and optionally `<id>/history.jsonl`. A plain `mcpgrader batch`
 directory works; the optional fields make the site richer.
+
+Row fields for a CLI (the same row layout, `kind` set to `cli`): `name`, `target` (`{"command": [...]}`, the `type` is ignored), `grade`, `score`, `scoreExact`, `findingCounts`, `tokens` (the root help tokens, `{o200k_base, cl100k_base, claude_est}`), the number of commands probed as `toolsCount` (`commandsCount` is read too) and `scores` (`conventions`, `quality`, `security`, `performance`). Without a row value the site falls back to the report, see [Kinds](#kinds).
 
 Optional row fields: `displayName`, `vendor`, `category` (a slug of `a-z`, `0-9`
 and `-`), `official` (bool), `lastChecked`, `lastChanged` (`YYYY-MM-DD`),
@@ -120,13 +124,36 @@ Category slugs get a fixed label (`ai-ml` is "AI & ML", `dev-tools` is "Dev tool
 map is shown with its hyphens as spaces and a capital first letter. The label is used in the chips,
 the table, the breadcrumbs and the server page.
 
+### Kinds
+
+`kind` is `mcp` or `cli`. It is the row's `kind`, else the report's `kind`, else `mcp`, so a batch written before CLI support is all MCP. A CLI row reads, with the report as the fallback for each:
+
+| Value | Row field | Report field |
+|---|---|---|
+| Name | `displayName` | `cli.name` |
+| Version | `detectedVersion` | `cli.version` (null shows "no version") |
+| Score, grade | `score`, `grade` | `score` |
+| Unrounded score | `scoreExact` | `scoreExact` |
+| Findings | `findingCounts` | `findings[].severity` (`error`, `warn`, `info`) |
+| Root help tokens | `tokens.o200k_base` | `metrics.rootHelpTokens.o200k_base` (`claude_est` for the Claude estimate) |
+| Commands probed | `toolsCount`, `commandsCount` | `metrics.commandsProbed` |
+| Category scores | | `scores.conventions`, `quality`, `security`, `performance` |
+| Help tree tokens | | `metrics.helpTreeTokens.o200k_base` |
+| Commands | | `commands[]`: `path` (words, empty for the root), `tokens`, `confidence` (`high` or `low`) |
+| Findings, caps, why not A | | `findings[]` (`tool` is the CLI's name for the root, else the path without it, shown as `<cli.name> <path>`), `caps`, `whyNotA` (absent for an A), `probeErrors`, `probeNotes` |
+| Reproduce | `reproduce` | `target.command`, `version` (mcpgrader's own, used in `npx -y mcpgrader@<version> cli -- <command>`; left out when it is not a plain version). A command with more than 64 words or a word that is not a string gets no reproduce block |
+| Rubric | | `rubric` (shown as the rubric in the stats card and the experimental tag) |
+| Experimental | | `experimental` is always shown for a CLI. `source` and `snapshotVersion` in a report are ignored |
+
+The methodology page gets a "CLI grading" section when a CLI row is present. A CLI page shows the CLI weights (Conventions 35%, Quality 30%, Security 15%, Performance 20%), a "Commands" panel (most help tokens first, 100 at most) and "Most expensive commands" from `commands[].tokens`. The page, the social card and the table mark CLI grading as experimental. The index page has a chip on every row and, only when both kinds are present, "All | MCP servers | CLIs" tabs (`?kind=cli`, script only: every row shows without JavaScript).
+
 ### Ranking
 
-Rows are ranked in this order, and popularity is never used:
+Ranks are computed within a kind: an MCP server and a CLI with the same score do not share a rank, are never explained against each other, and a server page says "3 of 12 CLIs" when both kinds are present. The "All" view lists rows by unrounded score, rows of different kinds that are level MCP first and then by name, and shows each row's rank within its kind (for example `3` over `CLI`); there is no combined rank. The stats card gives medians per kind. Rows of one kind are ranked in this order, and popularity is never used:
 
-1. Higher unrounded score: `scoreExact`, the weighted mean of the category scores before it is rounded to `score`, to 4 decimals. A row or report without it is computed from the report's `scores`, and then falls back to `score`.
+1. Higher unrounded score: `scoreExact`, the weighted mean of the category scores before it is rounded to `score`, to 4 decimals. For an MCP row, a missing or implausible value is computed from the report's `scores`, and then falls back to `score`. For a CLI row it falls back to `score` directly, because the MCP weights do not apply.
 2. Fewer findings, compared by severity: fewer errors, then fewer warnings, then fewer info findings (`findingCounts`, taken from the report's `findings` when the row has none).
-3. Lower `tools/list` token count (`tokens.o200k_base`).
+3. Lower `tools/list` token count (`tokens.o200k_base`); for a CLI, lower root help token count.
 
 Rows that are level on all of these share a rank, shown as `=3`, and the next row skips the places
 they take (standard competition ranking: 1, 2, =3, =3, 5). The name only orders the rows inside a

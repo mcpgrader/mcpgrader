@@ -1,0 +1,87 @@
+{
+  "schemaVersion": "1",
+  "tool": "mcpgrader",
+  "kind": "cli",
+  "experimental": true,
+  "version": "0.4.0",
+  "rubric": "cli-v0",
+  "source": "snapshot",
+  "snapshotVersion": "1",
+  "target": {
+    "command": [
+      "kubectl"
+    ]
+  },
+  "cli": {
+    "name": "kubectl",
+    "version": null
+  },
+  "grade": "A",
+  "score": 96,
+  "scoreExact": 96.4,
+  "caps": [],
+  "scores": {
+    "conventions": 94,
+    "quality": 100,
+    "security": 100,
+    "performance": 100
+  },
+  "metrics": {
+    "rootHelpTokens": {
+      "o200k_base": 642,
+      "cl100k_base": 630,
+      "claude_est": 690
+    },
+    "helpTreeTokens": {
+      "o200k_base": 852,
+      "cl100k_base": 830,
+      "claude_est": 900
+    },
+    "rootHelpMs": 30,
+    "commandsProbed": 2,
+    "commandsDiscovered": 2,
+    "commandsSkipped": 0,
+    "truncated": false
+  },
+  "findings": [
+    {
+      "id": "CLI003",
+      "severity": "warn",
+      "category": "spec",
+      "tool": "kubectl",
+      "message": "No version form worked",
+      "fix": "Support --version."
+    },
+    {
+      "id": "CLI102",
+      "severity": "info",
+      "category": "quality",
+      "tool": "codespace ssh",
+      "message": "Options without a description",
+      "fix": "Describe every option."
+    }
+  ],
+  "commands": [
+    {
+      "path": [],
+      "description": "kubectl controls the Kubernetes cluster manager.",
+      "tokens": 642,
+      "framework": null,
+      "confidence": "high",
+      "quality": 100
+    },
+    {
+      "path": [
+        "codespace",
+        "ssh"
+      ],
+      "description": "SSH into a codespace",
+      "tokens": 210,
+      "framework": null,
+      "confidence": "low",
+      "quality": 100
+    }
+  ],
+  "probeErrors": [],
+  "probeNotes": []
+}

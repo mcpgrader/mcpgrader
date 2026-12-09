@@ -1,0 +1,109 @@
+{
+  "schemaVersion": "1",
+  "tool": "mcpgrader",
+  "kind": "cli",
+  "experimental": true,
+  "version": "0.4.0",
+  "rubric": "cli-v0",
+  "target": {
+    "command": [
+      "gh"
+    ]
+  },
+  "cli": {
+    "name": "gh",
+    "version": "gh version 2.69.0"
+  },
+  "grade": "A",
+  "score": 97,
+  "scoreExact": 97.2,
+  "caps": [],
+  "whyNotA": [
+    "Quality 90: CLI102 on gh issue (-10)"
+  ],
+  "scores": {
+    "conventions": 100,
+    "quality": 90,
+    "security": 100,
+    "performance": 100
+  },
+  "metrics": {
+    "rootHelpTokens": {
+      "o200k_base": 504,
+      "cl100k_base": 497,
+      "claude_est": 534
+    },
+    "helpTreeTokens": {
+      "o200k_base": 2499,
+      "cl100k_base": 2410,
+      "claude_est": 2650
+    },
+    "rootHelpMs": 42,
+    "commandsProbed": 4,
+    "commandsDiscovered": 4,
+    "commandsSkipped": 0,
+    "truncated": false
+  },
+  "findings": [
+    {
+      "id": "CLI102",
+      "severity": "warn",
+      "category": "quality",
+      "tool": "gh issue",
+      "message": "Options without a description",
+      "fix": "Describe every option in the help text.",
+      "specUrl": "https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md"
+    },
+    {
+      "id": "CLI104",
+      "severity": "info",
+      "category": "quality",
+      "tool": "gh",
+      "message": "No usage line found",
+      "fix": "Start the help with a Usage: line."
+    }
+  ],
+  "commands": [
+    {
+      "path": [],
+      "description": "Work seamlessly with GitHub from the command line.",
+      "tokens": 504,
+      "framework": "cobra",
+      "confidence": "high",
+      "quality": 100
+    },
+    {
+      "path": [
+        "issue"
+      ],
+      "description": "Manage issues",
+      "tokens": 612,
+      "framework": "cobra",
+      "confidence": "high",
+      "quality": 75
+    },
+    {
+      "path": [
+        "pr"
+      ],
+      "description": "Manage pull requests",
+      "tokens": 480,
+      "framework": "cobra",
+      "confidence": "high",
+      "quality": 100
+    },
+    {
+      "path": [
+        "issue",
+        "list"
+      ],
+      "description": "List issues in a repository",
+      "tokens": 903,
+      "framework": "cobra",
+      "confidence": "low",
+      "quality": 100
+    }
+  ],
+  "probeErrors": [],
+  "probeNotes": []
+}

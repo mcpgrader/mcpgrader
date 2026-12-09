@@ -4,7 +4,7 @@ use std::fmt::Write as _;
 
 use mcpgrader_core::excerpt;
 
-use super::Builder;
+use super::{Builder, Kind};
 
 /// Longest text from a server that is placed in a page, in characters.
 const TEXT_MAX: usize = 600;
@@ -326,6 +326,26 @@ pub(super) fn community_tag() -> &'static str {
     "<span class=\"rounded-full border border-line px-1.5 py-px text-[11px] text-faint\">community</span>"
 }
 
+/// The "MCP" or "CLI" chip of a row.
+pub(super) fn kind_chip(kind: Kind) -> String {
+    let title = match kind {
+        Kind::Mcp => "MCP server",
+        Kind::Cli => "Command-line tool. CLI grading is experimental.",
+    };
+    format!(
+        "<span class=\"rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-faint\" title=\"{title}\">{}</span>",
+        kind.label()
+    )
+}
+
+/// Marks CLI grading as experimental.
+pub(super) fn experimental_tag(rubric: &str) -> String {
+    format!(
+        "<span class=\"rounded-full border border-line px-1.5 py-px text-[11px] text-faint\" title=\"CLI grading is experimental: the rubric ({}) and the report layout may change.\">experimental</span>",
+        esc(rubric)
+    )
+}
+
 fn copy_button(target_id: &str) -> String {
     format!(
         "<button type=\"button\" class=\"js-only inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint \
@@ -419,20 +439,14 @@ impl Builder<'_> {
         let methodology = self
             .methodology()
             .map_or("Methodology".to_string(), |page| esc(&page.title));
-        let policy = match &self.options.policy_url {
-            Some(url) => escape(url),
-            None => self.about_anchor(depth, "policy"),
-        };
+        let policy = self.policy_href(depth);
         let rubric = if self.rubric.is_empty() {
             String::new()
         } else {
             format!(" &middot; rubric {}", esc(&self.rubric))
         };
         let pages: String = self
-            .options
-            .pages
-            .iter()
-            .filter(|page| !self.is_methodology(page))
+            .listed_pages()
             .map(|page| {
                 format!(
                     "\n      <a class=\"hover:text-ink\" href=\"{}\">{}</a>",

@@ -1,5 +1,5 @@
 // mcpgrader leaderboard: progressive enhancement only. Every page works without this file.
-// Theme toggle, copy buttons, and (on the leaderboard) sort, category/official filters and search.
+// Theme toggle, copy buttons, and (on the leaderboard) sort, kind/category/official filters and search.
 (function () {
   "use strict";
   var root = document.documentElement;
@@ -53,11 +53,15 @@
   var countEl = document.getElementById("lb-count");
   var emptyEl = document.getElementById("lb-empty");
   var catBtns = document.querySelectorAll("[data-filter-cat]");
+  var kindBtns = document.querySelectorAll("[data-filter-kind]");
   var offBtn = document.querySelector("[data-filter-official]");
-  var state = { cat: "", q: "", official: false, key: "score", dir: "descending" };
+  var state = { kind: "", cat: "", q: "", official: false, key: "score", dir: "descending" };
 
-  // Restore from the URL so filtered views are shareable: ?cat=database&q=git&official=1
+  // Restore from the URL so filtered views are shareable: ?kind=cli&cat=database&q=git&official=1
   var params = new URLSearchParams(location.search);
+  // A kind is only honoured when the page has a tab for it, so a stale link never hides every row.
+  var wanted = params.get("kind") || "";
+  kindBtns.forEach(function (b) { if (wanted && b.dataset.filterKind === wanted) state.kind = wanted; });
   state.cat = params.get("cat") || "";
   state.q = params.get("q") || "";
   state.official = params.get("official") === "1";
@@ -65,6 +69,7 @@
 
   function syncUrl() {
     var p = new URLSearchParams();
+    if (state.kind) p.set("kind", state.kind);
     if (state.cat) p.set("cat", state.cat);
     if (state.q) p.set("q", state.q);
     if (state.official) p.set("official", "1");
@@ -75,16 +80,18 @@
   function apply() {
     var q = state.q.trim().toLowerCase(), shown = 0;
     rows.forEach(function (r) {
-      var ok = (!state.cat || r.dataset.cat === state.cat) &&
+      var ok = (!state.kind || r.dataset.kind === state.kind) &&
+               (!state.cat || r.dataset.cat === state.cat) &&
                (!state.official || r.dataset.official === "true") &&
                (!q || r.dataset.search.indexOf(q) !== -1);
       r.hidden = !ok;
       if (ok) shown++;
     });
+    kindBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.filterKind === state.kind)); });
     catBtns.forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.filterCat === state.cat)); });
     if (offBtn) offBtn.setAttribute("aria-pressed", String(state.official));
     if (countEl) {
-      var noun = rows.length === 1 ? " server" : " servers";
+      var noun = " " + (rows.length === 1 ? countEl.dataset.one || "server" : countEl.dataset.many || "servers");
       countEl.textContent = shown === rows.length ? rows.length + noun : shown + " of " + rows.length + noun;
     }
     if (emptyEl) emptyEl.classList.toggle("hidden", shown !== 0);
@@ -116,6 +123,9 @@
     sortBy(key, dir);
   });
 
+  kindBtns.forEach(function (b) {
+    b.addEventListener("click", function () { state.kind = b.dataset.filterKind; apply(); });
+  });
   catBtns.forEach(function (b) {
     b.addEventListener("click", function () { state.cat = b.dataset.filterCat; apply(); });
   });
@@ -123,7 +133,7 @@
   if (search) search.addEventListener("input", function () { state.q = search.value; apply(); });
   var reset = document.querySelector("[data-reset]");
   if (reset) reset.addEventListener("click", function () {
-    state.cat = ""; state.q = ""; state.official = false;
+    state.kind = ""; state.cat = ""; state.q = ""; state.official = false;
     if (search) search.value = "";
     apply();
   });

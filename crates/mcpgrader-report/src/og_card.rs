@@ -8,6 +8,9 @@ pub struct OgCard {
     pub vendor: Option<String>,
     pub grade: char,
     pub score: u32,
+    /// A command-line tool: the card says "commands" where an MCP server's says "tools".
+    pub cli: bool,
+    /// Tools listed, or commands probed for a CLI.
     pub tools: usize,
     pub tokens: Option<u64>,
     pub version: Option<String>,

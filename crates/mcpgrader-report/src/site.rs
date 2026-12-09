@@ -87,6 +87,9 @@ pub struct SiteOptions {
 /// Slug of the extra page that replaces the built-in methodology page.
 const METHODOLOGY: &str = "methodology";
 
+/// Slug of the extra page that the maintainer policy links point to when no policy URL is set.
+const MAINTAINERS: &str = "maintainers";
+
 /// Longest notice, in characters.
 const NOTICE_MAX: usize = 300;
 
@@ -331,9 +334,49 @@ pub fn load_batch(dir: &Path, warn: &mut dyn FnMut(String)) -> Result<SiteInput,
     })
 }
 
+/// What a row grades: an MCP server or a command-line tool. Rank, ties and the tie-break
+/// explanation are only ever computed between rows of the same kind.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+enum Kind {
+    Mcp,
+    Cli,
+}
+
+impl Kind {
+    fn slug(self) -> &'static str {
+        match self {
+            Kind::Mcp => "mcp",
+            Kind::Cli => "cli",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Kind::Mcp => "MCP",
+            Kind::Cli => "CLI",
+        }
+    }
+
+    fn from_slug(slug: &Value) -> Option<Self> {
+        match slug.as_str()? {
+            "mcp" => Some(Kind::Mcp),
+            "cli" => Some(Kind::Cli),
+            _ => None,
+        }
+    }
+}
+
+/// The `kind` of the index row, else the one of the report, else MCP.
+fn kind_of(entry: &Value, report: &Value) -> Kind {
+    Kind::from_slug(&entry["kind"])
+        .or_else(|| Kind::from_slug(&report["kind"]))
+        .unwrap_or(Kind::Mcp)
+}
+
 /// One row of the batch index, with the fields the site reads. Text fields are still
 /// raw server text: they are escaped where they are placed in a page.
 struct Row<'a> {
+    kind: Kind,
     /// The `name` of the row. A page and a link exist only when it passes [`valid_site_name`].
     id: &'a str,
     /// `displayName`, else the server's own name from its report, else the id.
@@ -352,7 +395,9 @@ struct Row<'a> {
     error: Option<&'a str>,
     error_kind: Option<&'a str>,
     requires_login: bool,
+    /// Tools listed, or commands probed for a CLI.
     tools: Option<u64>,
+    /// `tools/list` tokens, or root help tokens for a CLI (o200k_base).
     tokens: Option<u64>,
     target: &'a Value,
     /// The score before rounding, to 4 decimals. The integer score when nothing better is known.
@@ -378,7 +423,7 @@ fn milli(exact: f64) -> i64 {
 
 /// Which signal puts the row `a` ahead of or behind `b`, and whether `a` is ahead. `None` when
 /// they are level on every signal: unrounded score (higher), errors, warnings, info (fewer),
-/// then tools/list tokens (fewer). A value that is not known counts as the worst.
+/// then tools/list tokens, or root help tokens for a CLI (fewer). Both rows must be of the same kind. A value that is not known counts as the worst.
 fn decide(a: &Row, b: &Row) -> Option<(Signal, bool)> {
     let unknown = (u64::MAX, u64::MAX, u64::MAX);
     let (ca, cb) = (a.counts.unwrap_or(unknown), b.counts.unwrap_or(unknown));
@@ -396,10 +441,14 @@ fn decide(a: &Row, b: &Row) -> Option<(Signal, bool)> {
         .map(|(signal, order)| (signal, order.is_lt()))
 }
 
-fn exact_of(entry: &Value, report: &Value) -> f64 {
+fn exact_of(entry: &Value, report: &Value, kind: Kind) -> f64 {
     let scores = &report["scores"];
     let part = |key: &str| scores[key].as_u64().and_then(|v| u32::try_from(v).ok());
+    // The MCP weights say nothing about a CLI: its score is the stored `scoreExact`, or `score`.
     let computed = || {
+        if kind == Kind::Cli {
+            return None;
+        }
         Some(mcpgrader_checks::exact_score(
             &mcpgrader_checks::CategoryScores {
                 spec: part("spec")?,
@@ -477,10 +526,19 @@ impl<'a> Row<'a> {
         let id = entry["name"].as_str()?;
         let report = report.unwrap_or(&Value::Null);
         let tokens = &entry["tokens"];
+        let kind = kind_of(entry, report);
+        let cli = kind == Kind::Cli;
         Some(Self {
+            kind,
             id,
             name: non_empty(&entry["displayName"])
-                .or_else(|| non_empty(&report["server"]["name"]))
+                .or_else(|| {
+                    non_empty(if cli {
+                        &report["cli"]["name"]
+                    } else {
+                        &report["server"]["name"]
+                    })
+                })
                 .unwrap_or(id),
             vendor: non_empty(&entry["vendor"]),
             grade: grade_letter(&entry["grade"]),
@@ -489,8 +547,13 @@ impl<'a> Row<'a> {
             official: entry["official"].as_bool() == Some(true),
             last_checked: date_of(&entry["lastChecked"]),
             last_changed: date_of(&entry["lastChanged"]),
-            version: non_empty(&entry["detectedVersion"])
-                .or_else(|| non_empty(&report["server"]["version"])),
+            version: non_empty(&entry["detectedVersion"]).or_else(|| {
+                non_empty(if cli {
+                    &report["cli"]["version"]
+                } else {
+                    &report["server"]["version"]
+                })
+            }),
             source: entry["source"]
                 .as_str()
                 .filter(|s| matches!(*s, "probe" | "anonymous")),
@@ -502,24 +565,38 @@ impl<'a> Row<'a> {
                 && grade_letter(&entry["grade"]).is_none(),
             tools: entry["toolsCount"]
                 .as_u64()
-                .or_else(|| report["tools"].as_array().map(|t| t.len() as u64)),
+                .or_else(|| entry["commandsCount"].as_u64())
+                .or_else(|| {
+                    if cli {
+                        report["metrics"]["commandsProbed"].as_u64()
+                    } else {
+                        report["tools"].as_array().map(|t| t.len() as u64)
+                    }
+                }),
             tokens: tokens["o200k_base"]
                 .as_u64()
                 .or_else(|| tokens.as_u64())
-                .or_else(|| report["metrics"]["toolsListTokens"]["o200k_base"].as_u64()),
+                .or_else(|| {
+                    let key = if cli {
+                        "rootHelpTokens"
+                    } else {
+                        "toolsListTokens"
+                    };
+                    report["metrics"][key]["o200k_base"].as_u64()
+                }),
             target: if entry["target"].is_null() {
                 &report["target"]
             } else {
                 &entry["target"]
             },
-            exact: exact_of(entry, report),
+            exact: exact_of(entry, report, kind),
             counts: counts_of(entry, report),
         })
     }
 }
 
-/// A place on the leaderboard: rows level on every signal share one number, and the next
-/// row's number skips the places they take (1, =2, =2, 4).
+/// A place among the rows of one kind: rows level on every signal share one number, and the
+/// next row's number skips the places they take (1, =2, =2, 4).
 #[derive(Debug, Clone, Copy)]
 struct Rank {
     number: usize,
@@ -530,10 +607,17 @@ struct Builder<'a> {
     options: &'a SiteOptions,
     input: &'a SiteInput,
     rows: Vec<Row<'a>>,
-    /// Graded rows, best first (score, then name): their position is the rank.
+    /// Graded rows, best first by unrounded score. Rows of one kind are in rank order
+    /// (then name); rows of different kinds at the same score are listed MCP first.
     ranked: Vec<usize>,
-    /// The rank of each entry of `ranked`.
+    /// The rank of each entry of `ranked`, among the rows of its own kind.
     ranks: Vec<Rank>,
+    /// For each entry of `ranked`, the position of the next better and next worse row of
+    /// the same kind.
+    prev_same: Vec<Option<usize>>,
+    next_same: Vec<Option<usize>>,
+    /// Graded rows of each kind, indexed by [`Kind`] as `usize`.
+    kind_total: [usize; 2],
     /// Rows that need a login, in index order.
     login: Vec<usize>,
     /// Failed, skipped and otherwise ungraded rows, in index order.
@@ -542,6 +626,8 @@ struct Builder<'a> {
     linked: BTreeMap<&'a str, usize>,
     /// The distinct rubric versions of the reports, for the footer.
     rubric: String,
+    /// The distinct rubric versions of the CLI reports, else the current one.
+    cli_rubric: String,
 }
 
 impl<'a> Builder<'a> {
@@ -555,31 +641,44 @@ impl<'a> Builder<'a> {
             .filter(|&i| rows[i].grade.is_some())
             .collect();
         ranked.sort_by(|&a, &b| {
-            let order = match decide(&rows[a], &rows[b]) {
-                Some((_, true)) => Ordering::Less,
-                Some((_, false)) => Ordering::Greater,
-                None => Ordering::Equal,
-            };
-            order
-                .then_with(|| {
-                    rows[a]
-                        .name
-                        .to_lowercase()
-                        .cmp(&rows[b].name.to_lowercase())
+            let (ra, rb) = (&rows[a], &rows[b]);
+            milli(rb.exact)
+                .cmp(&milli(ra.exact))
+                .then_with(|| ra.kind.cmp(&rb.kind))
+                .then_with(|| match decide(ra, rb) {
+                    Some((_, true)) => Ordering::Less,
+                    Some((_, false)) => Ordering::Greater,
+                    None => Ordering::Equal,
                 })
+                .then_with(|| ra.name.to_lowercase().cmp(&rb.name.to_lowercase()))
                 .then_with(|| a.cmp(&b))
         });
         let mut ranks: Vec<Rank> = Vec::with_capacity(ranked.len());
+        let mut prev_same: Vec<Option<usize>> = vec![None; ranked.len()];
+        let mut next_same: Vec<Option<usize>> = vec![None; ranked.len()];
+        let mut last: [Option<usize>; 2] = [None; 2];
+        let mut kind_total = [0usize; 2];
         for (pos, &i) in ranked.iter().enumerate() {
-            let tied = pos > 0 && decide(&rows[ranked[pos - 1]], &rows[i]).is_none();
-            let number = if tied { ranks[pos - 1].number } else { pos + 1 };
-            if tied {
-                ranks[pos - 1].shared = true;
-            }
+            let k = rows[i].kind as usize;
+            kind_total[k] += 1;
+            let prev = last[k];
+            let tied = prev.filter(|&p| decide(&rows[ranked[p]], &rows[i]).is_none());
+            let number = match tied {
+                Some(p) => {
+                    ranks[p].shared = true;
+                    ranks[p].number
+                }
+                None => kind_total[k],
+            };
             ranks.push(Rank {
                 number,
-                shared: tied,
+                shared: tied.is_some(),
             });
+            prev_same[pos] = prev;
+            if let Some(p) = prev {
+                next_same[p] = Some(pos);
+            }
+            last[k] = Some(pos);
         }
         let login = (0..rows.len())
             .filter(|&i| rows[i].grade.is_none() && rows[i].requires_login)
@@ -600,16 +699,31 @@ impl<'a> Builder<'a> {
             .filter_map(|r| r["rubric"].as_str())
             .map(clean)
             .collect();
+        let cli_rubrics: BTreeSet<String> = rows
+            .iter()
+            .filter(|row| row.kind == Kind::Cli)
+            .filter_map(|row| input.reports.get(row.id)?["rubric"].as_str())
+            .map(clean)
+            .collect();
+        let cli_rubric = if cli_rubrics.is_empty() {
+            mcpgrader_checks::CLI_RUBRIC_VERSION.to_string()
+        } else {
+            cli_rubrics.into_iter().collect::<Vec<_>>().join(", ")
+        };
         Self {
             options,
             input,
             rows,
             ranked,
             ranks,
+            prev_same,
+            next_same,
+            kind_total,
             login,
             other,
             linked,
             rubric: rubric.into_iter().collect::<Vec<_>>().join(", "),
+            cli_rubric,
         }
     }
 
@@ -642,6 +756,42 @@ impl<'a> Builder<'a> {
         self.href(depth, &file)
     }
 
+    /// The extra page named `maintainers`, when it stands in for the maintainer policy: no
+    /// `--policy-url` is set, so the policy links would otherwise lead to the methodology.
+    fn maintainers_policy(&self) -> Option<&ExtraPage> {
+        if self.options.policy_url.is_some() {
+            return None;
+        }
+        self.options.pages.iter().find(|p| p.slug == MAINTAINERS)
+    }
+
+    /// Where the "Maintainer policy" links go, from a page `depth` folders deep: the policy
+    /// URL, else the `maintainers` page, else the methodology's policy section.
+    fn policy_href(&self, depth: usize) -> String {
+        if let Some(url) = &self.options.policy_url {
+            return html::escape(url);
+        }
+        match self.maintainers_policy() {
+            Some(page) => self.href(depth, &format!("{}.html", page.slug)),
+            None => self.about_anchor(depth, "policy"),
+        }
+    }
+
+    /// The extra pages a footer or the "About this leaderboard" card lists under their own
+    /// titles: all but the methodology page and a `maintainers` page that is the policy link.
+    fn listed_pages(&self) -> impl Iterator<Item = &ExtraPage> {
+        let policy = self.maintainers_policy().map(|page| page.slug.clone());
+        self.options
+            .pages
+            .iter()
+            .filter(move |page| page.slug != METHODOLOGY && policy.as_deref() != Some(&page.slug))
+    }
+
+    /// Whether the leaderboard has graded rows of both kinds.
+    fn mixed(&self) -> bool {
+        self.kind_total.iter().all(|&n| n > 0)
+    }
+
     /// Whether `row` is the one that owns the server page of its id.
     fn is_linked(&self, row: &Row) -> bool {
         self.linked
@@ -662,7 +812,8 @@ impl<'a> Builder<'a> {
 /// [`SiteInput::index_bytes`].
 ///
 /// Rows are ranked by unrounded score, then fewer errors, warnings and info findings, then fewer
-/// `tools/list` tokens. Rows level on all of them share a rank and are listed by name. A server page is written only for a graded row
+/// `tools/list` tokens (root help tokens for a CLI), among the rows of the same kind (MCP server
+/// or CLI). Rows level on all of them share a rank and are listed by name. A server page is written only for a graded row
 /// whose name passes [`valid_site_name`] and that has a report.
 pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
     let builder = Builder::new(options, input);
@@ -730,7 +881,8 @@ pub fn data_index(input: &SiteInput) -> Vec<u8> {
             continue;
         }
         if entry["scoreExact"].is_null() {
-            entry["scoreExact"] = serde_json::json!(exact_of(entry, report));
+            entry["scoreExact"] =
+                serde_json::json!(exact_of(entry, report, kind_of(entry, report)));
             changed = true;
         }
         if entry["findingCounts"].is_null()
