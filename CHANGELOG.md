@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- `site`: the built-in methodology page no longer hard-codes "rubric v2" and the v2 calibration counts. It names the MCP rubric of the build and points to `docs/calibration.md` for the distribution.
+
 ### Fixes
 - QUAL011 (rubric v3) counts only the fields the negotiated protocol defines. On 2024-11-05 a missing `title` and `annotations` is `info` and costs no Quality points, and on 2025-03-26 a missing `title` alone is too. The fix says to negotiate 2025-06-18 or later, which defines them. From 2025-06-18 nothing changes. Real servers on older protocol versions grade higher in `docs/calibration.md`.
 
