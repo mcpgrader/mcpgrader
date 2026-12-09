@@ -71,16 +71,31 @@ pub fn date_from(value: Option<&str>) -> Result<String, String> {
     match value.map(str::trim) {
         None | Some("") => Ok(site::today_utc()),
         Some(date) => {
-            let valid = date.len() == 10
+            let shaped = date.len() == 10
                 && date.bytes().enumerate().all(|(i, b)| match i {
                     4 | 7 => b == b'-',
                     _ => b.is_ascii_digit(),
                 });
+            let valid = shaped && {
+                let year: u32 = date[0..4].parse().unwrap_or(0);
+                let month: u32 = date[5..7].parse().unwrap_or(0);
+                let day: u32 = date[8..10].parse().unwrap_or(0);
+                let leap = year.is_multiple_of(4)
+                    && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+                let days = match month {
+                    1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+                    4 | 6 | 9 | 11 => 30,
+                    2 if leap => 29,
+                    2 => 28,
+                    _ => 0,
+                };
+                year >= 1970 && (1..=days).contains(&day)
+            };
             if valid {
                 Ok(date.to_string())
             } else {
                 Err(format!(
-                    "{DATE_ENV} must look like YYYY-MM-DD, not `{}`",
+                    "{DATE_ENV} must be a date like YYYY-MM-DD, not `{}`",
                     excerpt(date, 40)
                 ))
             }
@@ -283,5 +298,16 @@ mod tests {
         assert_eq!(date_from(Some("")), Ok(site::today_utc()));
         assert!(date_from(Some("10/12/2026")).is_err());
         assert!(date_from(Some("2026-12-1x")).is_err());
+        for bad in [
+            "2026-13-45",
+            "2026-02-30",
+            "2026-00-10",
+            "2026-04-31",
+            "0000-00-00",
+            "2025-02-29",
+        ] {
+            assert!(date_from(Some(bad)).is_err(), "{bad}");
+        }
+        assert_eq!(date_from(Some("2028-02-29")), Ok("2028-02-29".to_string()));
     }
 }

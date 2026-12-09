@@ -17,7 +17,7 @@ mcpgrader card verify card.png                            # check a card against
 | `--card <path.png>` | Also write the card. Works with every `--format` and does not change the report output. Parent directories are created. A write error is exit 4, after the report has been printed |
 | `--card-theme dark\|light` | Colour scheme (default `dark`). Needs `--card` |
 
-They are accepted by `mcpgrader` (server grading), `mcpgrader cli` and `mcpgrader check --snapshot` (a server or a CLI snapshot), after the subcommand like the other output flags. There is no config key. The card date is today in UTC.
+They are accepted by `mcpgrader` (server grading), `mcpgrader cli` and `mcpgrader check --snapshot` (a server or a CLI snapshot), after the subcommand like the other output flags. There is no config key. The card date is today in UTC, or the date in `MCPGRADER_CARD_DATE` (`YYYY-MM-DD`) when that is set, so a card can be drawn again byte for byte (the README image uses it). Like the provenance label, the date is whatever the person who made the card chose: `card verify` does not check it.
 
 ## What is on the card
 
