@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### CI
+- `tag-release.yml` also runs every 15 minutes and on `workflow_dispatch`, so a release whose required checks finished after the last workflow completion is still tagged (0.4.1 needed a manual run).
+
 ## 0.4.1
 
 ### Added
