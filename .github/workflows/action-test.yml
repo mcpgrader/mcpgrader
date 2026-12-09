@@ -867,11 +867,170 @@ jobs:
           [ "$LOCKED_OUTCOME" = failure ] || fail "cli with locked outcome was '$LOCKED_OUTCOME', expected failure"
           [ -z "$LOCKED_GRADE" ] || fail "cli with locked set a grade ('$LOCKED_GRADE')"
 
+  # Report cards: the card input writes a PNG that `mcpgrader card verify` accepts, the theme is
+  # passed on, and a bad theme is an input error. Attestation is tested in `card-attest`.
+  card:
+    name: card (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-latest, exe: "" }
+          - { os: windows-latest, exe: ".exe" }
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader
+
+      - name: Grade a good snapshot and write a card
+        id: dark
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          card: out/card.png
+          card-artifact-name: mcpgrader-card-test-${{ matrix.os }}
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Grade a good snapshot and write a light card
+        id: light
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          card: out/light.png
+          card-theme: light
+          card-artifact-name: ""
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Prepare a working directory
+        run: mkdir -p action-test-wd
+
+      - name: A card path is relative to the working directory
+        id: wd
+        uses: ./
+        with:
+          snapshot: ../fixtures/snapshots/good.json
+          working-directory: action-test-wd
+          card: wd.png
+          card-artifact-name: ""
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: An invalid card theme
+        id: bad-theme
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          card: out/bad.png
+          card-theme: blue
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: attest without a card
+        id: attest-no-card
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          attest: true
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: attest that is not a boolean
+        id: bad-attest
+        continue-on-error: true
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          card: out/bad.png
+          attest: maybe
+          comment: "false"
+          binary: target/debug/mcpgrader${{ matrix.exe }}
+
+      - name: Check the cards
+        env:
+          EXE: ${{ matrix.exe }}
+          DARK_CARD: ${{ steps.dark.outputs.card }}
+          LIGHT_CARD: ${{ steps.light.outputs.card }}
+          WD_CARD: ${{ steps.wd.outputs.card }}
+          BAD_THEME_OUTCOME: ${{ steps.bad-theme.outcome }}
+          BAD_THEME_CARD: ${{ steps.bad-theme.outputs.card }}
+          NO_CARD_OUTCOME: ${{ steps.attest-no-card.outcome }}
+          BAD_ATTEST_OUTCOME: ${{ steps.bad-attest.outcome }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          bin="target/debug/mcpgrader$EXE"
+          [ -f out/card.png ] || fail "out/card.png was not written"
+          [ -f out/light.png ] || fail "out/light.png was not written"
+          [ -f action-test-wd/wd.png ] || fail "action-test-wd/wd.png was not written in the working directory"
+          [ -n "$DARK_CARD" ] && [ -f "$DARK_CARD" ] || fail "card output '$DARK_CARD' is not a file"
+          [ -n "$LIGHT_CARD" ] && [ -f "$LIGHT_CARD" ] || fail "light card output '$LIGHT_CARD' is not a file"
+          [ -n "$WD_CARD" ] && [ -f "$WD_CARD" ] || fail "working-directory card output '$WD_CARD' is not a file"
+          for f in out/card.png out/light.png action-test-wd/wd.png; do
+            [ "$(head -c 8 "$f" | od -An -tx1 | tr -d ' \n')" = 89504e470d0a1a0a ] || fail "$f is not a PNG"
+            "$bin" card verify "$f" | tee card-verify.txt
+            grep -q "self-graded" card-verify.txt || fail "$f is not labelled self-graded"
+          done
+          grep -aq '"theme":"light"' out/light.png || fail "the light card does not embed the light theme"
+          grep -aq '"theme":"dark"' out/card.png || fail "the default card does not embed the dark theme"
+          [ "$BAD_THEME_OUTCOME" = failure ] || fail "invalid card-theme outcome was '$BAD_THEME_OUTCOME', expected failure"
+          [ -z "$BAD_THEME_CARD" ] || fail "invalid card-theme set a card output"
+          [ ! -e out/bad.png ] || fail "invalid card-theme or attest still wrote a card"
+          [ "$NO_CARD_OUTCOME" = failure ] || fail "attest without card outcome was '$NO_CARD_OUTCOME', expected failure"
+          [ "$BAD_ATTEST_OUTCOME" = failure ] || fail "attest: maybe outcome was '$BAD_ATTEST_OUTCOME', expected failure"
+
+  # The attested card: needs a token that can mint an OIDC identity and write attestations, which a
+  # pull request from a fork does not get. So it runs on pushes to main and by hand only.
+  card-attest:
+    name: card attest
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: action-test
+      - run: cargo build -p mcpgrader
+
+      - name: Grade a good snapshot and attest the card
+        id: attest
+        uses: ./
+        with:
+          snapshot: fixtures/snapshots/good.json
+          card: out/card.png
+          card-artifact-name: mcpgrader-card-attested-test
+          attest: true
+          comment: "false"
+          binary: target/debug/mcpgrader
+
+      - name: Verify the attestation and the claim on the card
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          fail() { echo "$1"; exit 1; }
+          [ -f out/card.png ] || fail "out/card.png was not written"
+          gh attestation verify out/card.png --repo "$GITHUB_REPOSITORY"
+          target/debug/mcpgrader card verify out/card.png | tee card-verify.txt
+          grep -q "claims CI attestation" card-verify.txt || fail "the card does not claim CI attestation"
+
   # The required status check is named `test`. It passes only when every self-test job above
-  # passed or was skipped on purpose (comment jobs on events they do not apply to).
+  # passed or was skipped on purpose (comment jobs and the attest job on events they do not apply to).
   test:
     if: always()
-    needs: [snapshot, stdio, http, locked, sarif, input-failures, cli, comment, comment-push, version]
+    needs: [snapshot, stdio, http, locked, sarif, input-failures, cli, card, card-attest, comment, comment-push, version]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

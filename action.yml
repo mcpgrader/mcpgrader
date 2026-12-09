@@ -66,6 +66,22 @@ inputs:
     description: Repo-relative file that SARIF results point at. Passed to --sarif-file.
     required: false
     default: ""
+  card:
+    description: "Path of a report card PNG to write (relative to working-directory). Empty means no card. See docs/report-cards.md."
+    required: false
+    default: ""
+  card-theme:
+    description: "Colour scheme of the card: dark or light. Only with card."
+    required: false
+    default: dark
+  card-artifact-name:
+    description: "Name of the workflow artifact the card is uploaded as (with card). Empty means do not upload. Use a different name per job in a matrix."
+    required: false
+    default: mcpgrader-card
+  attest:
+    description: "true to attest the card with actions/attest-build-provenance and label it CI-attested. Needs card and the permissions id-token: write and attestations: write."
+    required: false
+    default: "false"
   working-directory:
     description: Directory to run mcpgrader in.
     required: false
@@ -85,6 +101,9 @@ outputs:
   report-json:
     description: Path to the JSON report.
     value: ${{ steps.mcpgrader.outputs.report-json }}
+  card:
+    description: Absolute path of the report card PNG. Empty when no card was written.
+    value: ${{ steps.mcpgrader.outputs.card }}
 
 runs:
   using: composite
@@ -102,6 +121,9 @@ runs:
         MCPGRADER_SARIF: ${{ inputs.sarif }}
         MCPGRADER_SARIF_UPLOAD: ${{ inputs.sarif-upload }}
         MCPGRADER_COMMENT: ${{ inputs.comment }}
+        MCPGRADER_CARD: ${{ inputs.card }}
+        MCPGRADER_CARD_THEME: ${{ inputs.card-theme }}
+        MCPGRADER_ATTEST: ${{ inputs.attest }}
       run: |
         count=0
         [ -n "$MCPGRADER_COMMAND" ] && count=$((count + 1))
@@ -126,12 +148,26 @@ runs:
           echo "::error::The headers input only applies to url targets."
           exit 3
         fi
-        for pair in "locked=$MCPGRADER_LOCKED" "sarif=$MCPGRADER_SARIF" "sarif-upload=$MCPGRADER_SARIF_UPLOAD" "comment=$MCPGRADER_COMMENT"; do
+        for pair in "locked=$MCPGRADER_LOCKED" "sarif=$MCPGRADER_SARIF" "sarif-upload=$MCPGRADER_SARIF_UPLOAD" "comment=$MCPGRADER_COMMENT" "attest=$MCPGRADER_ATTEST"; do
           case "${pair#*=}" in
             true|false) ;;
             *) echo "::error::Input ${pair%%=*} must be true or false."; exit 3 ;;
           esac
         done
+        case "$MCPGRADER_CARD_THEME" in
+          dark|light) ;;
+          *) echo "::error::Input card-theme must be dark or light."; exit 3 ;;
+        esac
+        if [ "$MCPGRADER_ATTEST" = true ]; then
+          if [ -z "$MCPGRADER_CARD" ]; then
+            echo "::error::The attest input needs the card input."
+            exit 3
+          fi
+          if [ -z "${ACTIONS_ID_TOKEN_REQUEST_URL:-}" ]; then
+            echo "::error::attest: true needs the job permissions id-token: write and attestations: write. Fork pull requests cannot get them, so guard attest as described in the GitHub Action docs."
+            exit 3
+          fi
+        fi
 
     - name: Resolve release
       id: target
@@ -243,6 +279,9 @@ runs:
         MCPGRADER_ARGS: ${{ inputs.args }}
         MCPGRADER_SARIF: ${{ inputs.sarif }}
         MCPGRADER_SARIF_FILE: ${{ inputs.sarif-file }}
+        MCPGRADER_CARD: ${{ inputs.card }}
+        MCPGRADER_CARD_THEME: ${{ inputs.card-theme }}
+        MCPGRADER_ATTEST: ${{ inputs.attest }}
         MCPGRADER_WORKDIR: ${{ inputs.working-directory }}
       run: |
         if [ -n "$MCPGRADER_WORKDIR" ]; then
@@ -287,6 +326,23 @@ runs:
         [ -n "$MCPGRADER_LOCKFILE" ] && flags+=(--lockfile "$MCPGRADER_LOCKFILE")
         [ -n "$MCPGRADER_SARIF_FILE" ] && flags+=(--sarif-file "$MCPGRADER_SARIF_FILE")
 
+        # The card path is made absolute here (after the cd above) so that the artifact upload and the
+        # attestation, which run from the workspace root, find the file.
+        card=""
+        if [ -n "$MCPGRADER_CARD" ]; then
+          case "$MCPGRADER_CARD" in
+            /*|[A-Za-z]:*) card="$MCPGRADER_CARD" ;;
+            *) card="$(pwd -W 2>/dev/null || pwd)/${MCPGRADER_CARD#./}" ;;
+          esac
+          flags+=(--card "$card" --card-theme "$MCPGRADER_CARD_THEME")
+        fi
+        # The label is only set for an attested card. Anyone can set it, so it proves nothing without the attestation.
+        if [ "$MCPGRADER_ATTEST" = true ]; then
+          export MCPGRADER_CARD_PROVENANCE=ci-attested
+        else
+          unset MCPGRADER_CARD_PROVENANCE
+        fi
+
         # cli: split on whitespace only, never through a shell. The probe runs the tool in an empty
         # temporary directory, so a relative path with a slash (node ./dist/cli.js) is made absolute here.
         cli=()
@@ -326,6 +382,9 @@ runs:
         fi
         if [ -f "$sarif" ]; then
           echo "sarif-path=$sarif" >> "$GITHUB_OUTPUT"
+        fi
+        if [ -n "$card" ] && [ -f "$card" ]; then
+          echo "card=$card" >> "$GITHUB_OUTPUT"
         fi
         if [ -f "$json" ]; then
           echo "report-json=$json" >> "$GITHUB_OUTPUT"
@@ -379,6 +438,21 @@ runs:
       with:
         sarif_file: ${{ steps.mcpgrader.outputs.sarif-path }}
         category: mcpgrader
+
+    - name: Upload the report card
+      if: ${{ !cancelled() && inputs.card-artifact-name != '' && steps.mcpgrader.outputs.card != '' }}
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.card-artifact-name }}
+        path: ${{ steps.mcpgrader.outputs.card }}
+        if-no-files-found: error
+        overwrite: true
+
+    - name: Attest the report card
+      if: ${{ !cancelled() && inputs.attest == 'true' && steps.mcpgrader.outputs.card != '' }}
+      uses: actions/attest-build-provenance@v4
+      with:
+        subject-path: ${{ steps.mcpgrader.outputs.card }}
 
     - name: Fail with the mcpgrader exit code
       if: ${{ !cancelled() }}

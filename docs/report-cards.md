@@ -80,10 +80,41 @@ Verifying shows that the image was not edited after it was made. It is not a sig
 | Label | What it claims | How to check it |
 |---|---|---|
 | `self-graded` | Someone ran `--card` and published the result. The default | Nothing beyond `card verify`: it only proves the image matches its embedded data |
-| `CI-attested` | The card was made by a CI job and attested there. Set by the GitHub Action (coming in a later release) through `MCPGRADER_CARD_PROVENANCE=ci-attested` | `gh attestation verify <card.png> --repo <owner/repo>`. The label alone proves nothing, because anyone can set that variable |
+| `CI-attested` | The card was made by a CI job and attested there. Set by the [GitHub Action](github-action.md#share-a-report-card) with `attest: true`, through `MCPGRADER_CARD_PROVENANCE=ci-attested` | `gh attestation verify <card.png> --repo <owner/repo>`. The label alone proves nothing, because anyone can set that variable |
 | `leaderboard` | The card is a social image of the [leaderboard](leaderboard.md), made by `mcpgrader site` | Compare it with <https://mcpgrader.github.io/leaderboard/> |
 
 `MCPGRADER_CARD_PROVENANCE` accepts `self-graded` and `ci-attested`. Any other value is a usage error (exit 3) when `--card` is given. `leaderboard` is only written by `mcpgrader site`.
+
+## In the GitHub Action
+
+The [Action](github-action.md#share-a-report-card) writes the card with the `card` input, passes
+`--card` and `--card-theme` for every target, and uploads the PNG as an artifact (`card-artifact-name`).
+
+```yaml
+permissions:
+  contents: read
+  id-token: write
+  attestations: write
+
+steps:
+  - uses: mcpgrader/mcpgrader@v0
+    with:
+      command: node dist/index.js
+      card: card.png
+      attest: true
+```
+
+With `attest: true` the card says `CI-attested` and the Action attests the PNG with
+`actions/attest-build-provenance`. Check it on any machine with the PNG you published:
+
+```bash
+gh attestation verify card.png --repo <owner>/<repo>
+mcpgrader card verify card.png
+```
+
+`gh attestation verify` shows that a workflow in that repository produced exactly these bytes.
+It says nothing about whether the grade is good or the card is the latest one. Because the
+attestation covers the file's bytes, a re-saved PNG fails it, so publish the original.
 
 ## Sharing
 

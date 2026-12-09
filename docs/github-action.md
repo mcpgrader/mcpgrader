@@ -62,6 +62,10 @@ Set exactly one of `command`, `url`, `snapshot` or `cli`.
 | `sarif` | `false` | Write SARIF and upload it to code scanning |
 | `sarif-upload` | `true` | `false` to write the SARIF file but skip the upload (no `security-events: write` needed) |
 | `sarif-file` | | Repo-relative file SARIF results point at (`--sarif-file`) |
+| `card` | | Path of a [report card](report-cards.md) PNG to write, relative to `working-directory`. Empty means no card |
+| `card-theme` | `dark` | Card colour scheme, `dark` or `light`. Only with `card` |
+| `card-artifact-name` | `mcpgrader-card` | Name of the artifact the card is uploaded as. Empty means do not upload. Only with `card` |
+| `attest` | `false` | Attest the card with `actions/attest-build-provenance` and label it `CI-attested`. Needs `card`, and see [Permissions](#permissions) |
 | `working-directory` | | Directory to run in |
 | `github-token` | `github.token` | Token for the release download and the comment |
 
@@ -72,6 +76,7 @@ Set exactly one of `command`, `url`, `snapshot` or `cli`.
 | `grade` | Letter grade, A to F |
 | `score` | Numeric score, 0 to 100 |
 | `report-json` | Path to the JSON report |
+| `card` | Absolute path of the report card PNG. Empty when `card` is not set or the probe failed |
 
 The markdown report (`mcpgrader.md`) and, with `sarif: true`, the SARIF file
 (`mcpgrader.sarif`) are written next to the JSON report. Read an output in a later
@@ -271,6 +276,67 @@ How `cli` differs from `command`:
   and `fail-under` work as for a server. The JSON report has `kind: cli` and a different
   layout: see [CLI grading](cli-grading.md#output).
 
+### Share a report card
+
+`card` also writes a 1200x630 PNG of the grade (see [Report cards](report-cards.md)),
+and the action uploads it as an artifact. With `attest: true` it is attested too, so
+anyone can check with `gh attestation verify` that a workflow in your repository made it.
+
+```yaml
+name: MCP card
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  id-token: write       # attest: true
+  attestations: write   # attest: true
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci && npm run build
+      - uses: mcpgrader/mcpgrader@v0
+        with:
+          command: node dist/index.js
+          card: card.png
+          card-theme: dark
+          attest: true
+          comment: false
+```
+
+How it works:
+
+- The card is written for every target (`command`, `url`, `snapshot` and `cli`) even when
+  `fail-under` trips, and not when the probe failed (there is nothing to draw). A relative
+  `card` path is relative to `working-directory`. The `card` output is its absolute path.
+- The card is uploaded with `actions/upload-artifact` under `card-artifact-name`, with
+  `overwrite: true` so that a re-run of the same workflow replaces it. An artifact name
+  is unique per workflow run, so give each job of a matrix its own `card-artifact-name`
+  (for example `card-${{ matrix.name }}`), or the last one wins. Set it to an empty
+  string to keep the file only on the runner, for example to commit it or attach it to a
+  release yourself.
+- Artifacts expire (90 days by default). To publish the card, copy it from the artifact or
+  from the `card` output to a release asset or to your repository, and keep the PNG
+  itself: image hosts and social networks re-encode it and drop the embedded data.
+- Without `attest` the card says `self-graded`. With `attest: true` the action sets
+  `MCPGRADER_CARD_PROVENANCE=ci-attested` for that run, so the card says `CI-attested`,
+  and then runs `actions/attest-build-provenance` on the card. The label alone proves
+  nothing, the attestation does: see
+  [Verification levels](report-cards.md#verification-levels).
+- `attest: true` without `card` is an input error. It also fails right away, before
+  grading, when the job lacks the `id-token: write` permission (the message names the
+  permissions). A missing `attestations: write` fails the attestation step, which is
+  not `continue-on-error`: a card you asked to attest never silently stays unattested.
+- Pull requests from forks get neither permission. Guard `attest` like the other
+  write features, which is `false` for a fork pull request and `true` everywhere else:
+  `attest: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}`.
+  Attesting on pull requests also means a pull request can mint an attested card, so
+  usually attest on `push` to your default branch only.
+
 ### Lockfile check
 
 Pin the tool definitions you reviewed, then fail CI when a server changes them
@@ -363,6 +429,8 @@ every one you leave out is `none`.
 | Any grading | `contents: read` (for `actions/checkout`) |
 | The pull request comment (`comment: true`, the default) | `pull-requests: write` |
 | `sarif: true` (without `sarif-upload: false`) | `security-events: write`, and `actions: read` as well in a private repository |
+| `attest: true` | `id-token: write` and `attestations: write`, with `contents: read`. A private repository needs a plan that supports attestations |
+| `card` (without `attest`) | nothing more |
 | `locked: true`, `fail-under`, `headers`, `version` | nothing more |
 
 Set `comment: false` when you do not grant `pull-requests: write`, or the action
@@ -379,6 +447,9 @@ secrets. So on a fork pull request:
   clean log: `sarif: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}`
   (`false` for a fork pull request, `true` for a branch of your own repository and for
   push and schedule events, where there is no pull request).
+- `attest: true` fails: a fork pull request gets no `id-token`, so the action stops
+  with an input error before grading. Guard it as in
+  [Share a report card](#share-a-report-card), or attest only on `push`.
 - Anything built on `secrets.*`, such as `headers` for a remote server, is empty.
   Skip that job for forks with `if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository`.
 
