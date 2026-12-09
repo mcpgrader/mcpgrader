@@ -2,7 +2,7 @@
 source: crates/mcpgrader/src/render.rs
 expression: "stable(&super::terminal(&report, false, true))"
 ---
-mcpgrader <version> · rubric v2 · stdio · era: legacy (2025-11-25)
+mcpgrader <version> · rubric v3 · stdio · era: legacy (2025-11-25)
 
   big-server 1.0.0                                    Grade  D  (63)
 

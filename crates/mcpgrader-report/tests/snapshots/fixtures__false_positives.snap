@@ -229,7 +229,7 @@ expression: "report_for(\"false_positives.json\")"
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v2",
+  "rubric": "v3",
   "schemaVersion": "2",
   "score": 87,
   "scoreExact": 86.8,

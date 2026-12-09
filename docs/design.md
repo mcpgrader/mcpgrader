@@ -93,7 +93,7 @@ Share-based, no LLM by default. Each rule costs `1.45 × weight × sqrt(share of
 
 | QUAL015 | warn | Thin REST-proxy tool: the last word of the name is get, post, put, patch or delete, there is a string param named path, endpoint, route, api_path or url_path, and a free-form object param or at most 3 params. Agents must know the API's paths and bodies | 24 |
 
-The rubric lives in one versioned Rust module (`rubric v2`). Every report prints the rubric version, so grades are comparable over time. Changing a weight means bumping the version.
+The rubric lives in one versioned Rust module (`rubric v3`). Every report prints the rubric version, so grades are comparable over time. Changing a weight means bumping the version.
 
 **Later: optional LLM-judge (`--judge anthropic|openai|ollama`).** It is opt-in, it sends descriptions to the provider (the CLI says so), and its score is reported **alongside** the deterministic grade, never mixed into it. Ollama keeps it local.
 

@@ -112,7 +112,7 @@ expression: "report_for(\"malicious.json\")"
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v2",
+  "rubric": "v3",
   "schemaVersion": "2",
   "score": 70,
   "scoreExact": 70.0,

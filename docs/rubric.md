@@ -1,4 +1,4 @@
-# Grading rubric v2
+# Grading rubric v3
 
 How mcpgrader turns findings into a score and a letter. The numbers live in code: weights and Quality constants in `crates/mcpgrader-checks/src/rubric.rs`, the other categories, bands and caps in `crates/mcpgrader-checks/src/grading.rs`. Changing any of them means bumping `RUBRIC_VERSION` (and `SECURITY_RULES_VERSION`, `PERF_RULES_VERSION` or `MIGRATION_RULES_VERSION` when their rules change). Every report prints the versions.
 
@@ -39,6 +39,8 @@ A finding belongs to a tool through its `tool`, its JSON pointer (`/tools/<n>/..
 | QUAL003 vague description | 22 | QUAL008 `required` mismatch | 12 | QUAL013 no return information | 8 |
 | QUAL004 overlong description | 12 | QUAL009 loose empty schema | 3 | QUAL014 prompt argument | 4 |
 | QUAL005 param without description | 25 | QUAL010 naming | 8 | QUAL015 thin REST-proxy tool | 24 |
+
+**QUAL011 and the negotiated protocol.** `annotations` came in 2025-03-26 and `title` in 2025-06-18, so QUAL011 only counts a field the negotiated `protocolVersion` defines (versions are compared as dates). On 2024-11-05 neither field exists: the finding is `info`, has no deduction and costs nothing, and its fix says to negotiate 2025-06-18 or later, which defines both, and then add them. On 2025-03-26 a missing `annotations` counts as on later versions, while a missing `title` alone is the same free `info` note. From 2025-06-18 (and for 2026-07-28) both count. A version that is not a `YYYY-MM-DD` date counts as defining both fields, so no finding is dropped. This mirrors MIG findings, which cost nothing for a legacy server.
 
 **Displayed points.** Each finding's `deduction` (the `(-N)` in the terminal report) is its rule's penalty, so the numbers add up to `100 - Quality`. The penalties are rounded together (largest remainder) so the sum is exact, and if they total more than 100 they are scaled down to 100. The whole rule penalty sits on the **first finding of the rule** and the rest show 0, so in JSON and SARIF `deduction` is a rule total, not a per finding share (`schemaVersion` 2). The terminal sums a rule's findings and prints `(-29 across 22 tools)`. Grouped by rule, as the terminal and markdown reports do, a rule shows its cost once.
 

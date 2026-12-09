@@ -946,7 +946,7 @@ mod tests {
             "../../../fixtures/snapshots/sloppy.json"
         ))));
         assert!(text.starts_with("mcpgrader "), "{text}");
-        assert!(text.contains("rubric v2 · stdio · era: legacy (2025-11-25)"));
+        assert!(text.contains("rubric v3 · stdio · era: legacy (2025-11-25)"));
         assert!(text.contains("Quality "));
         assert!(text.contains("Spec "));
         assert!(text.contains("Security "));

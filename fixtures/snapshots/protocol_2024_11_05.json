@@ -1,0 +1,63 @@
+{
+  "mcpgraderVersion": "0.1.0",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "old-server.mjs"
+    ]
+  },
+  "server": {
+    "name": "old-server",
+    "version": "1.0.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2024-11-05",
+  "capabilities": {
+    "tools": {},
+    "prompts": {}
+  },
+  "tools": [
+    {
+      "name": "echo",
+      "description": "Return the given text unchanged.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "text": {
+            "type": "string",
+            "description": "The text to return."
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "additionalProperties": false
+      }
+    }
+  ],
+  "prompts": [
+    {
+      "name": "triage_issue",
+      "description": "Guides triage of one issue.",
+      "arguments": [
+        {
+          "name": "issue_id",
+          "description": "Id of the issue to triage.",
+          "required": true
+        }
+      ]
+    }
+  ],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 120,
+    "listMs": {
+      "tools/list": 5
+    }
+  },
+  "stderrTail": "",
+  "errors": []
+}

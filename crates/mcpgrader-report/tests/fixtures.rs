@@ -258,3 +258,44 @@ fn modern_migration_markdown() {
         report_struct("modern_migration.json").to_markdown()
     ));
 }
+
+fn qual011(file: &str) -> (serde_json::Value, serde_json::Value) {
+    let report = report_for(file);
+    let finding = report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["id"] == "QUAL011")
+        .cloned()
+        .unwrap_or(serde_json::Value::Null);
+    (report, finding)
+}
+
+#[test]
+fn qual011_is_free_readiness_info_on_2024_11_05() {
+    let (report, finding) = qual011("protocol_2024_11_05.json");
+    assert_eq!(finding["severity"], "info");
+    assert!(finding["deduction"].is_null(), "{finding:#}");
+    assert!(finding["fix"].as_str().unwrap().contains("2025-06-18"));
+    assert_eq!(report["scores"]["quality"], 100);
+    assert_eq!(report["score"], 100);
+    assert_eq!(report["grade"], "A");
+}
+
+#[test]
+fn qual011_on_2025_03_26_counts_annotations_but_not_title() {
+    let (no_title, finding) = qual011("protocol_2025_03_26_no_title.json");
+    assert!(finding["deduction"].is_null(), "{finding:#}");
+    assert!(finding["fix"].as_str().unwrap().contains("2025-06-18"));
+    assert_eq!(no_title["scores"]["quality"], 100);
+    let (no_annotations, finding) = qual011("protocol_2025_03_26_no_annotations.json");
+    assert_eq!(finding["deduction"], 26);
+    assert_eq!(no_annotations["scores"]["quality"], 74);
+}
+
+#[test]
+fn qual011_costs_the_same_on_2025_06_18() {
+    let (report, finding) = qual011("protocol_2025_06_18.json");
+    assert_eq!(finding["deduction"], 26);
+    assert_eq!(report["scores"]["quality"], 74);
+}

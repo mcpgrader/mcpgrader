@@ -110,7 +110,9 @@ fn distribution_stays_spread_out() {
     };
     let a = count(&[Grade::A]) / total;
     let low = count(&[Grade::C, Grade::D, Grade::F]) / total;
-    assert!(a <= 0.25, "{:.0}% of servers grade A", a * 100.0);
+    // At most 30% A. Rubric v3 (QUAL011 free when the negotiated protocol does not define the
+    // fields) moved the calibration set from 7 to 12 A grades of 47 (26%).
+    assert!(a <= 0.30, "{:.0}% of servers grade A", a * 100.0);
     assert!(
         low >= 0.30,
         "{:.0}% of servers grade C, D or F",

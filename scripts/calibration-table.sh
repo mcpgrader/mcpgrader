@@ -65,7 +65,7 @@ print(
     + ", ".join(f"{letter} {counts[letter]} ({round(100 * counts[letter] / total)}%)" for letter in "ABCDF")
 )
 print()
-print("| Server | Tools | Tokens | v1.1 | v2 | v2 caps | Why not A |")
+print("| Server | Tools | Tokens | v1.1 | current | caps | Why not A |")
 print("|---|---|---|---|---|---|---|")
 for name, report in rows:
     old = baseline[name]

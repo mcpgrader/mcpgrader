@@ -1,6 +1,5 @@
 ---
 source: crates/mcpgrader-report/tests/report_shape.rs
-assertion_line: 71
 expression: report_json()
 ---
 {
@@ -94,7 +93,7 @@ expression: report_json()
   "probeErrors": [],
   "probeNotes": [],
   "protocolVersion": "2025-11-25",
-  "rubric": "v2",
+  "rubric": "v3",
   "schemaVersion": "2",
   "score": 80,
   "scoreExact": 80.25,
