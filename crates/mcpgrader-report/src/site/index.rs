@@ -594,7 +594,59 @@ impl Builder<'_> {
     pub(super) fn index_page(&self) -> String {
         let tracked = self.ranked.len() + self.login.len() + self.other.len();
         let date = esc(&self.options.date);
-        let tracked_servers = plural(tracked as u64, "server");
+        let mut counts = [0u64; 2];
+        for &i in self.ranked.iter().chain(&self.login).chain(&self.other) {
+            counts[self.rows[i].kind as usize] += 1;
+        }
+        let [mcp, cli] = counts;
+        let pill = match (mcp > 0, cli > 0) {
+            (true, true) => format!(
+                "{mcp} MCP {} &middot; {cli} {}",
+                plural(mcp, "server"),
+                plural(cli, "CLI")
+            ),
+            (false, true) => format!("{cli} {}", plural(cli, "CLI")),
+            _ => format!("{tracked} {}", plural(tracked as u64, "server")),
+        };
+        let (heading, tagline, description) = match (mcp > 0, cli > 0) {
+            (true, true) => (
+                "Report cards for MCP&nbsp;servers and&nbsp;CLIs",
+                "Spec conformance, tool-description quality, security heuristics and token cost for MCP servers, and help-text quality for command-line tools. Graded A to F, every finding with a fix.",
+                "Report cards for MCP servers and command-line tools: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.",
+            ),
+            (false, true) => (
+                "Report cards for&nbsp;CLIs",
+                "Help-text quality, discoverability and token cost for command-line tools. Graded A to F, every finding with a fix.",
+                "Report cards for command-line tools: help-text quality, discoverability and token cost, graded A to F.",
+            ),
+            _ => (
+                "Report cards for MCP&nbsp;servers",
+                "Spec conformance, tool-description quality, security heuristics and token cost. Graded A to F, every finding with a fix.",
+                "Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.",
+            ),
+        };
+        let grade_own = if cli > 0 {
+            format!(
+                "<p class=\"mb-2 text-xs font-medium text-faint\">Grade your own</p>\n          \
+                 <p class=\"mb-2 text-xs text-faint\">MCP server</p>\n          {}\n          \
+                 <p class=\"mb-2 mt-3 text-xs text-faint\">CLI</p>\n          {}",
+                cmd(
+                    "cmd-install",
+                    "npx -y mcpgrader -- npx -y @your/mcp-server",
+                    false
+                ),
+                cmd("cmd-install-cli", "npx -y mcpgrader cli -- your-cli", false),
+            )
+        } else {
+            format!(
+                "<p class=\"mb-2 text-xs font-medium text-faint\">Grade your own server</p>\n          {}",
+                cmd(
+                    "cmd-install",
+                    "npx -y mcpgrader -- npx -y @your/mcp-server",
+                    false
+                ),
+            )
+        };
         let distribution = if self.ranked.is_empty() || self.options.hide_distribution {
             String::new()
         } else {
@@ -616,25 +668,20 @@ impl Builder<'_> {
              <div class=\"hero-grid pointer-events-none absolute inset-0\" aria-hidden=\"true\"></div>\n    \
              <div class=\"relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 {columns} lg:gap-14 lg:py-20\">\n      <div class=\"min-w-0\">\n        \
              <p class=\"inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted\">\n          \
-             <span class=\"live-dot size-1.5 rounded-full bg-accent-solid\"></span>{} &middot; {tracked} {tracked_servers} tracked\n        </p>\n        \
-             <h1 class=\"mt-5 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]\">Report cards for MCP&nbsp;servers</h1>\n        \
-             <p class=\"mt-4 max-w-xl text-lg text-pretty text-muted\">Spec conformance, tool-description quality, security heuristics and token cost. Graded A to F, every finding with a fix.</p>\n        \
-             <div class=\"mt-7 max-w-xl\">\n          <p class=\"mb-2 text-xs font-medium text-faint\">Grade your own server</p>\n          {}\n          \
+             <span class=\"live-dot size-1.5 rounded-full bg-accent-solid\"></span>{} &middot; {pill} tracked\n        </p>\n        \
+             <h1 class=\"mt-5 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]\">{heading}</h1>\n        \
+             <p class=\"mt-4 max-w-xl text-lg text-pretty text-muted\">{tagline}</p>\n        \
+             <div class=\"mt-7 max-w-xl\">\n          {grade_own}\n          \
              <p class=\"mt-2 text-xs text-faint\">or <code class=\"code\">cargo install mcpgrader</code> &middot; works on stdio and HTTP servers</p>\n        </div>\n        \
              <p class=\"mt-7 flex items-center gap-2 text-sm text-faint\">{}Last updated <time datetime=\"{date}\" class=\"font-medium text-muted\">{}</time></p>\n      </div>{distribution}\n    </div>\n  </section>\n\n  {leaderboard}\n{}\n</main>\n",
             esc(&self.options.title),
-            cmd(
-                "cmd-install",
-                "npx -y mcpgrader -- npx -y @your/mcp-server",
-                false
-            ),
             icon("clock", "size-4"),
             human_date(&self.options.date, ""),
             self.requires_login(),
         );
         let head = Head {
             title: self.options.title.clone(),
-            description: "Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.".into(),
+            description: description.into(),
             path: "index.html".into(),
             og_image: None,
         };
