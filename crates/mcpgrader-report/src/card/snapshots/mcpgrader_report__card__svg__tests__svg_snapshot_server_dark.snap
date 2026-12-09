@@ -1,5 +1,5 @@
 ---
-source: crates/mcpgrader-report/src/og.rs
+source: crates/mcpgrader-report/src/card/svg.rs
 expression: "svg(&sample(), Theme::Dark).unwrap()"
 ---
 <svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630" font-family="Geist">
@@ -27,25 +27,31 @@ expression: "svg(&sample(), Theme::Dark).unwrap()"
   </g>
 
   <text x="560" y="214" font-size="60" font-weight="600" fill="#E6EDF3" letter-spacing="-1.80">github-mcp-server</text>
-  <text x="560" y="254" font-size="26" fill="#8A98AB">GitHub · <tspan fill="#E6EDF3" font-weight="600">80</tspan>/100 · 41 tools · 8,940 tokens</text>
-  <text x="560" y="300" font-size="22" fill="#8A98AB">Spec</text>
-  <text x="1100" y="300" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">100</text>
-  <rect x="560" y="312" width="540" height="10" rx="5" fill="#162033"/>
-  <rect x="560" y="312" width="540" height="10" rx="5" fill="#34D399"/>
-  <text x="560" y="352" font-size="22" fill="#8A98AB">Quality</text>
-  <text x="1100" y="352" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">71</text>
-  <rect x="560" y="364" width="540" height="10" rx="5" fill="#162033"/>
-  <rect x="560" y="364" width="383" height="10" rx="5" fill="#FACC15"/>
-  <text x="560" y="404" font-size="22" fill="#8A98AB">Security</text>
-  <text x="1100" y="404" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">85</text>
-  <rect x="560" y="416" width="540" height="10" rx="5" fill="#162033"/>
-  <rect x="560" y="416" width="459" height="10" rx="5" fill="#A3E635"/>
-  <text x="560" y="456" font-size="22" fill="#8A98AB">Performance</text>
-  <text x="1100" y="456" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">72</text>
-  <rect x="560" y="468" width="540" height="10" rx="5" fill="#162033"/>
-  <rect x="560" y="468" width="389" height="10" rx="5" fill="#FACC15"/>
+  <text x="560" y="254" font-size="26" fill="#8A98AB">v1.0.0 · <tspan fill="#E6EDF3" font-weight="600">80</tspan>/100 · 8,940 tools/list tokens</text>
+  <text x="560" y="298" font-size="22" fill="#8A98AB">Spec</text>
+  <text x="1100" y="298" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">100</text>
+  <rect x="560" y="310" width="540" height="10" rx="5" fill="#162033"/>
+  <rect x="560" y="310" width="540" height="10" rx="5" fill="#34D399"/>
+  <text x="560" y="348" font-size="22" fill="#8A98AB">Quality</text>
+  <text x="1100" y="348" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">71</text>
+  <rect x="560" y="360" width="540" height="10" rx="5" fill="#162033"/>
+  <rect x="560" y="360" width="383" height="10" rx="5" fill="#FACC15"/>
+  <text x="560" y="398" font-size="22" fill="#8A98AB">Security</text>
+  <text x="1100" y="398" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">85</text>
+  <rect x="560" y="410" width="540" height="10" rx="5" fill="#162033"/>
+  <rect x="560" y="410" width="459" height="10" rx="5" fill="#A3E635"/>
+  <text x="560" y="448" font-size="22" fill="#8A98AB">Performance</text>
+  <text x="1100" y="448" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">72</text>
+  <rect x="560" y="460" width="540" height="10" rx="5" fill="#162033"/>
+  <rect x="560" y="460" width="389" height="10" rx="5" fill="#FACC15"/>
+  <circle cx="566" cy="509" r="6" fill="#F87171"/>
+  <text x="580" y="516" font-size="22" fill="#E6EDF3">0 errors</text>
+  <circle cx="751" cy="509" r="6" fill="#FACC15"/>
+  <text x="765" y="516" font-size="22" fill="#E6EDF3">5 warnings</text>
+  <circle cx="936" cy="509" r="6" fill="#8A98AB"/>
+  <text x="950" y="516" font-size="22" fill="#E6EDF3">12 info</text>
 
   <line x1="80" y1="548" x2="1120" y2="548" stroke="#1E293B"/>
-  <text x="80" y="586" font-size="22" fill="#8A98AB">Re-checked daily · v1.0.0 · 8 Dec 2026</text>
-  <text x="1120" y="586" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">mcpgrader.github.io/leaderboard</text>
+  <text x="80" y="586" font-size="22" fill="#8A98AB">rubric v3 · graded 8 Dec 2026</text>
+  <text x="1120" y="586" font-size="22" font-weight="600" fill="#E6EDF3" text-anchor="end">self-graded</text>
 </svg>

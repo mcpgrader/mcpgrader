@@ -13,7 +13,7 @@ use super::html::{
     plural, shell_quote, stale_mark, token_width,
 };
 use super::{Builder, Kind, MAX_FINDING_GROUPS, Row, Signal, decide};
-use crate::og_card::OgCard;
+use crate::card::{CardData, CardKind, Provenance};
 
 const CARD: &str = "rounded-(--radius-card) border border-line bg-surface";
 /// How many tools a finding lists before "+N more".
@@ -1111,7 +1111,7 @@ impl Builder<'_> {
     }
 
     /// What the social card of this server shows. `None` when the row has no grade or score.
-    pub(super) fn og_card(&self, index: usize) -> Option<OgCard> {
+    pub(super) fn og_card(&self, index: usize) -> Option<CardData> {
         let row = &self.rows[index];
         let report = &self.input.reports[row.id];
         let cap = |text: &str| excerpt(text, OG_TEXT_MAX);
@@ -1119,18 +1119,25 @@ impl Builder<'_> {
             .iter()
             .filter_map(|(name, _, _, key)| Some((cap(name), score(&report["scores"][*key])?)))
             .collect();
-        Some(OgCard {
+        let (errors, warnings, infos) = row.counts.unwrap_or_default();
+        Some(CardData {
+            kind: match row.kind {
+                Kind::Mcp => CardKind::Server,
+                Kind::Cli => CardKind::Cli,
+            },
             name: cap(row.name),
-            vendor: row.vendor.map(cap),
+            version: row.version.map(cap),
             grade: row.grade?,
             score: row.score?,
-            cli: row.kind == Kind::Cli,
-            tools: usize::try_from(row.tools.unwrap_or(0)).unwrap_or(usize::MAX),
-            tokens: row.tokens,
-            version: row.version.map(cap),
-            date: cap(row.last_checked.unwrap_or(self.options.date.as_str())),
-            site_label: cap(&self.options.site_label()),
             categories,
+            errors,
+            warnings,
+            infos,
+            tokens: row.tokens,
+            rubric: cap(report["rubric"].as_str().unwrap_or("unknown")),
+            date: cap(row.last_checked.unwrap_or(self.options.date.as_str())),
+            provenance: Provenance::Leaderboard,
+            snapshot_sha256: None,
         })
     }
 }

@@ -51,7 +51,10 @@ The live leaderboard names real servers and their grades. Publish it only after 
 with the grade distribution, a sortable and filterable table, a "Requires login"
 section for unranked servers, one report card per graded server (category meters,
 why not A, findings grouped by rule with tools and fix, grade history, a command
-to reproduce) and a methodology page.
+to reproduce) and a methodology page. With `--site-url`, each server also gets a social image
+`og/<id>.png`. It is drawn by the same renderer as `--card`, in the dark theme, with the
+`leaderboard` provenance label and the same embedded data, so `mcpgrader card verify` accepts it
+(see [Report cards](report-cards.md)).
 
 ```bash
 mcpgrader batch examples/servers.toml --out results

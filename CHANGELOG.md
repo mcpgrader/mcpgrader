@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Added
+- Report cards: `--card <path.png>` and `--card-theme dark|light` on `mcpgrader`, `mcpgrader cli` and `mcpgrader check --snapshot` write a shareable 1200x630 PNG (name, version, grade, score, category bars, finding counts, token cost, rubric, date, an "experimental" tag on CLI cards and a provenance label). The card never shows a URL, header, path, environment value or description. It carries its data in `iTXt` chunks, and `mcpgrader card verify <card.png>` draws that data again and compares every pixel. See `docs/report-cards.md`.
+
+### Changed
+- The leaderboard's social images (`og/<id>.png`) are drawn by the same renderer as `--card`. They now show the finding counts, the rubric version and the `leaderboard` provenance label instead of the vendor, the tool count and the site address.
+
 ## 0.4.4
 
 ### Fixes

@@ -319,7 +319,7 @@ fn issue_and_og_links_are_built_from_the_options() {
         .unwrap()
         .1;
     assert_eq!(card.grade, 'B');
-    assert_eq!(card.site_label, "o.github.io/leaderboard");
+    assert_eq!(card.provenance, mcpgrader_report::Provenance::Leaderboard);
     assert_eq!(card.categories.len(), 4);
 }
 
@@ -550,9 +550,8 @@ fn a_huge_name_is_capped_on_the_card_and_fast() {
     let site = build(&input);
     let card = &site.og_cards[0].1;
     assert!(card.name.chars().count() <= 200);
-    assert!(card.vendor.as_ref().unwrap().chars().count() <= 200);
     assert!(card.version.as_ref().unwrap().chars().count() <= 200);
-    mcpgrader_report::og::svg(card, mcpgrader_report::og::Theme::Dark).unwrap();
+    mcpgrader_report::card::svg(card, mcpgrader_report::Theme::Dark).unwrap();
     assert!(start.elapsed() < std::time::Duration::from_secs(10));
 }
 
@@ -1381,8 +1380,7 @@ fn a_cli_gets_a_social_card_with_commands() {
         .find(|(id, _)| id == "gh-cli")
         .unwrap()
         .1;
-    assert!(card.cli);
-    assert_eq!(card.tools, 4);
+    assert_eq!(card.kind, mcpgrader_report::CardKind::Cli);
     assert_eq!(card.tokens, Some(504));
     assert_eq!(card.version.as_deref(), Some("2.69.0"));
     assert_eq!(
@@ -1400,7 +1398,7 @@ fn a_cli_gets_a_social_card_with_commands() {
         .find(|(id, _)| id == "github")
         .unwrap()
         .1;
-    assert!(!github.cli);
+    assert_eq!(github.kind, mcpgrader_report::CardKind::Server);
 }
 
 fn policy_site(pages: &[PageSource], policy_url: Option<&str>) -> Site {

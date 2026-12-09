@@ -1,6 +1,6 @@
 [package]
 name = "mcpgrader-report"
-description = "Report serializers (JSON, SARIF, JUnit) for mcpgrader"
+description = "Report serializers (JSON, SARIF, JUnit) and report cards for mcpgrader"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
@@ -16,10 +16,12 @@ exclude = ["tests"]
 anyhow = { workspace = true }
 mcpgrader-checks = { workspace = true }
 mcpgrader-core = { workspace = true }
+png = { workspace = true }
 pulldown-cmark = { workspace = true }
 resvg = { workspace = true }
 serde = { workspace = true }
 serde_json = { workspace = true }
+serde_json_canonicalizer = { workspace = true }
 sha2 = { workspace = true }
 ttf-parser = { workspace = true }
 url = { workspace = true }

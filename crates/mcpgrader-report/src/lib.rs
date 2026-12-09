@@ -14,19 +14,18 @@ use mcpgrader_core::{
 };
 use serde::Serialize;
 
+pub mod card;
 mod cli;
 mod junit;
 mod markdown;
-pub mod og;
-mod og_card;
 mod sarif;
 mod site;
 
+pub use card::{CardData, CardKind, CardOrigin, Provenance, Theme};
 pub use cli::{
     CliCommandReport, CliInfo, CliReport, CliReportMetrics, CliReportScores, CliSkippedCommand,
     CliTarget,
 };
-pub use og_card::OgCard;
 pub use site::{
     HistoryPoint, PAGE_MAX_BYTES, PageSource, Site, SiteFile, SiteInput, SiteOptions, SiteSettings,
     build_site, data_index, load_batch, parse_history, valid_page_slug, valid_site_name, write_og,
