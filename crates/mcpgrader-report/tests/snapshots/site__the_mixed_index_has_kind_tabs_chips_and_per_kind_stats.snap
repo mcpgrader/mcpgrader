@@ -8,11 +8,11 @@ expression: "page(&mixed(), \"index.html\")"
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MCP server leaderboard</title>
-<meta name="description" content="Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
+<meta name="description" content="Report cards for MCP servers and command-line tools: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
 <link rel="canonical" href="https://o.github.io/leaderboard/index.html">
 <meta property="og:type" content="website">
 <meta property="og:title" content="MCP server leaderboard">
-<meta property="og:description" content="Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
+<meta property="og:description" content="Report cards for MCP servers and command-line tools: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -44,13 +44,16 @@ expression: "page(&mixed(), \"index.html\")"
     <div class="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:py-20">
       <div class="min-w-0">
         <p class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
-          <span class="live-dot size-1.5 rounded-full bg-accent-solid"></span>MCP server leaderboard &middot; 10 servers tracked
+          <span class="live-dot size-1.5 rounded-full bg-accent-solid"></span>MCP server leaderboard &middot; 7 MCP servers &middot; 3 CLIs tracked
         </p>
-        <h1 class="mt-5 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]">Report cards for MCP&nbsp;servers</h1>
-        <p class="mt-4 max-w-xl text-lg text-pretty text-muted">Spec conformance, tool-description quality, security heuristics and token cost. Graded A to F, every finding with a fix.</p>
+        <h1 class="mt-5 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]">Report cards for MCP&nbsp;servers and&nbsp;CLIs</h1>
+        <p class="mt-4 max-w-xl text-lg text-pretty text-muted">Spec conformance, tool-description quality, security heuristics and token cost for MCP servers, and help-text quality for command-line tools. Graded A to F, every finding with a fix.</p>
         <div class="mt-7 max-w-xl">
-          <p class="mb-2 text-xs font-medium text-faint">Grade your own server</p>
+          <p class="mb-2 text-xs font-medium text-faint">Grade your own</p>
+          <p class="mb-2 text-xs text-faint">MCP server</p>
           <div class="cmd"><code id="cmd-install">npx -y mcpgrader -- npx -y @your/mcp-server</code><button type="button" class="js-only inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint hover:bg-subtle hover:text-ink" data-copy="cmd-install" aria-label="Copy command"><svg class="size-4 copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="size-4 hidden text-accent done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
+          <p class="mb-2 mt-3 text-xs text-faint">CLI</p>
+          <div class="cmd"><code id="cmd-install-cli">npx -y mcpgrader cli -- your-cli</code><button type="button" class="js-only inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-faint hover:bg-subtle hover:text-ink" data-copy="cmd-install-cli" aria-label="Copy command"><svg class="size-4 copy-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><svg class="size-4 hidden text-accent done-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></button></div>
           <p class="mt-2 text-xs text-faint">or <code class="code">cargo install mcpgrader</code> &middot; works on stdio and HTTP servers</p>
         </div>
         <p class="mt-7 flex items-center gap-2 text-sm text-faint"><svg class="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Last updated <time datetime="2026-12-08" class="font-medium text-muted">8 Dec 2026</time></p>

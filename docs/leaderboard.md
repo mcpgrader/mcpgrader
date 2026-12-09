@@ -145,7 +145,7 @@ the table, the breadcrumbs and the server page.
 | Rubric | | `rubric` (shown as the rubric in the stats card and the experimental tag) |
 | Experimental | | `experimental` is always shown for a CLI. `source` and `snapshotVersion` in a report are ignored |
 
-The methodology page gets a "CLI grading" section when a CLI row is present. A CLI page shows the CLI weights (Conventions 35%, Quality 30%, Security 15%, Performance 20%), a "Commands" panel (most help tokens first, 100 at most) and "Most expensive commands" from `commands[].tokens`. The page, the social card and the table mark CLI grading as experimental. The index page has a chip on every row and, only when both kinds are present, "All | MCP servers | CLIs" tabs (`?kind=cli`, script only: every row shows without JavaScript).
+The index hero follows the kinds present: with CLI rows the heading reads "Report cards for MCP servers and CLIs" ("Report cards for CLIs" when there are only CLIs), the pill counts each kind ("7 MCP servers · 3 CLIs"), the description mentions command-line tools, and "Grade your own" shows one command for an MCP server and one for a CLI. A site with only MCP rows is unchanged. The methodology page gets a "CLI grading" section when a CLI row is present. A CLI page shows the CLI weights (Conventions 35%, Quality 30%, Security 15%, Performance 20%), a "Commands" panel (most help tokens first, 100 at most) and "Most expensive commands" from `commands[].tokens`. The page, the social card and the table mark CLI grading as experimental. The index page has a chip on every row and, only when both kinds are present, "All | MCP servers | CLIs" tabs (`?kind=cli`, script only: every row shows without JavaScript).
 
 ### Ranking
 

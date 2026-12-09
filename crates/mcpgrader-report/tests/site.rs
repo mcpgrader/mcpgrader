@@ -1587,3 +1587,57 @@ fn the_methodology_describes_cli_grading_only_when_there_are_cli_rows() {
     assert!(about.contains("never a combined rank"));
     assert!(!page(&built(true), "about.html").contains("id=\"cli-h\""));
 }
+
+fn cli_only() -> Site {
+    let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/site-batch-cli");
+    let input = load_batch(&dir, &mut |warning| panic!("unexpected warning: {warning}")).unwrap();
+    build_site(&options(true), &input)
+}
+
+fn meta_description(html: &str) -> &str {
+    let rest = html
+        .split("<meta name=\"description\" content=\"")
+        .nth(1)
+        .unwrap();
+    rest.split('"').next().unwrap()
+}
+
+#[test]
+fn the_hero_follows_the_kinds_in_the_index() {
+    let mcp = built(true);
+    let html = page(&mcp, "index.html");
+    assert!(html.contains("Report cards for MCP&nbsp;servers</h1>"));
+    assert!(html.contains(" servers tracked"));
+    assert!(!html.contains("CLIs tracked"));
+    assert!(html.contains("Grade your own server</p>"));
+    assert!(!html.contains("cmd-install-cli"));
+    assert!(!html.contains("command-line"));
+    assert!(meta_description(html).starts_with("Report cards for MCP servers: "));
+
+    let both = mixed();
+    let html = page(&both, "index.html");
+    assert!(html.contains("Report cards for MCP&nbsp;servers and&nbsp;CLIs</h1>"));
+    assert!(html.contains(" MCP servers &middot; "));
+    assert!(html.contains(" CLIs tracked") || html.contains(" CLI tracked"));
+    assert!(html.contains("Grade your own</p>"));
+    assert!(!html.contains("Grade your own server"));
+    for (id, text) in [
+        ("cmd-install", "npx -y mcpgrader -- npx -y @your/mcp-server"),
+        ("cmd-install-cli", "npx -y mcpgrader cli -- your-cli"),
+    ] {
+        assert!(html.contains(&format!("<code id=\"{id}\">{text}</code>")));
+        assert!(html.contains(&format!("data-copy=\"{id}\"")));
+    }
+    assert!(
+        meta_description(html).starts_with("Report cards for MCP servers and command-line tools: ")
+    );
+
+    let only = cli_only();
+    let html = page(&only, "index.html");
+    assert!(html.contains("Report cards for&nbsp;CLIs</h1>"));
+    assert!(!html.contains("MCP servers &middot;"));
+    assert!(html.contains(" CLIs tracked") || html.contains(" CLI tracked"));
+    assert!(html.contains("Grade your own</p>"));
+    assert!(html.contains("cmd-install-cli"));
+    assert!(meta_description(html).starts_with("Report cards for command-line tools: "));
+}
