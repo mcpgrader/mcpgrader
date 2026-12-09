@@ -71,6 +71,10 @@ self-graded: anyone can make this card; it proves only that the image matches it
 
 A one-pixel edit, a changed grade in the metadata and a stripped chunk all fail. Only chunks written before the image data count, so a tool that re-saves the PNG and drops its text chunks makes the card unverifiable (many image hosts and social networks do this, so verify the file you published, not the downloaded copy).
 
+Verification compares pixels exactly, so verify a card with the same mcpgrader version that made it. A different version may draw the card differently and fail even when nothing was edited.
+
+A card never carries compressed text chunks, and `card verify` refuses a file that has one, and any `mcpgrader:*` chunk larger than a few KiB (64 KiB for the report), instead of inflating or reading it.
+
 If a card was made by another mcpgrader version and its pixels differ, the message says so and names the version to verify it with, since the renderer may have changed between releases. The renderer uses only the embedded font, never the fonts of the machine, so a card does not depend on where it was drawn.
 
 Verifying shows that the image was not edited after it was made. It is not a signature: anyone can write a card for any grade, and `card verify` never claims the grade is real.
