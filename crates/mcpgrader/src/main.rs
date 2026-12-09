@@ -3,6 +3,7 @@
 mod batch;
 mod cli;
 mod config;
+mod progress;
 mod render;
 mod scan;
 mod site;
@@ -18,11 +19,11 @@ use clap::parser::ValueSource;
 use clap::{CommandFactory, FromArgMatches, Parser, Subcommand, ValueEnum};
 use mcpgrader_checks::{
     Grade, HASH_INPUT, LOCKFILE_VERSION, Lockfile, SeverityOverrides, apply_overrides,
-    is_known_rule, run_checks_locked, score_quality,
+    is_known_rule, run_checks_locked, score_quality, tools_list_metrics,
 };
 use mcpgrader_core::{Snapshot, clean, excerpt, failed_list_method, redact_args, redact_url};
 use mcpgrader_probe::{
-    CallFixture, FailureKind, ProbeError, ProbeOptions, probe_http, probe_stdio,
+    CallFixture, FailureKind, Phase, ProbeError, ProbeOptions, Progress, probe_http, probe_stdio,
 };
 use mcpgrader_report::Report;
 use tracing::debug;
@@ -33,6 +34,7 @@ use url::Url;
 use crate::config::{
     Config, ConfigArgs, ConfigSource, ConfigUse, merge_env, merge_headers, valid_user_agent,
 };
+use crate::progress::{Spinner, Status};
 
 // Exit codes. When more than one could apply, the most serious wins:
 // a failed probe (2) beats a grade below `--fail-under` (1), because a probe
@@ -85,6 +87,13 @@ struct Cli {
     /// the same.
     #[arg(long, global = true)]
     no_mouse: bool,
+
+    /// Do not show the progress spinner on stderr. The environment variable
+    /// `MCPGRADER_NO_PROGRESS` (anything but empty, 0, false, no or off) does the same. The spinner
+    /// shows only when stderr is a terminal, `CI` is unset, `-v` is not given and the report goes to
+    /// the terminal.
+    #[arg(long, global = true)]
+    no_progress: bool,
 
     #[command(flatten)]
     output: OutputArgs,
@@ -503,6 +512,10 @@ async fn run(cli: Cli) -> anyhow::Result<u8> {
     tui::set_mouse(tui::mouse_enabled(
         cli.no_mouse,
         std::env::var("MCPGRADER_NO_MOUSE").ok().as_deref(),
+    ));
+    progress::set_allowed(progress::allowed(
+        cli.no_progress,
+        std::env::var("MCPGRADER_NO_PROGRESS").ok().as_deref(),
     ));
     let live_list = |mode| match tui::decide(mode, &tui::Env::current(), true, cli.verbose > 0) {
         Ok(interactive) => Ok(interactive),
@@ -1048,18 +1061,35 @@ impl ProbeFailure {
 }
 
 /// Probe the server. On failure the message is already printed and the exit code is returned.
-async fn probe(request: ProbeRequest, verbose: bool) -> Result<Snapshot, u8> {
-    try_probe(request).await.map_err(|failure| match failure {
-        ProbeFailure::Usage(message) => {
-            eprintln!("error: {message}");
-            EXIT_USAGE
+/// A spinner is reported to and, on failure, cleared before the message is printed.
+async fn probe(
+    request: ProbeRequest,
+    verbose: bool,
+    spinner: &mut Option<Spinner>,
+) -> Result<Snapshot, u8> {
+    let progress = spinner.as_ref().map(Spinner::progress);
+    let probed = try_probe_with(request, progress).await;
+    probed.map_err(|failure| {
+        spinner.take();
+        match failure {
+            ProbeFailure::Usage(message) => {
+                eprintln!("error: {message}");
+                EXIT_USAGE
+            }
+            ProbeFailure::Probe(error) => report_probe_failure(&error, verbose),
         }
-        ProbeFailure::Probe(error) => report_probe_failure(&error, verbose),
     })
 }
 
 /// Probe the server and say why on failure, without printing anything.
 async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
+    try_probe_with(request, None).await
+}
+
+async fn try_probe_with(
+    request: ProbeRequest,
+    progress: Option<Progress>,
+) -> Result<Snapshot, ProbeFailure> {
     let ProbeRequest {
         target,
         env,
@@ -1093,6 +1123,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 fixtures: calls.fixtures,
                 allow_destructive: calls.allow_destructive,
                 allow_side_effects: calls.allow_side_effects,
+                progress,
                 ..ProbeOptions::default()
             };
             debug!(command = ?redact_args(&command), "probing");
@@ -1115,6 +1146,7 @@ async fn try_probe(request: ProbeRequest) -> Result<Snapshot, ProbeFailure> {
                 fixtures: calls.fixtures,
                 allow_destructive: calls.allow_destructive,
                 allow_side_effects: calls.allow_side_effects,
+                progress,
                 ..ProbeOptions::default()
             };
             debug!(url = %loggable_url(&url), ?opts, "probing");
@@ -1209,11 +1241,28 @@ async fn grade_live(
             return Ok(EXIT_USAGE);
         }
     };
-    let snapshot = match probe(request, verbose).await {
+    let mut spinner = progress::start(
+        progress::terminal_report(&output),
+        verbose,
+        !request.calls.fixtures.is_empty(),
+        color,
+        "",
+        match request.target {
+            ProbeTarget::Http(_) => Phase::Connecting,
+            ProbeTarget::Stdio(_) => Phase::Starting,
+        },
+    );
+    let snapshot = match probe(request, verbose, &mut spinner).await {
         Ok(snapshot) => snapshot,
         Err(code) => return Ok(code),
     };
 
+    if let Some(spinner) = &spinner {
+        // Tokenizing is the slow part of grading, and the result is remembered for `grade`.
+        spinner.set(Status::CountingTokens);
+        tools_list_metrics(&snapshot);
+        spinner.set(Status::Grading);
+    }
     let report = grade(
         &snapshot,
         &output.disable,
@@ -1221,6 +1270,7 @@ async fn grade_live(
         &overrides,
         config_use,
     );
+    drop(spinner);
     emit(&report, &output, verbose, color, interactive)?;
     // A list that failed means the report is incomplete (and graded F), so say
     // so in the exit code too, after printing it. Notes do not count.
@@ -1359,7 +1409,7 @@ async fn lock(args: LockArgs, user_agent: Option<String>, verbose: bool) -> anyh
                 warmup: false,
                 calls: CallPolicy::default(),
             };
-            match probe(request, verbose).await {
+            match probe(request, verbose, &mut None).await {
                 Ok(snapshot) => snapshot,
                 Err(code) => return Ok(code),
             }
@@ -1405,7 +1455,7 @@ async fn snapshot(
         warmup: !args.no_warmup,
         calls: CallPolicy::default(),
     };
-    let snapshot = match probe(request, verbose).await {
+    let snapshot = match probe(request, verbose, &mut None).await {
         Ok(snapshot) => snapshot,
         Err(code) => return Ok(code),
     };

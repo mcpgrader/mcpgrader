@@ -27,6 +27,8 @@ use mcpgrader_core::{
 };
 use process_wrap::std::CommandWrap;
 
+use crate::progress::{Phase, Progress};
+
 use derive::derive;
 pub use derive::rebuild_cli_snapshot;
 pub use help::{parse_help, valid_name};
@@ -97,6 +99,8 @@ pub struct CliProbeOptions {
     pub env: Vec<(String, String)>,
     /// Set from another thread to stop the probe, e.g. on Ctrl-C.
     pub cancel: Option<Arc<AtomicBool>>,
+    /// Told which command is being probed. `None` (the default) reports nothing.
+    pub progress: Option<Progress>,
 }
 
 impl Default for CliProbeOptions {
@@ -108,6 +112,7 @@ impl Default for CliProbeOptions {
             total_timeout: Duration::from_secs(120),
             env: Vec::new(),
             cancel: None,
+            progress: None,
         }
     }
 }
@@ -574,6 +579,7 @@ pub fn probe_cli(
     let Some(program) = command.first() else {
         return Err(CliProbeError::Empty);
     };
+    Progress::report(&opts.progress, Phase::CliCommand { index: 1, total: 1 });
     let sandbox = Sandbox::create().map_err(CliProbeError::TempDir)?;
     let runner = Runner {
         program: resolve_program(program),
@@ -800,6 +806,15 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
             continue;
         }
 
+        Progress::report(
+            &probe.opts.progress,
+            Phase::CliCommand {
+                index: probed + 1,
+                total: (probed + 1 + queue.len())
+                    .min(probe.opts.max_commands)
+                    .max(probed + 1),
+            },
+        );
         let name = pending.entry.name.clone();
         let mut via_help = parent_path.clone();
         via_help.extend(strings(&["help"]));

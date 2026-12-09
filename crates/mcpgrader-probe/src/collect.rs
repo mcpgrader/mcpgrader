@@ -21,6 +21,7 @@ use crate::call::call_fixtures;
 use crate::classify::{classify_init, strip_transport_type};
 use crate::error::{Failure, ProbeError};
 use crate::options::ProbeOptions;
+use crate::progress::{Phase, Progress};
 
 /// Safety cap so a server that never stops returning cursors cannot hang us.
 const MAX_PAGES: usize = 100;
@@ -226,7 +227,7 @@ where
         // More timing passes, never kept: only the first two are compared.
         while tools_samples.len() < list_samples && tools_second_list.is_some() {
             let pass = Instant::now();
-            if run.walk(list_tools).await.1.is_some() {
+            if run.walk("tools/list", list_tools).await.1.is_some() {
                 break;
             }
             tools_samples.push(millis(pass.elapsed()));
@@ -235,6 +236,9 @@ where
     let list_sample_count = tools_samples.len();
     if let Some(median) = median(&mut tools_samples) {
         run.list_ms.insert("tools/list".to_string(), median);
+    }
+    if info.capabilities.prompts.is_some() || info.capabilities.resources.is_some() {
+        Progress::report(&opts.progress, Phase::ListingPromptsAndResources);
     }
     if info.capabilities.prompts.is_some() {
         prompts = run
@@ -336,7 +340,7 @@ impl<'a> ListRun<'a> {
         Fut: Future<Output = Result<(Vec<Value>, Option<String>), String>>,
     {
         let started = Instant::now();
-        let (items, failure) = self.walk(fetch).await;
+        let (items, failure) = self.walk(method, fetch).await;
         if let Some(message) = failure {
             self.errors.push(list_failure(method, &message));
             self.failed_methods.insert(method.to_string());
@@ -354,7 +358,7 @@ impl<'a> ListRun<'a> {
         F: FnMut(Option<String>) -> Fut,
         Fut: Future<Output = Result<(Vec<Value>, Option<String>), String>>,
     {
-        match self.walk(fetch).await {
+        match self.walk(method, fetch).await {
             (items, None) => Some(items),
             (_, Some(message)) => {
                 self.notes
@@ -366,7 +370,7 @@ impl<'a> ListRun<'a> {
 
     /// Fetch pages until there is no cursor. Returns what was gathered and, if
     /// the walk stopped early, why.
-    async fn walk<F, Fut>(&self, mut fetch: F) -> (Vec<Value>, Option<String>)
+    async fn walk<F, Fut>(&self, method: &str, mut fetch: F) -> (Vec<Value>, Option<String>)
     where
         F: FnMut(Option<String>) -> Fut,
         Fut: Future<Output = Result<(Vec<Value>, Option<String>), String>>,
@@ -374,6 +378,10 @@ impl<'a> ListRun<'a> {
         let mut items = Vec::new();
         let mut cursor = None;
         let mut pages = 0;
+        let tools = method == "tools/list";
+        if tools {
+            Progress::report(&self.opts.progress, Phase::ListingTools { count: 0 });
+        }
         loop {
             pages += 1;
             if pages > MAX_PAGES {
@@ -390,6 +398,12 @@ impl<'a> ListRun<'a> {
                 Ok(Err(message)) => return (items, Some(message)),
                 Ok(Ok((page, next))) => {
                     items.extend(page);
+                    if tools {
+                        Progress::report(
+                            &self.opts.progress,
+                            Phase::ListingTools { count: items.len() },
+                        );
+                    }
                     match next {
                         Some(next) => cursor = Some(next),
                         None => return (items, None),

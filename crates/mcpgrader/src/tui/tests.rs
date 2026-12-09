@@ -625,7 +625,11 @@ categories (Conventions, Quality, Security, Performance, and Agent hints for the
 each with its score and finding counts. Under a category are the command paths that have findings, with \
 their help tokens (o200k), and under a path its findings, each with its fix. A last node, `Commands (N \
 probed)`, lists every probed command with its tokens, framework or parse confidence and quality, most \
-tokens first. `f` narrows the tree to errors and warnings.\n",
+tokens first. `f` narrows the tree to errors and warnings.\n\n\
+## Progress spinner\n\n\
+Before the view opens, a one-line spinner on stderr names the phase of the probe. It is cleared before \
+the view takes the screen, so it never shows inside the view. See [the usage guide](usage.md#progress-spinner) \
+for when it shows and how to turn it off (`--no-progress`, `MCPGRADER_NO_PROGRESS`).\n",
     );
     for (title, frame) in frames {
         out.push_str(&format!("\n## {title}\n\n```text\n{frame}```\n"));
