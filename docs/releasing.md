@@ -11,7 +11,7 @@ How a CLI release flows:
 
 1. `scripts/bump.sh cli ...` opens a "chore: release X.Y.Z" PR.
 2. You merge it. CI runs on `main`.
-3. [`tag-release.yml`](../.github/workflows/tag-release.yml) sees CI pass on that commit, tags it `vX.Y.Z` and starts `release.yml` on the tag.
+3. [`tag-release.yml`](../.github/workflows/tag-release.yml) runs when CI or the Action self-test finishes on that commit. Once the required checks (`fmt + clippy + test (ubuntu-latest)` and `test`, the same as the branch protection) have passed, it tags the commit `vX.Y.Z` and starts `release.yml` on the tag. Jobs that are not required, such as the macOS ones, do not hold the tag back. The list lives in `REQUIRED_CHECKS` in the workflow and is checked by `scripts/required-checks.sh`: keep it in sync with the branch protection.
 4. `release.yml` builds the binaries, publishes the GitHub release, then the `npm` and `crates` jobs wait for approval of the `release` environment and publish. Approve within the 2-day window of a new trusted publisher (see [Expiry](#expiry)). One approval dialog should cover both jobs if GitHub groups them, which is **not verified** (see [Our deviation](#our-deviation-direct-publish-one-approval)).
 
 Before relying on this, do a first automated release with an alpha (for example `scripts/bump.sh cli pre`) to confirm the points marked "not verified" below.
@@ -181,7 +181,7 @@ We publish **directly** with `npm publish --provenance --access public`, gated b
    gh run watch -R mcpgrader/mcpgrader
    ```
 
-`tag-release.yml` has `contents: write` (to push the tag) and `actions: write` (to start the release workflow), and nothing else. It does not publish anything. It only runs for a CI run on a push to `main` of this repository (not a fork), its checkout keeps no credentials, and the token is given to the one `git push`.
+`tag-release.yml` has `contents: write` (to push the tag), `actions: write` (to start the release workflow) and `checks: read` (to read the required check runs), and nothing else. It does not publish anything. It only runs for a CI or Action test run on a push to `main` of this repository (not a fork), its checkout keeps no credentials, and the token is given to the one `git push`.
 
 There is no workflow that runs `scripts/bump.sh` for you. A `workflow_dispatch` bump workflow would open its PR with the default `GITHUB_TOKEN`, and PRs created that way do not start CI, so the required checks would never run and the PR could not merge without extra token setup. Run the script locally.
 
@@ -303,7 +303,7 @@ Releasing:
    ```
 
    It updates the version in `skills/mcpgrader/package.json`, moves the CHANGELOG notes under the new version, and runs `scripts/sync-skill.sh`, which copies `SKILL.md` into the plugin and stamps the version into `plugins/mcpgrader/.claude-plugin/plugin.json`. It opens the PR "chore: release skill X.Y.Z".
-2. Merge it. `tag-release.yml` (which already reads `skills/mcpgrader/package.json`) tags `skill-vX.Y.Z` once CI passes on `main` and starts `release-skill.yml` with `gh workflow run release-skill.yml --ref skill-vX.Y.Z -f tag=skill-vX.Y.Z`.
+2. Merge it. `tag-release.yml` (which already reads `skills/mcpgrader/package.json`) tags `skill-vX.Y.Z` once the required checks pass on `main` and starts `release-skill.yml` with `gh workflow run release-skill.yml --ref skill-vX.Y.Z -f tag=skill-vX.Y.Z`.
 3. `release-skill.yml`:
    - checks `GITHUB_REF` is `refs/tags/<tag>` and that the tag looks like `skill-vX.Y.Z...`, that the tag equals the version in `skills/mcpgrader/package.json`, and that `scripts/sync-skill.sh --check` finds no drift;
    - builds `mcpgrader-skill-<version>.zip` with the layout the Claude app expects: one top-level folder `mcpgrader/` holding `SKILL.md`;
