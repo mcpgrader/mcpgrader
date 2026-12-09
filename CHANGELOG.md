@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.3
+
 ### Changed
 - `mcpgrader site`: the index hero follows the kinds present. With CLI rows it reads "Report cards for MCP servers and CLIs" (or "Report cards for CLIs" when there are only CLIs), the tracked pill counts each kind ("7 MCP servers · 3 CLIs"), the description and tagline mention command-line tools, and "Grade your own" shows a copyable command for an MCP server and one for a CLI. A site with only MCP servers is unchanged.
 
