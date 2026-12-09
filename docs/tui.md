@@ -231,7 +231,7 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
       gh  · 1,204 tokens · cobra (high confidence) · quality 88
       gh issue  · 612 tokens · cobra (high confidence) · quality 64
       gh pr  · 305 tokens · low confidence · quality 70
-
+      gh delete  · skipped: risky name, and the parent lists no `help` command, so it is only read …
 ↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
 ```
 

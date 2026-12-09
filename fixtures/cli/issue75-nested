@@ -1,0 +1,11 @@
+#!/bin/sh
+# nested: `nested --version` works; `nested pr` is a command group
+case "$1" in
+  --version) echo "nested 1.0.0"; exit 0;;
+  --help|-h|"") printf 'Usage: nested [OPTIONS] <COMMAND>\n\nCommands:\n  pr  Work with pull requests\n\nOptions:\n  -h, --help     Print help\n  -V, --version  Print version\n'; exit 0;;
+  pr) case "$2" in
+        --help|-h|help|"") printf 'Usage: nested pr [OPTIONS] <COMMAND>\n\nCommands:\n  list  List pull requests\n  view  View a pull request\n\nOptions:\n  -h, --help  Print help\n'; exit 0;;
+        list|view) [ "$3" = "--help" ] && { printf "Usage: nested pr $2 [OPTIONS]\n\nOptions:\n      --json  Print JSON\n"; exit 0; };;
+      esac;;
+esac
+echo "error: unexpected argument" >&2; exit 2

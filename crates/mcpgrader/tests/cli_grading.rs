@@ -45,7 +45,7 @@ fn a_good_tool_gets_an_a_or_b() {
     assert_eq!(code, Some(0));
     assert_eq!(report["kind"], "cli");
     assert_eq!(report["experimental"], true);
-    assert_eq!(report["rubric"], "cli-v0");
+    assert_eq!(report["rubric"], "cli-v1");
     assert_eq!(report["schemaVersion"], "1");
     let grade = report["grade"].as_str().unwrap();
     assert!(matches!(grade, "A" | "B"), "{grade}: {report}");
@@ -286,4 +286,58 @@ fn an_absolute_tool_path_never_reaches_the_reports() {
     }
     let markdown = mcpgrader(&["cli", "--format", "markdown", "--", &path]);
     assert!(String::from_utf8_lossy(&markdown.stdout).starts_with("<!-- mcpgrader-report -->"));
+}
+
+#[test]
+fn a_skipped_command_is_named_and_explained() {
+    let (report, _) = json(&["--", &fixture("issue72-helpcmd")]);
+    assert_eq!(report["metrics"]["commandsSkipped"], 1);
+    assert_eq!(report["skipped"][0]["path"], serde_json::json!(["run"]));
+    assert!(
+        report["skipped"][0]["reason"]
+            .as_str()
+            .unwrap()
+            .contains("no `help` command")
+    );
+    let notes = report["probeNotes"].as_array().unwrap();
+    assert_eq!(notes.len(), 1, "{notes:?}");
+    assert!(
+        notes[0]
+            .as_str()
+            .unwrap()
+            .starts_with("Skipped 1 listed command (run)")
+    );
+    let markdown = mcpgrader(&[
+        "cli",
+        "--format",
+        "markdown",
+        "--",
+        &fixture("issue72-helpcmd"),
+    ]);
+    let markdown = String::from_utf8_lossy(&markdown.stdout).into_owned();
+    assert!(markdown.contains("### Skipped commands"), "{markdown}");
+    assert!(markdown.contains("`run`"), "{markdown}");
+}
+
+#[test]
+fn a_format_value_list_in_a_usage_line_is_a_json_option() {
+    let (report, _) = json(&["--", &fixture("issue73-usageopts")]);
+    assert!(!finding_ids(&report).contains(&"CLI401"), "{report}");
+}
+
+#[test]
+fn a_command_group_prefix_is_not_asked_to_have_a_version() {
+    let (report, _) = json(&["--", &fixture("issue75-nested"), "pr"]);
+    assert!(!finding_ids(&report).contains(&"CLI003"), "{report}");
+    let notes = report["probeNotes"].as_array().unwrap();
+    assert!(
+        notes.iter().any(|note| note
+            .as_str()
+            .unwrap()
+            .starts_with("Version not checked: `issue75-nested pr`")),
+        "{notes:?}"
+    );
+    let (root, _) = json(&["--", &fixture("issue75-nested")]);
+    assert!(!finding_ids(&root).contains(&"CLI003"));
+    assert!(root["probeNotes"].as_array().unwrap().is_empty());
 }

@@ -20,7 +20,7 @@ use super::{
 
 /// Why a command was listed but not run.
 pub(super) const SKIPPED_REASON: &str =
-    "name suggests it changes things and its parent has no `help` command to read its help safely";
+    "risky name, and the parent lists no `help` command, so it is only read through `help <name>`";
 
 fn listed(entry_name: &str) -> bool {
     valid_name(entry_name) && !NEVER_PROBED.contains(&entry_name.to_ascii_lowercase().as_str())

@@ -91,7 +91,7 @@ The table is generated from the rule registry in `crates/mcpgrader-checks/src/li
 |---|---|---|---|---|---|
 | `CLI001` | CONV | error | measured | No help form works on the root: none of `--help`, `-h` and `help` exits 0 with output | [link](https://clig.dev/#help) |
 | `CLI002` | CONV | error | measured | Root `--help` exits non-zero but prints help, or prints its help on stderr with nothing on stdout | [link](https://clig.dev/#help) |
-| `CLI003` | CONV | warn | measured | No version form (`--version`, `-V`, `version`) exits 0 with a version number on stdout | [link](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) |
+| `CLI003` | CONV | warn | measured | No version form (`--version`, `-V`, `version`) exits 0 with a version number on stdout. A command graded through prefix arguments (`tool sub`) is only checked when the prefix's own help offers one | [link](https://www.gnu.org/prep/standards/html_node/Command_002dLine-Interfaces.html) |
 | `CLI004` | CONV | error | measured | An unknown flag exits 0 | [link](https://clig.dev/#errors) |
 | `CLI005` | CONV | warn | measured | An unknown flag prints nothing on stderr, or prints on stdout | [link](https://clig.dev/#errors) |
 | `CLI006` | CONV | warn | measured | ANSI escape sequences in output although NO_COLOR is set and there is no terminal | [link](https://no-color.org/) |
@@ -109,7 +109,7 @@ The table is generated from the rule registry in `crates/mcpgrader-checks/src/li
 | `CLI301` | PERF | info | measured | Root help is long: info above 1,500 o200k tokens, warn above 4,000, error above 10,000 |  |
 | `CLI302` | PERF | info | measured | Size of the whole help tree: tokens, commands probed and the five most expensive commands. Costs nothing |  |
 | `CLI303` | PERF | warn | measured | Root `--help` takes over 1,000 ms (warn) or 5,000 ms (error) when run warm |  |
-| `CLI401` | AGENT | info | heuristic | No JSON output option in any probed help text | [link](https://clig.dev/#output) |
+| `CLI401` | AGENT | info | heuristic | No JSON output option in any probed help text (`--json`, or `--format`, `--output`, `-o` taking `json`) | [link](https://clig.dev/#output) |
 | `CLI402` | AGENT | info | heuristic | Destructive-sounding command whose help shows no `--dry-run`, `--yes`, `--force`, `--confirm` or `--interactive` | [link](https://clig.dev/#arguments-and-flags) |
 | `CLI403` | AGENT | info | heuristic | No machine-readable description of the command tree (`schema`, `describe`, `spec`, `manifest`, `--help-json`) |  |
 

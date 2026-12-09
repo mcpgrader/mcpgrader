@@ -206,6 +206,48 @@ pub struct CliSnapshot {
     pub errors: Vec<String>,
 }
 
+/// Most skipped commands a note names.
+const SKIPPED_NAMED: usize = 5;
+
+impl CliSnapshot {
+    /// The commands that were listed but not run, with why.
+    pub fn skipped_commands(&self) -> impl Iterator<Item = (&[String], &str)> {
+        self.commands
+            .iter()
+            .filter_map(|command| Some((command.path.as_slice(), command.skipped.as_deref()?)))
+    }
+
+    /// One line that names the skipped commands, or `None` when there are none. The live probe
+    /// records it in `notes`, and a report adds it only when `notes` lacks it.
+    pub fn skipped_note(&self) -> Option<String> {
+        let names: Vec<String> = self
+            .skipped_commands()
+            .map(|(path, _)| crate::excerpt(&path.join(" "), 40))
+            .collect();
+        if names.is_empty() {
+            return None;
+        }
+        let listed = names
+            .iter()
+            .take(SKIPPED_NAMED)
+            .cloned()
+            .collect::<Vec<_>>()
+            .join(", ");
+        let more = names.len().saturating_sub(SKIPPED_NAMED);
+        Some(format!(
+            "Skipped {} listed command{} ({listed}{}): risky name and no `help` command to read {} through",
+            names.len(),
+            if names.len() == 1 { "" } else { "s" },
+            if more > 0 {
+                format!(", +{more} more")
+            } else {
+                String::new()
+            },
+            if names.len() == 1 { "it" } else { "them" },
+        ))
+    }
+}
+
 /// The layout version of [`CliSnapshot`] that this build writes and reads.
 pub const CLI_SNAPSHOT_VERSION: &str = "1";
 /// Most commands a snapshot may list, the root included. The live probe stops at this many when

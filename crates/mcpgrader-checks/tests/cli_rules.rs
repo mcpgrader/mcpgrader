@@ -1,4 +1,4 @@
-//! The CLI rules and the `cli-v0` grading, on hand-built snapshots.
+//! The CLI rules and the `cli-v1` grading, on hand-built snapshots.
 
 use mcpgrader_checks::{CLI_RUBRIC_VERSION, Grade, cli_registry, grade_cli, is_known_cli_rule};
 use mcpgrader_core::{
@@ -97,7 +97,7 @@ fn registry_matches_the_table() {
     assert_eq!(severity("CLI001"), Severity::Error);
     assert_eq!(severity("CLI009"), Severity::Info);
     assert_eq!(severity("CLI303"), Severity::Warn);
-    assert_eq!(CLI_RUBRIC_VERSION, "cli-v0");
+    assert_eq!(CLI_RUBRIC_VERSION, "cli-v1");
 }
 
 #[test]
@@ -341,4 +341,68 @@ fn runs_cut_by_the_budget_are_ignored_by_rules_and_caps() {
             .iter()
             .all(|f| f.id != "CLI001")
     );
+}
+
+/// `good()` as `tool sub`: graded through a prefix, with a version run that failed.
+fn prefixed(root_help: &str) -> CliSnapshot {
+    let mut snapshot = good();
+    snapshot.command = vec!["tool".into(), "sub".into()];
+    snapshot.name = "tool sub".into();
+    snapshot.version_text = None;
+    snapshot.version = vec![run(&["--version"], 2, "", "error: unexpected argument\n")];
+    let root = command(
+        &[],
+        root_help,
+        parsed(vec![], vec![entry("-h, --help", "Print help")]),
+    );
+    snapshot.root_help = root.invocations.clone();
+    snapshot.commands = vec![root];
+    snapshot
+}
+
+#[test]
+fn a_prefix_whose_help_offers_no_version_is_not_checked_for_one() {
+    let snapshot = prefixed(&help(""));
+    let grading = grade_cli(&snapshot, &[]);
+    assert!(!ids(&snapshot).contains(&"CLI003".to_string()));
+    assert_eq!(grading.notes.len(), 1, "{:?}", grading.notes);
+    assert!(
+        grading.notes[0].starts_with("Version not checked: `tool sub` is graded through a prefix"),
+        "{:?}",
+        grading.notes
+    );
+    assert!(grade_cli(&snapshot, &["cli003".into()]).notes.is_empty());
+}
+
+#[test]
+fn a_prefix_whose_help_mentions_a_version_flag_is_still_checked() {
+    for extra in [
+        "  -V, --version  Print version\n",
+        "  --version  Print version\n",
+        "  -V  Print version\n",
+    ] {
+        let snapshot = prefixed(&help(extra));
+        assert!(ids(&snapshot).contains(&"CLI003".to_string()), "{extra}");
+        assert!(grade_cli(&snapshot, &[]).notes.is_empty(), "{extra}");
+    }
+    let mut with_command = prefixed(&help(""));
+    with_command.commands[0].parsed.commands = vec![entry("version", "Print version")];
+    assert!(ids(&with_command).contains(&"CLI003".to_string()));
+}
+
+#[test]
+fn without_a_prefix_a_missing_version_is_checked_as_before() {
+    let mut snapshot = good();
+    snapshot.version = vec![run(&["--version"], 2, "", "error\n")];
+    snapshot.version_text = None;
+    assert!(ids(&snapshot).contains(&"CLI003".to_string()));
+    assert!(grade_cli(&snapshot, &[]).notes.is_empty());
+}
+
+#[test]
+fn a_prefix_that_prints_a_version_anyway_gets_no_note() {
+    let mut snapshot = prefixed(&help(""));
+    snapshot.version = vec![run(&["--version"], 0, "tool 1.0.0\n", "")];
+    assert!(!ids(&snapshot).contains(&"CLI003".to_string()));
+    assert!(grade_cli(&snapshot, &[]).notes.is_empty());
 }

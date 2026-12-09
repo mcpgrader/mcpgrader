@@ -4,8 +4,8 @@ use mcpgrader_checks::{run_checks, score_quality};
 use mcpgrader_core::Snapshot;
 use mcpgrader_core::{Category, Confidence, Finding, Severity};
 use mcpgrader_report::{
-    CliCommandReport, CliInfo, CliReport, CliReportMetrics, CliReportScores, CliTarget, Report,
-    TokenCounts,
+    CliCommandReport, CliInfo, CliReport, CliReportMetrics, CliReportScores, CliSkippedCommand,
+    CliTarget, Report, TokenCounts,
 };
 use ratatui::Terminal;
 use ratatui::backend::TestBackend;
@@ -111,6 +111,11 @@ fn command(
     }
 }
 
+fn skipped_reason() -> String {
+    "risky name, and the parent lists no `help` command, so it is only read through `help <name>`"
+        .to_string()
+}
+
 /// A report in the shape `mcpgrader cli` builds for a tool with subcommands, by hand so the
 /// frames do not depend on a fixture script or on the rubric.
 fn cli_report() -> CliReport {
@@ -125,7 +130,7 @@ fn cli_report() -> CliReport {
         kind: "cli".to_string(),
         experimental: true,
         version: "1.0.0".to_string(),
-        rubric: "cli-v0".to_string(),
+        rubric: "cli-v1".to_string(),
         target: CliTarget {
             command: vec!["gh".to_string()],
         },
@@ -203,6 +208,10 @@ fn cli_report() -> CliReport {
             command(&["issue"], 612, Some("cobra"), 64),
             command(&["pr"], 305, None, 70),
         ],
+        skipped: vec![CliSkippedCommand {
+            path: vec!["delete".to_string()],
+            reason: skipped_reason(),
+        }],
         probe_errors: Vec::new(),
         probe_notes: vec!["Stopped at 50 commands (6 not probed).".to_string()],
         source: None,
@@ -367,12 +376,16 @@ fn the_cli_tree_has_the_categories_then_the_commands_by_tokens() {
         .filter(|&&row| tree.node(row).kind == Kind::Command)
         .map(|&row| row_full_text(&tree, row))
         .collect();
-    assert_eq!(commands.len(), 3);
+    assert_eq!(commands.len(), 4);
     assert!(
         commands[0].starts_with("gh  \u{b7} 1,204 tokens"),
         "{commands:?}"
     );
     assert!(commands[2].starts_with("gh pr"), "{commands:?}");
+    assert!(
+        commands[3].starts_with("gh delete  \u{b7} skipped: risky name"),
+        "{commands:?}"
+    );
 }
 
 #[test]

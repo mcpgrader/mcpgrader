@@ -1,0 +1,8 @@
+#!/bin/sh
+case "$1" in
+  --version) echo "helpcmd 1.0.0"; exit 0;;
+  help) [ -n "$2" ] && { printf "Usage: helpcmd $2 [OPTIONS]\n"; exit 0; };;
+  --help|-h|"") printf 'Usage: helpcmd [OPTIONS] <COMMAND>\n\nCommands:\n  run   Run the thing\n  show  Show the thing\n\nOptions:\n      --format text|json  Output format\n  -h, --help  Print help\n'; exit 0;;
+  run|show) [ "$2" = "--help" ] && { printf 'Usage: helpcmd '"$1"' [OPTIONS]\n\nOptions:\n      --format text|json  Output format\n'; exit 0; } ;;
+esac
+echo "error: unknown command" >&2; exit 2
