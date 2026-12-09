@@ -339,8 +339,11 @@ pub(super) fn kind_chip(kind: Kind) -> String {
 }
 
 /// Marks CLI grading as experimental.
-pub(super) fn experimental_tag() -> &'static str {
-    "<span class=\"rounded-full border border-line px-1.5 py-px text-[11px] text-faint\" title=\"CLI grading is experimental: the rubric (cli-v0) and the report layout may change.\">experimental</span>"
+pub(super) fn experimental_tag(rubric: &str) -> String {
+    format!(
+        "<span class=\"rounded-full border border-line px-1.5 py-px text-[11px] text-faint\" title=\"CLI grading is experimental: the rubric ({}) and the report layout may change.\">experimental</span>",
+        esc(rubric)
+    )
 }
 
 fn copy_button(target_id: &str) -> String {

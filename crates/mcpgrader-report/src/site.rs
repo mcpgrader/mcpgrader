@@ -626,6 +626,8 @@ struct Builder<'a> {
     linked: BTreeMap<&'a str, usize>,
     /// The distinct rubric versions of the reports, for the footer.
     rubric: String,
+    /// The distinct rubric versions of the CLI reports, else the current one.
+    cli_rubric: String,
 }
 
 impl<'a> Builder<'a> {
@@ -697,6 +699,17 @@ impl<'a> Builder<'a> {
             .filter_map(|r| r["rubric"].as_str())
             .map(clean)
             .collect();
+        let cli_rubrics: BTreeSet<String> = rows
+            .iter()
+            .filter(|row| row.kind == Kind::Cli)
+            .filter_map(|row| input.reports.get(row.id)?["rubric"].as_str())
+            .map(clean)
+            .collect();
+        let cli_rubric = if cli_rubrics.is_empty() {
+            mcpgrader_checks::CLI_RUBRIC_VERSION.to_string()
+        } else {
+            cli_rubrics.into_iter().collect::<Vec<_>>().join(", ")
+        };
         Self {
             options,
             input,
@@ -710,6 +723,7 @@ impl<'a> Builder<'a> {
             other,
             linked,
             rubric: rubric.into_iter().collect::<Vec<_>>().join(", "),
+            cli_rubric,
         }
     }
 

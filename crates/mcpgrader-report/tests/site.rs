@@ -1130,11 +1130,11 @@ fn a_cli_page_shows_the_cli_weights_commands_and_version() {
     assert!(html.contains("Root help tokens"));
     assert!(html.contains("Most expensive commands"));
     assert!(html.contains("experimental"));
-    assert!(html.contains("1 of 2 CLIs"));
+    assert!(html.contains("1 of 3 CLIs"));
     assert!(html.contains("npx -y mcpgrader@0.4.0 cli -- gh</code>"));
     // Most tokens first, and the root is named by the CLI.
     let panel = &html[html.find("id=\"commands-title\"").unwrap()..];
-    let order: Vec<usize> = ["issue list", "issue", "gh", "pr"]
+    let order: Vec<usize> = ["gh issue list", "gh issue", "gh", "gh pr"]
         .map(|name| {
             panel
                 .find(&format!("<code class=\"code text-xs\">{name}</code>"))
@@ -1292,7 +1292,9 @@ fn hostile_cli_text_is_escaped() {
     let evil = page(&site, "servers/evil-cli.html");
     assert!(evil.contains("&lt;b&gt;x&lt;/b&gt;</h1>"));
     assert!(evil.contains("2.0 javascript:alert(1)\\u{202e}"));
-    assert!(evil.contains("&lt;img src=x onerror=alert(1)&gt; sub \\x1b[31mred"));
+    assert!(
+        evil.contains("&lt;b&gt;x&lt;/b&gt; &lt;img src=x onerror=alert(1)&gt; sub \\x1b[31mred")
+    );
     assert!(evil.contains("&lt;tool&gt;"));
     assert!(evil.contains("&lt;u&gt;bad&lt;/u&gt;"));
     // The row's own kind: the index row has no kind, the report says cli.
@@ -1502,4 +1504,86 @@ fn the_maintainer_policy_link_follows_a_maintainers_page() {
         links_to(page(&site, "index.html"), "Maintainer policy"),
         ["methodology.html#policy".to_string()]
     );
+}
+
+#[test]
+fn a_cli_without_a_version_or_why_not_a() {
+    let site = mixed();
+    let html = page(&site, "servers/kubectl-cli.html");
+    assert!(html.contains("<span class=\"font-mono text-[13px]\">no version</span>"));
+    assert!(!html.contains("Why not A"));
+    // The root finding keeps the CLI name; a subcommand path gets it in front.
+    assert!(html.contains("<code class=\"code text-xs\">kubectl</code>"));
+    assert!(html.contains("<code class=\"code text-xs\">kubectl codespace ssh</code>"));
+    assert!(!html.contains("kubectl kubectl"));
+    assert!(html.contains("<code class=\"code text-xs\">kubectl codespace ssh</code>"));
+    // `source: "snapshot"` and `snapshotVersion` in the report are ignored.
+    assert!(!html.contains("<dt class=\"text-xs text-faint\">Source</dt>"));
+    assert!(!html.contains("snapshotVersion"));
+    // A null framework is fine, and the reproduce command does not depend on the version.
+    assert!(html.contains("npx -y mcpgrader@0.4.0 cli -- kubectl</code>"));
+    assert!(page(&site, "index.html").contains("data-name=\"kubectl\""));
+}
+
+#[test]
+fn a_reproduce_command_is_never_cut_or_filtered() {
+    let row = |name: &str, command: serde_json::Value| {
+        serde_json::json!({"name": name, "kind": "cli", "grade": "A", "score": 90,
+            "target": {"command": command}})
+    };
+    let words = |n: usize| serde_json::json!(vec!["w"; n]);
+    let input = input_of(
+        vec![
+            row("max", words(64)),
+            row("too-many", words(65)),
+            row("non-string", serde_json::json!(["tool", 7, "x"])),
+            row("empty", serde_json::json!([])),
+        ],
+        ["max", "too-many", "non-string", "empty"]
+            .map(|n| (n, serde_json::json!({"kind": "cli"})))
+            .to_vec(),
+    );
+    let site = build(&input);
+    assert!(
+        page(&site, "servers/max.html").contains(&format!("cli -- {}</code>", ["w"; 64].join(" ")))
+    );
+    for id in ["too-many", "non-string", "empty"] {
+        let html = page(&site, &format!("servers/{id}.html"));
+        assert!(!html.contains("repro-title"), "{id}");
+        assert!(!html.contains("cmd-repro"), "{id}");
+    }
+}
+
+#[test]
+fn the_cli_rubric_comes_from_the_reports() {
+    let report = |rubric: &str| serde_json::json!({"kind": "cli", "rubric": rubric});
+    let row = serde_json::json!({"name": "c", "kind": "cli", "grade": "A", "score": 90});
+    let input = input_of(vec![row.clone()], vec![("c", report("cli-v9"))]);
+    let site = build(&input);
+    let index = page(&site, "index.html");
+    assert!(index.contains(">cli-v9</dd>"));
+    assert!(!index.contains("cli-v0"));
+    assert!(page(&site, "servers/c.html").contains("the rubric (cli-v9)"));
+    // Without a rubric in a report the current one is used.
+    let input = input_of(vec![row], vec![("c", serde_json::json!({"kind": "cli"}))]);
+    let index = build(&input);
+    assert!(
+        page(&index, "index.html")
+            .contains(&format!(">{}</dd>", mcpgrader_checks::CLI_RUBRIC_VERSION))
+    );
+}
+
+#[test]
+fn the_methodology_describes_cli_grading_only_when_there_are_cli_rows() {
+    let site = mixed();
+    let about = page(&site, "about.html");
+    assert!(about.contains("id=\"cli-h\""));
+    assert!(about.contains("href=\"#cli\""));
+    assert!(about.contains("<strong>Conventions</strong> 35%"));
+    assert!(about.contains("<strong>Performance</strong> 20%"));
+    assert!(about.contains("experimental</strong> rubric cli-v0"));
+    assert!(about.contains("root help text"));
+    assert!(about.contains("Ranks are per kind"));
+    assert!(about.contains("never a combined rank"));
+    assert!(!page(&built(true), "about.html").contains("id=\"cli-h\""));
 }

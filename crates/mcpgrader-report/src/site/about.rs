@@ -1,7 +1,8 @@
 //! `about.html`: methodology and maintainer policy.
 
 use super::Builder;
-use super::html::{CALIBRATION_DOC, Head, Nav, escape, grade_badge, icon};
+use super::html::{CALIBRATION_DOC, Head, Nav, esc, escape, grade_badge, icon};
+use super::server::CLI_CATEGORIES;
 
 const H2: &str = "scroll-mt-20 text-2xl font-semibold tracking-tight";
 
@@ -89,7 +90,12 @@ impl Builder<'_> {
                 )
             })
             .collect();
-        let toc: String = SECTIONS
+        let has_cli = self.kind_total[1] > 0;
+        let mut sections = SECTIONS.to_vec();
+        if has_cli {
+            sections.insert(3, ("cli", "CLI grading"));
+        }
+        let toc: String = sections
             .iter()
             .map(|(id, label)| {
                 format!("<li><a href=\"#{id}\" class=\"block rounded-md px-2 py-1 text-muted hover:bg-subtle hover:text-ink\">{label}</a></li>")
@@ -106,6 +112,27 @@ impl Builder<'_> {
         let dispute = match self.options.form_link("false-positive.yml") {
             Some(link) => format!("<a href=\"{}\">dispute it</a>", escape(&link)),
             None => "dispute it".to_string(),
+        };
+        let cli_section = if has_cli {
+            let weights: String = CLI_CATEGORIES
+                .iter()
+                .map(|(name, weight, what, _)| {
+                    format!(
+                        "<li>{arrow}<span><strong>{name}</strong> {weight}: {what}.</span></li>"
+                    )
+                })
+                .collect();
+            format!(
+                "<section id=\"cli\" aria-labelledby=\"cli-h\">\n        <h2 id=\"cli-h\" class=\"{H2}\">CLI grading</h2>\n        \
+                 <p class=\"mt-3\">Command-line tools are graded with the <strong>experimental</strong> rubric {rubric}, which may change between releases. The score is a weighted mean of four categories.</p>\n        \
+                 <ul class=\"mt-4 space-y-2 [&>li]:flex [&>li]:gap-3\">{weights}</ul>\n        \
+                 <p class=\"mt-4\">Only help, version and unknown-flag invocations are run, and the help of each subcommand (<code>help &lt;name&gt;</code> or <code>&lt;name&gt; --help</code>). Real subcommands are never run, and a command with a risky-sounding name is only read through <code>help &lt;name&gt;</code>.</p>\n        \
+                 <p>Token cost for a CLI is the root help text in <code>o200k_base</code> tokens, and it is the last tie-break between two CLIs of the same score.</p>\n        \
+                 <p>Ranks are per kind: a CLI is ranked among CLIs and an MCP server among MCP servers. The &ldquo;All&rdquo; tab lists both by score and shows each row&rsquo;s rank within its own kind, never a combined rank.</p>\n      </section>\n\n      ",
+                rubric = esc(&self.cli_rubric),
+            )
+        } else {
+            String::new()
         };
         let main = format!(
             "<main id=\"main\" class=\"mx-auto max-w-6xl px-4 pb-20 pt-10 sm:px-6 sm:pt-14\">\n  \
@@ -133,7 +160,7 @@ impl Builder<'_> {
              <caption class=\"sr-only\">Performance starting score by tools/list token count</caption>\n            \
              <thead><tr><th scope=\"col\" class=\"py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint\">tools/list tokens</th><th scope=\"col\" class=\"py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint\"><span class=\"sr-only\">Band</span></th><th scope=\"col\" class=\"py-2.5 text-right text-xs font-medium uppercase tracking-wide text-faint\">Starts at</th></tr></thead>\n            \
              <tbody>{bands}</tbody>\n          </table>\n        </div>\n      </section>\n\n      \
-             <section id=\"calibration\" aria-labelledby=\"cal-h\">\n        <h2 id=\"cal-h\" class=\"{H2}\">Calibration</h2>\n        \
+             {cli_section}<section id=\"calibration\" aria-labelledby=\"cal-h\">\n        <h2 id=\"cal-h\" class=\"{H2}\">Calibration</h2>\n        \
              <p class=\"mt-3\">Rubric v2 was tuned against <strong>47 real servers</strong> before this leaderboard existed: A 7, B 23, C 12, D 5, F 0. The full table, with every server&rsquo;s caps and &ldquo;Why not A&rdquo;, is in <a href=\"{CALIBRATION_DOC}\">docs/calibration.md</a>. Rule changes are re-run against that set and the grade diff is reviewed before it reaches this site.</p>\n      </section>\n\n      \
              <section id=\"daily\" aria-labelledby=\"daily-h\">\n        <h2 id=\"daily-h\" class=\"{H2}\">The daily run</h2>\n        \
              <p class=\"mt-3\">Every server that can be graded without credentials is re-checked daily, each in its own sandboxed VM, with no secrets and no network for stdio servers. A server&rsquo;s page changes only when something material changes: a new version, a new tool list, a new grade, or a new mcpgrader release.</p>\n        \

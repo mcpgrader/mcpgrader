@@ -44,7 +44,7 @@ expression: "page(&mixed(), \"index.html\")"
     <div class="relative mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)] items-center gap-10 px-4 py-12 sm:px-6 sm:py-16 lg:grid-cols-[1.1fr_1fr] lg:gap-14 lg:py-20">
       <div class="min-w-0">
         <p class="inline-flex items-center gap-2 rounded-full border border-line bg-surface px-3 py-1 text-xs text-muted">
-          <span class="live-dot size-1.5 rounded-full bg-accent-solid"></span>MCP server leaderboard &middot; 9 servers tracked
+          <span class="live-dot size-1.5 rounded-full bg-accent-solid"></span>MCP server leaderboard &middot; 10 servers tracked
         </p>
         <h1 class="mt-5 text-4xl font-semibold tracking-[-0.035em] text-balance sm:text-5xl lg:text-[3.5rem] lg:leading-[1.05]">Report cards for MCP&nbsp;servers</h1>
         <p class="mt-4 max-w-xl text-lg text-pretty text-muted">Spec conformance, tool-description quality, security heuristics and token cost. Graded A to F, every finding with a fix.</p>
@@ -58,39 +58,39 @@ expression: "page(&mixed(), \"index.html\")"
       <div class="rounded-(--radius-card) border border-line bg-surface p-5 shadow-[0_1px_0_0_var(--color-line),0_12px_32px_-16px_rgb(11_18_32/0.18)] sm:p-6">
       <div class="flex items-baseline justify-between gap-4">
         <h2 class="text-sm font-semibold">Grade distribution</h2>
-        <span class="text-xs text-faint">5 graded &middot; 2 need login</span>
+        <span class="text-xs text-faint">6 graded &middot; 2 need login</span>
       </div>
-      <div class="mt-4 flex h-7 overflow-hidden rounded-md" aria-hidden="true"><span data-grade="A" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:20.00%">A</span><span data-grade="B" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:20.00%">B</span><span data-grade="C" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:20.00%">C</span><span data-grade="D" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:20.00%">D</span><span data-grade="F" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:20.00%">F</span></div>
+      <div class="mt-4 flex h-7 overflow-hidden rounded-md" aria-hidden="true"><span data-grade="A" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:33.33%">A</span><span data-grade="B" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:16.66%">B</span><span data-grade="C" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:16.66%">C</span><span data-grade="D" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:16.66%">D</span><span data-grade="F" class="flex items-center justify-center bg-(--g-solid) text-[11px] font-semibold text-(--g-on)" style="width:16.66%">F</span></div>
       <ul class="mt-5 space-y-2.5" aria-label="Servers per grade"><li class="flex items-center gap-3">
           <span class="grade" data-grade="A" aria-label="Grade A"><span aria-hidden="true">A</span></span>
           <span class="flex-1 text-sm text-muted">90 and up</span>
-          <span class="w-24"><span class="meter" data-grade="A"><span style="width:20%"></span></span></span>
-          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">20%</span></span>
+          <span class="w-24"><span class="meter" data-grade="A"><span style="width:33%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">2</strong> <span class="text-faint">33%</span></span>
         </li><li class="flex items-center gap-3">
           <span class="grade" data-grade="B" aria-label="Grade B"><span aria-hidden="true">B</span></span>
           <span class="flex-1 text-sm text-muted">80 to 89</span>
-          <span class="w-24"><span class="meter" data-grade="B"><span style="width:20%"></span></span></span>
-          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">20%</span></span>
+          <span class="w-24"><span class="meter" data-grade="B"><span style="width:17%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">17%</span></span>
         </li><li class="flex items-center gap-3">
           <span class="grade" data-grade="C" aria-label="Grade C"><span aria-hidden="true">C</span></span>
           <span class="flex-1 text-sm text-muted">70 to 79</span>
-          <span class="w-24"><span class="meter" data-grade="C"><span style="width:20%"></span></span></span>
-          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">20%</span></span>
+          <span class="w-24"><span class="meter" data-grade="C"><span style="width:17%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">17%</span></span>
         </li><li class="flex items-center gap-3">
           <span class="grade" data-grade="D" aria-label="Grade D"><span aria-hidden="true">D</span></span>
           <span class="flex-1 text-sm text-muted">60 to 69</span>
-          <span class="w-24"><span class="meter" data-grade="D"><span style="width:20%"></span></span></span>
-          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">20%</span></span>
+          <span class="w-24"><span class="meter" data-grade="D"><span style="width:17%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">17%</span></span>
         </li><li class="flex items-center gap-3">
           <span class="grade" data-grade="F" aria-label="Grade F"><span aria-hidden="true">F</span></span>
           <span class="flex-1 text-sm text-muted">below 60</span>
-          <span class="w-24"><span class="meter" data-grade="F"><span style="width:20%"></span></span></span>
-          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">20%</span></span>
+          <span class="w-24"><span class="meter" data-grade="F"><span style="width:17%"></span></span></span>
+          <span class="w-14 text-right text-sm tabular-nums"><strong class="font-semibold">1</strong> <span class="text-faint">17%</span></span>
         </li></ul>
       <dl class="mt-5 grid grid-cols-3 gap-3 border-t border-line pt-4 text-center">
-        <div><dt class="text-xs text-faint">Median score</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">73</dd></div>
+        <div><dt class="text-xs text-faint">Median score</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">84</dd></div>
         <div><dt class="text-xs text-faint">Median tokens (MCP)</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">535</dd></div>
-        <div><dt class="text-xs text-faint">Median help tokens (CLI)</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">3k</dd></div>
+        <div><dt class="text-xs text-faint">Median help tokens (CLI)</dt><dd class="mt-0.5 text-lg font-semibold tabular-nums">642</dd></div>
       </dl>
     </div>
     </div>
@@ -100,7 +100,7 @@ expression: "page(&mixed(), \"index.html\")"
     <div class="flex flex-wrap items-end justify-between gap-4">
       <div>
         <h2 id="lb-title" class="text-2xl font-semibold tracking-tight">Leaderboard</h2>
-        <p class="mt-1 text-sm text-muted"><span id="lb-count" data-one="entry" data-many="entries">5 entries</span>, ranked by score, with ranks counted within each kind. Open a server for its full report card.</p>
+        <p class="mt-1 text-sm text-muted"><span id="lb-count" data-one="entry" data-many="entries">6 entries</span>, ranked by score, with ranks counted within each kind. Open a server for its full report card.</p>
       </div>
       <div class="js-only flex w-full items-center gap-2 sm:w-auto">
         <label class="relative flex-1 sm:w-72 sm:flex-none">
@@ -114,12 +114,12 @@ expression: "page(&mixed(), \"index.html\")"
       </div>
     </div>
     <div class="js-only -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by kind">
-      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-kind="" aria-pressed="true">All <span class="opacity-60 tabular-nums">5</span></button>
+      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-kind="" aria-pressed="true">All <span class="opacity-60 tabular-nums">6</span></button>
       <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-kind="mcp" aria-pressed="false">MCP servers <span class="opacity-60 tabular-nums">3</span></button>
-      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-kind="cli" aria-pressed="false" title="CLI grading is experimental">CLIs <span class="opacity-60 tabular-nums">2</span> <span class="text-[11px] opacity-60">experimental</span></button>
+      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-kind="cli" aria-pressed="false" title="CLI grading is experimental">CLIs <span class="opacity-60 tabular-nums">3</span> <span class="text-[11px] opacity-60">experimental</span></button>
     </div>
     <div class="js-only -mx-4 mt-5 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0" role="group" aria-label="Filter by category">
-      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-cat="" aria-pressed="true">All <span class="opacity-60 tabular-nums">5</span></button>
+      <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-cat="" aria-pressed="true">All <span class="opacity-60 tabular-nums">6</span></button>
       <button type="button" class="shrink-0 cursor-pointer rounded-full border border-line bg-surface px-3 py-1 text-sm text-muted hover:border-line-strong hover:text-ink aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-canvas" data-filter-cat="source-control" aria-pressed="false">Source control <span class="opacity-60 tabular-nums">1</span></button>
     </div>
 
@@ -168,8 +168,35 @@ expression: "page(&mixed(), \"index.html\")"
       <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><time datetime="2026-12-08" title="8 Dec">today</time></td>
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell"><time datetime="2026-12-05">5 Dec</time></td>
     </tr>
+<tr class="group border-t border-line hover:bg-subtle/60" data-kind="cli" data-cat="" data-official="false" data-search="kubectl kubectl-cli"
+        data-rank="2" data-pos="2" data-score="96" data-name="kubectl" data-tools="2" data-tokens="642" data-changed="">
+      <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5"><span title="Rank 2 among CLIs">2</span><span class="block text-[11px]">CLI</span></td>
+      <td class="px-2 py-3"><span class="grade" data-grade="A" aria-label="Grade A"><span aria-hidden="true">A</span></span></td>
+      <td class="min-w-0 px-2 py-3">
+        <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <a href="servers/kubectl-cli.html" class="font-medium text-ink decoration-line-strong underline-offset-4 hover:underline">kubectl</a>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] font-medium text-faint" title="Command-line tool. CLI grading is experimental.">CLI</span>
+          <span class="rounded-full border border-line px-1.5 py-px text-[11px] text-faint">community</span>
+        </div>
+        <div class="mt-0.5 text-xs text-faint"><span class="md:hidden"> &middot; 642 tok</span></div>
+      </td>
+      <td class="hidden px-2 py-3 text-sm text-muted lg:table-cell">-</td>
+      <td class="px-2 py-3 text-right">
+        <span class="text-base font-semibold tabular-nums">96</span>
+      </td>
+      <td class="hidden px-2 py-3 text-right text-sm tabular-nums text-muted md:table-cell">2</td>
+      <td class="hidden px-2 py-3 md:table-cell">
+        <div class="flex items-center justify-end gap-2" title="642 tokens (o200k_base), lean">
+          <span class="text-sm tabular-nums text-muted">642</span>
+          <span class="meter w-16" aria-hidden="true"><span data-band="lean" style="width:9%"></span></span>
+        </div>
+      </td>
+      <td class="hidden px-2 py-3 font-mono text-xs text-muted lg:table-cell">-</td>
+      <td class="hidden px-2 py-3 text-sm text-muted xl:table-cell"><time datetime="2026-12-08" title="8 Dec">today</time></td>
+      <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
+    </tr>
 <tr class="group border-t border-line hover:bg-subtle/60" data-kind="mcp" data-cat="source-control" data-official="true" data-search="github github source control github"
-        data-rank="1" data-pos="2" data-score="84" data-name="github" data-tools="14" data-tokens="2771" data-changed="2026-12-02">
+        data-rank="1" data-pos="3" data-score="84" data-name="github" data-tools="14" data-tokens="2771" data-changed="2026-12-02">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5"><span title="Rank 1 among MCP servers">1</span><span class="block text-[11px]">MCP</span></td>
       <td class="px-2 py-3"><span class="grade" data-grade="B" aria-label="Grade B"><span aria-hidden="true">B</span></span></td>
       <td class="min-w-0 px-2 py-3">
@@ -196,8 +223,8 @@ expression: "page(&mixed(), \"index.html\")"
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell"><time datetime="2026-12-02">2 Dec</time></td>
     </tr>
 <tr class="group border-t border-line hover:bg-subtle/60" data-kind="cli" data-cat="" data-official="false" data-search="&lt;b&gt;x&lt;/b&gt; evil-cli"
-        data-rank="2" data-pos="3" data-score="73" data-name="&lt;b&gt;x&lt;/b&gt;" data-tools="2" data-tokens="3000" data-changed="">
-      <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5"><span title="Rank 2 among CLIs">2</span><span class="block text-[11px]">CLI</span></td>
+        data-rank="3" data-pos="4" data-score="73" data-name="&lt;b&gt;x&lt;/b&gt;" data-tools="2" data-tokens="3000" data-changed="">
+      <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5"><span title="Rank 3 among CLIs">3</span><span class="block text-[11px]">CLI</span></td>
       <td class="px-2 py-3"><span class="grade" data-grade="C" aria-label="Grade C"><span aria-hidden="true">C</span></span></td>
       <td class="min-w-0 px-2 py-3">
         <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -223,7 +250,7 @@ expression: "page(&mixed(), \"index.html\")"
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
     </tr>
 <tr class="group border-t border-line hover:bg-subtle/60" data-kind="mcp" data-cat="" data-official="true" data-search="&lt;script&gt;alert(1)&lt;/script&gt; &quot;onmouseover=&quot;alert(1) evil"
-        data-rank="2" data-pos="4" data-score="70" data-name="&lt;script&gt;alert(1)&lt;/script&gt;" data-tools="4" data-tokens="371" data-changed="">
+        data-rank="2" data-pos="5" data-score="70" data-name="&lt;script&gt;alert(1)&lt;/script&gt;" data-tools="4" data-tokens="371" data-changed="">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5"><span title="Rank 2 among MCP servers">2</span><span class="block text-[11px]">MCP</span></td>
       <td class="px-2 py-3"><span class="grade" data-grade="F" aria-label="Grade F"><span aria-hidden="true">F</span></span></td>
       <td class="min-w-0 px-2 py-3">
@@ -250,7 +277,7 @@ expression: "page(&mixed(), \"index.html\")"
       <td class="hidden py-3 pl-2 pr-4 text-sm text-muted sm:pr-5 lg:table-cell">-</td>
     </tr>
 <tr class="group border-t border-line hover:bg-subtle/60" data-kind="mcp" data-cat="" data-official="false" data-search="sloppy-server sloppy"
-        data-rank="3" data-pos="5" data-score="68" data-name="sloppy-server" data-tools="9" data-tokens="535" data-changed="">
+        data-rank="3" data-pos="6" data-score="68" data-name="sloppy-server" data-tools="9" data-tokens="535" data-changed="">
       <td class="py-3 pl-4 pr-1 text-right text-xs tabular-nums text-faint sm:pl-5"><span title="Rank 3 among MCP servers">3</span><span class="block text-[11px]">MCP</span></td>
       <td class="px-2 py-3"><span class="grade" data-grade="D" aria-label="Grade D"><span aria-hidden="true">D</span></span></td>
       <td class="min-w-0 px-2 py-3">

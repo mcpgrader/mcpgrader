@@ -135,7 +135,7 @@ impl Builder<'_> {
             (false, true) => [
                 stat("Median score", &median_score),
                 stat("Median help tokens", &median_tokens(Kind::Cli)),
-                stat("Rubric", "cli-v0"),
+                stat("Rubric", &esc(&self.cli_rubric)),
             ],
             _ => [
                 stat("Median score", &median_score),

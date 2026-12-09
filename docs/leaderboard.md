@@ -131,7 +131,7 @@ the table, the breadcrumbs and the server page.
 | Value | Row field | Report field |
 |---|---|---|
 | Name | `displayName` | `cli.name` |
-| Version | `detectedVersion` | `cli.version` |
+| Version | `detectedVersion` | `cli.version` (null shows "no version") |
 | Score, grade | `score`, `grade` | `score` |
 | Unrounded score | `scoreExact` | `scoreExact` |
 | Findings | `findingCounts` | `findings[].severity` (`error`, `warn`, `info`) |
@@ -140,11 +140,12 @@ the table, the breadcrumbs and the server page.
 | Category scores | | `scores.conventions`, `quality`, `security`, `performance` |
 | Help tree tokens | | `metrics.helpTreeTokens.o200k_base` |
 | Commands | | `commands[]`: `path` (words, empty for the root), `tokens`, `confidence` (`high` or `low`) |
-| Findings, caps, why not A | | `findings[]` (`tool` is the command path), `caps`, `whyNotA`, `probeErrors`, `probeNotes` |
-| Reproduce | `reproduce` | `target.command`, `version` (mcpgrader's own, used in `npx -y mcpgrader@<version> cli -- <command>`; left out when it is not a plain version) |
-| Experimental | | `experimental` is always shown for a CLI |
+| Findings, caps, why not A | | `findings[]` (`tool` is the CLI's name for the root, else the path without it, shown as `<cli.name> <path>`), `caps`, `whyNotA` (absent for an A), `probeErrors`, `probeNotes` |
+| Reproduce | `reproduce` | `target.command`, `version` (mcpgrader's own, used in `npx -y mcpgrader@<version> cli -- <command>`; left out when it is not a plain version). A command with more than 64 words or a word that is not a string gets no reproduce block |
+| Rubric | | `rubric` (shown as the rubric in the stats card and the experimental tag) |
+| Experimental | | `experimental` is always shown for a CLI. `source` and `snapshotVersion` in a report are ignored |
 
-A CLI page shows the CLI weights (Conventions 35%, Quality 30%, Security 15%, Performance 20%), a "Commands" panel (most help tokens first, 100 at most) and "Most expensive commands" from `commands[].tokens`. The page, the social card and the table mark CLI grading as experimental. The index page has a chip on every row and, only when both kinds are present, "All | MCP servers | CLIs" tabs (`?kind=cli`, script only: every row shows without JavaScript).
+The methodology page gets a "CLI grading" section when a CLI row is present. A CLI page shows the CLI weights (Conventions 35%, Quality 30%, Security 15%, Performance 20%), a "Commands" panel (most help tokens first, 100 at most) and "Most expensive commands" from `commands[].tokens`. The page, the social card and the table mark CLI grading as experimental. The index page has a chip on every row and, only when both kinds are present, "All | MCP servers | CLIs" tabs (`?kind=cli`, script only: every row shows without JavaScript).
 
 ### Ranking
 
