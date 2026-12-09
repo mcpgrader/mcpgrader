@@ -378,7 +378,8 @@ impl<'a> ListRun<'a> {
         let mut items = Vec::new();
         let mut cursor = None;
         let mut pages = 0;
-        let tools = method == "tools/list";
+        // Only the first walk reports, so the count never falls back on a timing or second pass.
+        let tools = method == "tools/list" && !self.list_ms.contains_key(method);
         if tools {
             Progress::report(&self.opts.progress, Phase::ListingTools { count: 0 });
         }
@@ -457,6 +458,37 @@ mod tests {
     use serde_json::json;
 
     use super::*;
+
+    #[tokio::test]
+    async fn only_the_first_tools_walk_reports_progress() {
+        use std::sync::{Arc, Mutex};
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let sink = Arc::clone(&seen);
+        let opts = ProbeOptions {
+            progress: Some(Progress::new(move |phase| sink.lock().unwrap().push(phase))),
+            ..ProbeOptions::default()
+        };
+        let mut run = ListRun::new(&opts);
+        let pages = |cursor: Option<String>| async move {
+            Ok(match cursor.as_deref() {
+                None => (vec![json!(1), json!(2)], Some("next".to_string())),
+                _ => (vec![json!(3)], None),
+            })
+        };
+        run.list("tools/list", pages).await;
+        run.relist("tools/list", pages).await;
+        run.walk("tools/list", pages).await;
+        let counts: Vec<usize> = seen
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|phase| match phase {
+                Phase::ListingTools { count } => Some(*count),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(counts, [0, 2, 3]);
+    }
 
     #[test]
     fn list_errors_are_one_short_clean_line() {

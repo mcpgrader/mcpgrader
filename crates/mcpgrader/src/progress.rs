@@ -188,6 +188,7 @@ impl Shared {
 pub struct Spinner {
     shared: Arc<Shared>,
     ticker: Option<JoinHandle<()>>,
+    interrupt: Option<tokio::task::JoinHandle<()>>,
 }
 
 /// Start a spinner for a run with `tool` as its command, if [`decide`] says so. It says
@@ -244,12 +245,31 @@ impl Spinner {
         Self {
             shared,
             ticker: Some(ticker),
+            interrupt: None,
         }
     }
 
     /// Change what the line says.
     pub fn set(&self, status: Status) {
         self.shared.set(status);
+    }
+
+    /// From here on, Ctrl-C clears the line and exits with 130, as an interrupt during the
+    /// probe does. Call it once the probe is over: while it runs, the probe handles the signal
+    /// itself and has a server to stop. Needs a tokio runtime; it is dropped with the spinner.
+    pub fn exit_on_ctrl_c(&mut self) {
+        if self.interrupt.is_some() || tokio::runtime::Handle::try_current().is_err() {
+            return;
+        }
+        let shared = Arc::clone(&self.shared);
+        self.interrupt = Some(tokio::spawn(async move {
+            if tokio::signal::ctrl_c().await.is_ok() {
+                shared.stop.store(true, Ordering::SeqCst);
+                DRAWN.store(false, Ordering::SeqCst);
+                let _ = write_stderr(&format!("{CLEAR}interrupted\n"));
+                std::process::exit(i32::from(crate::EXIT_INTERRUPTED));
+            }
+        }));
     }
 
     /// A callback for the probe, which reports its phases through it.
@@ -261,6 +281,9 @@ impl Spinner {
 
 impl Drop for Spinner {
     fn drop(&mut self) {
+        if let Some(interrupt) = self.interrupt.take() {
+            interrupt.abort();
+        }
         self.shared.stop.store(true, Ordering::SeqCst);
         if let Some(ticker) = self.ticker.take() {
             ticker.thread().unpark();

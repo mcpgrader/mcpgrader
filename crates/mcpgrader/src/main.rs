@@ -1257,7 +1257,8 @@ async fn grade_live(
         Err(code) => return Ok(code),
     };
 
-    if let Some(spinner) = &spinner {
+    if let Some(spinner) = &mut spinner {
+        spinner.exit_on_ctrl_c();
         // Tokenizing is the slow part of grading, and the result is remembered for `grade`.
         spinner.set(Status::CountingTokens);
         tools_list_metrics(&snapshot);

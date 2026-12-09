@@ -279,7 +279,8 @@ pub async fn run(
         spinner = None;
         write_snapshot(path, &snapshot)?;
     }
-    if let Some(spinner) = &spinner {
+    if let Some(spinner) = &mut spinner {
+        spinner.exit_on_ctrl_c();
         spinner.set(Status::Grading);
     }
     let report = CliReport::new(
