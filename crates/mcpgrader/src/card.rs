@@ -16,7 +16,7 @@ use crate::{EXIT_INTERNAL, EXIT_OK, EXIT_USAGE, create_parent_dirs, separator, s
 /// claims the label, and `mcpgrader card verify` says so.
 pub const PROVENANCE_ENV: &str = "MCPGRADER_CARD_PROVENANCE";
 /// Largest card file `card verify` reads.
-const MAX_CARD_BYTES: u64 = 16 * 1024 * 1024;
+const MAX_CARD_BYTES: u64 = card::FILE_MAX_BYTES as u64;
 /// Characters of one embedded text shown by `card verify`.
 const SHOWN_CHARS: usize = 120;
 
@@ -157,7 +157,7 @@ fn read_card(path: &Path) -> Result<Vec<u8>, String> {
         .map_err(|e| format!("cannot read {shown}: {e}"))?;
     if bytes.len() as u64 > MAX_CARD_BYTES {
         return Err(format!(
-            "{shown} is larger than 16 MiB, too big to be a report card"
+            "{shown} is larger than 2 MiB, too big to be a report card"
         ));
     }
     Ok(bytes)
@@ -177,7 +177,8 @@ fn verify(path: &Path) -> anyhow::Result<u8> {
             Ok(EXIT_OK)
         }
         Err(error) => {
-            eprintln!("error: {error}");
+            // Messages can quote text from the file: never let control characters reach the terminal.
+            eprintln!("error: {}", clean(&excerpt(&error.to_string(), 600)));
             Ok(if error.is_internal() {
                 EXIT_INTERNAL
             } else {

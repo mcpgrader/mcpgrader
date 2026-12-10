@@ -16,7 +16,7 @@ use crate::{CliReport, FindingCounts, Report};
 mod embed;
 mod svg;
 
-pub use embed::{Verified, VerifyError, verify};
+pub use embed::{FILE_MAX_BYTES, Verified, VerifyError, verify};
 pub use svg::svg;
 
 pub const WIDTH: u32 = 1200;
