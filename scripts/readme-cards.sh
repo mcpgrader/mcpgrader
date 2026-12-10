@@ -1,16 +1,17 @@
 #!/usr/bin/env bash
-# Draws the README hero image (assets/readme/cards.png by default, or the path given): three report
-# cards from the snapshots in fixtures/readme/, fanned on a rounded panel. The card date is pinned with
+# Draws the README hero banner (assets/readme/hero.png by default, or the path given): the lockup and
+# tagline, and three report cards from the snapshots in fixtures/readme/, fanned on a rounded panel. The card date is pinned with
 # MCPGRADER_CARD_DATE, so the output is the same every day and on every machine (the renderer uses only
 # its embedded font). With --check nothing is written: the image is drawn again into a temporary file
-# and compared with assets/readme/cards.png (CI runs this). The comparison allows a few levels of
+# and compared with assets/readme/hero.png (CI runs this). The comparison allows a few levels of
 # difference per channel, for rounding differences between CPU architectures.
 #
 # Usage: scripts/readme-cards.sh [OUT.png | --check]
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-committed="assets/readme/cards.png"
+committed="assets/readme/hero.png"
+lockup="assets/logo/lockup-light.svg"
 out="${1:-$committed}"
 date="2026-12-10"
 tmp="$(mktemp -d)"
@@ -28,11 +29,11 @@ for name in notes-a notes-c jq; do
 done
 
 if [ "$out" = "--check" ]; then
-  "$bin/examples/readme_cards" "$tmp/cards.png" "$tmp/notes-a.png" "$tmp/notes-c.png" "$tmp/jq.png"
+  "$bin/examples/readme_cards" "$tmp/cards.png" "$lockup" "$tmp/notes-a.png" "$tmp/notes-c.png" "$tmp/jq.png"
   "$bin/examples/readme_cards" --compare "$committed" "$tmp/cards.png" \
     || { echo "$committed is out of date: run scripts/readme-cards.sh and commit the result" >&2; exit 1; }
   exit 0
 fi
 
 mkdir -p "$(dirname "$out")"
-"$bin/examples/readme_cards" "$out" "$tmp/notes-a.png" "$tmp/notes-c.png" "$tmp/jq.png"
+"$bin/examples/readme_cards" "$out" "$lockup" "$tmp/notes-a.png" "$tmp/notes-c.png" "$tmp/jq.png"

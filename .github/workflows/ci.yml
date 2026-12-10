@@ -46,7 +46,7 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: scripts/check-action-runtimes.sh
 
-  # Draws the README hero image again and compares it with assets/readme/cards.png. Not a required check.
+  # Draws the README hero banner again and compares it with assets/readme/hero.png. Not a required check.
   readme-cards:
     name: readme cards
     runs-on: ubuntu-latest
