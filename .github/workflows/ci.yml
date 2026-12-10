@@ -46,6 +46,17 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: scripts/check-action-runtimes.sh
 
+  # Draws the README hero image again and compares it with assets/readme/cards.png. Not a required check.
+  readme-cards:
+    name: readme cards
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Hero image is up to date
+        run: scripts/readme-cards.sh --check
+
   # Build every release target on PRs so a dependency that breaks cross-compiling
   # (C code, TLS backends) is caught before a release tag is pushed.
   release-build:

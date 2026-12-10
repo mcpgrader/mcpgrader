@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# Draws the README hero image (assets/readme/cards.png by default, or the path given): three report
+# cards from the snapshots in fixtures/readme/, fanned on a rounded panel. The card date is pinned with
+# MCPGRADER_CARD_DATE, so the output is the same every day and on every machine (the renderer uses only
+# its embedded font). With --check nothing is written: the image is drawn again into a temporary file
+# and compared with assets/readme/cards.png (CI runs this). The comparison allows a few levels of
+# difference per channel, for rounding differences between CPU architectures.
+#
+# Usage: scripts/readme-cards.sh [OUT.png | --check]
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+committed="assets/readme/cards.png"
+out="${1:-$committed}"
+date="2026-12-10"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# Two builds: --example limits a build to examples, so the mcpgrader binary needs its own.
+cargo build -q --locked -p mcpgrader
+cargo build -q --locked -p mcpgrader-report --example readme_cards
+bin="${CARGO_TARGET_DIR:-target}/debug"
+
+for name in notes-a notes-c jq; do
+  MCPGRADER_CARD_DATE="$date" "$bin/mcpgrader" check --snapshot "fixtures/readme/$name.json" \
+    --card "$tmp/$name.png" --card-theme dark --no-interactive >/dev/null 2>"$tmp/$name.log" \
+    || { echo "grading fixtures/readme/$name.json failed:" >&2; cat "$tmp/$name.log" >&2; exit 1; }
+done
+
+if [ "$out" = "--check" ]; then
+  "$bin/examples/readme_cards" "$tmp/cards.png" "$tmp/notes-a.png" "$tmp/notes-c.png" "$tmp/jq.png"
+  "$bin/examples/readme_cards" --compare "$committed" "$tmp/cards.png" \
+    || { echo "$committed is out of date: run scripts/readme-cards.sh and commit the result" >&2; exit 1; }
+  exit 0
+fi
+
+mkdir -p "$(dirname "$out")"
+"$bin/examples/readme_cards" "$out" "$tmp/notes-a.png" "$tmp/notes-c.png" "$tmp/jq.png"

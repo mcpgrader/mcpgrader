@@ -1,0 +1,369 @@
+{
+  "mcpgraderVersion": "0.4.4",
+  "target": {
+    "type": "stdio",
+    "command": [
+      "node",
+      "dist/index.js"
+    ]
+  },
+  "server": {
+    "name": "notes",
+    "version": "1.0.0",
+    "title": null
+  },
+  "era": "legacy",
+  "protocolVersion": "2025-11-25",
+  "capabilities": {
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Create a new note and return it as JSON with its generated id, title, body, category and createdAt timestamp.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "body": {
+            "description": "Full text of the note, up to 10000 characters.",
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "category": {
+            "description": "Category to file the note under. Defaults to personal.",
+            "enum": [
+              "personal",
+              "work",
+              "idea"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Short title of the note, 1 to 120 characters.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "type": "object"
+      },
+      "name": "add_note",
+      "title": "Add note"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get_note",
+      "title": "Get note"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List stored notes in creation order and return a JSON array of notes, optionally filtered by category. The array is empty when there are no notes.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "category": {
+            "description": "Only return notes in this category. Omit to return all categories.",
+            "enum": [
+              "personal",
+              "work",
+              "idea"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of notes to return, from 1 to 100. Defaults to 20.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_notes",
+      "title": "List notes"
+    },
+    {
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "limit": {
+            "description": "Maximum number of notes to return, from 1 to 100. Defaults to 20.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_notes",
+      "title": "Search notes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Permanently delete one note by id and return the deleted note as JSON. Returns an error if the id does not exist.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "id": {
+            "description": "Id of the note to delete, as returned by add_note or list_notes.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_note",
+      "title": "Delete note"
+    }
+  ],
+  "toolsSecondList": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Create a new note and return it as JSON with its generated id, title, body, category and createdAt timestamp.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "body": {
+            "description": "Full text of the note, up to 10000 characters.",
+            "maxLength": 10000,
+            "type": "string"
+          },
+          "category": {
+            "description": "Category to file the note under. Defaults to personal.",
+            "enum": [
+              "personal",
+              "work",
+              "idea"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Short title of the note, 1 to 120 characters.",
+            "maxLength": 120,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "title",
+          "body"
+        ],
+        "type": "object"
+      },
+      "name": "add_note",
+      "title": "Add note"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "id": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "get_note",
+      "title": "Get note"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "List stored notes in creation order and return a JSON array of notes, optionally filtered by category. The array is empty when there are no notes.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "category": {
+            "description": "Only return notes in this category. Omit to return all categories.",
+            "enum": [
+              "personal",
+              "work",
+              "idea"
+            ],
+            "type": "string"
+          },
+          "limit": {
+            "description": "Maximum number of notes to return, from 1 to 100. Defaults to 20.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "type": "object"
+      },
+      "name": "list_notes",
+      "title": "List notes"
+    },
+    {
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "limit": {
+            "description": "Maximum number of notes to return, from 1 to 100. Defaults to 20.",
+            "maximum": 100,
+            "minimum": 1,
+            "type": "integer"
+          },
+          "query": {
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      },
+      "name": "search_notes",
+      "title": "Search notes"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": false,
+        "readOnlyHint": false
+      },
+      "description": "Permanently delete one note by id and return the deleted note as JSON. Returns an error if the id does not exist.",
+      "inputSchema": {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "properties": {
+          "id": {
+            "description": "Id of the note to delete, as returned by add_note or list_notes.",
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "delete_note",
+      "title": "Delete note"
+    }
+  ],
+  "prompts": [],
+  "resources": [],
+  "resourceTemplates": [],
+  "timings": {
+    "startupMs": 83,
+    "listMs": {
+      "tools/list": 3
+    },
+    "listSamples": 1
+  },
+  "stderrTail": "",
+  "errors": [],
+  "raw": {
+    "discover": {
+      "error": {
+        "code": -32601,
+        "message": "Method not found"
+      }
+    },
+    "toolsLists": [
+      {
+        "names": [
+          "add_note",
+          "get_note",
+          "list_notes",
+          "search_notes",
+          "delete_note"
+        ],
+        "fields": {}
+      },
+      {
+        "names": [
+          "add_note",
+          "get_note",
+          "list_notes",
+          "search_notes",
+          "delete_note"
+        ],
+        "fields": {}
+      },
+      {
+        "names": [
+          "add_note",
+          "get_note",
+          "list_notes",
+          "search_notes",
+          "delete_note"
+        ],
+        "fields": {}
+      }
+    ],
+    "errorCodes": [
+      -32601
+    ]
+  }
+}

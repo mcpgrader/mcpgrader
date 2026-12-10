@@ -15,6 +15,9 @@ use crate::{EXIT_INTERNAL, EXIT_OK, EXIT_USAGE, create_parent_dirs, separator, s
 /// Environment variable the GitHub Action sets to `ci-attested`. Anyone can set it: the card only
 /// claims the label, and `mcpgrader card verify` says so.
 pub const PROVENANCE_ENV: &str = "MCPGRADER_CARD_PROVENANCE";
+/// Environment variable that pins the date on a card (`YYYY-MM-DD`), so a card can be drawn again
+/// byte for byte. It is read only for cards.
+pub const DATE_ENV: &str = "MCPGRADER_CARD_DATE";
 /// Largest card file `card verify` reads.
 const MAX_CARD_BYTES: u64 = card::FILE_MAX_BYTES as u64;
 /// Characters of one embedded text shown by `card verify`.
@@ -63,10 +66,48 @@ pub fn provenance_from(value: Option<&str>) -> Result<Provenance, String> {
     }
 }
 
+/// The card date: `MCPGRADER_CARD_DATE` when set, else today in UTC.
+pub fn date_from(value: Option<&str>) -> Result<String, String> {
+    match value.map(str::trim) {
+        None | Some("") => Ok(site::today_utc()),
+        Some(date) => {
+            let shaped = date.len() == 10
+                && date.bytes().enumerate().all(|(i, b)| match i {
+                    4 | 7 => b == b'-',
+                    _ => b.is_ascii_digit(),
+                });
+            let valid = shaped && {
+                let year: u32 = date[0..4].parse().unwrap_or(0);
+                let month: u32 = date[5..7].parse().unwrap_or(0);
+                let day: u32 = date[8..10].parse().unwrap_or(0);
+                let leap = year.is_multiple_of(4)
+                    && (!year.is_multiple_of(100) || year.is_multiple_of(400));
+                let days = match month {
+                    1 | 3 | 5 | 7 | 8 | 10 | 12 => 31,
+                    4 | 6 | 9 | 11 => 30,
+                    2 if leap => 29,
+                    2 => 28,
+                    _ => 0,
+                };
+                year >= 1970 && (1..=days).contains(&day)
+            };
+            if valid {
+                Ok(date.to_string())
+            } else {
+                Err(format!(
+                    "{DATE_ENV} must be a date like YYYY-MM-DD, not `{}`",
+                    excerpt(date, 40)
+                ))
+            }
+        }
+    }
+}
+
 /// Check the card flags before anything is probed. The error is a usage message.
 pub fn prepare(flags: &CardFlags) -> Result<(), String> {
     if flags.card.is_some() {
         provenance_from(std::env::var(PROVENANCE_ENV).ok().as_deref())?;
+        date_from(std::env::var(DATE_ENV).ok().as_deref())?;
     }
     Ok(())
 }
@@ -74,8 +115,9 @@ pub fn prepare(flags: &CardFlags) -> Result<(), String> {
 fn origin(snapshot_sha256: String) -> anyhow::Result<CardOrigin> {
     let provenance = provenance_from(std::env::var(PROVENANCE_ENV).ok().as_deref())
         .map_err(anyhow::Error::msg)?;
+    let date = date_from(std::env::var(DATE_ENV).ok().as_deref()).map_err(anyhow::Error::msg)?;
     Ok(CardOrigin {
-        date: site::today_utc(),
+        date,
         provenance,
         snapshot_sha256: Some(snapshot_sha256),
     })
@@ -245,5 +287,28 @@ mod tests {
         );
         assert!(provenance_from(Some("leaderboard")).is_err());
         assert!(provenance_from(Some("CI")).is_err());
+    }
+
+    #[test]
+    fn date_comes_from_the_environment_value() {
+        assert_eq!(
+            date_from(Some(" 2026-12-10 ")),
+            Ok("2026-12-10".to_string())
+        );
+        assert_eq!(date_from(None), Ok(site::today_utc()));
+        assert_eq!(date_from(Some("")), Ok(site::today_utc()));
+        assert!(date_from(Some("10/12/2026")).is_err());
+        assert!(date_from(Some("2026-12-1x")).is_err());
+        for bad in [
+            "2026-13-45",
+            "2026-02-30",
+            "2026-00-10",
+            "2026-04-31",
+            "0000-00-00",
+            "2025-02-29",
+        ] {
+            assert!(date_from(Some(bad)).is_err(), "{bad}");
+        }
+        assert_eq!(date_from(Some("2028-02-29")), Ok("2028-02-29".to_string()));
     }
 }
