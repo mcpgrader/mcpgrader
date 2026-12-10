@@ -18,6 +18,7 @@ use std::fmt;
 use std::io::Cursor;
 
 use anyhow::{Context, Result};
+use mcpgrader_core::excerpt;
 use serde::{Deserialize, Serialize};
 
 use super::{CardData, HEIGHT, Provenance, Theme, WIDTH, svg};
@@ -32,6 +33,15 @@ pub const KEY_SNAPSHOT: &str = "mcpgrader:snapshot-sha256";
 const SCHEMA: u32 = 1;
 /// Largest `mcpgrader:report` a card may carry, in bytes.
 const REPORT_MAX_BYTES: usize = 64 * 1024;
+/// Most bytes of the version, rubric and provenance chunks.
+const SMALL_MAX_BYTES: usize = 64;
+/// Most bytes of the snapshot hash chunk (`sha256:` and 64 hex digits).
+const SNAPSHOT_MAX_BYTES: usize = 128;
+/// Most text chunks (of any kind) a card may have. A card writes five.
+const TEXT_CHUNKS_MAX: usize = 16;
+/// Largest file `verify` reads. A card is well under 1 MiB, and a small cap also bounds the memory
+/// the decoder spends on chunks before they are counted.
+pub const FILE_MAX_BYTES: usize = 2 * 1024 * 1024;
 /// Most memory the PNG decoder may use.
 const DECODE_LIMIT_BYTES: usize = 32 * 1024 * 1024;
 const PNG_SIGNATURE: &[u8] = b"\x89PNG\r\n\x1a\n";
@@ -131,18 +141,48 @@ impl fmt::Display for VerifyError {
                 )?;
                 let current = env!("CARGO_PKG_VERSION");
                 if embedded_version != current {
-                    write!(
-                        f,
-                        ". It was made by mcpgrader {}, this is {current}, and the renderer may differ: verify it with mcpgrader {}",
-                        super::shown(embedded_version),
-                        super::shown(embedded_version)
-                    )?;
+                    let theirs = super::shown(&excerpt(embedded_version, 40));
+                    if looks_like_semver(embedded_version) {
+                        write!(
+                            f,
+                            ". It was made by mcpgrader {theirs}, this is {current}, and the renderer may differ: verify it with mcpgrader {theirs}"
+                        )?;
+                    } else {
+                        write!(
+                            f,
+                            ". The card's mcpgrader version ({theirs}) differs from this one ({current}), and the renderer may differ"
+                        )?;
+                    }
                 }
                 Ok(())
             }
             Self::Internal(error) => write!(f, "could not draw the card again: {error:#}"),
         }
     }
+}
+
+/// Most bytes a chunk of ours may hold, `None` for a keyword that is not ours.
+fn value_cap(keyword: &str) -> Option<usize> {
+    match keyword {
+        KEY_REPORT => Some(REPORT_MAX_BYTES),
+        KEY_VERSION | KEY_RUBRIC | KEY_PROVENANCE => Some(SMALL_MAX_BYTES),
+        KEY_SNAPSHOT => Some(SNAPSHOT_MAX_BYTES),
+        _ => None,
+    }
+}
+
+/// `1.2.3`, optionally with a `-pre.release` or `+build` suffix of plain characters.
+fn looks_like_semver(text: &str) -> bool {
+    let core = text.split(['-', '+']).next().unwrap_or("");
+    let parts: Vec<&str> = core.split('.').collect();
+    text.len() <= 40
+        && parts.len() == 3
+        && parts
+            .iter()
+            .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'+'))
 }
 
 struct Decoded {
@@ -154,6 +194,12 @@ fn decode(bytes: &[u8]) -> Result<Decoded, VerifyError> {
     let not_a_card = |why: String| VerifyError::NotACard(why);
     if !bytes.starts_with(PNG_SIGNATURE) {
         return Err(not_a_card("the file is not a PNG image".into()));
+    }
+    if bytes.len() > FILE_MAX_BYTES {
+        return Err(not_a_card(format!(
+            "the file is larger than {} MiB, too big to be a report card",
+            FILE_MAX_BYTES / (1024 * 1024)
+        )));
     }
     let decoder = png::Decoder::new_with_limits(
         Cursor::new(bytes),
@@ -175,11 +221,36 @@ fn decode(bytes: &[u8]) -> Result<Decoded, VerifyError> {
             info.width, info.height
         )));
     }
+    let chunks = info.utf8_text.len()
+        + info.uncompressed_latin1_text.len()
+        + info.compressed_latin1_text.len();
+    if chunks > TEXT_CHUNKS_MAX {
+        return Err(VerifyError::Invalid(format!(
+            "the file has {chunks} text chunks, more than the {TEXT_CHUNKS_MAX} a card may have"
+        )));
+    }
     let mut text = BTreeMap::new();
     for chunk in &info.utf8_text {
+        // Our encoder never compresses a chunk, and inflating one from a file we did not write
+        // has no safe bound, so a compressed chunk is refused without being read.
+        if chunk.compressed {
+            return Err(VerifyError::Invalid(format!(
+                "`{}` is compressed, which a card never is",
+                super::shown(&excerpt(&chunk.keyword, 40))
+            )));
+        }
+        let Some(cap) = value_cap(&chunk.keyword) else {
+            continue;
+        };
         let value = chunk.get_text().map_err(|_| {
             VerifyError::Invalid(format!("`{}` is not readable text", chunk.keyword))
         })?;
+        if value.len() > cap {
+            return Err(VerifyError::Invalid(format!(
+                "`{}` is larger than {cap} bytes",
+                chunk.keyword
+            )));
+        }
         if text.insert(chunk.keyword.clone(), value).is_some() {
             return Err(VerifyError::Invalid(format!(
                 "`{}` appears more than once",
@@ -209,8 +280,12 @@ pub fn verify(bytes: &[u8]) -> Result<Verified, VerifyError> {
             REPORT_MAX_BYTES / 1024
         )));
     }
-    let embedded: Embedded = serde_json::from_str(report)
-        .map_err(|e| VerifyError::Invalid(format!("`{KEY_REPORT}` is not card data ({e})")))?;
+    let embedded: Embedded = serde_json::from_str(report).map_err(|e| {
+        VerifyError::Invalid(format!(
+            "`{KEY_REPORT}` is not card data ({})",
+            super::shown(&excerpt(&e.to_string(), 200))
+        ))
+    })?;
     if embedded.schema != SCHEMA {
         return Err(VerifyError::Invalid(format!(
             "`{KEY_REPORT}` has schema {}, expected {SCHEMA}",
@@ -237,8 +312,10 @@ pub fn verify(bytes: &[u8]) -> Result<Verified, VerifyError> {
     }
     let drawn = svg::rasterize(&card, theme).map_err(VerifyError::Internal)?;
     let differing = drawn
-        .chunks_exact(4)
-        .zip(rgba.chunks_exact(4))
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(rgba.as_chunks::<4>().0)
         .filter(|(a, b)| a != b)
         .count();
     if differing > 0 {
@@ -515,5 +592,151 @@ mod tests {
             writer.write_image_data(&[0; 12]).unwrap();
         }
         assert!(matches!(verify(&other), Err(VerifyError::NotACard(_))));
+    }
+
+    /// The card's PNG with an extra raw iTXt chunk written before the image data.
+    fn with_raw_itxt(png: &[u8], payload: &[u8]) -> Vec<u8> {
+        let (rgba, text) = parts(png);
+        let mut out = Vec::new();
+        let mut encoder = png::Encoder::new(&mut out, WIDTH, HEIGHT);
+        encoder.set_color(png::ColorType::Rgba);
+        encoder.set_depth(png::BitDepth::Eight);
+        for (key, value) in &text {
+            encoder.add_itxt_chunk(key.clone(), value.clone()).unwrap();
+        }
+        let mut writer = encoder.write_header().unwrap();
+        writer.write_chunk(png::chunk::iTXt, payload).unwrap();
+        writer.write_image_data(&rgba).unwrap();
+        writer.finish().unwrap();
+        out
+    }
+
+    #[test]
+    fn a_compressed_chunk_is_refused_without_being_inflated() {
+        use png::text_metadata::{EncodableTextChunk, ITXtChunk};
+        let png = render_png(&card(), Theme::Dark).unwrap();
+        let mut bomb = ITXtChunk::new("mcpgrader:report", "\0".repeat(50 * 1024 * 1024));
+        bomb.compress_text().unwrap();
+        bomb.compressed = true;
+        let mut payload = Vec::new();
+        bomb.encode(&mut payload).unwrap();
+        // `encode` writes a whole chunk: length, type, data and CRC. Keep the data.
+        let payload = payload[8..payload.len() - 4].to_vec();
+        assert!(payload.len() < 1024 * 1024, "{}", payload.len());
+        let file = with_raw_itxt(&png, &payload);
+        let start = std::time::Instant::now();
+        let error = decode(&file).err().expect("a compressed chunk fails");
+        assert!(start.elapsed() < std::time::Duration::from_secs(2));
+        assert!(error.to_string().contains("is compressed"), "{error}");
+        assert!(matches!(verify(&file), Err(VerifyError::Invalid(_))));
+    }
+
+    #[test]
+    fn an_oversized_value_is_refused() {
+        for (key, size) in [
+            (KEY_REPORT, REPORT_MAX_BYTES + 1),
+            (KEY_VERSION, SMALL_MAX_BYTES + 1),
+            (KEY_RUBRIC, SMALL_MAX_BYTES + 1),
+            (KEY_PROVENANCE, SMALL_MAX_BYTES + 1),
+            (KEY_SNAPSHOT, SNAPSHOT_MAX_BYTES + 1),
+        ] {
+            let png = render_png(&card(), Theme::Dark).unwrap();
+            let (rgba, mut text) = parts(&png);
+            text.retain(|(k, _)| k != key);
+            text.push((key.to_string(), "x".repeat(size)));
+            let error = verify(&rebuild(&rgba, &text)).unwrap_err();
+            assert!(
+                matches!(&error, VerifyError::Invalid(why) if why.contains("is larger than")),
+                "{key}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_version_hint_needs_a_semver_version() {
+        for (text, ok) in [
+            ("0.4.4", true),
+            ("1.2.3-alpha.1", true),
+            ("0.4.4+build5", true),
+            ("1.2", false),
+            ("1.2.x", false),
+            ("a b", false),
+            ("1.2.3\u{1b}[31m", false),
+            ("", false),
+        ] {
+            assert_eq!(looks_like_semver(text), ok, "{text:?}");
+        }
+        let long = VerifyError::Mismatch {
+            differing: 1,
+            embedded_version: format!("evil\u{1b}[31m{}", "9".repeat(500)),
+        }
+        .to_string();
+        assert!(!long.contains('\u{1b}') && long.len() < 600, "{long}");
+        assert!(long.contains("differs from this one") && !long.contains("verify it with"));
+    }
+
+    #[test]
+    fn too_many_text_chunks_are_refused() {
+        let png = render_png(&card(), Theme::Dark).unwrap();
+        let (rgba, mut text) = parts(&png);
+        for i in 0..TEXT_CHUNKS_MAX {
+            text.push((format!("other:{i}"), "x".into()));
+        }
+        let error = verify(&rebuild(&rgba, &text)).unwrap_err();
+        assert!(
+            matches!(&error, VerifyError::Invalid(why) if why.contains("text chunks")),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn an_oversized_file_is_refused_before_decoding() {
+        let mut file = render_png(&card(), Theme::Dark).unwrap();
+        file.resize(FILE_MAX_BYTES + 1, 0);
+        let error = verify(&file).unwrap_err();
+        assert!(
+            matches!(&error, VerifyError::NotACard(why) if why.contains("too big")),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn a_json_error_does_not_echo_control_characters() {
+        let png = render_png(&card(), Theme::Dark).unwrap();
+        let (rgba, mut text) = parts(&png);
+        text.retain(|(k, _)| k != KEY_REPORT);
+        text.push((
+            KEY_REPORT.to_string(),
+            r#"{"\u001b]0;PWNED\u0007": 1}"#.into(),
+        ));
+        let error = verify(&rebuild(&rgba, &text)).unwrap_err().to_string();
+        assert!(error.contains("not card data"), "{error}");
+        assert!(
+            !error.contains('\u{1b}') && !error.contains('\u{7}'),
+            "{error:?}"
+        );
+    }
+
+    /// The decoded pixels of a fixed card, hashed. Verification compares pixels exactly, so a
+    /// platform whose rasteriser differs would fail here first (CI runs Ubuntu and macOS).
+    #[test]
+    fn the_pixels_of_a_fixed_card_are_the_same_on_every_platform() {
+        use sha2::{Digest, Sha256};
+        let hash = |theme| {
+            let png = render_png(&card(), theme).unwrap();
+            let rgba = decode(&png).unwrap().rgba;
+            Sha256::digest(&rgba)
+                .iter()
+                .map(|b| format!("{b:02x}"))
+                .collect::<String>()
+        };
+        assert_eq!(
+            hash(Theme::Dark),
+            "1d422b1384106ca3809a24ff23528dab63bcebfe4461cefcae2c5746670691e8"
+        );
+        assert_eq!(
+            hash(Theme::Light),
+            "17b1326e0e4e2e9439cf941711f2974ebe6e66b73654906629e066c36d91747d"
+        );
     }
 }

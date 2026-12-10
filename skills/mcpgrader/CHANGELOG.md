@@ -6,6 +6,8 @@ The skill is `0.x` because it depends on the CLI's JSON report (`schemaVersion` 
 
 ## Unreleased
 
+- "After the grade is good" offers a shareable PNG report card (`--card`, CLI 0.4.5 or newer) when the grade improved in the session, and says a self-graded card is not proof of the grade.
+
 ## 0.4.0
 
 - Fix: the supported CLI range is now `>=0.2.0-alpha.7 <1.0.0` (was `<0.4.0`), so the skill works with CLI 0.4.x. The report `schemaVersion` is the contract: section 1 asks to upgrade only a CLI below the minimum, goes on with a newer CLI, and stops only on a `schemaVersion` mismatch (`"2"` for a server report, `"1"` with `kind` `"cli"` for a command-line tool report).
