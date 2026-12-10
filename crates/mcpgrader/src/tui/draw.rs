@@ -23,6 +23,7 @@ const HELP: &[(&str, &str)] = &[
     ("e", "expand all"),
     ("c", "collapse all"),
     ("f", "filter (errors and warnings, or failures)"),
+    ("s", "save a report card PNG in the current directory"),
     ("/", "search (Enter keeps it, Esc clears it)"),
     ("PgUp, PgDn, Home, End", "jump"),
     ("?", "this help"),
@@ -41,8 +42,8 @@ const HELP_MOUSE_NOTES: &[&str] = &[
 
 /// The key line, longest first. The first that fits is drawn.
 const HINTS: &[&str] = &[
-    "↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit",
-    "↑↓ move  Enter/Space toggle  e/c all  f filter  / search  ? help  q quit",
+    "↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit",
+    "↑↓ move  Enter/Space toggle  e/c all  f filter  / search  s save  ? help  q quit",
     "Enter/Space toggle  f filter  / search  ? help  q quit",
     "Enter/Space toggle  ? help  q quit",
 ];
@@ -186,6 +187,9 @@ fn footer(tree: &Tree, extra: &str, width: usize) -> Line<'static> {
             Span::styled("█", style(Tone::Dim)),
             Span::styled("   Enter keep  Esc clear", style(Tone::Dim)),
         ]);
+    }
+    if let Some(notice) = &tree.notice {
+        return Line::from(fit(std::slice::from_ref(&notice.seg), width));
     }
     let mut tags = Vec::new();
     if tree.filter_on {

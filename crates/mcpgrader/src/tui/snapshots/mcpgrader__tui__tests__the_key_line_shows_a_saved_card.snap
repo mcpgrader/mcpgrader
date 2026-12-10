@@ -1,0 +1,12 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: "notice_frame(Seg::new(\"Saved card: ./mcpgrader-card-sloppy-server-20261210-101010.png\",\nTone::Good), 100)"
+---
+ Findings ──────────────────────────────────────────────────────────────────────────────────────────
+> ▸ Spec         88  2 findings: 2 warn
+  ▸ Quality       0  33 findings: 1 error, 16 warn, 16 info
+    Security    100  no findings
+    Performance 100  no findings
+  ▸ Migration   n/a  0/2 ready for 2026-07-28, 2 findings: 2 info
+
+Saved card: ./mcpgrader-card-sloppy-server-20261210-101010.png

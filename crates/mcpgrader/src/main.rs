@@ -933,6 +933,7 @@ fn write_report_file(path: &Path, text: &str) -> anyhow::Result<()> {
 /// Write the `--report` files, then the report to `--out` or stdout in the chosen format.
 fn emit(
     report: &Report,
+    snapshot: &Snapshot,
     output: &OutputArgs,
     verbose: bool,
     color: ColorMode,
@@ -946,7 +947,7 @@ fn emit(
     if interactive {
         // The normal report is printed below, once the view is closed.
         let utf8 = batch::utf8_locale(|key| std::env::var(key).ok());
-        if let Err(error) = tui::view_report(report, utf8) {
+        if let Err(error) = tui::view_report(report, snapshot, output.card.theme(), utf8) {
             eprintln!("warning: interactive view failed: {error}");
         }
     }
@@ -1249,6 +1250,10 @@ async fn grade_live(
             return Ok(EXIT_USAGE);
         }
     };
+    if let Err(message) = card::check_theme(&output.card, interactive) {
+        eprintln!("error: {message}");
+        return Ok(EXIT_USAGE);
+    }
     if let Err(message) = validate_locked(&output.disable, &locked) {
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
@@ -1292,7 +1297,7 @@ async fn grade_live(
         config_use,
     );
     drop(spinner);
-    emit(&report, &output, verbose, color, interactive)?;
+    emit(&report, &snapshot, &output, verbose, color, interactive)?;
     card::write_server(&output.card, &report, &snapshot)?;
     // A list that failed means the report is incomplete (and graded F), so say
     // so in the exit code too, after printing it. Notes do not count.
@@ -1358,6 +1363,10 @@ fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> a
             return Ok(EXIT_USAGE);
         }
     };
+    if let Err(message) = card::check_theme(&output.card, interactive) {
+        eprintln!("error: {message}");
+        return Ok(EXIT_USAGE);
+    }
     if let Err(message) = validate_locked(&output.disable, &locked) {
         eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
@@ -1383,7 +1392,7 @@ fn check(args: CheckArgs, verbose: bool, color: ColorMode, mode: tui::Mode) -> a
         &overrides,
         config_use,
     );
-    emit(&report, &output, verbose, color, interactive)?;
+    emit(&report, &snapshot, &output, verbose, color, interactive)?;
     card::write_server(&output.card, &report, &snapshot)?;
     Ok(exit_for_grade(&report, output.fail_under))
 }
