@@ -15,7 +15,7 @@
 | `social-preview.svg` | Source of the social preview image |
 | `social-preview-1280x640.png` | The repository social preview. Upload it by hand in the repository's Settings, Social preview |
 
-The README header uses `lockup-card.svg` through an absolute raw URL, so it also renders on crates.io and npm. It is one image on its own white card rather than a `<picture>` with light and dark sources, because browsers pick a `<picture>` source by the system colour scheme, not the page's: a dark-mode visitor on npm, crates.io or GitHub's light theme would get light text on a white page. The `site` command embeds a copy of `mark-light.svg` as the favicon (`crates/mcpgrader-report/assets/favicon.svg`, kept in sync by a unit test).
+The README header is `assets/readme/hero.png` (the light lockup, the tagline and three report cards on a rounded light panel, drawn by `scripts/readme-cards.sh`), and the skill installer's README uses `lockup-card.svg`. Both go through absolute raw URLs, so they also render on crates.io and npm. Each is one image on its own light background rather than a `<picture>` with light and dark sources, because browsers pick a `<picture>` source by the system colour scheme, not the page's: a dark-mode visitor on npm, crates.io or GitHub's light theme would get light text on a white page. The `site` command embeds a copy of `mark-light.svg` as the favicon (`crates/mcpgrader-report/assets/favicon.svg`, kept in sync by a unit test).
 
 ## Palette
 

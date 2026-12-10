@@ -1,6 +1,14 @@
-<h1 align="center">
-  <img alt="mcpgrader" src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/logo/lockup-card.svg" width="360">
-</h1>
+<p align="center"><img src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/readme/hero.png" alt="mcpgrader: report cards for MCP servers and CLIs. Three example report cards: an MCP server graded A 100, the same server graded C, and the jq command-line tool graded A 100" width="100%"></p>
+
+<h1 align="center">mcpgrader</h1>
+
+[![CI](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml)
+[![coverage](https://img.shields.io/codecov/c/github/mcpgrader/mcpgrader?label=coverage)](https://codecov.io/gh/mcpgrader/mcpgrader)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/mcpgrader/mcpgrader#license)
+[![npm](https://img.shields.io/npm/v/mcpgrader?label=npm)](https://www.npmjs.com/package/mcpgrader)
+[![cargo](https://img.shields.io/crates/v/mcpgrader?label=cargo)](https://crates.io/crates/mcpgrader)
+[![homebrew](https://img.shields.io/github/v/release/mcpgrader/mcpgrader?label=homebrew&logo=homebrew)](https://github.com/mcpgrader/homebrew-tap)
+[![skill](https://img.shields.io/npm/v/@mcpgrader/skill?label=skill)](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md)
 
 Report cards for MCP servers and CLIs. One offline binary that grades your
 [Model Context Protocol](https://modelcontextprotocol.io) server A to F on spec
@@ -11,16 +19,6 @@ and coding agents rely on.
 
 See it on real servers: the [leaderboard](https://mcpgrader.github.io/leaderboard/), a demo of report cards
 for a selection of popular MCP servers, re-checked daily.
-
-[![CI](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml/badge.svg)](https://github.com/mcpgrader/mcpgrader/actions/workflows/ci.yml)
-[![coverage](https://img.shields.io/codecov/c/github/mcpgrader/mcpgrader?label=coverage)](https://codecov.io/gh/mcpgrader/mcpgrader)
-[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](https://github.com/mcpgrader/mcpgrader#license)
-[![npm](https://img.shields.io/npm/v/mcpgrader?label=npm)](https://www.npmjs.com/package/mcpgrader)
-[![cargo](https://img.shields.io/crates/v/mcpgrader?label=cargo)](https://crates.io/crates/mcpgrader)
-[![homebrew](https://img.shields.io/github/v/release/mcpgrader/mcpgrader?label=homebrew&logo=homebrew)](https://github.com/mcpgrader/homebrew-tap)
-[![skill](https://img.shields.io/npm/v/@mcpgrader/skill?label=skill)](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md)
-
-<p align="center"><img src="https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/assets/readme/cards.png" alt="mcpgrader report cards: an MCP server at A, the same server at C, and jq at A" width="720"></p>
 
 ![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/docs/demo.svg)
 

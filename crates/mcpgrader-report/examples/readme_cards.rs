@@ -1,6 +1,7 @@
-//! Draws the README hero image: three report cards fanned on a rounded panel.
+//! Draws the README hero banner: the mcpgrader lockup, a tagline and three report cards fanned on a
+//! rounded panel.
 //!
-//! `cargo run -p mcpgrader-report --example readme_cards -- <out.png> <front.png> <middle.png> <back.png>`
+//! `cargo run -p mcpgrader-report --example readme_cards -- <out.png> <lockup.svg> <front.png> <middle.png> <back.png>`
 //!
 //! `cargo run -p mcpgrader-report --example readme_cards -- --compare <a.png> <b.png>` checks that two
 //! images match: the same size and no channel more than `TOLERANCE` apart, which absorbs rounding
@@ -21,7 +22,18 @@ use resvg::tiny_skia::{
 use resvg::usvg;
 
 const WIDTH: u32 = 1600;
-const HEIGHT: u32 = 800;
+const HEIGHT: u32 = 640;
+/// The fan of cards is laid out at full size and then scaled into the right part of the banner.
+const FAN_SCALE: f32 = 0.66;
+const FAN_X: f32 = 560.0;
+const FAN_Y: f32 = 50.0;
+const GEIST_400: &[u8] = include_bytes!("../site/fonts/geist-400.ttf");
+const GEIST_600: &[u8] = include_bytes!("../site/fonts/geist-600.ttf");
+const TAGLINE: [&str; 2] = ["Report cards for", "MCP servers and CLIs"];
+const SUBLINE: [&str; 2] = [
+    "Grade any MCP server or CLI A\u{2013}F, offline,",
+    "with a fix for every finding.",
+];
 const CARD_W: f32 = 1200.0;
 const CARD_H: f32 = 630.0;
 const CARD_RADIUS: f32 = 28.0;
@@ -58,8 +70,13 @@ const PLACEMENTS: [Placement; 3] = [
     },
 ];
 
+fn fan() -> Transform {
+    Transform::from_translate(FAN_X, FAN_Y).pre_scale(FAN_SCALE, FAN_SCALE)
+}
+
 fn card_transform(p: &Placement) -> Transform {
-    Transform::from_translate(p.x, p.y)
+    fan()
+        .pre_translate(p.x, p.y)
         .pre_rotate(p.degrees)
         .pre_scale(p.scale, p.scale)
         .pre_translate(-CARD_W / 2.0, -CARD_H / 2.0)
@@ -67,7 +84,7 @@ fn card_transform(p: &Placement) -> Transform {
 
 fn svg_transform(p: &Placement, dy: f32) -> String {
     format!(
-        "translate({} {}) rotate({}) scale({}) translate({} {})",
+        "translate({FAN_X} {FAN_Y}) scale({FAN_SCALE}) translate({} {}) rotate({}) scale({}) translate({} {})",
         p.x,
         p.y + dy,
         p.degrees,
@@ -78,8 +95,21 @@ fn svg_transform(p: &Placement, dy: f32) -> String {
 }
 
 fn render_svg(svg: &str, pixmap: &mut Pixmap) -> Result<()> {
-    let tree = usvg::Tree::from_str(svg, &usvg::Options::default(), &usvg::Resolvers::default())
-        .context("reading the SVG")?;
+    let mut db = usvg::fontdb::Database::new();
+    for data in [GEIST_400, GEIST_600] {
+        db.load_font_data(data.to_vec());
+    }
+    db.set_sans_serif_family("Geist");
+    let options = usvg::Options {
+        font_family: "Geist".to_string(),
+        ..usvg::Options::default()
+    };
+    let fonts = usvg::FontdbResolver::new(move || db);
+    let resolvers = usvg::Resolvers {
+        font: &fonts,
+        ..usvg::Resolvers::default()
+    };
+    let tree = usvg::Tree::from_str(svg, &options, &resolvers).context("reading the SVG")?;
     resvg::render(&tree, Transform::identity(), &mut pixmap.as_mut());
     Ok(())
 }
@@ -91,6 +121,29 @@ fn panel() -> String {
 <rect width="{WIDTH}" height="{HEIGHT}" rx="44" fill="url(#bg)"/>
 </svg>"##
     )
+}
+
+/// The left column: the lockup (outlined paths, no font) scaled to 470 px wide, the tagline and the
+/// subline in the card renderer's embedded Geist.
+fn title(lockup: &str) -> Result<String> {
+    let start = lockup.find('>').context("the lockup is not an SVG")? + 1;
+    let end = lockup.rfind("</svg>").context("the lockup is not an SVG")?;
+    let inner = lockup[start..end].replace("<title>mcpgrader</title>", "");
+    let line = |text: &str, y: u32, size: u32, weight: u32, fill: &str| {
+        format!(
+            r##"<text x="88" y="{y}" font-family="Geist" font-size="{size}" font-weight="{weight}" fill="{fill}">{text}</text>"##
+        )
+    };
+    Ok(format!(
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
+<g transform="translate(84 168) scale(1.6)">{inner}</g>
+{}{}{}{}
+</svg>"##,
+        line(TAGLINE[0], 352, 46, 600, "#0b1220"),
+        line(TAGLINE[1], 408, 46, 600, "#0b1220"),
+        line(SUBLINE[0], 462, 22, 400, "#334155"),
+        line(SUBLINE[1], 494, 22, 400, "#334155"),
+    ))
 }
 
 fn shadow(p: &Placement) -> String {
@@ -259,17 +312,19 @@ fn main() -> Result<()> {
     {
         return compare(a, b);
     }
-    let [out, front, middle, back] = args.as_slice() else {
-        bail!("usage: readme_cards <out.png> <front.png> <middle.png> <back.png>");
+    let [out, lockup, front, middle, back] = args.as_slice() else {
+        bail!("usage: readme_cards <out.png> <lockup.svg> <front.png> <middle.png> <back.png>");
     };
+    let lockup = std::fs::read_to_string(lockup).with_context(|| format!("reading {lockup}"))?;
     let mut canvas = Pixmap::new(WIDTH, HEIGHT).context("allocating the image")?;
     render_svg(&panel(), &mut canvas)?;
+    render_svg(&title(&lockup)?, &mut canvas)?;
 
     let outline = rounded_rect()?;
     for (card, placement) in [back, middle, front].into_iter().zip(&PLACEMENTS) {
         let mut layer = Pixmap::new(WIDTH, HEIGHT).context("allocating a layer")?;
         render_svg(&shadow(placement), &mut layer)?;
-        blur(&mut layer, 14);
+        blur(&mut layer, 10);
         canvas.draw_pixmap(
             0,
             0,
