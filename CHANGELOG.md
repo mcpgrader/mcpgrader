@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.6
+
 ### Added
 - Interactive view: `s` saves a report card PNG of the report on screen (a single server, `mcpgrader cli`, or the selected server of a `scan --grade` list) to `./mcpgrader-card-<name>-<YYYYMMDD-HHMMSS>.png` in the current directory (UTC, never overwriting: `-2`, `-3`, ... go before `.png`). It is the same self-graded card as `--card`, so `mcpgrader card verify` accepts it. The key line shows `Saved card: <path>` for a few seconds, or why the card could not be saved. See `docs/tui.md`.
 
