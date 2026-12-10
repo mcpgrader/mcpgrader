@@ -31,4 +31,4 @@ expression: "report_frame(&report(SLOPPY), \"ef\", 100, 30)"
         do_stuff: Description is too short (10 characters, 2 words)
           fix: Write at least a full sentence: what the tool does, on what, and what comes back
 
-↑↓ move  Enter/Space toggle  e/c all  f filter  / search  ? help  q quit   [filter: errors+warnings]
+Enter/Space toggle  f filter  / search  ? help  q quit   [filter: errors+warnings]

@@ -14,10 +14,20 @@ are current; `UPDATE_TUI_DOCS=1` rewrites this file. The selected row starts wit
 | `←` or `h` | collapse, or go to the parent |
 | `e` / `c` | expand all / collapse all |
 | `f` | filter |
+| `s` | save a report card PNG of the report, or of the selected server in a `scan` or `batch` list |
 | `/` | search (`Space` types a space, `Enter` keeps it, `Esc` clears it) |
 | `PgUp` `PgDn` `Home` `End` | jump |
 | `?` | help |
 | `q`, `Esc` or Ctrl-C | quit |
+
+## Saving a report card
+
+`s` saves a report card (the PNG that `--card` writes, see [Report cards](report-cards.md)) of what is on screen: the report of a single server, the report of `mcpgrader cli`, or in a `scan --grade` or `batch` list the selected server (on the server row or any row under it). A server that failed or was skipped has no report, and the key line says `No report to save for this row`.
+
+- The file is `./mcpgrader-card-<name>-<YYYYMMDD-HHMMSS>.png` in the current directory. The time is UTC. `<name>` is the server or CLI name in lower case ASCII letters and digits, any other run of characters as one `-`, cut to 40 characters, or `card` when nothing is left. A name never reaches the path in any other form.
+- A file is never overwritten: when the name exists, `-2`, `-3` and so on go before `.png`.
+- The card is the same as `--card` draws, in the dark scheme or the one of `--card-theme` (given to `mcpgrader`, `mcpgrader cli` or `mcpgrader check`; `scan` and `batch` have no `--card-theme` and use dark). Its provenance is `self-graded` unless `MCPGRADER_CARD_PROVENANCE` says otherwise, and `mcpgrader card verify` accepts it. A card from a `scan` or `batch` row carries no snapshot hash, because those runs keep no snapshot.
+- The key line shows `Saved card: <path>` for 4 seconds, or `Could not save card: <reason>` (a read-only directory, for instance). The view stays open either way.
 
 ## Mouse
 
@@ -73,7 +83,7 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
 
 
 
-↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit
 ```
 
 ## Single server, Quality opened down to one rule (`jlj`)
@@ -106,7 +116,7 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
     Security    100  no findings
   ▸ Performance  30  2 findings: 1 error, 1 info
   ▸ Migration   n/a  0/3 ready for 2026-07-28, 3 findings: 3 info
-↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit
 ```
 
 ## `scan --grade`, mixed results, with the error row opened
@@ -125,7 +135,7 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
 
 
 
-↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit
 ```
 
 ## CLI report, collapsed
@@ -156,7 +166,7 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
 
 
 
-↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit
 ```
 
 ## CLI report, Quality opened down to one command (`jlj`)
@@ -187,7 +197,7 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
 
 
 
-↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit
 ```
 
 ## CLI report, everything expanded (`e`)
@@ -232,7 +242,7 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
       gh issue  · 612 tokens · cobra (high confidence) · quality 64
       gh pr  · 305 tokens · low confidence · quality 70
       gh delete  · skipped: risky name, and the parent lists no `help` command, so it is only read …
-↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit
 ```
 
 ## Help overlay
@@ -241,31 +251,31 @@ Before the view opens, a one-line spinner on stderr names the phase of the probe
   sloppy-server 0.3.1   Grade  D  (68)
 
   Spec           88  ██████████████████░░  2 findings: 2 warn
-  Quality         0  ░░░░░░░░░░░░░░░░░░░░  33 findings: 1 error, 16 warn, 16 info
-  Security    ┌ Help ───────────────────────────────────────────────────────────────┐
-  Performance │Keys                                                                 │
-              │                                                                     │
-  Why not A   │Up / Down, k / j       move                                          │
-  - Quality 0:│Enter, Space           expand or collapse                            │
-  - Spec 88: S│Right, l               expand, or go to the first child              │
-  Caps        │Left, h                collapse, or go to the parent                 │
-  capped at B:│e                      expand all                                    │
-  Migration re│c                      collapse all                                  │
-  Migration re│f                      filter (errors and warnings, or failures)     │
- Findings ────│/                      search (Enter keeps it, Esc clears it)        │───────────────
-> ▸ Spec      │PgUp, PgDn, Home, End  jump                                          │
-  ▸ Quality   │?                      this help                                     │
-    Security  │q, Esc, Ctrl-C         quit                                          │
-    Performanc│Click                  select a row and expand or collapse it        │
-  ▸ Migration │Wheel                  move the selection by 3 rows                  │
-              │                                                                     │
-              │Shift-drag selects text (Option-drag in macOS Terminal and iTerm2).  │
-              │--no-mouse turns mouse capture off.                                  │
-              │                                                                     │
-              │Press any key to close.                                              │
-              └─────────────────────────────────────────────────────────────────────┘
+  Quality    ┌ Help ──────────────────────────────────────────────────────────────────┐
+  Security   │Keys                                                                    │
+  Performance│                                                                        │
+             │Up / Down, k / j       move                                             │
+  Why not A  │Enter, Space           expand or collapse                               │
+  - Quality 0│Right, l               expand, or go to the first child                 │
+  - Spec 88: │Left, h                collapse, or go to the parent                    │
+  Caps       │e                      expand all                                       │
+  capped at B│c                      collapse all                                     │
+  Migration r│f                      filter (errors and warnings, or failures)        │
+  Migration r│s                      save a report card PNG in the current directory  │
+ Findings ───│/                      search (Enter keeps it, Esc clears it)           │─────────────
+> ▸ Spec     │PgUp, PgDn, Home, End  jump                                             │
+  ▸ Quality  │?                      this help                                        │
+    Security │q, Esc, Ctrl-C         quit                                             │
+    Performan│Click                  select a row and expand or collapse it           │
+  ▸ Migration│Wheel                  move the selection by 3 rows                     │
+             │                                                                        │
+             │Shift-drag selects text (Option-drag in macOS Terminal and iTerm2).     │
+             │--no-mouse turns mouse capture off.                                     │
+             │                                                                        │
+             │Press any key to close.                                                 │
+             └────────────────────────────────────────────────────────────────────────┘
 
 
 
-↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  ? help  q quit
+↑↓ move  Enter/Space toggle  ←→ collapse/expand  e/c all  f filter  / search  s save  ? help  q quit
 ```

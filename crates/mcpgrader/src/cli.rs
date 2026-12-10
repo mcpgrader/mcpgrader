@@ -151,10 +151,16 @@ fn prepare(mode: tui::Mode, output: &OutputArgs, verbose: bool) -> Result<bool, 
         eprintln!("error: {message}");
         return Err(EXIT_USAGE);
     }
-    decide_interactive(mode, &tui::Env::current(), output, verbose).map_err(|message| {
+    let interactive =
+        decide_interactive(mode, &tui::Env::current(), output, verbose).map_err(|message| {
+            eprintln!("error: {message}");
+            EXIT_USAGE
+        })?;
+    if let Err(message) = crate::card::check_theme(&output.card, interactive) {
         eprintln!("error: {message}");
-        EXIT_USAGE
-    })
+        return Err(EXIT_USAGE);
+    }
+    Ok(interactive)
 }
 
 /// Probe the tool. The error is the exit code, already reported.
@@ -321,7 +327,7 @@ fn finish(
     color: ColorMode,
     interactive: bool,
 ) -> anyhow::Result<u8> {
-    emit(report, output, color, interactive)?;
+    emit(report, snapshot, output, color, interactive)?;
     crate::card::write_cli(&output.card, report, snapshot)?;
     Ok(match output.fail_under {
         Some(threshold) if report.grade.is_below(threshold) => EXIT_BELOW_THRESHOLD,
@@ -452,6 +458,7 @@ fn confirm_written(path: &std::path::Path, report: &CliReport) {
 
 fn emit(
     report: &CliReport,
+    snapshot: &CliSnapshot,
     output: &OutputArgs,
     color: ColorMode,
     interactive: bool,
@@ -463,7 +470,7 @@ fn emit(
     if interactive {
         // The normal report is printed below, once the view is closed.
         let utf8 = batch::utf8_locale(|key| std::env::var(key).ok());
-        if let Err(error) = tui::view_cli_report(report, utf8) {
+        if let Err(error) = tui::view_cli_report(report, snapshot, output.card.theme(), utf8) {
             eprintln!("warning: interactive view failed: {error}");
         }
     }

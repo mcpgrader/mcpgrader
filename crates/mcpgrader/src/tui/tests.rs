@@ -613,10 +613,26 @@ fn docs() -> String {
 | `←` or `h` | collapse, or go to the parent |\n\
 | `e` / `c` | expand all / collapse all |\n\
 | `f` | filter |\n\
+| `s` | save a report card PNG of the report, or of the selected server in a `scan` or `batch` list |\n\
 | `/` | search (`Space` types a space, `Enter` keeps it, `Esc` clears it) |\n\
 | `PgUp` `PgDn` `Home` `End` | jump |\n\
 | `?` | help |\n\
 | `q`, `Esc` or Ctrl-C | quit |\n\n\
+## Saving a report card\n\n\
+`s` saves a report card (the PNG that `--card` writes, see [Report cards](report-cards.md)) of what is on \
+screen: the report of a single server, the report of `mcpgrader cli`, or in a `scan --grade` or `batch` \
+list the selected server (on the server row or any row under it). A server that failed or was skipped has \
+no report, and the key line says `No report to save for this row`.\n\n\
+- The file is `./mcpgrader-card-<name>-<YYYYMMDD-HHMMSS>.png` in the current directory. The time is UTC. \
+`<name>` is the server or CLI name in lower case ASCII letters and digits, any other run of characters as one \
+`-`, cut to 40 characters, or `card` when nothing is left. A name never reaches the path in any other form.\n\
+- A file is never overwritten: when the name exists, `-2`, `-3` and so on go before `.png`.\n\
+- The card is the same as `--card` draws, in the dark scheme or the one of `--card-theme` (given to \
+`mcpgrader`, `mcpgrader cli` or `mcpgrader check`; `scan` and `batch` have no `--card-theme` and use dark). Its \
+provenance is `self-graded` unless `MCPGRADER_CARD_PROVENANCE` says otherwise, and `mcpgrader card verify` accepts \
+it. A card from a `scan` or `batch` row carries no snapshot hash, because those runs keep no snapshot.\n\
+- The key line shows `Saved card: <path>` for 4 seconds, or `Could not save card: <reason>` (a read-only \
+directory, for instance). The view stays open either way.\n\n\
 ## Mouse\n\n\
 The view captures the mouse, in the single-server tree and in the `scan` and `batch` list.\n\n\
 - A left click anywhere on a row, including its `▸` or `▾` marker, selects it and toggles it.\n\
@@ -1457,4 +1473,181 @@ fn a_row_that_arrives_does_not_move_the_cursor() {
         "a new row must not take the selection"
     );
     assert_eq!(row_texts(&view.tree).len(), 5);
+}
+
+fn scratch(name: &str) -> PathBuf {
+    let dir =
+        std::env::temp_dir().join(format!("mcpgrader-tui-test-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn saved_cards(dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .collect();
+    files.sort();
+    files
+}
+
+fn notice_text(tree: &Tree) -> String {
+    tree.notice.as_ref().unwrap().seg.text.clone()
+}
+
+#[test]
+fn s_asks_each_view_to_save_a_card() {
+    let mut single = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    assert!(!single.take_save_request());
+    assert_eq!(
+        single.handle_key(KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE)),
+        Flow::Continue
+    );
+    assert!(single.take_save_request());
+    assert!(!single.take_save_request(), "one request, one save");
+
+    let mut cli = Tree::for_cli_report(&cli_report(), Glyphs::UNICODE);
+    keys(&mut cli, "s");
+    assert!(cli.take_save_request());
+
+    let mut view = scan_view_with_rows();
+    keys(&mut view.tree, "s");
+    assert!(view.tree.take_save_request());
+}
+
+#[test]
+fn a_held_s_saves_one_card_until_the_notice_clears() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    keys(&mut tree, "s");
+    assert!(tree.take_save_request());
+    tree.notify(Seg::new("Saved card: ./x.png", Tone::Good));
+    keys(&mut tree, "sss");
+    assert!(
+        !tree.take_save_request(),
+        "repeats while the notice shows save nothing"
+    );
+    tree.notice = None;
+    keys(&mut tree, "s");
+    assert!(tree.take_save_request());
+}
+
+#[test]
+fn s_typed_into_the_search_or_closing_the_help_saves_nothing() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    keys(&mut tree, "/s");
+    assert_eq!(tree.search, "s");
+    assert!(!tree.take_save_request());
+    keys(&mut tree, "\n?s");
+    assert!(!tree.take_save_request(), "the help swallows the key");
+}
+
+#[test]
+fn a_scan_row_that_failed_or_was_skipped_has_no_card_to_save() {
+    let dir = scratch("scan-error");
+    let mut view = scan_view_with_rows();
+    keys(&mut view.tree, "jj");
+    view.save_card(&dir);
+    assert_eq!(notice_text(&view.tree), "No report to save for this row");
+    keys(&mut view.tree, "j");
+    view.save_card(&dir);
+    assert_eq!(notice_text(&view.tree), "No report to save for this row");
+    assert!(saved_cards(&dir).is_empty());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_scan_row_saves_a_card_that_verifies_even_from_a_row_below_it() {
+    let dir = scratch("scan-ok");
+    let mut view = scan_view_with_rows();
+    view.save_card(&dir);
+    assert!(
+        notice_text(&view.tree).starts_with("Saved card: "),
+        "{}",
+        notice_text(&view.tree)
+    );
+    keys(&mut view.tree, "jlj");
+    view.save_card(&dir);
+    let files = saved_cards(&dir);
+    assert_eq!(files.len(), 2, "{files:?}");
+    let verified = mcpgrader_report::card::verify(&std::fs::read(&files[0]).unwrap()).unwrap();
+    assert_eq!(verified.data.name, "good-server");
+    assert_eq!(
+        verified.data.provenance,
+        mcpgrader_report::Provenance::SelfGraded
+    );
+    let verified = mcpgrader_report::card::verify(&std::fs::read(&files[1]).unwrap()).unwrap();
+    assert_eq!(verified.data.name, "sloppy-server");
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_report_card_from_the_single_view_verifies() {
+    let dir = scratch("single");
+    let snapshot: Snapshot = serde_json::from_str(GOOD).unwrap();
+    let report = report(GOOD);
+    let path = crate::card::save_server(&dir, Theme::Light, &report, Some(&snapshot)).unwrap();
+    assert_eq!(path.parent(), Some(dir.as_path()));
+    let verified = mcpgrader_report::card::verify(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(verified.data.grade.to_string(), report.grade.to_string());
+    assert!(verified.data.snapshot_sha256.is_some());
+    std::fs::remove_dir_all(&dir).unwrap();
+}
+
+#[test]
+fn a_save_that_fails_says_why_and_stays_in_the_view() {
+    let dir = scratch("missing").join("not-there");
+    let mut view = scan_view_with_rows();
+    view.save_card(&dir);
+    let text = notice_text(&view.tree);
+    assert!(text.starts_with("Could not save card: "), "{text}");
+    assert!(!text.chars().any(char::is_control));
+    assert_eq!(view.tree.notice.as_ref().unwrap().seg.tone, Tone::Bad);
+}
+
+#[test]
+fn the_notice_goes_away_when_its_time_is_up() {
+    let mut tree = Tree::for_report(&report(SLOPPY), Glyphs::UNICODE);
+    tree.notify(Seg::new("Saved card: ./x.png", Tone::Good));
+    let now = Instant::now();
+    assert!(!tree.expire_notice(now));
+    assert!(tree.notice.is_some());
+    assert!(tree.expire_notice(now + Duration::from_secs(5)));
+    assert!(tree.notice.is_none());
+    assert!(!tree.expire_notice(now + Duration::from_secs(6)));
+}
+
+fn notice_frame(seg: Seg, width: u16) -> String {
+    let report = report(SLOPPY);
+    let mut tree = Tree::for_report(&report, Glyphs::UNICODE);
+    tree.notify(seg);
+    let screen = Screen {
+        header: &[],
+        title: "Findings",
+        empty: "no findings match",
+        status: "",
+    };
+    draw_frame(&screen, &mut tree, width, 8)
+}
+
+#[test]
+fn the_key_line_shows_a_saved_card() {
+    insta::assert_snapshot!(notice_frame(
+        Seg::new(
+            "Saved card: ./mcpgrader-card-sloppy-server-20261210-101010.png",
+            Tone::Good
+        ),
+        100
+    ));
+}
+
+#[test]
+fn the_key_line_shows_a_save_error() {
+    insta::assert_snapshot!(notice_frame(
+        Seg::new(
+            "Could not save card: creating the card file: Permission denied (os error 13)",
+            Tone::Bad
+        ),
+        60
+    ));
 }

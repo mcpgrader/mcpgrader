@@ -11,16 +11,17 @@ mod model;
 #[cfg(test)]
 mod tests;
 
+use std::collections::HashMap;
 use std::io::{self, IsTerminal, Stdout, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Once;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use anyhow::Context;
 use mcpgrader_checks::Grade;
-use mcpgrader_core::{clean, excerpt};
-use mcpgrader_report::{Bucket, CliReport, Report};
+use mcpgrader_core::{CliSnapshot, Snapshot, clean, excerpt};
+use mcpgrader_report::{Bucket, CliReport, Report, Theme};
 use ratatui::Terminal;
 use ratatui::backend::CrosstermBackend;
 use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture};
@@ -32,6 +33,7 @@ use serde_json::Value;
 use tokio::sync::mpsc::{UnboundedReceiver, unbounded_channel};
 
 use crate::batch::{self, Finished, Job, Status};
+use crate::card;
 use crate::render::{Glyphs, bar, cap_lines, performance_detail};
 pub use cli::cli_header;
 use draw::Screen;
@@ -43,6 +45,10 @@ const POLL: Duration = Duration::from_millis(100);
 const SERVER_CHARS: usize = 60;
 const VERSION_CHARS: usize = 30;
 const BAR_WIDTH: usize = 20;
+/// Characters of an error shown after "Could not save card".
+const SAVE_ERROR_CHARS: usize = 120;
+/// Cards are saved in the current directory.
+const CARD_DIR: &str = ".";
 
 /// What the flags ask for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -320,25 +326,62 @@ pub fn report_header(report: &Report, glyphs: Glyphs) -> Vec<Vec<Seg>> {
     lines
 }
 
-/// Show one server's report until the user quits.
-pub fn view_report(report: &Report, utf8: bool) -> io::Result<()> {
+/// Show one server's report until the user quits. `s` saves its card.
+pub fn view_report(
+    report: &Report,
+    snapshot: &Snapshot,
+    theme: Theme,
+    utf8: bool,
+) -> io::Result<()> {
     let glyphs = Glyphs::new(utf8);
     show(
         &report_header(report, glyphs),
         Tree::for_report(report, glyphs),
+        |dir| card::save_server(dir, theme, report, Some(snapshot)),
     )
 }
 
-/// Show the report of a `cli` run until the user quits.
-pub fn view_cli_report(report: &CliReport, utf8: bool) -> io::Result<()> {
+/// Show the report of a `cli` run until the user quits. `s` saves its card.
+pub fn view_cli_report(
+    report: &CliReport,
+    snapshot: &CliSnapshot,
+    theme: Theme,
+    utf8: bool,
+) -> io::Result<()> {
     let glyphs = Glyphs::new(utf8);
     show(
         &cli_header(report, glyphs),
         Tree::for_cli_report(report, glyphs),
+        |dir| card::save_cli(dir, theme, report, snapshot),
     )
 }
 
-fn show(header: &[Vec<Seg>], mut tree: Tree) -> io::Result<()> {
+/// What the key line says about a card that was, or was not, saved. The text is cleaned and cut:
+/// an error can quote a path.
+fn card_notice(saved: anyhow::Result<PathBuf>) -> Seg {
+    match saved {
+        Ok(path) => Seg::new(
+            format!(
+                "Saved card: {}",
+                clean(&excerpt(&path.display().to_string(), SAVE_ERROR_CHARS))
+            ),
+            Tone::Good,
+        ),
+        Err(error) => Seg::new(
+            format!(
+                "Could not save card: {}",
+                clean(&excerpt(&format!("{error:#}"), SAVE_ERROR_CHARS))
+            ),
+            Tone::Bad,
+        ),
+    }
+}
+
+fn show(
+    header: &[Vec<Seg>],
+    mut tree: Tree,
+    save: impl Fn(&Path) -> anyhow::Result<PathBuf>,
+) -> io::Result<()> {
     let screen = Screen {
         header,
         title: "Findings",
@@ -360,6 +403,11 @@ fn show(header: &[Vec<Seg>], mut tree: Tree) -> io::Result<()> {
                 Flow::Idle => {}
             }
         }
+        if tree.take_save_request() {
+            tree.notify(card_notice(save(Path::new(CARD_DIR))));
+            dirty = true;
+        }
+        dirty |= tree.expire_notice(Instant::now());
     }
 }
 
@@ -403,6 +451,9 @@ struct ScanView {
     failed: usize,
     done: bool,
     utf8: bool,
+    /// The card data of each graded server (a few hundred bytes, not the whole report), by the
+    /// index of its row in the tree. An error is kept as its message and shown on `s`.
+    cards: HashMap<usize, Result<mcpgrader_report::CardData, String>>,
 }
 
 impl ScanView {
@@ -414,6 +465,7 @@ impl ScanView {
             failed: 0,
             done: false,
             utf8,
+            cards: HashMap::new(),
         }
     }
 
@@ -421,13 +473,32 @@ impl ScanView {
         let status = Status::of(&update.entry);
         self.finished += 1;
         self.failed += usize::from(status == Status::Failed);
-        self.tree.push_server(server_nodes(
+        let row = self.tree.push_server(server_nodes(
             &update.label,
             &update.entry,
             update.report.as_deref(),
             update.detail.as_deref(),
             self.utf8,
         ));
+        if let Some(report) = update.report {
+            let data = card::server_data(&report, None).map_err(|e| format!("{e:#}"));
+            self.cards.insert(row, data);
+        }
+    }
+
+    /// Save the card of the selected server in `dir`, and say how it went. A row that failed or
+    /// was skipped has no report.
+    fn save_card(&mut self, dir: &Path) {
+        let data = self
+            .tree
+            .selected_root()
+            .and_then(|row| self.cards.get(&row));
+        let notice = match data {
+            Some(Ok(data)) => card_notice(card::save(dir, data, Theme::Dark)),
+            Some(Err(error)) => card_notice(Err(anyhow::anyhow!("{error}"))),
+            None => Seg::new("No report to save for this row", Tone::Warn),
+        };
+        self.tree.notify(notice);
     }
 
     fn header(&self, tick: usize) -> Vec<Vec<Seg>> {
@@ -508,6 +579,11 @@ fn scan_view(
                 Flow::Idle => {}
             }
         }
+        if view.tree.take_save_request() {
+            view.save_card(Path::new(CARD_DIR));
+            dirty = true;
+        }
+        dirty |= view.tree.expire_notice(Instant::now());
     }
 }
 

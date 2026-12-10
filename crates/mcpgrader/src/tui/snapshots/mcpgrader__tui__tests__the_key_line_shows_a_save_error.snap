@@ -1,0 +1,12 @@
+---
+source: crates/mcpgrader/src/tui/tests.rs
+expression: "notice_frame(Seg::new(\"Could not save card: creating the card file: Permission denied (os error 13)\",\nTone::Bad), 60)"
+---
+ Findings ──────────────────────────────────────────────────
+> ▸ Spec         88  2 findings: 2 warn
+  ▸ Quality       0  33 findings: 1 error, 16 warn, 16 info
+    Security    100  no findings
+    Performance 100  no findings
+  ▸ Migration   n/a  0/2 ready for 2026-07-28, 2 findings: …
+
+Could not save card: creating the card file: Permission den…

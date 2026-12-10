@@ -15,9 +15,13 @@ mcpgrader card verify card.png                            # check a card against
 | Flag | Meaning |
 |---|---|
 | `--card <path.png>` | Also write the card. Works with every `--format` and does not change the report output. Parent directories are created. A write error is exit 4, after the report has been printed |
-| `--card-theme dark\|light` | Colour scheme (default `dark`). Needs `--card` |
+| `--card-theme dark\|light` | Colour scheme (default `dark`). Needs `--card` or the interactive view, where it is the scheme of the card that `s` saves |
 
 They are accepted by `mcpgrader` (server grading), `mcpgrader cli` and `mcpgrader check --snapshot` (a server or a CLI snapshot), after the subcommand like the other output flags. There is no config key. The card date is today in UTC, or the date in `MCPGRADER_CARD_DATE` (`YYYY-MM-DD`) when that is set, so a card can be drawn again byte for byte (the README image uses it). Like the provenance label, the date is whatever the person who made the card chose: `card verify` does not check it.
+
+## Saving a card from the interactive view
+
+Pressing `s` in the [interactive view](tui.md#saving-a-report-card) saves a card of the report on screen (the selected server in a `scan --grade` list) to `./mcpgrader-card-<name>-<YYYYMMDD-HHMMSS>.png` in the current directory, with the time in UTC and a `-2`, `-3`, ... suffix instead of overwriting a file. It is the same card as `--card` draws, `self-graded` and accepted by `mcpgrader card verify`, in the scheme of `--card-theme` (dark in `scan` and `batch`).
 
 ## What is on the card
 

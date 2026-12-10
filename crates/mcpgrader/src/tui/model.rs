@@ -5,6 +5,8 @@
 //! servers at depth 0 and the same tree one level down. Every string that comes
 //! from a server is cleaned and cut here, when the node is built.
 
+use std::time::{Duration, Instant};
+
 use mcpgrader_core::{Era, Finding, Severity, clean, excerpt, redact_text};
 use mcpgrader_probe::DETAIL_CHARS;
 use mcpgrader_report::{Bucket, Report};
@@ -29,6 +31,9 @@ const NAMED_TOOLS: usize = 3;
 const PAGE: usize = 10;
 /// Rows a turn of the mouse wheel moves.
 const WHEEL: usize = 3;
+
+/// How long a message about a saved card stays in the key line.
+const NOTICE_FOR: Duration = Duration::from_secs(4);
 
 /// How a piece of text is styled. Mapped to colours when drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +81,13 @@ impl Seg {
             tone,
         }
     }
+}
+
+/// A message that replaces the key line for a few seconds.
+#[derive(Debug, Clone)]
+pub struct Notice {
+    pub seg: Seg,
+    until: Instant,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -181,6 +193,9 @@ pub struct Tree {
     /// Width the server names of a scan are padded to.
     pub name_width: usize,
     pub glyphs: Glyphs,
+    /// `s` was pressed and the view has not saved a card for it yet.
+    save_requested: bool,
+    pub notice: Option<Notice>,
 }
 
 impl Tree {
@@ -199,6 +214,8 @@ impl Tree {
             mouse: true,
             name_width: 0,
             glyphs,
+            save_requested: false,
+            notice: None,
         }
     }
 
@@ -214,13 +231,47 @@ impl Tree {
         self.nodes.extend(nodes);
     }
 
-    /// Add a server of a scan with the nodes below it.
-    pub fn push_server(&mut self, server: Vec<Node>) {
+    /// Add a server of a scan with the nodes below it. Returns the index of its row.
+    pub fn push_server(&mut self, server: Vec<Node>) -> usize {
+        let index = self.nodes.len();
         if let Some(node) = server.first() {
             let name = node.segs.get(2).map_or(0, |seg| seg.text.chars().count());
             self.name_width = self.name_width.max(name);
         }
         self.extend(server);
+        index
+    }
+
+    /// The index of the top-level row the selection is on or under, such as the server of a scan.
+    pub fn selected_root(&mut self) -> Option<usize> {
+        self.selected()?;
+        Some(self.root_of(self.cursor))
+    }
+
+    /// Whether `s` was pressed since the last call. The view saves the card, then calls
+    /// [`Tree::notify`] with the outcome.
+    pub fn take_save_request(&mut self) -> bool {
+        std::mem::take(&mut self.save_requested)
+    }
+
+    /// Show `seg` in place of the key line for a few seconds.
+    pub fn notify(&mut self, seg: Seg) {
+        self.notify_until(seg, Instant::now() + NOTICE_FOR);
+    }
+
+    fn notify_until(&mut self, seg: Seg, until: Instant) {
+        self.notice = Some(Notice { seg, until });
+    }
+
+    /// Drop the message once its time is up. Returns whether the screen has to be drawn again.
+    pub fn expire_notice(&mut self, now: Instant) -> bool {
+        match &self.notice {
+            Some(notice) if now >= notice.until => {
+                self.notice = None;
+                true
+            }
+            _ => false,
+        }
     }
 
     pub fn node(&self, index: usize) -> &Node {
@@ -435,6 +486,13 @@ impl Tree {
             KeyCode::Char('/') => {
                 self.typing = true;
                 self.search.clear();
+            }
+            // A held key repeats: one card per press, not a burst, so `s` waits for the notice of
+            // the last save to clear.
+            KeyCode::Char('s') => {
+                if self.notice.is_none() {
+                    self.save_requested = true;
+                }
             }
             KeyCode::Char('?') => self.help = true,
             _ => {}

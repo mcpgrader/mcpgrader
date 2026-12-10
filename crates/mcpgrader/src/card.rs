@@ -48,9 +48,17 @@ pub struct CardFlags {
     #[arg(long, value_name = "FILE")]
     pub card: Option<PathBuf>,
 
-    /// Colour scheme of the card (default: dark).
-    #[arg(long, value_enum, value_name = "THEME", requires = "card")]
+    /// Colour scheme of the card (default: dark). Needs `--card` or the interactive view, where
+    /// it is the scheme of the card that `s` saves.
+    #[arg(long, value_enum, value_name = "THEME")]
     pub card_theme: Option<CardTheme>,
+}
+
+impl CardFlags {
+    /// The colour scheme: `--card-theme`, else dark.
+    pub fn theme(&self) -> Theme {
+        self.card_theme.map_or(Theme::Dark, Theme::from)
+    }
 }
 
 /// `self-graded` unless `MCPGRADER_CARD_PROVENANCE` says `ci-attested`. `leaderboard` is only for
@@ -112,23 +120,47 @@ pub fn prepare(flags: &CardFlags) -> Result<(), String> {
     Ok(())
 }
 
-fn origin(snapshot_sha256: String) -> anyhow::Result<CardOrigin> {
+/// `--card-theme` only means something when a card is written: with `--card`, or by `s` in the
+/// interactive view. The error is a usage message.
+pub fn check_theme(flags: &CardFlags, interactive: bool) -> Result<(), String> {
+    if flags.card_theme.is_some() && flags.card.is_none() && !interactive {
+        return Err("--card-theme needs --card or the interactive view".to_string());
+    }
+    Ok(())
+}
+
+fn origin(snapshot_sha256: Option<String>) -> anyhow::Result<CardOrigin> {
     let provenance = provenance_from(std::env::var(PROVENANCE_ENV).ok().as_deref())
         .map_err(anyhow::Error::msg)?;
     let date = date_from(std::env::var(DATE_ENV).ok().as_deref()).map_err(anyhow::Error::msg)?;
     Ok(CardOrigin {
         date,
         provenance,
-        snapshot_sha256: Some(snapshot_sha256),
+        snapshot_sha256,
     })
+}
+
+/// The card of an MCP server grade. Without the snapshot, as in a scan, the card carries no
+/// snapshot hash.
+pub fn server_data(report: &Report, snapshot: Option<&Snapshot>) -> anyhow::Result<CardData> {
+    let hash = snapshot.map(card::snapshot_sha256).transpose()?;
+    Ok(CardData::from_report(report, origin(hash)?))
+}
+
+fn cli_data(report: &CliReport, snapshot: &CliSnapshot) -> anyhow::Result<CardData> {
+    let hash = card::snapshot_sha256(snapshot)?;
+    Ok(CardData::from_cli_report(report, origin(Some(hash))?))
+}
+
+fn render(data: &CardData, theme: Theme) -> anyhow::Result<Vec<u8>> {
+    card::render_png(data, theme).context("drawing the report card")
 }
 
 fn write(flags: &CardFlags, data: &CardData) -> anyhow::Result<()> {
     let Some(path) = &flags.card else {
         return Ok(());
     };
-    let theme = flags.card_theme.map_or(Theme::Dark, Theme::from);
-    let png = card::render_png(data, theme).context("drawing the report card")?;
+    let png = render(data, flags.theme())?;
     create_parent_dirs(path)?;
     std::fs::write(path, png).with_context(|| format!("writing {}", path.display()))?;
     eprintln!(
@@ -146,8 +178,7 @@ pub fn write_server(flags: &CardFlags, report: &Report, snapshot: &Snapshot) -> 
     if flags.card.is_none() {
         return Ok(());
     }
-    let hash = card::snapshot_sha256(snapshot)?;
-    write(flags, &CardData::from_report(report, origin(hash)?))
+    write(flags, &server_data(report, Some(snapshot))?)
 }
 
 /// Write the card of a CLI grade, when `--card` is given.
@@ -159,8 +190,100 @@ pub fn write_cli(
     if flags.card.is_none() {
         return Ok(());
     }
-    let hash = card::snapshot_sha256(snapshot)?;
-    write(flags, &CardData::from_cli_report(report, origin(hash)?))
+    write(flags, &cli_data(report, snapshot)?)
+}
+
+/// Most characters of a card's name kept in its file name.
+const SLUG_CHARS: usize = 40;
+/// Most files `mcpgrader-card-<slug>-<time>[-N].png` tried before giving up.
+const MAX_SUFFIX: u32 = 1000;
+
+/// The name of a card as a file name part: lower case ASCII letters and digits, any other run of
+/// characters as one `-`, no leading or trailing `-`, at most 40 characters, `card` when nothing
+/// is left. The name never reaches a path in any other form.
+pub fn card_slug(name: &str) -> String {
+    let mut slug = String::new();
+    for c in name.chars() {
+        if c.is_ascii_alphanumeric() {
+            slug.push(c.to_ascii_lowercase());
+        } else if !slug.ends_with('-') {
+            slug.push('-');
+        }
+    }
+    slug.truncate(SLUG_CHARS);
+    let slug = slug.trim_matches('-');
+    if slug.is_empty() {
+        "card".to_string()
+    } else {
+        slug.to_string()
+    }
+}
+
+/// Create `mcpgrader-card-<slug>-<stamp>.png` in `dir`, or with `-2`, `-3`, ... before `.png`
+/// when the file exists. `create_new` makes the check and the creation one step, so a card is
+/// never overwritten.
+fn create_card_file(
+    dir: &Path,
+    slug: &str,
+    stamp: &str,
+) -> std::io::Result<(std::fs::File, PathBuf)> {
+    for n in 1..=MAX_SUFFIX {
+        let suffix = if n == 1 {
+            String::new()
+        } else {
+            format!("-{n}")
+        };
+        let path = dir.join(format!("mcpgrader-card-{slug}-{stamp}{suffix}.png"));
+        match std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&path)
+        {
+            Ok(file) => return Ok((file, path)),
+            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(error) => return Err(error),
+        }
+    }
+    Err(std::io::Error::new(
+        std::io::ErrorKind::AlreadyExists,
+        "too many cards with this name",
+    ))
+}
+
+/// Draw `data` and save it in `dir` under a new name made from the card's name and the current
+/// UTC time. Returns the path written.
+pub fn save(dir: &Path, data: &CardData, theme: Theme) -> anyhow::Result<PathBuf> {
+    use std::io::Write as _;
+    let png = render(data, theme)?;
+    let (mut file, path) = create_card_file(dir, &card_slug(&data.name), &site::stamp_utc())
+        .context("creating the card file")?;
+    if let Err(error) = file.write_all(&png) {
+        drop(file);
+        let _ = std::fs::remove_file(&path);
+        return Err(error).context("writing the card file");
+    }
+    Ok(path)
+}
+
+/// Save the card of an MCP server grade for `s` in the interactive view. `snapshot` is `None` for
+/// a row of a scan, which keeps no snapshot.
+pub fn save_server(
+    dir: &Path,
+    theme: Theme,
+    report: &Report,
+    snapshot: Option<&Snapshot>,
+) -> anyhow::Result<PathBuf> {
+    save(dir, &server_data(report, snapshot)?, theme)
+}
+
+/// Save the card of a CLI grade for `s` in the interactive view.
+pub fn save_cli(
+    dir: &Path,
+    theme: Theme,
+    report: &CliReport,
+    snapshot: &CliSnapshot,
+) -> anyhow::Result<PathBuf> {
+    save(dir, &cli_data(report, snapshot)?, theme)
 }
 
 /// Work with report cards.
@@ -310,5 +433,83 @@ mod tests {
             assert!(date_from(Some(bad)).is_err(), "{bad}");
         }
         assert_eq!(date_from(Some("2028-02-29")), Ok("2028-02-29".to_string()));
+    }
+
+    fn scratch(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("mcpgrader-card-test-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn the_slug_is_lower_case_ascii_with_single_dashes() {
+        assert_eq!(card_slug("My Server_v2"), "my-server-v2");
+        assert_eq!(card_slug("../../etc/passwd"), "etc-passwd");
+        assert_eq!(card_slug("a/b\\c"), "a-b-c");
+        assert_eq!(card_slug("  --x--  "), "x");
+        assert_eq!(card_slug("bell\u{7}esc\u{1b}[31mred"), "bell-esc-31mred");
+        assert_eq!(card_slug("caf\u{e9} \u{1f680} rocket"), "caf-rocket");
+        assert_eq!(card_slug(""), "card");
+        assert_eq!(card_slug("\u{1f680}\u{1f680}"), "card");
+        assert_eq!(card_slug(".."), "card");
+    }
+
+    #[test]
+    fn a_long_slug_is_cut_and_never_ends_in_a_dash() {
+        let long = card_slug(&"a".repeat(500));
+        assert_eq!(long.len(), SLUG_CHARS);
+        let cut_at_a_dash = format!("{}-b", "a".repeat(SLUG_CHARS - 1));
+        assert_eq!(card_slug(&cut_at_a_dash), "a".repeat(SLUG_CHARS - 1));
+    }
+
+    #[test]
+    fn a_card_file_is_never_overwritten() {
+        let dir = scratch("no-overwrite");
+        let name = |suffix: &str| format!("mcpgrader-card-x-20261210-101010{suffix}.png");
+        for suffix in ["", "-2", "-3"] {
+            let (mut file, path) = create_card_file(&dir, "x", "20261210-101010").unwrap();
+            assert_eq!(path, dir.join(name(suffix)));
+            std::io::Write::write_all(&mut file, suffix.as_bytes()).unwrap();
+        }
+        assert_eq!(std::fs::read(dir.join(name(""))).unwrap(), b"");
+        assert_eq!(std::fs::read(dir.join(name("-2"))).unwrap(), b"-2");
+        assert_eq!(std::fs::read(dir.join(name("-3"))).unwrap(), b"-3");
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn a_hostile_name_stays_inside_the_directory() {
+        let dir = scratch("hostile");
+        let (_, path) = create_card_file(&dir, &card_slug("../../etc/passwd"), "s").unwrap();
+        assert_eq!(path.parent(), Some(dir.as_path()));
+        assert_eq!(
+            path.file_name().unwrap().to_str().unwrap(),
+            "mcpgrader-card-etc-passwd-s.png"
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn an_unwritable_directory_is_an_error() {
+        let dir = scratch("missing").join("not-there");
+        assert!(create_card_file(&dir, "x", "s").is_err());
+    }
+
+    #[test]
+    fn the_theme_flag_needs_a_card_or_the_interactive_view() {
+        let themed = CardFlags {
+            card: None,
+            card_theme: Some(CardTheme::Light),
+        };
+        assert!(check_theme(&themed, false).is_err());
+        assert!(check_theme(&themed, true).is_ok());
+        let with_card = CardFlags {
+            card: Some(PathBuf::from("c.png")),
+            ..themed
+        };
+        assert!(check_theme(&with_card, false).is_ok());
+        assert!(check_theme(&CardFlags::default(), false).is_ok());
     }
 }

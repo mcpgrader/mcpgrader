@@ -60,11 +60,15 @@ pub struct SiteArgs {
     date: Option<String>,
 }
 
-/// Today's date in UTC as `YYYY-MM-DD`.
-pub fn today_utc() -> String {
-    let secs = SystemTime::now()
+/// Now, in seconds since the Unix epoch.
+fn now_secs() -> u64 {
+    SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
+        .map_or(0, |d| d.as_secs())
+}
+
+/// The UTC date of a count of seconds since the epoch, as year, month and day.
+fn civil_date(secs: u64) -> (i64, i64, i64) {
     // Days since 1970-01-01 to a civil date (Howard Hinnant's algorithm).
     let z = (secs / 86_400) as i64 + 719_468;
     let era = z.div_euclid(146_097);
@@ -75,7 +79,30 @@ pub fn today_utc() -> String {
     let day = doy - (153 * mp + 2) / 5 + 1;
     let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
+    (year, month, day)
+}
+
+/// Today's date in UTC as `YYYY-MM-DD`.
+pub fn today_utc() -> String {
+    let (year, month, day) = civil_date(now_secs());
     format!("{year:04}-{month:02}-{day:02}")
+}
+
+/// A moment in UTC as `YYYYMMDD-HHMMSS`, for file names.
+pub fn stamp_utc_at(secs: u64) -> String {
+    let (year, month, day) = civil_date(secs);
+    let of_day = secs % 86_400;
+    format!(
+        "{year:04}{month:02}{day:02}-{:02}{:02}{:02}",
+        of_day / 3_600,
+        of_day % 3_600 / 60,
+        of_day % 60
+    )
+}
+
+/// Now in UTC as `YYYYMMDD-HHMMSS`.
+pub fn stamp_utc() -> String {
+    stamp_utc_at(now_secs())
 }
 
 fn usage(message: &str) -> anyhow::Result<u8> {
