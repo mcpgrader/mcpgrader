@@ -184,7 +184,9 @@ fn read_card(path: &str) -> Result<Pixmap> {
     let mut pixmap = Pixmap::new(info.width, info.height).context("allocating a card")?;
     for (dst, src) in pixmap
         .data_mut()
-        .chunks_exact_mut(4)
+        .as_chunks_mut::<4>()
+        .0
+        .iter_mut()
         .zip(buf.chunks_exact(channels))
     {
         dst.copy_from_slice(&[src[0], src[1], src[2], 255]);

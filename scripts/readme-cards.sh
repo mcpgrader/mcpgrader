@@ -16,7 +16,9 @@ date="2026-12-10"
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-cargo build -q --locked -p mcpgrader -p mcpgrader-report --example readme_cards
+# Two builds: --example limits a build to examples, so the mcpgrader binary needs its own.
+cargo build -q --locked -p mcpgrader
+cargo build -q --locked -p mcpgrader-report --example readme_cards
 bin="${CARGO_TARGET_DIR:-target}/debug"
 
 for name in notes-a notes-c jq; do
