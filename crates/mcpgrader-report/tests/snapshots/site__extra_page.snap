@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/site.rs
+assertion_line: 112
 expression: "page(&with_privacy(), \"privacy.html\")"
 ---
 <!doctype html>
@@ -46,7 +47,7 @@ expression: "page(&with_privacy(), \"privacy.html\")"
   </div>
   <div class="prose prose-md mt-10 min-w-0 max-w-3xl">
 <p>We keep <strong>nothing</strong>. See <a href="about.html#policy">the methodology</a>, <a href="index.html">home</a>, <a href="#details">jump</a> or <a href="https://example.org/a?b=1&amp;c=2">site</a>.</p>
-<h2 id="details">Details</h2>
+<h2 id="details"><a href="#details" class="heading-anchor">Details</a></h2>
 <table><thead><tr><th>a</th><th>b</th></tr></thead><tbody>
 <tr><td>1</td><td><del>2</del></td></tr>
 </tbody></table>
