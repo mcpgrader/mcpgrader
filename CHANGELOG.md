@@ -2,10 +2,12 @@
 
 ## Unreleased
 
+### Changed
+- `mcpgrader cli` and `mcpgrader cli snapshot`: a command that ends with `--help`, `-h` or `help` (such as `mcpgrader cli -- tool sub --help`) is graded as the command without it, with a probe note that says so. The probe adds the help forms itself, so it used to run `tool sub --help --help`, `tool sub --help -h` and `tool sub --help help`, and could grade the tool wrongly. Version, unknown-flag, no-argument and subcommand runs use the shorter command too.
+
 ## 0.4.8
 
 ### Changed
-- `mcpgrader cli` and `mcpgrader cli snapshot`: a command that ends with `--help`, `-h` or `help` (such as `mcpgrader cli -- tool sub --help`) is graded as the command without it, with a probe note that says so. The probe adds the help forms itself, so it used to run `tool sub --help --help`, `tool sub --help -h` and `tool sub --help help`, and could grade the tool wrongly. Version, unknown-flag, no-argument and subcommand runs use the shorter command too.
 - `site`: headings on Markdown pages added with `--page` (such as a `methodology` page) link to their own section, with the same `#` on hover as the built-in methodology page. A heading that already holds a link is left as it is. Screen readers no longer read the `#`.
 
 ## 0.4.7
