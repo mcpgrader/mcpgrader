@@ -125,7 +125,7 @@ impl Builder<'_> {
                 })
                 .collect();
             format!(
-                "<section id=\"cli\" aria-labelledby=\"cli-h\">\n        <h2 id=\"cli-h\" class=\"{H2}\">CLI grading</h2>\n        \
+                "<section id=\"cli\" class=\"scroll-mt-20\" aria-labelledby=\"cli-h\">\n        <h2 id=\"cli-h\" class=\"{H2}\"><a href=\"#cli\" class=\"heading-anchor\">CLI grading</a></h2>\n        \
                  <p class=\"mt-3\">Command-line tools are graded with the <strong>experimental</strong> rubric {rubric}, which may change between releases. The score is a weighted mean of four categories.</p>\n        \
                  <ul class=\"mt-4 space-y-2 [&>li]:flex [&>li]:gap-3\">{weights}</ul>\n        \
                  <p class=\"mt-4\">Only help, version and unknown-flag invocations are run, and the help of each subcommand (<code>help &lt;name&gt;</code> or <code>&lt;name&gt; --help</code>). Real subcommands are never run, and a command with a risky-sounding name is only read through <code>help &lt;name&gt;</code>.</p>\n        \
@@ -144,11 +144,11 @@ impl Builder<'_> {
              <div class=\"mt-12 grid gap-12 lg:grid-cols-[12rem_minmax(0,1fr)]\">\n    \
              <nav aria-label=\"On this page\" class=\"hidden lg:block\">\n      <ul class=\"sticky top-20 space-y-0.5 text-sm\">{toc}</ul>\n    </nav>\n\n    \
              <div class=\"prose min-w-0 max-w-3xl space-y-16\">\n      \
-             <section id=\"how\" aria-labelledby=\"how-h\">\n        <h2 id=\"how-h\" class=\"{H2}\">How grading works</h2>\n        \
+             <section id=\"how\" class=\"scroll-mt-20\" aria-labelledby=\"how-h\">\n        <h2 id=\"how-h\" class=\"{H2}\"><a href=\"#how\" class=\"heading-anchor\">How grading works</a></h2>\n        \
              <p class=\"mt-3\">The overall score is a weighted mean of four categories, rounded. Each finding names a rule, the tools it affects, and a fix.</p>\n        \
              <ul class=\"mt-6 grid gap-3 sm:grid-cols-2\">{categories}</ul>\n        \
              <div class=\"mt-6 rounded-xl border border-line bg-subtle/60 px-4 py-3 font-mono text-[13px] text-ink\">score = 0.30&thinsp;&times;&thinsp;Security + 0.30&thinsp;&times;&thinsp;Quality + 0.25&thinsp;&times;&thinsp;Performance + 0.15&thinsp;&times;&thinsp;Spec</div>\n      </section>\n\n      \
-             <section id=\"letters\" aria-labelledby=\"letters-h\">\n        <h2 id=\"letters-h\" class=\"{H2}\">Letters and caps</h2>\n        \
+             <section id=\"letters\" class=\"scroll-mt-20\" aria-labelledby=\"letters-h\">\n        <h2 id=\"letters-h\" class=\"{H2}\"><a href=\"#letters\" class=\"heading-anchor\">Letters and caps</a></h2>\n        \
              <ul class=\"mt-5 grid grid-cols-2 gap-2 sm:grid-cols-5\">{letters}</ul>\n        \
              <p class=\"mt-6\">Caps stop a high average from hiding a serious problem. The cap that set a grade is always listed under the score bars and in &ldquo;Why not A&rdquo;.</p>\n        \
              <ul class=\"mt-4 space-y-2 [&>li]:flex [&>li]:gap-3\">\n          \
@@ -156,18 +156,18 @@ impl Builder<'_> {
              <li>{arrow}<span>Any security error caps it at <strong>D</strong>; an <code>SEC001</code> error (hidden instructions) at <strong>F</strong>.</span></li>\n          \
              <li>{arrow}<span>A tool list over 20,000 tokens caps it at <strong>C</strong>. A failed <code>tools/list</code> is an <strong>F</strong>.</span></li>\n          \
              <li>{arrow}<span>An F never rests on heuristic warnings alone: such a server gets a <strong>D</strong>.</span></li>\n        </ul>\n      </section>\n\n      \
-             <section id=\"tokens\" aria-labelledby=\"tokens-h\">\n        <h2 id=\"tokens-h\" class=\"{H2}\">Token cost</h2>\n        \
+             <section id=\"tokens\" class=\"scroll-mt-20\" aria-labelledby=\"tokens-h\">\n        <h2 id=\"tokens-h\" class=\"{H2}\"><a href=\"#tokens\" class=\"heading-anchor\">Token cost</a></h2>\n        \
              <p class=\"mt-3\">We serialise the <code>tools/list</code> array the way a client injects it into the model&rsquo;s context and count it with <code>o200k_base</code>. The Performance score starts from this band, then loses 16 points if the average tool costs over 600 tokens (8 over 300).</p>\n        \
              <div class=\"mt-6 overflow-hidden rounded-xl border border-line bg-surface px-4\">\n          <table class=\"w-full\">\n            \
              <caption class=\"sr-only\">Performance starting score by tools/list token count</caption>\n            \
              <thead><tr><th scope=\"col\" class=\"py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint\">tools/list tokens</th><th scope=\"col\" class=\"py-2.5 text-left text-xs font-medium uppercase tracking-wide text-faint\"><span class=\"sr-only\">Band</span></th><th scope=\"col\" class=\"py-2.5 text-right text-xs font-medium uppercase tracking-wide text-faint\">Starts at</th></tr></thead>\n            \
              <tbody>{bands}</tbody>\n          </table>\n        </div>\n      </section>\n\n      \
-             {cli_section}<section id=\"calibration\" aria-labelledby=\"cal-h\">\n        <h2 id=\"cal-h\" class=\"{H2}\">Calibration</h2>\n        \
+             {cli_section}<section id=\"calibration\" class=\"scroll-mt-20\" aria-labelledby=\"cal-h\">\n        <h2 id=\"cal-h\" class=\"{H2}\"><a href=\"#calibration\" class=\"heading-anchor\">Calibration</a></h2>\n        \
              <p class=\"mt-3\">Rubric {mcp_rubric} is calibrated against a fixed set of real servers. The grade distribution and the full table, with every server&rsquo;s caps and &ldquo;Why not A&rdquo;, are in <a href=\"{CALIBRATION_DOC}\">docs/calibration.md</a>. Rule changes are re-run against that set and the grade diff is reviewed before it reaches this site.</p>\n      </section>\n\n      \
-             <section id=\"daily\" aria-labelledby=\"daily-h\">\n        <h2 id=\"daily-h\" class=\"{H2}\">The daily run</h2>\n        \
+             <section id=\"daily\" class=\"scroll-mt-20\" aria-labelledby=\"daily-h\">\n        <h2 id=\"daily-h\" class=\"{H2}\"><a href=\"#daily\" class=\"heading-anchor\">The daily run</a></h2>\n        \
              <p class=\"mt-3\">Every server that can be graded without credentials is re-checked daily, each in its own sandboxed VM, with no secrets and no network for stdio servers. A server&rsquo;s page changes only when something material changes: a new version, a new tool list, a new grade, or a new mcpgrader release.</p>\n        \
              <p>If a check fails, the last good result stays up for 7 days, marked with the date of the last successful check. Servers that need an OAuth login are listed separately, unranked, until someone submits a snapshot.</p>\n      </section>\n\n      \
-             <section id=\"policy\" aria-labelledby=\"policy-h\">\n        <h2 id=\"policy-h\" class=\"{H2}\">Maintainer policy</h2>\n        \
+             <section id=\"policy\" class=\"scroll-mt-20\" aria-labelledby=\"policy-h\">\n        <h2 id=\"policy-h\" class=\"{H2}\"><a href=\"#policy\" class=\"heading-anchor\">Maintainer policy</a></h2>\n        \
              <div class=\"mt-5 grid gap-3 sm:grid-cols-3\">\n          \
              <div class=\"rounded-xl border border-line bg-surface p-4\"><p class=\"text-ink text-3xl font-semibold tracking-tight tabular-nums\">7 days</p><p class=\"mt-1 text-sm\">to reply to every dispute, re-grade request or maintainer claim.</p></div>\n          \
              <div class=\"rounded-xl border border-line bg-surface p-4\"><p class=\"text-ink text-3xl font-semibold tracking-tight\">Opt-out</p><p class=\"mt-1 text-sm\">honoured. Ask and your server is removed at the next run.</p></div>\n          \
