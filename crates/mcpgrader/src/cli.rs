@@ -31,6 +31,7 @@ const LISTED_FINDINGS: usize = 5;
 /// Characters of a finding's message in the terminal report.
 const MESSAGE_CHARS: usize = 300;
 const SANDBOX_NOTE: &str = "Only help, version and unknown-flag invocations were run, with stdin closed, a scrubbed environment and a throwaway HOME.";
+const SANDBOX_NOTE_KEEP_HOME: &str = "Only help, version and unknown-flag invocations were run, with stdin closed, a scrubbed environment and your real HOME (--keep-home).";
 
 /// The `--help` text of the subcommand.
 pub const LONG_ABOUT: &str = "Grade a command-line tool A to F for use by people and coding agents. EXPERIMENTAL: rules, \
@@ -40,7 +41,8 @@ with subcommands, no arguments. Subcommands are read through `help <name>` or `<
 with a risky-sounding name (delete, install, push, ...) is only read through a `help` command. Every run \
 has stdin closed, a scrubbed environment, a throwaway HOME and working directory, capped output and a \
 timeout. This is not a sandbox: a tool that ignores `--help` and acts anyway still acts. Run untrusted \
-tools in a container without network access.\n\n\
+tools in a container without network access. A tool that needs its own config, plugins or login can be \
+run with your real HOME instead (--keep-home), at the cost of isolation.\n\n\
 Example: mcpgrader cli -- gh\nExample: mcpgrader cli -- python3 -m pip\nExample: mcpgrader cli snapshot --out snapshot.json -- gh";
 
 /// What to run and how far to crawl it: shared by `cli` and `cli snapshot`.
@@ -65,6 +67,19 @@ pub struct ProbeArgs {
     /// Environment variable for the tool (repeatable), added to the scrubbed environment.
     #[arg(long = "env", value_name = "KEY=VALUE", value_parser = parse_env)]
     env: Vec<(String, String)>,
+
+    /// Run the tool with your real HOME (and XDG directories) instead of a throwaway one, for tools
+    /// that need their own config, plugins or login. The tool can then read and change your home
+    /// directory, so the grade is not isolated. The environment variable `MCPGRADER_KEEP_HOME`
+    /// (anything but empty, 0, false, no or off) does the same.
+    #[arg(long)]
+    keep_home: bool,
+}
+
+/// Whether the tool runs with the real home: the flag, or `MCPGRADER_KEEP_HOME` set to anything
+/// but empty, `0`, `false`, `no` or `off`.
+fn keep_home_enabled(flag: bool, env: Option<&str>) -> bool {
+    flag || tui::env_flag_set(env)
 }
 
 #[derive(Debug, clap::Args)]
@@ -184,6 +199,10 @@ async fn probe(
         invocation_timeout: Duration::from_secs(args.invocation_timeout),
         total_timeout: Duration::from_secs(args.timeout),
         env: args.env,
+        keep_home: keep_home_enabled(
+            args.keep_home,
+            std::env::var("MCPGRADER_KEEP_HOME").ok().as_deref(),
+        ),
         cancel: Some(Arc::clone(&cancel)),
         progress: spinner.as_ref().map(Spinner::progress),
     };
@@ -720,13 +739,30 @@ pub fn terminal(report: &CliReport, utf8: bool) -> String {
             )
         )
     );
-    let _ = writeln!(out, "  {}", paint(dim, SANDBOX_NOTE));
+    let sandbox_note = if report.keep_home {
+        SANDBOX_NOTE_KEEP_HOME
+    } else {
+        SANDBOX_NOTE
+    };
+    let _ = writeln!(out, "  {}", paint(dim, sandbox_note));
     out
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keep_home_comes_from_the_flag_or_the_environment() {
+        assert!(keep_home_enabled(true, None));
+        assert!(keep_home_enabled(true, Some("0")));
+        assert!(keep_home_enabled(false, Some("1")));
+        assert!(keep_home_enabled(false, Some("yes")));
+        assert!(!keep_home_enabled(false, None));
+        for off in ["0", "", "off", "false", "no", " OFF "] {
+            assert!(!keep_home_enabled(false, Some(off)), "{off:?}");
+        }
+    }
 
     fn output(format: Format, out: Option<&str>) -> OutputArgs {
         OutputArgs {

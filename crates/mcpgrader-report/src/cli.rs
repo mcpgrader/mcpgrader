@@ -9,7 +9,8 @@ use mcpgrader_checks::{
     CLI_RUBRIC_VERSION, CliGrading, Grade, TokenCounts as CheckTokens, cli_registry, cli_rule,
 };
 use mcpgrader_core::{
-    CliSnapshot, Confidence, EXCERPT_CHARS, Finding, Severity, clean, excerpt, redact_args,
+    CliSnapshot, Confidence, EXCERPT_CHARS, Finding, MAX_NOTE_BYTES, Severity, clean, excerpt,
+    redact_args,
 };
 use serde::Serialize;
 use serde_json::{Value, json};
@@ -107,6 +108,9 @@ pub struct CliReport {
     pub skipped: Vec<CliSkippedCommand>,
     pub probe_errors: Vec<String>,
     pub probe_notes: Vec<String>,
+    /// The tool ran with the real home directory (`--keep-home`). Absent when it did not.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keep_home: bool,
     /// `snapshot` when the report was regraded offline from a saved snapshot. Absent for a live run.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub source: Option<String>,
@@ -217,8 +221,9 @@ impl CliReport {
                 .collect(),
             probe_notes: probe_notes
                 .iter()
-                .map(|text| excerpt(text, EXCERPT_CHARS))
+                .map(|text| excerpt(text, MAX_NOTE_BYTES))
                 .collect(),
+            keep_home: snapshot.keep_home,
             source: None,
             snapshot_version: None,
             snapshot_mcpgrader_version: None,

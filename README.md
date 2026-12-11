@@ -84,7 +84,7 @@ mcpgrader starts the command you give it, reads what the server advertises and g
 
 ## Grade a CLI (experimental)
 
-The same A to F grade works for a command-line tool, judged on how people and coding agents can use it: help, version and error conventions, help text quality, and how many tokens an agent spends reading the help. Only parser-level invocations are run (help, version, one unknown flag), never a real subcommand, with stdin closed, a scrubbed environment and a throwaway HOME.
+The same A to F grade works for a command-line tool, judged on how people and coding agents can use it: help, version and error conventions, help text quality, and how many tokens an agent spends reading the help. Only parser-level invocations are run (help, version, one unknown flag), never a real subcommand, with stdin closed, a scrubbed environment and a throwaway HOME (`--keep-home` runs a tool that needs its own config or plugins with your real one).
 
 ```bash
 # Grade an installed CLI
