@@ -121,6 +121,9 @@
   ::selection { background: color-mix(in oklab, var(--color-accent-solid) 30%, transparent); }
   .no-js .js-only { display: none !important; }
 }
+@media (prefers-reduced-motion: no-preference) {
+  html { scroll-behavior: smooth; }
+}
 
 @layer components {
   /* Grade badge: small rounded square with the brand's folded corner. */
@@ -200,6 +203,12 @@
   .prose strong { color: var(--color-ink); font-weight: 600; }
   .prose a { color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; text-decoration-thickness: 1px; }
   .prose code, .code { font-family: var(--font-mono); font-size: 0.85em; background: var(--color-subtle); border: 1px solid var(--color-line); border-radius: 5px; padding: 0.05em 0.35em; color: var(--color-ink); }
+
+  /* Section heading that links to its own section, so the URL can be shared. */
+  .prose .heading-anchor { color: inherit; text-decoration: none; }
+  .heading-anchor::after { content: "#"; margin-left: 0.4em; font-weight: 400; color: var(--color-faint); opacity: 0; transition: opacity 0.15s; }
+  .heading-anchor:hover::after, .heading-anchor:focus-visible::after { opacity: 1; }
+  @media (hover: none) { .heading-anchor::after { opacity: 0.6; } }
 
   /* Markdown pages added with `--page`: the elements have no classes. */
   .prose-md > * + * { margin-top: 0.875rem; }
