@@ -54,6 +54,45 @@ fn a_well_behaved_tool_is_read_through_help_and_version() {
 }
 
 #[test]
+fn a_trailing_help_form_is_not_doubled_and_every_run_uses_the_base_command() {
+    let program = fixture("good").to_string_lossy().into_owned();
+    let plain = probe("good", &CliProbeOptions::default());
+    for form in ["--help", "-h", "help"] {
+        let snapshot = probe_cli(
+            vec![program.clone(), form.to_string()],
+            &CliProbeOptions::default(),
+        )
+        .expect("probe runs");
+        assert_eq!(snapshot.command, plain.command, "{form}");
+        assert_eq!(snapshot.name, "good", "{form}");
+        // The same runs as for the bare command: no `--help --help`, `--version` on the base,
+        // the unknown flag on its own, and subcommands under the root.
+        assert_eq!(snapshot.root_help.len(), 1, "{form}");
+        assert_eq!(snapshot.root_help[0].args, ["--help"], "{form}");
+        assert_eq!(snapshot.version[0].args, ["--version"], "{form}");
+        assert_eq!(
+            snapshot.unknown_flag.args,
+            ["--mcpgrader-probe-unknown-flag"],
+            "{form}"
+        );
+        assert_eq!(
+            command(&snapshot, &["list"]).invocations[0].args,
+            ["help", "list"]
+        );
+        assert_eq!(snapshot.commands.len(), plain.commands.len(), "{form}");
+        assert!(
+            snapshot
+                .notes
+                .iter()
+                .any(|note| note.contains(&format!("ended with `{form}`"))),
+            "{form}: {:?}",
+            snapshot.notes
+        );
+    }
+    assert!(plain.notes.iter().all(|note| !note.contains("ended with")));
+}
+
+#[test]
 fn every_run_has_a_scrubbed_environment_and_closed_stdin() {
     let opts = CliProbeOptions {
         env: vec![("MCPGRADER_TEST_EXTRA".into(), "1".into())],

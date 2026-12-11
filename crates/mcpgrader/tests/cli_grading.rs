@@ -142,17 +142,22 @@ fn a_missing_command_exits_2_and_no_command_is_a_usage_error() {
 }
 
 #[test]
-fn a_command_ending_with_a_help_form_is_a_usage_error_that_never_runs_it() {
+fn a_trailing_help_form_is_graded_as_the_base_command_with_a_note() {
     let good = fixture("good");
+    let (plain, _) = json(&["--", &good]);
     for form in ["--help", "-h", "help"] {
-        let output = mcpgrader(&["cli", "--", &good, "sub", form]);
-        assert_eq!(output.status.code(), Some(3), "{form}: {output:?}");
-        assert!(output.stdout.is_empty(), "{form}: {output:?}");
-        let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(stderr.contains(&format!("ends with `{form}`")), "{stderr}");
+        let (report, code) = json(&["--", &good, form]);
+        assert_eq!(code, Some(0), "{form}");
+        assert_eq!(report["grade"], plain["grade"], "{form}");
+        assert_eq!(report["scoreExact"], plain["scoreExact"], "{form}");
+        assert_eq!(report["findings"], plain["findings"], "{form}");
+        let notes = report["probeNotes"].as_array().unwrap();
         assert!(
-            stderr.contains(&format!("mcpgrader cli -- {good} sub")),
-            "{stderr}"
+            notes.iter().any(|note| note
+                .as_str()
+                .unwrap()
+                .contains(&format!("ended with `{form}`"))),
+            "{form}: {notes:?}"
         );
     }
 }
