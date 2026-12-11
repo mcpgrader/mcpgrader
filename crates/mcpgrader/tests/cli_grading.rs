@@ -142,6 +142,22 @@ fn a_missing_command_exits_2_and_no_command_is_a_usage_error() {
 }
 
 #[test]
+fn a_command_ending_with_a_help_form_is_a_usage_error_that_never_runs_it() {
+    let good = fixture("good");
+    for form in ["--help", "-h", "help"] {
+        let output = mcpgrader(&["cli", "--", &good, "sub", form]);
+        assert_eq!(output.status.code(), Some(3), "{form}: {output:?}");
+        assert!(output.stdout.is_empty(), "{form}: {output:?}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(stderr.contains(&format!("ends with `{form}`")), "{stderr}");
+        assert!(
+            stderr.contains(&format!("mcpgrader cli -- {good} sub")),
+            "{stderr}"
+        );
+    }
+}
+
+#[test]
 fn bad_options_are_usage_errors() {
     for args in [
         &["cli", "--disable", "SEC001", "--", "true"][..],

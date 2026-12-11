@@ -245,6 +245,39 @@ fn pluralize(n: usize, noun: &str) -> String {
     format!("{n} {noun}{}", if n == 1 { "" } else { "s" })
 }
 
+/// The help forms the probe appends itself, so a command must not end with one.
+const HELP_FORMS: [&str; 3] = ["--help", "-h", "help"];
+
+/// A word as it would be typed in a POSIX shell: bare when safe, else in single quotes.
+fn shell_word(word: &str) -> String {
+    let safe = !word.is_empty()
+        && word
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || "-_./:=@%+,".contains(c));
+    if safe {
+        word.to_string()
+    } else {
+        format!("'{}'", word.replace('\'', r"'\''"))
+    }
+}
+
+/// The usage error for a command that ends with a help form, which the probe would double
+/// (`tool --help --help`). `subcommand` is how the user called mcpgrader, such as `cli`.
+fn trailing_help_form(command: &[String], subcommand: &str) -> Option<String> {
+    let [prefix @ .., last] = command else {
+        return None;
+    };
+    if prefix.is_empty() || !HELP_FORMS.contains(&last.as_str()) {
+        return None;
+    }
+    let suggested: Vec<String> = prefix.iter().map(|word| shell_word(word)).collect();
+    Some(format!(
+        "the command ends with `{last}`, but the probe adds `--help`, `-h` and `help` itself; \
+         leave it out: mcpgrader {subcommand} -- {}",
+        clean(&suggested.join(" "))
+    ))
+}
+
 pub async fn run(
     args: CliArgs,
     color: ColorMode,
@@ -253,6 +286,10 @@ pub async fn run(
 ) -> anyhow::Result<u8> {
     if let Some(CliSub::Snapshot(args)) = args.sub {
         return snapshot(args, mode).await;
+    }
+    if let Some(message) = trailing_help_form(&args.command, "cli") {
+        eprintln!("error: {message}");
+        return Ok(EXIT_USAGE);
     }
     let output = args.output;
     let interactive = match prepare(mode, &output, verbose) {
@@ -306,6 +343,10 @@ pub async fn run(
 async fn snapshot(args: SnapshotArgs, mode: tui::Mode) -> anyhow::Result<u8> {
     if mode == tui::Mode::On {
         eprintln!("error: --interactive does not apply to this command");
+        return Ok(EXIT_USAGE);
+    }
+    if let Some(message) = trailing_help_form(&args.command, "cli snapshot") {
+        eprintln!("error: {message}");
         return Ok(EXIT_USAGE);
     }
     let snapshot = match probe(args.probe, args.command, true, &mut None).await {
@@ -727,6 +768,41 @@ pub fn terminal(report: &CliReport, utf8: bool) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn words(parts: &[&str]) -> Vec<String> {
+        parts.iter().map(ToString::to_string).collect()
+    }
+
+    #[test]
+    fn a_command_ending_with_a_help_form_is_refused_with_the_command_to_run_instead() {
+        for form in HELP_FORMS {
+            let message = trailing_help_form(&words(&["atlas", "ads", form]), "cli")
+                .unwrap_or_else(|| panic!("{form} should be refused"));
+            assert!(message.contains(&format!("`{form}`")), "{message}");
+            assert!(message.ends_with("mcpgrader cli -- atlas ads"), "{message}");
+        }
+        let message =
+            trailing_help_form(&words(&["my tool", "it's", "--help"]), "cli snapshot").unwrap();
+        assert!(
+            message.ends_with(r"mcpgrader cli snapshot -- 'my tool' 'it'\''s'"),
+            "{message}"
+        );
+    }
+
+    #[test]
+    fn a_help_form_elsewhere_or_as_the_program_is_left_alone() {
+        for command in [
+            words(&["atlas", "ads"]),
+            words(&["atlas", "--help", "ads"]),
+            words(&["help"]),
+            words(&["--help"]),
+            words(&["tool", "--helpful"]),
+            words(&["tool", "HELP"]),
+            Vec::new(),
+        ] {
+            assert_eq!(trailing_help_form(&command, "cli"), None, "{command:?}");
+        }
+    }
 
     fn output(format: Format, out: Option<&str>) -> OutputArgs {
         OutputArgs {

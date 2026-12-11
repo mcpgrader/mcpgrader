@@ -14,6 +14,8 @@ mcpgrader cli -- python3 -m pip     # the arguments after the command are a fixe
 
 Everything after `--` is the command. `mcpgrader cli -- python3 -m pip` grades `python3 -m pip`: the probe appends its own arguments after `pip`.
 
+So leave the help flag out. A command that ends with `--help`, `-h` or `help` is a usage error (exit 3), because the probe would run `tool --help --help`: `mcpgrader cli -- gh pr --help` is refused and names the command to run instead, `mcpgrader cli -- gh pr`. The same holds for `mcpgrader cli snapshot`. A help form earlier in the command is kept as part of the prefix.
+
 ## What is run
 
 Only these invocations, each with the arguments shown after the command you gave:
@@ -95,7 +97,7 @@ Below A, the report gives up to three reasons, biggest first, with rule ids, the
 | 0 | OK |
 | 1 | Grade below `--fail-under` |
 | 2 | The command could not be started at all (not found, not executable), or the temporary directory for the probe could not be created |
-| 3 | Usage error (no command, an unknown rule id for `--disable`, `--format junit`, or a snapshot that is refused, see [Snapshots](#snapshots-and-offline-regrade)) |
+| 3 | Usage error (no command, a command that ends with `--help`, `-h` or `help`, an unknown rule id for `--disable`, `--format junit`, or a snapshot that is refused, see [Snapshots](#snapshots-and-offline-regrade)) |
 | 4 | Internal error |
 | 130 | Interrupted |
 

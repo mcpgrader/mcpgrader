@@ -192,6 +192,20 @@ fn snapshot_goes_to_stdout_without_out_and_the_usage_exit_codes_hold() {
 }
 
 #[test]
+fn a_snapshot_of_a_command_ending_with_a_help_form_is_a_usage_error() {
+    let good = fixture("good");
+    let output = mcpgrader(&["cli", "snapshot", "--", &good, "--help"]);
+    assert_eq!(output.status.code(), Some(3), "{output:?}");
+    assert!(output.stdout.is_empty(), "{output:?}");
+    let stderr = stderr(&output);
+    assert!(stderr.contains("ends with `--help`"), "{stderr}");
+    assert!(
+        stderr.contains(&format!("mcpgrader cli snapshot -- {good}")),
+        "{stderr}"
+    );
+}
+
+#[test]
 fn check_honours_out_report_disable_and_fail_under() {
     let dir = dir("flags");
     let (path, _) = snapshot_of("bad", &dir);
