@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.7
+
 ### Changed
 - `site`: each section heading on the methodology page (`about.html`) links to its own section (a `#` shows on hover), so a section can be shared by URL. Every page scrolls smoothly to in-page links, unless the visitor prefers reduced motion.
 
