@@ -233,7 +233,7 @@ fn render_markdown(markdown: &str) -> Option<(String, String)> {
                 if *level == HeadingLevel::H1 {
                     *level = HeadingLevel::H2;
                 }
-                *slot = Some(CowStr::from(id));
+                *slot = Some(CowStr::from(id.clone()));
                 classes.clear();
                 attrs.clear();
             }
@@ -241,6 +241,22 @@ fn render_markdown(markdown: &str) -> Option<(String, String)> {
                 && *level == HeadingLevel::H1
             {
                 *level = HeadingLevel::H2;
+            }
+            // The heading links to itself so a section can be shared by URL. A heading that
+            // already holds a link is left alone: links cannot nest.
+            let has_link = events[i + 1..end]
+                .iter()
+                .any(|e| matches!(e, Event::Start(Tag::Link { .. })));
+            let mut end = end;
+            if !has_link {
+                events.insert(end, Event::Html(CowStr::from("</a>")));
+                events.insert(
+                    i + 1,
+                    Event::Html(CowStr::from(format!(
+                        "<a href=\"#{id}\" class=\"heading-anchor\">"
+                    ))),
+                );
+                end += 2;
             }
             i = end;
         }
@@ -371,5 +387,18 @@ mod tests {
         assert!(out.contains("<h2 id=\"same-2\">"));
         assert!(out.contains("<h2 id=\"main-2\">"));
         assert!(out.contains("<h2 id=\"section\">"));
+    }
+
+    #[test]
+    fn headings_link_to_themselves() {
+        let out = body("# T\n\n## Rank *order*\n\n### See [docs](https://h.io)");
+        assert!(
+            out.contains("<h2 id=\"rank-order\"><a href=\"#rank-order\" class=\"heading-anchor\">Rank <em>order</em></a></h2>"),
+            "{out}"
+        );
+        assert!(
+            out.contains("<h3 id=\"see-docs\">See <a href=\"https://h.io\">docs</a></h3>"),
+            "{out}"
+        );
     }
 }

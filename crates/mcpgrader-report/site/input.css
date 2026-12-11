@@ -206,7 +206,7 @@
 
   /* Section heading that links to its own section, so the URL can be shared. */
   .prose .heading-anchor { color: inherit; text-decoration: none; }
-  .heading-anchor::after { content: "#"; margin-left: 0.4em; font-weight: 400; color: var(--color-faint); opacity: 0; transition: opacity 0.15s; }
+  .heading-anchor::after { content: "#"; content: "#" / ""; margin-left: 0.4em; font-weight: 400; color: var(--color-faint); opacity: 0; transition: opacity 0.15s; }
   .heading-anchor:hover::after, .heading-anchor:focus-visible::after { opacity: 1; }
   @media (hover: none) { .heading-anchor::after { opacity: 0.6; } }
 
