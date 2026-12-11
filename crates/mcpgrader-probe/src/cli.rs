@@ -571,11 +571,35 @@ fn has_help_command(parsed: &ParsedHelp) -> bool {
     parsed.commands.iter().any(|entry| entry.name == "help")
 }
 
-/// Grade-ready snapshot of the command-line tool `command`.
+/// The root help forms, tried in this order.
+const HELP_FORMS: [&str; 3] = ["--help", "-h", "help"];
+
+/// A command whose last argument is a help form is graded without it: the probe adds the
+/// help forms itself, and `tool --help --help` would clash. Returns the base command and,
+/// when one was taken off, the probe note that says so.
+fn trim_trailing_help(mut command: Vec<String>) -> (Vec<String>, Option<String>) {
+    let ends_in_help = command.len() > 1
+        && command
+            .last()
+            .is_some_and(|last| HELP_FORMS.contains(&last.as_str()));
+    if !ends_in_help {
+        return (command, None);
+    }
+    let form = command.pop().unwrap_or_default();
+    let note = format!(
+        "the command ended with `{form}`, a help form the probe adds itself, so it was graded as `{}`",
+        display_command(&command).join(" ")
+    );
+    (command, Some(note))
+}
+
+/// Grade-ready snapshot of the command-line tool `command`. A trailing help form is taken
+/// off first (see `trim_trailing_help`), so every run uses the base command.
 pub fn probe_cli(
     command: Vec<String>,
     opts: &CliProbeOptions,
 ) -> Result<CliSnapshot, CliProbeError> {
+    let (command, trimmed_note) = trim_trailing_help(command);
     let Some(program) = command.first() else {
         return Err(CliProbeError::Empty);
     };
@@ -602,9 +626,10 @@ pub fn probe_cli(
         },
         first_run: true,
     };
+    probe.snapshot.notes.extend(trimmed_note);
 
     // 1. Root help: `--help`, then `-h`, then `help`, until one works.
-    let help_forms = [strings(&["--help"]), strings(&["-h"]), strings(&["help"])];
+    let help_forms = HELP_FORMS.map(|form| strings(&[form]));
     let attempts = probe.first_working(&help_forms, Invocation::worked)?;
     let root_parsed = parse_invocations(&attempts);
     let help_text: String = attempts
@@ -889,6 +914,36 @@ fn crawl(probe: &mut Probe<'_>) -> Result<(), CliProbeError> {
 #[cfg(test)]
 mod display_tests {
     use super::*;
+
+    #[test]
+    fn a_trailing_help_form_is_taken_off_and_noted() {
+        for form in HELP_FORMS {
+            let (base, note) = trim_trailing_help(strings(&["atlas", "ads", form]));
+            assert_eq!(base, ["atlas", "ads"], "{form}");
+            let note = note.unwrap_or_else(|| panic!("{form} should be noted"));
+            assert!(note.contains(&format!("`{form}`")), "{note}");
+            assert!(note.ends_with("graded as `atlas ads`"), "{note}");
+        }
+    }
+
+    #[test]
+    fn a_help_form_elsewhere_or_as_the_program_is_kept() {
+        for command in [
+            strings(&["atlas", "ads"]),
+            strings(&["atlas", "--help", "ads"]),
+            strings(&["help"]),
+            strings(&["--help"]),
+            strings(&["tool", "--helpful"]),
+            strings(&["tool", "HELP"]),
+            Vec::new(),
+        ] {
+            assert_eq!(
+                trim_trailing_help(command.clone()),
+                (command.clone(), None),
+                "{command:?}"
+            );
+        }
+    }
 
     #[test]
     fn an_absolute_path_is_shown_by_its_file_name_or_relative_to_the_current_directory() {

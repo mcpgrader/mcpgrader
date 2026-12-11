@@ -142,6 +142,27 @@ fn a_missing_command_exits_2_and_no_command_is_a_usage_error() {
 }
 
 #[test]
+fn a_trailing_help_form_is_graded_as_the_base_command_with_a_note() {
+    let good = fixture("good");
+    let (plain, _) = json(&["--", &good]);
+    for form in ["--help", "-h", "help"] {
+        let (report, code) = json(&["--", &good, form]);
+        assert_eq!(code, Some(0), "{form}");
+        assert_eq!(report["grade"], plain["grade"], "{form}");
+        assert_eq!(report["scoreExact"], plain["scoreExact"], "{form}");
+        assert_eq!(report["findings"], plain["findings"], "{form}");
+        let notes = report["probeNotes"].as_array().unwrap();
+        assert!(
+            notes.iter().any(|note| note
+                .as_str()
+                .unwrap()
+                .contains(&format!("ended with `{form}`"))),
+            "{form}: {notes:?}"
+        );
+    }
+}
+
+#[test]
 fn bad_options_are_usage_errors() {
     for args in [
         &["cli", "--disable", "SEC001", "--", "true"][..],

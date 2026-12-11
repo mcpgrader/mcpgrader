@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- `mcpgrader cli` and `mcpgrader cli snapshot`: a command that ends with `--help`, `-h` or `help` (such as `mcpgrader cli -- tool sub --help`) is graded as the command without it, with a probe note that says so. The probe adds the help forms itself, so it used to run `tool sub --help --help`, `tool sub --help -h` and `tool sub --help help`, and could grade the tool wrongly. Version, unknown-flag, no-argument and subcommand runs use the shorter command too.
+
 ## 0.4.8
 
 ### Changed

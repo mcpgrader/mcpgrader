@@ -14,6 +14,8 @@ mcpgrader cli -- python3 -m pip     # the arguments after the command are a fixe
 
 Everything after `--` is the command. `mcpgrader cli -- python3 -m pip` grades `python3 -m pip`: the probe appends its own arguments after `pip`.
 
+The help forms are the probe's job, so a command that ends with `--help`, `-h` or `help` is graded without it: `mcpgrader cli -- gh pr --help` grades `gh pr`, never runs `gh pr --help --help` or `gh pr --help -h`, and reports the probe note "the command ended with `--help`, a help form the probe adds itself, so it was graded as `gh pr`". Every run below (help, version, the unknown flag, no arguments and the subcommands) uses that shorter command, and so does `mcpgrader cli snapshot`, whose snapshot records it. A help form earlier in the command stays part of the prefix.
+
 ## What is run
 
 Only these invocations, each with the arguments shown after the command you gave:

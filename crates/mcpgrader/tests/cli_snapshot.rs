@@ -171,6 +171,45 @@ fn a_separate_snapshot_run_grades_the_same() {
 }
 
 #[test]
+fn a_snapshot_with_a_trailing_help_form_records_the_base_command_and_regrades() {
+    let dir = dir("trailing-help");
+    let path = dir.join("good.json");
+    let good = fixture("good");
+    let output = mcpgrader(&[
+        "cli",
+        "snapshot",
+        "--out",
+        path.to_str().unwrap(),
+        "--",
+        &good,
+        "--help",
+    ]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let raw: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    assert!(
+        raw["command"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|arg| arg != "--help"),
+        "{}",
+        raw["command"]
+    );
+    assert!(raw["notes"].to_string().contains("ended with `--help`"));
+    let regraded = check_json(&path);
+    let live = mcpgrader(&["cli", "--format", "json", "--", &good]);
+    let live: Value = serde_json::from_slice(&live.stdout).unwrap();
+    for key in ["grade", "scoreExact", "findings", "commands"] {
+        assert_eq!(regraded[key], live[key], "{key}");
+    }
+    assert!(
+        regraded["probeNotes"]
+            .to_string()
+            .contains("ended with `--help`")
+    );
+}
+
+#[test]
 fn snapshot_goes_to_stdout_without_out_and_the_usage_exit_codes_hold() {
     let output = mcpgrader(&["cli", "snapshot", "--", &fixture("good")]);
     assert_eq!(output.status.code(), Some(0));
