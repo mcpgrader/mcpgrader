@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.8
+
 ### Changed
 - `site`: headings on Markdown pages added with `--page` (such as a `methodology` page) link to their own section, with the same `#` on hover as the built-in methodology page. A heading that already holds a link is left as it is. Screen readers no longer read the `#`.
 
