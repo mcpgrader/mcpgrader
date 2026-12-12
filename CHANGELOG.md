@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.10
+
 ### Added
 - `mcpgrader cli` and `mcpgrader cli snapshot`: `--keep-home` (or `MCPGRADER_KEEP_HOME`) runs the tool with your real `HOME` and XDG directories instead of a throwaway one, for a tool that needs its own config, plugins or login. The temp directory and working directory stay throwaway. The grade is not isolated, so the snapshot records `keepHome`, a probe note says so, and the terminal report's sandbox line reads "your real HOME (--keep-home)".
 - `mcpgrader cli`: when no root help form works with a throwaway HOME, a probe note quotes what the tool printed and suggests `--keep-home`. It changes no score, finding or cap.
