@@ -4,7 +4,9 @@
 //! flag, and, for a tool that lists subcommands, no arguments at all. It never runs a
 //! subcommand other than to ask for its help. Every run has stdin closed, a scrubbed
 //! environment and a throwaway home and working directory, its own process group (unix),
-//! capped output and a timeout.
+//! capped output and a timeout. `keep_home` (`--keep-home`) gives the tool the real home and
+//! XDG directories instead, for a tool that needs its own config, plugins or login; the temp
+//! directory and the working directory stay throwaway.
 //!
 //! This is not a sandbox: a tool that ignores `--help` and acts anyway still acts. Run
 //! untrusted tools in a container without network access.
@@ -22,8 +24,8 @@ use std::time::{Duration, Instant};
 
 use mcpgrader_core::{
     CLI_SNAPSHOT_VERSION, CliSnapshot, CommandProbe, CommandRoute, Confidence, Entry, Invocation,
-    MAX_STREAM_BYTES, ParsedHelp, SNAPSHOT_BUDGET_BYTES, clean, cut_text, redact_args, strip_ansi,
-    version_like,
+    MAX_STREAM_BYTES, ParsedHelp, SNAPSHOT_BUDGET_BYTES, clean, cut_text, excerpt, redact_args,
+    strip_ansi, version_like,
 };
 use process_wrap::std::CommandWrap;
 
@@ -37,6 +39,8 @@ pub use help::{parse_help, valid_name};
 const OUTPUT_CAP: usize = MAX_STREAM_BYTES;
 /// A run is not started with less overall time than this left.
 const MIN_RUN: Duration = Duration::from_millis(100);
+/// Characters of the tool's own output quoted in the root help failure hint.
+const HINT_EXCERPT_CHARS: usize = 160;
 /// How often a running child is checked.
 const POLL: Duration = Duration::from_millis(10);
 /// The flag used to see how a tool treats an option it does not know.
@@ -97,6 +101,9 @@ pub struct CliProbeOptions {
     pub total_timeout: Duration,
     /// Extra environment variables, added after the scrubbed ones.
     pub env: Vec<(String, String)>,
+    /// Run with the real home and XDG directories instead of throwaway ones. The tool can then
+    /// read and change the user's home directory.
+    pub keep_home: bool,
     /// Set from another thread to stop the probe, e.g. on Ctrl-C.
     pub cancel: Option<Arc<AtomicBool>>,
     /// Told which command is being probed. `None` (the default) reports nothing.
@@ -111,6 +118,7 @@ impl Default for CliProbeOptions {
             invocation_timeout: Duration::from_secs(5),
             total_timeout: Duration::from_secs(120),
             env: Vec::new(),
+            keep_home: false,
             cancel: None,
             progress: None,
         }
@@ -165,7 +173,16 @@ impl Drop for Sandbox {
 }
 
 /// The environment every run gets: only what the spec lists, then the user's variables.
-fn scrubbed_env(home: &Path, extra: &[(String, String)]) -> Vec<(String, String)> {
+///
+/// `parent` reads the parent process's environment. With `keep_home` the tool gets the real
+/// home and the real XDG directories (an XDG variable the parent lacks stays unset, so the
+/// tool falls back to its defaults under the home); the temp directory is still `home`.
+fn scrubbed_env(
+    home: &Path,
+    keep_home: bool,
+    extra: &[(String, String)],
+    parent: &dyn Fn(&str) -> Option<std::ffi::OsString>,
+) -> Vec<(String, String)> {
     let mut env: Vec<(String, String)> = Vec::new();
     let from_parent: &[&str] = if cfg!(windows) {
         &[
@@ -181,22 +198,33 @@ fn scrubbed_env(home: &Path, extra: &[(String, String)]) -> Vec<(String, String)
         &["PATH", "LANG", "LC_ALL"]
     };
     for key in from_parent {
-        if let Some(value) = std::env::var_os(key) {
+        if let Some(value) = parent(key) {
             env.push(((*key).to_string(), value.to_string_lossy().into_owned()));
         }
     }
     let home_text = home.to_string_lossy().into_owned();
+    let real = |key: &str| parent(key).map(|value| value.to_string_lossy().into_owned());
+    for key in ["HOME", "USERPROFILE"] {
+        let value = if keep_home {
+            real(key).unwrap_or_else(|| home_text.clone())
+        } else {
+            home_text.clone()
+        };
+        env.push((key.to_string(), value));
+    }
     for key in [
-        "HOME",
-        "USERPROFILE",
         "XDG_CONFIG_HOME",
         "XDG_CACHE_HOME",
         "XDG_DATA_HOME",
         "XDG_STATE_HOME",
-        "TMPDIR",
     ] {
-        env.push((key.to_string(), home_text.clone()));
+        if !keep_home {
+            env.push((key.to_string(), home_text.clone()));
+        } else if let Some(value) = real(key) {
+            env.push((key.to_string(), value));
+        }
     }
+    env.push(("TMPDIR".to_string(), home_text));
     // Toolchain managers (rustup, pyenv, asdf, mise, nvm, volta) install shims that find their
     // toolchains through these variables or through the real home directory. Without them a
     // shim such as rustup's `cargo` fails before the CLI's own parser runs, so pass them on,
@@ -211,16 +239,15 @@ fn scrubbed_env(home: &Path, extra: &[(String, String)]) -> Vec<(String, String)
         "NVM_DIR",
         "VOLTA_HOME",
     ] {
-        if let Some(value) = std::env::var_os(key) {
+        if let Some(value) = parent(key) {
             env.push((key.to_string(), value.to_string_lossy().into_owned()));
         }
     }
-    let real_home = std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" });
-    if let Some(real_home) = real_home {
+    if let Some(real_home) = parent(if cfg!(windows) { "USERPROFILE" } else { "HOME" }) {
         let real_home = std::path::PathBuf::from(real_home);
         for (key, dir) in [("RUSTUP_HOME", ".rustup"), ("CARGO_HOME", ".cargo")] {
             let path = real_home.join(dir);
-            if std::env::var_os(key).is_none() && path.is_dir() {
+            if parent(key).is_none() && path.is_dir() {
                 env.push((key.to_string(), path.to_string_lossy().into_owned()));
             }
         }
@@ -244,6 +271,30 @@ fn scrubbed_env(home: &Path, extra: &[(String, String)]) -> Vec<(String, String)
     }
     env.extend(extra.iter().cloned());
     env
+}
+
+const KEEP_HOME_NOTE: &str = "ran with the real HOME (--keep-home): the tool could read and change your home directory, so this grade is not isolated";
+
+/// The note for a root help that never worked in the throwaway home: what the tool printed,
+/// if anything, and the way out.
+fn no_help_hint(attempts: &[Invocation]) -> String {
+    let printed = attempts
+        .iter()
+        .find(|run| run.has_output())
+        .map(|run| {
+            let text = if run.stderr.trim().is_empty() {
+                &run.stdout
+            } else {
+                &run.stderr
+            };
+            excerpt(&strip_ansi(text), HINT_EXCERPT_CHARS)
+        })
+        .filter(|text| !text.is_empty());
+    // The advice goes first: notes are cut to a byte limit, so only the quote may be lost.
+    let printed = printed.map_or_else(String::new, |text| format!(" The tool printed: \"{text}\""));
+    format!(
+        "no help form worked with a throwaway HOME. If it needs its own config, plugins or login, try --keep-home (the tool then sees your real home directory).{printed}"
+    )
 }
 
 /// What a reader thread has collected so far: the kept bytes and whether the cap cut them.
@@ -608,7 +659,9 @@ pub fn probe_cli(
     let runner = Runner {
         program: resolve_program(program),
         prefix: command[1..].to_vec(),
-        env: scrubbed_env(&sandbox.root, &opts.env),
+        env: scrubbed_env(&sandbox.root, opts.keep_home, &opts.env, &|key| {
+            std::env::var_os(key)
+        }),
         cwd: sandbox.cwd(),
         cancel: opts.cancel.clone(),
     };
@@ -627,6 +680,10 @@ pub fn probe_cli(
         first_run: true,
     };
     probe.snapshot.notes.extend(trimmed_note);
+    if opts.keep_home {
+        probe.snapshot.keep_home = true;
+        probe.snapshot.notes.push(KEEP_HOME_NOTE.to_string());
+    }
 
     // 1. Root help: `--help`, then `-h`, then `help`, until one works.
     let help_forms = HELP_FORMS.map(|form| strings(&[form]));
@@ -642,6 +699,12 @@ pub fn probe_cli(
         .iter()
         .find(|run| run.worked())
         .map(|run| run.args.clone());
+    if !opts.keep_home
+        && !attempts.iter().any(Invocation::worked)
+        && !attempts.iter().any(|run| run.cut_by_budget)
+    {
+        probe.snapshot.notes.push(no_help_hint(&attempts));
+    }
     probe.snapshot.root_help = attempts;
 
     // Root help, a second time: the faster of the two is the timing.
@@ -993,5 +1056,81 @@ mod size_tests {
         assert!(snapshot.truncated);
         assert!(!snapshot.notes.is_empty());
         assert!(snapshot.commands.len() > 10);
+    }
+}
+
+#[cfg(test)]
+mod env_tests {
+    use super::*;
+
+    fn parent(key: &str) -> Option<std::ffi::OsString> {
+        match key {
+            "PATH" => Some("/usr/bin".into()),
+            "HOME" => Some("/home/real".into()),
+            "USERPROFILE" => Some("C:\\Users\\real".into()),
+            "XDG_CONFIG_HOME" => Some("/home/real/cfg".into()),
+            "XDG_DATA_HOME" => Some("/home/real/data".into()),
+            _ => None,
+        }
+    }
+
+    fn env_of(
+        keep_home: bool,
+        extra: &[(String, String)],
+    ) -> std::collections::HashMap<String, String> {
+        scrubbed_env(Path::new("/sandbox"), keep_home, extra, &parent)
+            .into_iter()
+            .collect()
+    }
+
+    #[test]
+    fn a_throwaway_home_replaces_home_and_the_xdg_directories() {
+        let env = env_of(false, &[]);
+        for key in [
+            "HOME",
+            "USERPROFILE",
+            "XDG_CONFIG_HOME",
+            "XDG_CACHE_HOME",
+            "XDG_DATA_HOME",
+            "XDG_STATE_HOME",
+            "TMPDIR",
+        ] {
+            assert_eq!(env[key], "/sandbox", "{key}");
+        }
+    }
+
+    #[test]
+    fn keep_home_passes_the_real_home_and_only_the_xdg_directories_that_are_set() {
+        let env = env_of(true, &[]);
+        assert_eq!(env["HOME"], "/home/real");
+        assert_eq!(env["USERPROFILE"], "C:\\Users\\real");
+        assert_eq!(env["XDG_CONFIG_HOME"], "/home/real/cfg");
+        assert_eq!(env["XDG_DATA_HOME"], "/home/real/data");
+        assert!(!env.contains_key("XDG_CACHE_HOME"));
+        assert!(!env.contains_key("XDG_STATE_HOME"));
+        assert_eq!(env["TMPDIR"], "/sandbox");
+        assert_eq!(env["NO_COLOR"], "1");
+        assert_eq!(env["PATH"], "/usr/bin");
+    }
+
+    #[test]
+    fn keep_home_falls_back_to_the_sandbox_when_the_parent_has_no_home() {
+        let env: std::collections::HashMap<String, String> =
+            scrubbed_env(Path::new("/sandbox"), true, &[], &|_| None)
+                .into_iter()
+                .collect();
+        assert_eq!(env["HOME"], "/sandbox");
+        assert!(!env.contains_key("XDG_CONFIG_HOME"));
+    }
+
+    #[test]
+    fn the_users_env_values_come_last_and_win() {
+        let extra = vec![("HOME".to_string(), "/custom".to_string())];
+        for keep_home in [false, true] {
+            let all = scrubbed_env(Path::new("/sandbox"), keep_home, &extra, &parent);
+            assert_eq!(all.last(), extra.first());
+            let last_home = all.iter().rev().find(|(key, _)| key == "HOME").unwrap();
+            assert_eq!(last_home.1, "/custom");
+        }
     }
 }

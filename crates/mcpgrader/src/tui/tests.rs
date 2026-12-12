@@ -125,6 +125,7 @@ fn cli_report() -> CliReport {
             .with_fix(fix)
     };
     CliReport {
+        keep_home: false,
         schema_version: "1".to_string(),
         tool: "mcpgrader".to_string(),
         kind: "cli".to_string(),

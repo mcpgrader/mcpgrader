@@ -334,3 +334,111 @@ fn a_skipped_risky_command_is_named_in_a_note() {
         ["Skipped 1 listed command (run): risky name and no `help` command to read it through"]
     );
 }
+
+fn failing_ads() -> Vec<String> {
+    vec![
+        "/bin/sh".into(),
+        "-c".into(),
+        "echo 'command ads not installed' >&2; exit 1".into(),
+        "ads".into(),
+    ]
+}
+
+#[test]
+fn a_root_help_that_fails_gets_a_hint_to_try_keep_home() {
+    let snapshot = probe_cli(failing_ads(), &CliProbeOptions::default()).unwrap();
+    assert!(!snapshot.keep_home);
+    let hint = snapshot
+        .notes
+        .iter()
+        .find(|note| note.starts_with("no help form worked with a throwaway HOME."))
+        .unwrap_or_else(|| panic!("no hint in {:?}", snapshot.notes));
+    assert!(
+        hint.contains("The tool printed: \"command ads not installed\""),
+        "{hint}"
+    );
+    assert!(hint.contains("--keep-home"), "{hint}");
+}
+
+#[test]
+fn the_hint_has_no_quote_when_the_tool_printed_nothing() {
+    let silent = vec!["/bin/sh".into(), "-c".into(), "exit 1".into(), "ads".into()];
+    let snapshot = probe_cli(silent, &CliProbeOptions::default()).unwrap();
+    let hint = snapshot
+        .notes
+        .iter()
+        .find(|note| note.starts_with("no help form worked"))
+        .unwrap_or_else(|| panic!("no hint in {:?}", snapshot.notes));
+    assert!(!hint.contains("The tool printed"), "{hint}");
+    assert!(hint.contains("--keep-home"), "{hint}");
+}
+
+#[test]
+fn a_working_root_help_gets_no_hint() {
+    let snapshot = probe("good", &CliProbeOptions::default());
+    assert!(
+        snapshot
+            .notes
+            .iter()
+            .all(|note| !note.contains("--keep-home"))
+    );
+}
+
+#[test]
+fn keep_home_is_recorded_noted_and_replaces_the_hint() {
+    let opts = CliProbeOptions {
+        keep_home: true,
+        ..CliProbeOptions::default()
+    };
+    let snapshot = probe_cli(failing_ads(), &opts).unwrap();
+    assert!(snapshot.keep_home);
+    assert!(
+        snapshot.notes.iter().any(|note| note
+            == "ran with the real HOME (--keep-home): the tool could read and change your home directory, so this grade is not isolated"),
+        "{:?}",
+        snapshot.notes
+    );
+    assert!(
+        snapshot
+            .notes
+            .iter()
+            .all(|note| !note.starts_with("no help form worked")),
+        "{:?}",
+        snapshot.notes
+    );
+}
+
+#[test]
+fn keep_home_gives_the_tool_the_real_home_but_not_the_temp_directory() {
+    let Some(real_home) = std::env::var_os("HOME") else {
+        return;
+    };
+    let real_home = real_home.to_string_lossy().into_owned();
+    let script = "echo \"home=$HOME\"; echo \"tmp=$TMPDIR\"; pwd";
+    let command = vec![
+        "/bin/sh".into(),
+        "-c".into(),
+        script.into(),
+        "envdump".into(),
+    ];
+    let kept = probe_cli(
+        command.clone(),
+        &CliProbeOptions {
+            keep_home: true,
+            ..CliProbeOptions::default()
+        },
+    )
+    .unwrap();
+    let out = &kept.root_help[0].stdout;
+    assert!(out.contains(&format!("home={real_home}\n")), "{out}");
+    assert!(
+        out.contains("tmp=") && out.contains("mcpgrader-cli-"),
+        "{out}"
+    );
+    let thrown = probe_cli(command, &CliProbeOptions::default()).unwrap();
+    assert!(
+        !thrown.root_help[0]
+            .stdout
+            .contains(&format!("home={real_home}\n"))
+    );
+}

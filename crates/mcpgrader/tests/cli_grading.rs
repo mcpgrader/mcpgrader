@@ -362,3 +362,64 @@ fn a_command_group_prefix_is_not_asked_to_have_a_version() {
     assert!(!finding_ids(&root).contains(&"CLI003"));
     assert!(root["probeNotes"].as_array().unwrap().is_empty());
 }
+
+const THROWAWAY: &str = "a scrubbed environment and a throwaway HOME.";
+const REAL_HOME: &str = "a scrubbed environment and your real HOME (--keep-home).";
+
+fn terminal_report(args: &[&str], envs: &[(&str, &str)]) -> String {
+    let mut all = vec!["cli", "--color", "never"];
+    all.extend_from_slice(args);
+    all.extend(["--", "__TOOL__"]);
+    let tool = fixture("good");
+    let all: Vec<&str> = all
+        .into_iter()
+        .map(|arg| {
+            if arg == "__TOOL__" {
+                tool.as_str()
+            } else {
+                arg
+            }
+        })
+        .collect();
+    let output = Command::new(env!("CARGO_BIN_EXE_mcpgrader"))
+        .args(&all)
+        .env_remove("MCPGRADER_KEEP_HOME")
+        .envs(envs.iter().copied())
+        .output()
+        .expect("failed to run mcpgrader");
+    assert_eq!(output.status.code(), Some(0), "{output:?}");
+    String::from_utf8_lossy(&output.stdout).into_owned()
+}
+
+#[test]
+fn keep_home_changes_the_sandbox_line_and_adds_a_note() {
+    let plain = terminal_report(&[], &[]);
+    assert!(plain.contains(THROWAWAY), "{plain}");
+    assert!(!plain.contains("--keep-home"), "{plain}");
+
+    let kept = terminal_report(&["--keep-home"], &[]);
+    assert!(kept.contains(REAL_HOME), "{kept}");
+    assert!(!kept.contains(THROWAWAY), "{kept}");
+    assert!(
+        kept.contains("note: ran with the real HOME (--keep-home)"),
+        "{kept}"
+    );
+}
+
+#[test]
+fn the_keep_home_environment_variable_does_the_same_unless_it_is_off() {
+    let kept = terminal_report(&[], &[("MCPGRADER_KEEP_HOME", "1")]);
+    assert!(kept.contains(REAL_HOME), "{kept}");
+    for off in ["0", "", "off"] {
+        let plain = terminal_report(&[], &[("MCPGRADER_KEEP_HOME", off)]);
+        assert!(plain.contains(THROWAWAY), "{off:?}: {plain}");
+    }
+}
+
+#[test]
+fn the_json_report_says_keep_home_only_when_it_was_on() {
+    let (plain, _) = json(&["--", &fixture("good")]);
+    assert!(plain.get("keepHome").is_none());
+    let (kept, _) = json(&["--keep-home", "--", &fixture("good")]);
+    assert_eq!(kept["keepHome"], true);
+}

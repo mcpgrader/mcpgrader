@@ -200,6 +200,9 @@ pub struct CliSnapshot {
     #[serde(skip_serializing)]
     pub discovered: usize,
     pub truncated: bool,
+    /// The tool ran with the real home directory (`--keep-home`), so the grade is not isolated.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub keep_home: bool,
     /// The faster of two root `--help` runs.
     pub root_help_ms: Option<u64>,
     pub notes: Vec<String>,

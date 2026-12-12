@@ -819,3 +819,37 @@ fn a_regraded_report_shows_the_skipped_note_once() {
     let older = write(&dir, "older.json", &older);
     assert_eq!(check_json(&older)["probeNotes"], live["probeNotes"]);
 }
+
+#[test]
+fn keep_home_is_recorded_in_the_snapshot_and_survives_regrading() {
+    let dir = dir("keep-home");
+    let (_, plain) = snapshot_of("good", &dir);
+    assert!(plain.get("keepHome").is_none());
+
+    let path = dir.join("kept.json");
+    let output = mcpgrader(&[
+        "cli",
+        "snapshot",
+        "--keep-home",
+        "--out",
+        path.to_str().unwrap(),
+        "--",
+        &fixture("good"),
+    ]);
+    assert_eq!(output.status.code(), Some(0), "{}", stderr(&output));
+    let snapshot: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+    assert_eq!(snapshot["keepHome"], true);
+
+    let report = check_json(&path);
+    assert_eq!(report["keepHome"], true);
+    let notes = report["probeNotes"].as_array().unwrap();
+    assert!(
+        notes
+            .iter()
+            .any(|note| note.as_str().unwrap().starts_with("ran with the real HOME")),
+        "{notes:?}"
+    );
+    let terminal = check(&path, &[]);
+    let text = String::from_utf8_lossy(&terminal.stdout);
+    assert!(text.contains("your real HOME (--keep-home)"), "{text}");
+}
