@@ -1,7 +1,8 @@
 //! Draws the README hero banner: the mcpgrader lockup, a tagline and three report cards fanned on a
-//! rounded panel.
+//! rounded panel. With `--social` it draws the same design as the repository's social preview
+//! instead: 1280x640 (the size GitHub asks for) and full bleed, since link previews crop corners.
 //!
-//! `cargo run -p mcpgrader-report --example readme_cards -- <out.png> <lockup.svg> <front.png> <middle.png> <back.png>`
+//! `cargo run -p mcpgrader-report --example readme_cards -- [--social] <out.png> <lockup.svg> <front.png> <middle.png> <back.png>`
 //!
 //! `cargo run -p mcpgrader-report --example readme_cards -- --compare <a.png> <b.png>` checks that two
 //! images match: the same size and no channel more than `TOLERANCE` apart, which absorbs rounding
@@ -21,12 +22,63 @@ use resvg::tiny_skia::{
 };
 use resvg::usvg;
 
-const WIDTH: u32 = 1600;
-const HEIGHT: u32 = 640;
-/// The fan of cards is laid out at full size and then scaled into the right part of the banner.
-const FAN_SCALE: f32 = 0.66;
-const FAN_X: f32 = 560.0;
-const FAN_Y: f32 = 50.0;
+/// The size of the image and where its parts go.
+struct Layout {
+    width: u32,
+    height: u32,
+    /// Corner radius of the background panel. 0 is full bleed.
+    radius: u32,
+    /// The fan of cards is laid out at full size and then scaled into the right part of the image.
+    fan_scale: f32,
+    fan_x: f32,
+    fan_y: f32,
+    /// Left edge of the title column, where the lockup goes and its scale.
+    text_x: u32,
+    lockup_x: u32,
+    lockup_y: u32,
+    lockup_scale: f32,
+    /// Baselines and sizes of the two tagline and the two subline rows.
+    tagline_y: [u32; 2],
+    tagline_size: u32,
+    subline_y: [u32; 2],
+    subline_size: u32,
+}
+
+/// The README banner.
+const HERO: Layout = Layout {
+    width: 1600,
+    height: 640,
+    radius: 44,
+    fan_scale: 0.66,
+    fan_x: 560.0,
+    fan_y: 50.0,
+    text_x: 88,
+    lockup_x: 84,
+    lockup_y: 168,
+    lockup_scale: 1.6,
+    tagline_y: [352, 408],
+    tagline_size: 46,
+    subline_y: [462, 494],
+    subline_size: 22,
+};
+
+/// The repository's social preview: narrower, so the fan is smaller and the title column tighter.
+const SOCIAL: Layout = Layout {
+    width: 1280,
+    height: 640,
+    radius: 0,
+    fan_scale: 0.53,
+    fan_x: 452.0,
+    fan_y: 108.0,
+    text_x: 64,
+    lockup_x: 60,
+    lockup_y: 160,
+    lockup_scale: 1.45,
+    tagline_y: [342, 394],
+    tagline_size: 42,
+    subline_y: [446, 476],
+    subline_size: 21,
+};
 const GEIST_400: &[u8] = include_bytes!("../site/fonts/geist-400.ttf");
 const GEIST_600: &[u8] = include_bytes!("../site/fonts/geist-600.ttf");
 const TAGLINE: [&str; 2] = ["Report cards for", "MCP servers and CLIs"];
@@ -70,21 +122,24 @@ const PLACEMENTS: [Placement; 3] = [
     },
 ];
 
-fn fan() -> Transform {
-    Transform::from_translate(FAN_X, FAN_Y).pre_scale(FAN_SCALE, FAN_SCALE)
+fn fan(l: &Layout) -> Transform {
+    Transform::from_translate(l.fan_x, l.fan_y).pre_scale(l.fan_scale, l.fan_scale)
 }
 
-fn card_transform(p: &Placement) -> Transform {
-    fan()
+fn card_transform(l: &Layout, p: &Placement) -> Transform {
+    fan(l)
         .pre_translate(p.x, p.y)
         .pre_rotate(p.degrees)
         .pre_scale(p.scale, p.scale)
         .pre_translate(-CARD_W / 2.0, -CARD_H / 2.0)
 }
 
-fn svg_transform(p: &Placement, dy: f32) -> String {
+fn svg_transform(l: &Layout, p: &Placement, dy: f32) -> String {
     format!(
-        "translate({FAN_X} {FAN_Y}) scale({FAN_SCALE}) translate({} {}) rotate({}) scale({}) translate({} {})",
+        "translate({} {}) scale({}) translate({} {}) rotate({}) scale({}) translate({} {})",
+        l.fan_x,
+        l.fan_y,
+        l.fan_scale,
         p.x,
         p.y + dy,
         p.degrees,
@@ -114,51 +169,69 @@ fn render_svg(svg: &str, pixmap: &mut Pixmap) -> Result<()> {
     Ok(())
 }
 
-fn panel() -> String {
+/// The opening `<svg>` tag of a layer the size of the image.
+fn svg_open(l: &Layout) -> String {
+    let (w, h) = (l.width, l.height);
     format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
-<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe3ea"/><stop offset="1" stop-color="#c3cad6"/></linearGradient></defs>
-<rect width="{WIDTH}" height="{HEIGHT}" rx="44" fill="url(#bg)"/>
-</svg>"##
+        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">"##
     )
 }
 
-/// The left column: the lockup (outlined paths, no font) scaled to 470 px wide, the tagline and the
-/// subline in the card renderer's embedded Geist.
-fn title(lockup: &str) -> Result<String> {
+fn panel(l: &Layout) -> String {
+    format!(
+        r##"{}
+<defs><linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dfe3ea"/><stop offset="1" stop-color="#c3cad6"/></linearGradient></defs>
+<rect width="{}" height="{}" rx="{}" fill="url(#bg)"/>
+</svg>"##,
+        svg_open(l),
+        l.width,
+        l.height,
+        l.radius
+    )
+}
+
+/// The left column: the lockup (outlined paths, no font) scaled to fit the column, the tagline and
+/// the subline in the card renderer's embedded Geist.
+fn title(l: &Layout, lockup: &str) -> Result<String> {
     let start = lockup.find('>').context("the lockup is not an SVG")? + 1;
     let end = lockup.rfind("</svg>").context("the lockup is not an SVG")?;
     let inner = lockup[start..end].replace("<title>mcpgrader</title>", "");
+    let x = l.text_x;
     let line = |text: &str, y: u32, size: u32, weight: u32, fill: &str| {
         format!(
-            r##"<text x="88" y="{y}" font-family="Geist" font-size="{size}" font-weight="{weight}" fill="{fill}">{text}</text>"##
+            r##"<text x="{x}" y="{y}" font-family="Geist" font-size="{size}" font-weight="{weight}" fill="{fill}">{text}</text>"##
         )
     };
     Ok(format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
-<g transform="translate(84 168) scale(1.6)">{inner}</g>
+        r##"{}
+<g transform="translate({} {}) scale({})">{inner}</g>
 {}{}{}{}
 </svg>"##,
-        line(TAGLINE[0], 352, 46, 600, "#0b1220"),
-        line(TAGLINE[1], 408, 46, 600, "#0b1220"),
-        line(SUBLINE[0], 462, 22, 400, "#334155"),
-        line(SUBLINE[1], 494, 22, 400, "#334155"),
+        svg_open(l),
+        l.lockup_x,
+        l.lockup_y,
+        l.lockup_scale,
+        line(TAGLINE[0], l.tagline_y[0], l.tagline_size, 600, "#0b1220"),
+        line(TAGLINE[1], l.tagline_y[1], l.tagline_size, 600, "#0b1220"),
+        line(SUBLINE[0], l.subline_y[0], l.subline_size, 400, "#334155"),
+        line(SUBLINE[1], l.subline_y[1], l.subline_size, 400, "#334155"),
     ))
 }
 
-fn shadow(p: &Placement) -> String {
+fn shadow(l: &Layout, p: &Placement) -> String {
     format!(
-        r##"<svg xmlns="http://www.w3.org/2000/svg" width="{WIDTH}" height="{HEIGHT}" viewBox="0 0 {WIDTH} {HEIGHT}">
+        r##"{}
 <rect width="{CARD_W}" height="{CARD_H}" rx="{CARD_RADIUS}" fill="#0b1220" fill-opacity="0.55" transform="{}"/>
 </svg>"##,
-        svg_transform(p, 22.0)
+        svg_open(l),
+        svg_transform(l, p, 22.0)
     )
 }
 
 /// Blur the pixmap with three box passes (close to a Gaussian), in integer arithmetic so the result
 /// is the same on every machine.
 fn blur(pixmap: &mut Pixmap, radius: usize) {
-    let (w, h) = (WIDTH as usize, HEIGHT as usize);
+    let (w, h) = (pixmap.width() as usize, pixmap.height() as usize);
     let window = (2 * radius + 1) as u32;
     let data = pixmap.data_mut();
     let mut line = vec![0u8; w.max(h) * 4];
@@ -254,7 +327,7 @@ fn write_png(path: &str, pixmap: &Pixmap) -> Result<()> {
         data.extend_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
     }
     let file = File::create(path).with_context(|| format!("creating {path}"))?;
-    let mut encoder = png::Encoder::new(BufWriter::new(file), WIDTH, HEIGHT);
+    let mut encoder = png::Encoder::new(BufWriter::new(file), pixmap.width(), pixmap.height());
     encoder.set_color(png::ColorType::Rgba);
     encoder.set_depth(png::BitDepth::Eight);
     encoder.set_compression(png::Compression::High);
@@ -312,18 +385,25 @@ fn main() -> Result<()> {
     {
         return compare(a, b);
     }
-    let [out, lockup, front, middle, back] = args.as_slice() else {
-        bail!("usage: readme_cards <out.png> <lockup.svg> <front.png> <middle.png> <back.png>");
+    let (layout, args) = match args.split_first() {
+        Some((flag, rest)) if flag == "--social" => (&SOCIAL, rest),
+        _ => (&HERO, args.as_slice()),
+    };
+    let [out, lockup, front, middle, back] = args else {
+        bail!(
+            "usage: readme_cards [--social] <out.png> <lockup.svg> <front.png> <middle.png> <back.png>"
+        );
     };
     let lockup = std::fs::read_to_string(lockup).with_context(|| format!("reading {lockup}"))?;
-    let mut canvas = Pixmap::new(WIDTH, HEIGHT).context("allocating the image")?;
-    render_svg(&panel(), &mut canvas)?;
-    render_svg(&title(&lockup)?, &mut canvas)?;
+    let (width, height) = (layout.width, layout.height);
+    let mut canvas = Pixmap::new(width, height).context("allocating the image")?;
+    render_svg(&panel(layout), &mut canvas)?;
+    render_svg(&title(layout, &lockup)?, &mut canvas)?;
 
     let outline = rounded_rect()?;
     for (card, placement) in [back, middle, front].into_iter().zip(&PLACEMENTS) {
-        let mut layer = Pixmap::new(WIDTH, HEIGHT).context("allocating a layer")?;
-        render_svg(&shadow(placement), &mut layer)?;
+        let mut layer = Pixmap::new(width, height).context("allocating a layer")?;
+        render_svg(&shadow(layout, placement), &mut layer)?;
         blur(&mut layer, 10);
         canvas.draw_pixmap(
             0,
@@ -349,7 +429,7 @@ fn main() -> Result<()> {
             &outline,
             &paint,
             FillRule::Winding,
-            card_transform(placement),
+            card_transform(layout, placement),
             None,
         );
     }
