@@ -4,6 +4,9 @@
 
 ## 0.4.11
 
+### Changed
+- README, as shown on npm and crates.io: it opens with why grading an MCP server matters (what an agent sees in `tools/list`, the token cost of every tool definition, descriptions as prompt input), leads with MCP servers with CLI grading as a short experimental mention, and moves "Share your report card" below "How grading works".
+
 ## 0.4.10
 
 ### Added
