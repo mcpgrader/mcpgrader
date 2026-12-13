@@ -37,10 +37,11 @@ struct Layout {
     lockup_x: u32,
     lockup_y: u32,
     lockup_scale: f32,
-    /// Baselines and sizes of the two tagline and the two subline rows.
-    tagline_y: [u32; 2],
+    /// The tagline rows with their baselines, and its size.
+    tagline: &'static [(&'static str, u32)],
     tagline_size: u32,
-    subline_y: [u32; 2],
+    /// The subline rows with their baselines (none in a small preview), and its size.
+    subline: &'static [(&'static str, u32)],
     subline_size: u32,
 }
 
@@ -56,36 +57,39 @@ const HERO: Layout = Layout {
     lockup_x: 84,
     lockup_y: 168,
     lockup_scale: 1.6,
-    tagline_y: [352, 408],
+    tagline: &[("Report cards for", 352), ("MCP servers and CLIs", 408)],
     tagline_size: 46,
-    subline_y: [462, 494],
+    subline: &[
+        ("Grade any MCP server or CLI A\u{2013}F, offline,", 462),
+        ("with a fix for every finding.", 494),
+    ],
     subline_size: 22,
 };
 
-/// The repository's social preview: narrower, so the fan is smaller and the title column tighter.
+/// The repository's social preview. Link previews often show it 300 to 500 px wide, so the text is
+/// larger, the tagline takes three rows, there is no subline and the fan is smaller.
 const SOCIAL: Layout = Layout {
     width: 1280,
     height: 640,
     radius: 0,
-    fan_scale: 0.53,
-    fan_x: 452.0,
-    fan_y: 108.0,
+    fan_scale: 0.47,
+    fan_x: 548.0,
+    fan_y: 128.0,
     text_x: 64,
-    lockup_x: 60,
-    lockup_y: 160,
-    lockup_scale: 1.45,
-    tagline_y: [342, 394],
-    tagline_size: 42,
-    subline_y: [446, 476],
-    subline_size: 21,
+    lockup_x: 58,
+    lockup_y: 112,
+    lockup_scale: 1.75,
+    tagline: &[
+        ("Report cards for", 338),
+        ("MCP servers", 412),
+        ("and CLIs", 486),
+    ],
+    tagline_size: 64,
+    subline: &[],
+    subline_size: 0,
 };
 const GEIST_400: &[u8] = include_bytes!("../site/fonts/geist-400.ttf");
 const GEIST_600: &[u8] = include_bytes!("../site/fonts/geist-600.ttf");
-const TAGLINE: [&str; 2] = ["Report cards for", "MCP servers and CLIs"];
-const SUBLINE: [&str; 2] = [
-    "Grade any MCP server or CLI A\u{2013}F, offline,",
-    "with a fix for every finding.",
-];
 const CARD_W: f32 = 1200.0;
 const CARD_H: f32 = 630.0;
 const CARD_RADIUS: f32 = 28.0;
@@ -202,19 +206,25 @@ fn title(l: &Layout, lockup: &str) -> Result<String> {
             r##"<text x="{x}" y="{y}" font-family="Geist" font-size="{size}" font-weight="{weight}" fill="{fill}">{text}</text>"##
         )
     };
+    let rows: String = l
+        .tagline
+        .iter()
+        .map(|(text, y)| line(text, *y, l.tagline_size, 600, "#0b1220"))
+        .chain(
+            l.subline
+                .iter()
+                .map(|(text, y)| line(text, *y, l.subline_size, 400, "#334155")),
+        )
+        .collect();
     Ok(format!(
         r##"{}
 <g transform="translate({} {}) scale({})">{inner}</g>
-{}{}{}{}
+{rows}
 </svg>"##,
         svg_open(l),
         l.lockup_x,
         l.lockup_y,
         l.lockup_scale,
-        line(TAGLINE[0], l.tagline_y[0], l.tagline_size, 600, "#0b1220"),
-        line(TAGLINE[1], l.tagline_y[1], l.tagline_size, 600, "#0b1220"),
-        line(SUBLINE[0], l.subline_y[0], l.subline_size, 400, "#334155"),
-        line(SUBLINE[1], l.subline_y[1], l.subline_size, 400, "#334155"),
     ))
 }
 
