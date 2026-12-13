@@ -10,31 +10,24 @@
 [![homebrew](https://img.shields.io/github/v/release/mcpgrader/mcpgrader?label=homebrew&logo=homebrew)](https://github.com/mcpgrader/homebrew-tap)
 [![skill](https://img.shields.io/npm/v/@mcpgrader/skill?label=skill)](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md)
 
-Report cards for MCP servers and CLIs. One offline binary that grades your
+Report cards for MCP servers. One offline binary that grades your
 [Model Context Protocol](https://modelcontextprotocol.io) server A to F on spec
 conformance, tool quality, security and token cost, in your terminal and in CI.
-It also grades command-line tools (experimental) on help, version and error
-conventions, help quality and the token cost of learning them, the things people
-and coding agents rely on.
+It can also grade command-line tools ([experimental](#grade-a-cli-experimental)).
 
 See it on real servers: the [leaderboard](https://mcpgrader.github.io/leaderboard/), a demo of report cards
 for a selection of popular MCP servers, re-checked daily.
 
 ![mcpgrader grading an MCP server in the terminal](https://raw.githubusercontent.com/mcpgrader/mcpgrader/main/docs/demo.svg)
 
-## Share your report card
-
-Add `--card` to any grade to also write a 1200x630 PNG card (grade, score, category bars, finding counts) for your README or a post:
-
-```bash
-mcpgrader --card card.png -- node build/index.js
-mcpgrader cli --card card.png -- gh
-mcpgrader card verify card.png   # check a card against the data embedded in it
-```
-
-The card never shows a URL, path, header or description. See [Report cards](https://github.com/mcpgrader/mcpgrader/blob/main/docs/report-cards.md).
-
 ## Why
+
+An agent only knows your server through what `tools/list` says. Vague names and
+descriptions lead to the wrong tool or the wrong arguments. Every tool definition
+costs context tokens in every session, so a bloated list makes the agent slower
+and more expensive. Tool descriptions also go straight into the model's prompt, so
+hidden instructions or lookalike Unicode in them are an attack surface. These
+problems are easy to miss by hand, and mcpgrader points to each one with a fix.
 
 - **Offline, single binary.** No account, no service, no network during grading. Checks are pure functions of what the server advertises, and mcpgrader never calls a tool unless you list fixtures in a config file ([details](https://github.com/mcpgrader/mcpgrader/blob/main/docs/usage.md#measuring-call-latency-opt-in)).
 - **An A to F report card.** Spec conformance, tool quality, security and token cost roll up into one letter, with the findings and fixes behind it.
@@ -136,6 +129,18 @@ Every rule, with its severity, is listed in [Checks](https://github.com/mcpgrade
 ## How grading works
 
 The overall score is 30% Security, 30% Quality, 25% Performance and 15% Spec, and maps to a letter: A from 90, B from 80, C from 70, D from 60, otherwise F. Errors cap the grade (one error caps it at B, two at C, a security error at D, an SEC001 error at F), and a `tools/list` over 20,000 tokens caps it at C. Below A, the report says why in up to three reasons. Severity overrides and `--disable` run before scoring. See [Grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/grading.md) for the details, [the rubric](https://github.com/mcpgrader/mcpgrader/blob/main/docs/rubric.md) for the weights and [the calibration](https://github.com/mcpgrader/mcpgrader/blob/main/docs/calibration.md) for how they were tuned against real servers.
+
+## Share your report card
+
+Add `--card` to any grade to also write a 1200x630 PNG card (grade, score, category bars, finding counts) for your README or a post:
+
+```bash
+mcpgrader --card card.png -- node build/index.js
+mcpgrader cli --card card.png -- gh
+mcpgrader card verify card.png   # check a card against the data embedded in it
+```
+
+The card never shows a URL, path, header or description. See [Report cards](https://github.com/mcpgrader/mcpgrader/blob/main/docs/report-cards.md).
 
 ## Fix your server with an agent
 
