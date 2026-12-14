@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.12
+
 ### Added
 - Bitbucket Pipe: `ghcr.io/mcpgrader/mcpgrader-pipe`, a Docker image (Node.js 22, Python 3, `uv`, mcpgrader) that grades an MCP server, or with `CLI` a command-line tool, in Bitbucket Pipelines. It writes the markdown, JSON and JUnit reports (the Tests tab), sends a Code Insights report with the findings as annotations, and can post and update a pull request comment with a repository access token. It is released with each CLI version, gated by the same approval as npm and crates. See [docs/bitbucket-pipe.md](docs/bitbucket-pipe.md).
 
