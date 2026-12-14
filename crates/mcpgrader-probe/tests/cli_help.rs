@@ -44,6 +44,16 @@ fn clap() {
 }
 
 #[test]
+fn clap_long_help_puts_print_help_on_the_next_line() {
+    // `--help` on a clap command with long descriptions: each description is on its own line.
+    let help = parsed("clap-long.txt");
+    assert_eq!(help.framework.as_deref(), Some("clap"));
+    assert_eq!(help.confidence, Confidence::High);
+    assert_eq!(command_names(&help), ["snapshot", "help"]);
+    assert!(help.long_flags.iter().any(|f| f == "--max-depth"));
+}
+
+#[test]
 fn cobra_style_upper_case_sections() {
     let help = parsed("cobra.txt");
     assert_eq!(help.confidence, Confidence::High);

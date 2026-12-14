@@ -216,12 +216,7 @@ fn detect_framework(text: &str) -> Option<String> {
         "oclif"
     } else if has("display help for command") {
         "commander"
-    } else if has("Usage:")
-        && has("Options:")
-        && text
-            .lines()
-            .any(|line| line.contains("-h, --help") && line.contains("Print help"))
-    {
+    } else if has("Usage:") && has("Options:") && has_clap_help_flag(&lines) {
         "clap"
     } else if text.lines().any(|line| line.starts_with("usage:"))
         && (has("options:") || has("optional arguments:"))
@@ -233,6 +228,19 @@ fn detect_framework(text: &str) -> Option<String> {
         return None;
     };
     Some(name.to_string())
+}
+
+/// clap's `-h, --help` entry: `Print help` on the same line in short help, or on the next
+/// non-empty line in long help (`--help` when any argument has a long description).
+fn has_clap_help_flag(lines: &[&str]) -> bool {
+    lines.iter().enumerate().any(|(i, line)| {
+        line.starts_with("-h, --help")
+            && (line.contains("Print help")
+                || lines[i + 1..]
+                    .iter()
+                    .find(|next| !next.is_empty())
+                    .is_some_and(|next| next.starts_with("Print help")))
+    })
 }
 
 #[derive(Default)]

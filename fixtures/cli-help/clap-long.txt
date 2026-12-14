@@ -1,0 +1,21 @@
+Grade a command-line tool A to F for use by people and coding agents.
+
+Usage: mcpgrader cli [OPTIONS] -- <COMMAND>...
+       mcpgrader cli <COMMAND>
+
+Commands:
+  snapshot  Probe a command-line tool and write the raw snapshot as JSON, without grading it
+  help      Print this message or the help of the given subcommand(s)
+
+Arguments:
+  <COMMAND>...
+          The command to grade, after `--`
+
+Options:
+      --max-depth <N>
+          Deepest subcommand path to probe. The root is 0
+          
+          [default: 2]
+
+  -h, --help
+          Print help (see a summary with '-h')
