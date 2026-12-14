@@ -46,6 +46,22 @@ jobs:
         if: matrix.os == 'ubuntu-latest'
         run: scripts/check-action-runtimes.sh
 
+  # Grades this commit's own CLI with itself. Fails when the grade drops below A, so a change to the help text,
+  # flags or error behaviour that makes mcpgrader worse to use for people and agents is caught in review.
+  self-grade:
+    name: self-grade CLI
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo build --release --locked -p mcpgrader
+      - name: mcpgrader cli grades A
+        run: >-
+          target/release/mcpgrader cli --fail-under A --no-interactive
+          --report "markdown=$GITHUB_STEP_SUMMARY"
+          -- target/release/mcpgrader
+
   # Draws the README hero banner again and compares it with assets/readme/hero.png. Not a required check.
   readme-cards:
     name: readme cards

@@ -22,6 +22,7 @@ How mcpgrader is tested, what the tests cover today, and what is missing. The nu
 | Skill tarball smoke test | `node npm/skill/scripts/stage.js npm-dist/skill`, `npm pack`, then `scripts/skill-smoke.sh <tarball>` | Node, npm | yes, Ubuntu |
 | Skill copy in sync | `scripts/sync-skill.sh --check` | | yes |
 | Leaderboard demo | `scripts/leaderboard-demo.sh <dir>` | | yes |
+| mcpgrader's own CLI grades A | `cargo build --release -p mcpgrader`, then `target/release/mcpgrader cli --fail-under A -- target/release/mcpgrader` (the `self-grade CLI` job of `ci.yml`) | a release build | yes, Ubuntu |
 | Links in README and docs | `scripts/check-links.sh` | Node | yes |
 | Action runtime table | `scripts/check-action-runtimes.sh` | | yes |
 | Shell scripts | `shellcheck scripts/*.sh install.sh` | `shellcheck` | no |
