@@ -1,0 +1,11 @@
+name: mcpgrader
+image: ghcr.io/mcpgrader/mcpgrader-pipe:0.4.11
+description: Grade an MCP server A to F. Writes a report, a Tests tab result, a Code Insights report on the commit and an optional pull request comment.
+repository: https://github.com/mcpgrader/mcpgrader
+maintainer: mcpgrader
+tags:
+  - mcp
+  - ai
+  - lint
+  - security
+  - testing

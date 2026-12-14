@@ -5,9 +5,10 @@
 #   scripts/bump.sh [--dry-run] [--yes] skill patch|minor|major|pre|<version>
 #
 # cli    [workspace.package] version and the `=` pins of the internal crates in Cargo.toml,
-#        Cargo.lock, and a CHANGELOG.md section for the new version (Unreleased moves under it).
-#        Branch release/vX.Y.Z, PR "chore: release X.Y.Z". The npm packages carry no version in
-#        git (0.0.0-dev); they are stamped at release time.
+#        Cargo.lock, a CHANGELOG.md section for the new version (Unreleased moves under it), and the
+#        `mcpgrader-pipe:<version>` image tag in bitbucket-pipe/pipe.yml, bitbucket-pipe/README.md and
+#        docs/bitbucket-pipe.md. Branch release/vX.Y.Z, PR "chore: release X.Y.Z". The npm packages
+#        carry no version in git (0.0.0-dev); they are stamped at release time.
 # skill  version in skills/mcpgrader/package.json, a skills/mcpgrader/CHANGELOG.md section for the new
 #        version (Unreleased moves under it), and the plugin copy: scripts/sync-skill.sh stamps the version into
 #        plugins/mcpgrader/.claude-plugin/plugin.json. Branch release/skill-vX.Y.Z, PR "chore: release skill X.Y.Z".
@@ -105,12 +106,15 @@ if [ -n "$(git ls-remote --tags origin "refs/tags/$tag")" ]; then
   exit 1
 fi
 
+# Files that name the Bitbucket Pipe image with the full CLI version.
+pipe_files="bitbucket-pipe/pipe.yml bitbucket-pipe/README.md docs/bitbucket-pipe.md"
+
 body="Bumps the $stream version from $current to $new.
 
 Merging this starts the release: once CI passes on main, tag-release.yml tags \`$tag\` and starts the release workflow, which waits for approval of the \`release\` environment. See docs/releasing.md."
 
 if [ "$stream" = cli ]; then
-  files_note="Cargo.toml (workspace version and the internal \`=\` pins), Cargo.lock, CHANGELOG.md"
+  files_note="Cargo.toml (workspace version and the internal \`=\` pins), Cargo.lock, CHANGELOG.md, $pipe_files (the mcpgrader-pipe image tag)"
 else
   files_note="$version_file, $changelog, plugins/mcpgrader/.claude-plugin/plugin.json (stamped by scripts/sync-skill.sh)"
 fi
@@ -187,7 +191,14 @@ apply() {
     fi
     cargo update --workspace
     add_changelog_section "$changelog"
-    git add Cargo.toml Cargo.lock CHANGELOG.md
+    for f in $pipe_files; do
+      tmp="$(mktemp)"
+      sed -E "s/mcpgrader-pipe:[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?/mcpgrader-pipe:$new/g" "$f" >"$tmp"
+      mv "$tmp" "$f"
+      grep -q "mcpgrader-pipe:$new" "$f" || { echo "no mcpgrader-pipe image tag to update in $f" >&2; exit 1; }
+    done
+    # shellcheck disable=SC2086 # pipe_files is a fixed list of paths without spaces
+    git add Cargo.toml Cargo.lock CHANGELOG.md $pipe_files
   else
     node -e '
       const fs = require("fs");

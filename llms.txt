@@ -38,6 +38,7 @@ Output formats: terminal, json, markdown, sarif, junit.
 - [Grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/grading.md): how scores become a letter and what caps a grade.
 - [Checks](https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md): every rule (SPEC, QUAL, SEC, PERF, MIG) with its severity and fix.
 - [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md): grade on pull requests, comments, SARIF, lockfile, permissions, fork pull requests, pinning.
+- [Bitbucket Pipe](https://github.com/mcpgrader/mcpgrader/blob/main/docs/bitbucket-pipe.md): grade in Bitbucket Pipelines, with the Tests tab, Code Insights and a pull request comment.
 - [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md): install the mcpgrader skill into coding agents with `npx @mcpgrader/skill`.
 - [OAuth servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grade servers behind OAuth or SSO through `mcp-remote`.
 - [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md): `mcpgrader cli`, the experimental A to F grade for command-line tools: what is run, the sandbox, rules and scoring.

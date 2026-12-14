@@ -51,6 +51,10 @@ mcpgrader-core = { path = "crates/mcpgrader-core", version = "=$cli" }
 [profile.release]
 lto = true
 TOML
+  mkdir -p "$W/bitbucket-pipe" "$W/docs"
+  printf 'name: mcpgrader\nimage: ghcr.io/mcpgrader/mcpgrader-pipe:%s\n' "$cli" >"$W/bitbucket-pipe/pipe.yml"
+  printf -- '- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:%s\n  other: mcpgrader-pipe:0.4\n' "$cli" >"$W/bitbucket-pipe/README.md"
+  printf 'pin ghcr.io/mcpgrader/mcpgrader-pipe:%s or mcpgrader-pipe:0\n' "$cli" >"$W/docs/bitbucket-pipe.md"
   printf '# lock\n' >"$W/Cargo.lock"
   printf '# Changelog\n\n## Unreleased\n\n- a change\n\n## %s\n\n- older\n' "$cli" >"$W/CHANGELOG.md"
   printf '# Skill changelog\n\n## Unreleased\n\n- a skill change\n\n## %s\n' "$skill" >"$W/skills/mcpgrader/CHANGELOG.md"
@@ -133,10 +137,12 @@ new_repo
 t_run bump --dry-run cli patch
 t_contains "$T_OUT" "would run: git switch -c release/v0.3.3 origin/main --no-track"
 t_contains "$T_OUT" "would run: cargo update --workspace"
+t_contains "$T_OUT" "bitbucket-pipe/pipe.yml"
 t_contains "$T_OUT" "gh pr create --base main --head release/v0.3.3 --title \"chore: release 0.3.3\""
 t_run bump --dry-run skill patch
 t_contains "$T_OUT" "would run: git switch -c release/skill-v0.2.2 origin/main --no-track"
 t_not_contains "$T_OUT" "cargo update" "the skill stream does not touch Cargo.lock"
+t_not_contains "$T_OUT" "bitbucket-pipe" "the skill stream does not touch the pipe"
 t_contains "$T_OUT" "plugins/mcpgrader/.claude-plugin/plugin.json"
 
 t_case "the version is read from origin/main, not from a local edit"
@@ -259,7 +265,10 @@ t_eq "release/v0.3.3" "$(branch_now)"
 t_eq "chore: release 0.3.3" "$(git_w log -1 --format=%s)"
 t_eq "CHANGELOG.md
 Cargo.lock
-Cargo.toml" "$(git_w show --name-only --format= HEAD | LC_ALL=C sort)" "the commit must hold exactly these files"
+Cargo.toml
+bitbucket-pipe/README.md
+bitbucket-pipe/pipe.yml
+docs/bitbucket-pipe.md" "$(git_w show --name-only --format= HEAD | LC_ALL=C sort)" "the commit must hold exactly these files"
 cargo_toml="$(cat "$W/Cargo.toml")"
 t_contains "$cargo_toml" 'version = "0.3.3"
 edition' "workspace version"
@@ -272,6 +281,12 @@ t_eq "## Unreleased
 ## 0.3.3
 
 - a change" "$(sed -n '3,7p' "$W/CHANGELOG.md" | sed '/^$/N;/^\n$/D')" "Unreleased notes move under the new version"
+t_eq "name: mcpgrader
+image: ghcr.io/mcpgrader/mcpgrader-pipe:0.3.3" "$(cat "$W/bitbucket-pipe/pipe.yml")" "pipe.yml image tag"
+t_contains "$(cat "$W/bitbucket-pipe/README.md")" "docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.3.3" "README example"
+t_contains "$(cat "$W/bitbucket-pipe/README.md")" "mcpgrader-pipe:0.4" "a major.minor pin stays"
+t_contains "$(cat "$W/docs/bitbucket-pipe.md")" 'mcpgrader-pipe:0.3.3 or mcpgrader-pipe:0' "docs pin, major pin stays"
+t_not_contains "$(cat "$W/bitbucket-pipe/pipe.yml" "$W/bitbucket-pipe/README.md" "$W/docs/bitbucket-pipe.md")" "0.3.2" "no old version may remain"
 t_contains "$(calls)" "cargo update --workspace"
 t_contains "$(calls)" "gh [pr] [create] [--base] [main] [--head] [release/v0.3.3] [--title] [chore: release 0.3.3] [--body]"
 t_contains "$(calls)" "tags \`v0.3.3\`" "the PR body names the tag"
@@ -286,6 +301,8 @@ t_run bump --yes cli patch
 t_rc 0
 t_eq "release/v0.4.0" "$(branch_now)"
 t_contains "$(cat "$W/Cargo.toml")" 'version = "=0.4.0"'
+t_contains "$(cat "$W/bitbucket-pipe/pipe.yml")" "mcpgrader-pipe:0.4.0" "a pre-release image tag is replaced whole"
+t_not_contains "$(cat "$W/bitbucket-pipe/pipe.yml")" "alpha"
 t_not_contains "$(cat "$W/Cargo.toml")" "alpha"
 
 t_case "cli --yes starts from origin/main even when the local checkout is on another branch"
@@ -296,6 +313,19 @@ t_run bump --yes cli minor
 t_rc 0
 t_eq "release/v0.4.0" "$(branch_now)"
 t_no_file "$W/feature.txt" "the release branch must not carry unrelated local commits"
+
+t_case "cli --yes to a pre-release version writes the pre-release image tag"
+new_repo
+t_run bump --yes cli 0.4.0-rc.1
+t_rc 0
+t_contains "$(cat "$W/bitbucket-pipe/pipe.yml")" "mcpgrader-pipe:0.4.0-rc.1"
+
+t_case "cli --yes without an image tag in a pipe file stops the release"
+new_repo
+printf 'name: mcpgrader\n' >"$W/bitbucket-pipe/pipe.yml"; git_w commit -q -am "no tag"; git_w push -q origin main
+t_run bump --yes cli patch
+t_rc 1
+t_contains "$T_OUT" "no mcpgrader-pipe image tag to update in bitbucket-pipe/pipe.yml"
 
 t_case "skill --yes: package.json, changelog, plugin copy and PR"
 new_repo

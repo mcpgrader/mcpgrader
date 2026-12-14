@@ -4,7 +4,7 @@ A release is two independent streams. Each has its own version, its own tag and 
 
 | Stream | Version lives in | Tag | Release workflow | Publishes |
 |---|---|---|---|---|
-| `cli` | `[workspace.package] version` in `Cargo.toml` | `vX.Y.Z` or `vX.Y.Z-pre` | `release.yml` | GitHub release with binaries, Homebrew formula asset, 6 npm packages (5 when the Windows build failed), 6 crates |
+| `cli` | `[workspace.package] version` in `Cargo.toml` | `vX.Y.Z` or `vX.Y.Z-pre` | `release.yml` | GitHub release with binaries, Homebrew formula asset, 6 npm packages (5 when the Windows build failed), 6 crates, the Bitbucket Pipe image on GHCR |
 | `skill` | `skills/mcpgrader/package.json` | `skill-vX.Y.Z` | `release-skill.yml` | GitHub release with `mcpgrader-skill-<version>.zip`, the npm package `@mcpgrader/skill`. See [Releasing the skill](#releasing-the-skill) |
 
 How a CLI release flows:
@@ -12,7 +12,7 @@ How a CLI release flows:
 1. `scripts/bump.sh cli ...` opens a "chore: release X.Y.Z" PR.
 2. You merge it. CI runs on `main`.
 3. [`tag-release.yml`](../.github/workflows/tag-release.yml) runs when CI or the Action self-test finishes on that commit. Once the required checks (`fmt + clippy + test (ubuntu-latest)` and `test`, the same as the branch protection) have passed, it tags the commit `vX.Y.Z` and starts `release.yml` on the tag. Jobs that are not required, such as the macOS ones, do not hold the tag back. A schedule also runs it every 15 minutes (and it can be started by hand with `gh workflow run tag-release.yml`), so a run that found the checks still pending is always followed up; tagging is idempotent, so a run with nothing new to tag does nothing. A scheduled run tags the head of `main` at that time. The list lives in `REQUIRED_CHECKS` in the workflow and is checked by `scripts/required-checks.sh`: keep it in sync with the branch protection.
-4. `release.yml` builds the binaries, publishes the GitHub release, then the `npm` and `crates` jobs wait for approval of the `release` environment and publish. Approve within the 2-day window of a new trusted publisher (see [Expiry](#expiry)). One approval dialog should cover both jobs if GitHub groups them, which is **not verified** (see [Our deviation](#our-deviation-direct-publish-one-approval)).
+4. `release.yml` builds the binaries, publishes the GitHub release, then the `npm`, `crates` and `bitbucket-pipe` jobs wait for approval of the `release` environment and publish. Approve within the 2-day window of a new trusted publisher (see [Expiry](#expiry)). One approval dialog should cover both jobs if GitHub groups them, which is **not verified** (see [Our deviation](#our-deviation-direct-publish-one-approval)).
 
 Before relying on this, do a first automated release with an alpha (for example `scripts/bump.sh cli pre`) to confirm the points marked "not verified" below.
 
@@ -47,6 +47,12 @@ The dist-tag is always passed explicitly (`scripts/npm-lib.sh`, `npm_publish_tag
 The unscoped `mcpgrader` package has a `0.0.1` placeholder as `latest`, so until the first stable release the README tells people to use `mcpgrader@next`. Change the README to the plain `npx mcpgrader` and `npm i -g mcpgrader` after the first stable release.
 
 crates.io: `mcpgrader-core`, `mcpgrader-tokens`, `mcpgrader-checks`, `mcpgrader-probe`, `mcpgrader-report`, then `mcpgrader`, in that order (`mcpgrader-probe` has a dev-dependency on `mcpgrader-checks`, so checks goes first). `mcpgrader-fixture-server` is test-only and has `publish = false`.
+
+Container registry, from the `bitbucket-pipe` job (see [Bitbucket Pipe image](#bitbucket-pipe-image)):
+
+| Image | Tags |
+|---|---|
+| `ghcr.io/mcpgrader/mcpgrader-pipe` (linux/amd64 and linux/arm64) | `<version>`, and for a stable version also `<major>.<minor>`, `<major>` and `latest`. A pre-release only gets its own `<version>` tag |
 
 ### Linux: glibc only
 
@@ -199,6 +205,19 @@ On a push of a `v[0-9]+.[0-9]+.[0-9]+*` tag, or `workflow_dispatch` with an exis
 6. `homebrew` job (environment `release`, stable versions only): downloads the release's `mcpgrader.rb` and commits it to `Formula/mcpgrader.rb` in `mcpgrader/homebrew-tap`, so `brew install mcpgrader/tap/mcpgrader` gets the new version. Pre-releases never update the tap. It needs the `HOMEBREW_TAP_TOKEN` secret (see "Homebrew tap" below) and skips with a notice while that secret is missing.
 
 The registry jobs and the tap job run after the GitHub release is published, because the npm packages are built from its assets (a draft release cannot be downloaded by tag). The Windows build is best-effort (`OPTIONAL_PLATFORMS="win32-x64"` in `scripts/npm-stage.sh`). If its archive is missing, `npm-stage.sh` skips `@mcpgrader/win32-x64`, removes it from `mcpgrader`'s `optionalDependencies`, and writes a warning to the log and the job summary, and the rest is published. The trade-off: that version ships without Windows support (Windows users get the "platform package is not installed" message), and because the version is then published, it cannot be added later. To get Windows for that version, do not approve the environment, fix the build and re-run. Any other missing archive still fails the job. `first-publish-npm.sh` stays strict. The crates job does not depend on any of this.
+
+7. `bitbucket-pipe` job (environment `release`, `packages: write`): builds `bitbucket-pipe/` for `linux/amd64` and `linux/arm64` with `MCPGRADER_VERSION` set to the tag without the `v` (the Dockerfile downloads and checks that release's Linux archives) and pushes the image tags above to `ghcr.io/mcpgrader/mcpgrader-pipe`. It uses the job's `github.token` to log in to GHCR, so it has no stored secret.
+
+## Bitbucket Pipe image
+
+`bitbucket-pipe/` holds the Bitbucket Pipe (see [Bitbucket Pipe](bitbucket-pipe.md)). It is not a stream of its own: its version is the CLI version, and the image carries the matching `mcpgrader` binary.
+
+- `scripts/bump.sh cli ...` updates the `mcpgrader-pipe:<version>` image tag in `bitbucket-pipe/pipe.yml`, `bitbucket-pipe/README.md` and `docs/bitbucket-pipe.md` in the release PR. Those examples name the new image for a short time before it exists, until the `bitbucket-pipe` job has pushed it.
+- The `bitbucket-pipe` job waits for the same approval of the `release` environment as `npm`, `crates` and `homebrew`, and runs after `publish`, because the image downloads the release archives.
+- Nothing is published on a pull request. The `bitbucket-pipe-image` CI job (not required) builds the Dockerfile without pushing and grades `fixtures/snapshots/good.json` with it. It builds the workspace version when that release exists and falls back to the newest stable release, as on a release PR.
+- Rebuilding an older tag moves `<major>.<minor>`, `<major>` and `latest` to that older build. Only rebuild the newest stable tag.
+
+**One-time setup after the first push: make the package public.** The first push creates the GHCR package `mcpgrader-pipe` and it is **private** by default, and Bitbucket cannot pull a private image without credentials. On GitHub open the `mcpgrader` organisation, **Packages**, `mcpgrader-pipe`, **Package settings**, **Change visibility**, and set it to **Public**. Also check that **Manage Actions access** lists `mcpgrader/mcpgrader` with **Write**, so later pushes from the workflow work. Then check it from a machine that is not logged in to GHCR: `docker pull ghcr.io/mcpgrader/mcpgrader-pipe:<version>`.
 
 ## Homebrew tap
 

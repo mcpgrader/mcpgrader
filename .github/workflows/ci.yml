@@ -137,11 +137,11 @@ jobs:
       - name: Syntax check
         run: |
           sh -n install.sh
-          for f in scripts/*.sh; do bash -n "$f"; done
+          for f in scripts/*.sh bitbucket-pipe/pipe.sh bitbucket-pipe/test/*.sh; do bash -n "$f"; done
       - name: shellcheck
         run: |
           shellcheck --version
-          shellcheck -x install.sh scripts/*.sh
+          shellcheck -x install.sh scripts/*.sh bitbucket-pipe/pipe.sh bitbucket-pipe/test/*.sh
       - name: actionlint
         env:
           ACTIONLINT_VERSION: "1.7.12"
@@ -155,8 +155,8 @@ jobs:
           "$RUNNER_TEMP/actionlint/actionlint" -color
 
   # Tests for the install and release tooling: install.sh, bump.sh, tag-release.sh (the decision logic of
-  # tag-release.yml), homebrew-formula.sh, check-action-runtimes.sh and the npm helper. They run against stubs
-  # and throwaway git repos, with no network.
+  # tag-release.yml), homebrew-formula.sh, check-action-runtimes.sh and the npm helper, and for the Bitbucket
+  # Pipe's entry script. They run against stubs, a mock HTTP server and throwaway git repos, with no network.
   script-tests:
     name: script tests (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -173,7 +173,7 @@ jobs:
       - name: Shell tests
         run: |
           status=0
-          for t in scripts/*.test.sh; do
+          for t in scripts/*.test.sh bitbucket-pipe/test/*.test.sh; do
             echo "::group::$t"
             "$t" || status=1
             echo "::endgroup::"
@@ -181,6 +181,42 @@ jobs:
           exit "$status"
       - name: npm helper tests
         run: node --test scripts/npm-lib.test.js
+
+  # Builds the Bitbucket Pipe image without pushing it and grades a snapshot with it. A release PR bumps to a
+  # version whose assets do not exist yet, so the build falls back to the newest stable release. Not a required check.
+  bitbucket-pipe-image:
+    name: bitbucket pipe image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Build the image
+        run: |
+          version=$(awk '/^\[workspace.package\]/ {in_pkg=1; next} /^\[/ {in_pkg=0} in_pkg && /^version *=/ {gsub(/"/, "", $3); print $3; exit}' Cargo.toml)
+          if ! curl -fsSLI -o /dev/null "https://github.com/mcpgrader/mcpgrader/releases/download/v$version/mcpgrader-x86_64-unknown-linux-gnu.tar.gz.sha256"; then
+            latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -v -e '-' | head -n 1)"
+            echo "::notice::mcpgrader $version is not released yet, building the image with ${latest#v}"
+            version="${latest#v}"
+          fi
+          docker build --build-arg "MCPGRADER_VERSION=$version" -t mcpgrader-pipe:ci bitbucket-pipe
+          docker image ls mcpgrader-pipe:ci
+      - name: Tools are in the image
+        run: |
+          docker run --rm --entrypoint mcpgrader mcpgrader-pipe:ci --version
+          docker run --rm --entrypoint node mcpgrader-pipe:ci --version
+          docker run --rm --entrypoint uvx mcpgrader-pipe:ci --version
+          docker run --rm --entrypoint python3 mcpgrader-pipe:ci --version
+      - name: Grade a snapshot
+        run: |
+          clone=/opt/atlassian/pipelines/agent/build
+          docker run --rm -v "$PWD:$clone" -w "$clone" \
+            -e BITBUCKET_CLONE_DIR="$clone" -e SNAPSHOT=fixtures/snapshots/good.json \
+            -e CODE_INSIGHTS=false -e COMMENT=false \
+            mcpgrader-pipe:ci
+          test -s mcpgrader-reports/mcpgrader.md
+          test -s mcpgrader-reports/mcpgrader.json
+          test -s test-results/mcpgrader.xml
 
   # Stages, packs and smoke tests the npm packages from a local linux build, the same way
   # release.yml does from the release archives. Other platforms get placeholder archives

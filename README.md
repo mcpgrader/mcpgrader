@@ -31,7 +31,7 @@ problems are easy to miss by hand, and mcpgrader points to each one with a fix.
 
 - **Offline, single binary.** No account, no service, no network during grading. Checks are pure functions of what the server advertises, and mcpgrader never calls a tool unless you list fixtures in a config file ([details](https://github.com/mcpgrader/mcpgrader/blob/main/docs/usage.md#measuring-call-latency-opt-in)).
 - **An A to F report card.** Spec conformance, tool quality, security and token cost roll up into one letter, with the findings and fixes behind it.
-- **CI native.** Exit codes, `--fail-under`, markdown, SARIF and JUnit output, a lockfile for changed tools, and a GitHub Action that comments on pull requests.
+- **CI native.** Exit codes, `--fail-under`, markdown, SARIF and JUnit output, a lockfile for changed tools, a GitHub Action and a Bitbucket Pipe that comment on pull requests.
 
 ## Quick start
 
@@ -164,6 +164,7 @@ not test what a tool does when it runs.
 - [Checks](https://github.com/mcpgrader/mcpgrader/blob/main/docs/checks.md): every rule.
 - [CLI grading](https://github.com/mcpgrader/mcpgrader/blob/main/docs/cli-grading.md): `mcpgrader cli`, the experimental grade for command-line tools.
 - [GitHub Action](https://github.com/mcpgrader/mcpgrader/blob/main/docs/github-action.md): inputs, outputs and examples.
+- [Bitbucket Pipe](https://github.com/mcpgrader/mcpgrader/blob/main/docs/bitbucket-pipe.md): the same for Bitbucket Pipelines, with Code Insights and the Tests tab.
 - [Report cards](https://github.com/mcpgrader/mcpgrader/blob/main/docs/report-cards.md): `--card`, a shareable PNG of a grade, and `mcpgrader card verify`.
 - [Agent skill](https://github.com/mcpgrader/mcpgrader/blob/main/docs/agent-skill.md): the plugin, the fix loop and guardrails.
 - [OAuth/SSO servers](https://github.com/mcpgrader/mcpgrader/blob/main/docs/oauth-servers.md): grading servers behind a browser login through `mcp-remote`.
