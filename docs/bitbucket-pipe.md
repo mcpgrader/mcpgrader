@@ -152,7 +152,7 @@ CLI grading is experimental: see [CLI grading](cli-grading.md) for what is run a
     FAIL_UNDER: "B"
 ```
 
-`CLI` is split on whitespace and never run through a shell. A word with a `/` that names an existing file is made
+`CLI` is one line, split on spaces and never run through a shell. A word with a `/` that names an existing file is made
 absolute against the clone directory, because the probe runs the tool in an empty temporary directory. `HEADERS`, `LOCKED`
 and `LOCKFILE` do not apply. Set `KEEP_HOME: "true"` (mcpgrader 0.4.10 or newer, which every pipe version from 0.4.11 has) for
 a tool that needs its own config, at the cost of isolation.

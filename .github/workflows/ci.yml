@@ -194,11 +194,17 @@ jobs:
       - name: Build the image
         run: |
           version=$(awk '/^\[workspace.package\]/ {in_pkg=1; next} /^\[/ {in_pkg=0} in_pkg && /^version *=/ {gsub(/"/, "", $3); print $3; exit}' Cargo.toml)
-          if ! curl -fsSLI -o /dev/null "https://github.com/mcpgrader/mcpgrader/releases/download/v$version/mcpgrader-x86_64-unknown-linux-gnu.tar.gz.sha256"; then
-            latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -v -e '-' | head -n 1)"
-            echo "::notice::mcpgrader $version is not released yet, building the image with ${latest#v}"
-            version="${latest#v}"
-          fi
+          # Only a 404 means "not released yet" (a release PR). Any other failure is a real error.
+          status="$(curl -sSLI -o /dev/null -w '%{http_code}' --retry 3 "https://github.com/mcpgrader/mcpgrader/releases/download/v$version/mcpgrader-x86_64-unknown-linux-gnu.tar.gz.sha256")" || status=000
+          case "$status" in
+            200) ;;
+            404)
+              latest="$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | grep -v -e '-' | head -n 1)"
+              echo "::notice::mcpgrader $version is not released yet, building the image with ${latest#v}"
+              version="${latest#v}"
+              ;;
+            *) echo "::error::Checking the v$version release asset failed with HTTP $status"; exit 1 ;;
+          esac
           docker build --build-arg "MCPGRADER_VERSION=$version" -t mcpgrader-pipe:ci bitbucket-pipe
           docker image ls mcpgrader-pipe:ci
       - name: Tools are in the image

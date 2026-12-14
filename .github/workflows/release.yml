@@ -371,12 +371,20 @@ jobs:
           version="${TAG#v}"
           image=ghcr.io/mcpgrader/mcpgrader-pipe
           tags="$image:$version"
+          # The moving tags (<major>.<minor>, <major>, latest) only follow the newest stable release, so
+          # re-dispatching an older tag never moves users pinned to :0 or :latest backwards.
+          git fetch --quiet --force --tags origin
+          newest="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' | grep -v -- - | sort -V | tail -n 1)"
           case "$version" in
             *-*) ;;
             *)
-              major="${version%%.*}"
-              minor="${version#*.}"; minor="${minor%%.*}"
-              tags="$tags,$image:$major.$minor,$image:$major,$image:latest"
+              if [ "$TAG" = "$newest" ]; then
+                major="${version%%.*}"
+                minor="${version#*.}"; minor="${minor%%.*}"
+                tags="$tags,$image:$major.$minor,$image:$major,$image:latest"
+              else
+                echo "::notice::$TAG is not the newest stable release ($newest): only $image:$version is pushed"
+              fi
               ;;
           esac
           echo "version=$version" >> "$GITHUB_OUTPUT"

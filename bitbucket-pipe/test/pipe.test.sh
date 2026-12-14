@@ -341,6 +341,23 @@ pipe COMMAND=true "${commit_env[@]}" FAKE_EXIT=1
 t_rc 1
 t_eq "FAILED" "$(req 1 body | jq -r .result)"
 
+t_case "Code Insights: FAILED on any non-zero exit with a report"
+fresh
+pipe COMMAND=true "${commit_env[@]}" FAKE_EXIT=4
+t_rc 4
+t_eq "FAILED" "$(req 1 body | jq -r .result)"
+
+t_case "a multi-line CLI or a CARD that is a directory exits 3"
+fresh
+pipe CODE_INSIGHTS=false "CLI=node ./dist/cli.js
+--flag"
+t_rc 3
+t_contains "$T_OUT" "one line"
+mkdir -p "$CLONE/cards"
+pipe COMMAND=true CODE_INSIGHTS=false CARD=cards
+t_rc 3
+t_contains "$T_OUT" "not a directory"
+
 t_case "Code Insights: annotations are mapped, errors first, security is a vulnerability"
 fresh
 pipe COMMAND=true "${commit_env[@]}"
@@ -465,6 +482,13 @@ t_rc 0
 t_eq 2 "$(request_count)"
 t_eq POST "$(req 2 method)"
 t_not_contains "$(cat "$mock/requests.log")" "evil.example"
+
+t_case "comment: outside a pull request pipeline the log says so"
+fresh
+pipe COMMAND=true "${commit_env[@]}" BITBUCKET_ACCESS_TOKEN=tok-1 CODE_INSIGHTS=false
+t_rc 0
+t_contains "$T_OUT" "not a pull request pipeline"
+t_eq 0 "$(request_count)"
 
 t_case "comment: a missing token prints a notice and calls nothing"
 fresh

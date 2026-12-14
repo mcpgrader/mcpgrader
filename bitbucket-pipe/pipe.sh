@@ -41,6 +41,7 @@ if [ "$count" -ne 1 ]; then
 fi
 if [ -n "$CLI" ]; then
   [ -n "${CLI//[[:space:]]/}" ] || fail_usage "The CLI variable is empty."
+  case "$CLI" in *$'\n'*) fail_usage "The CLI variable must be one line: the command and its fixed arguments, split on spaces." ;; esac
   if [ "$LOCKED" = true ] || [ -n "$LOCKFILE" ]; then
     fail_usage "The LOCKED and LOCKFILE variables do not apply to CLI targets."
   fi
@@ -125,6 +126,7 @@ if [ -n "$CARD" ]; then
     *--card*) ;;
     *) fail_usage "The CARD variable needs mcpgrader 0.4.5 or newer. Use a newer version of the pipe." ;;
   esac
+  [ -d "$card" ] && fail_usage "The CARD variable must name a PNG file, not a directory."
   mkdir -p "$(dirname "$card")"
   rm -f "$card"
   flags+=(--card "$card" --card-theme "$CARD_THEME")
@@ -206,7 +208,7 @@ code_insights() {
   local proxy="${MCPGRADER_PIPE_PROXY-http://host.docker.internal:29418}"
   local report="$base/repositories/${BITBUCKET_WORKSPACE:-}/${BITBUCKET_REPO_SLUG:-}/commit/$BITBUCKET_COMMIT/reports/mcpgrader"
   local result=PASSED
-  [ "$code" -eq 1 ] && result=FAILED
+  [ "$code" -ne 0 ] && result=FAILED
 
   jq -c --arg result "$result" '{
       title: "mcpgrader",
@@ -271,7 +273,9 @@ post_comment() {
   fi
 }
 
-if [ "$COMMENT" = true ] && [ -n "${BITBUCKET_PR_ID:-}" ]; then
+if [ "$COMMENT" = true ] && [ -z "${BITBUCKET_PR_ID:-}" ]; then
+  info "No pull request comment: this is not a pull request pipeline (BITBUCKET_PR_ID is not set)."
+elif [ "$COMMENT" = true ]; then
   if [ -z "$token" ]; then
     info "No pull request comment: BITBUCKET_ACCESS_TOKEN is not set. Add a repository access token with the pullrequest:write scope as a secured repository variable named BITBUCKET_ACCESS_TOKEN, or set COMMENT to false to hide this notice."
   elif [ -f "$md" ]; then

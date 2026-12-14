@@ -214,8 +214,8 @@ The registry jobs and the tap job run after the GitHub release is published, bec
 
 - `scripts/bump.sh cli ...` updates the `mcpgrader-pipe:<version>` image tag in `bitbucket-pipe/pipe.yml`, `bitbucket-pipe/README.md` and `docs/bitbucket-pipe.md` in the release PR. Those examples name the new image for a short time before it exists, until the `bitbucket-pipe` job has pushed it.
 - The `bitbucket-pipe` job waits for the same approval of the `release` environment as `npm`, `crates` and `homebrew`, and runs after `publish`, because the image downloads the release archives.
-- Nothing is published on a pull request. The `bitbucket-pipe-image` CI job (not required) builds the Dockerfile without pushing and grades `fixtures/snapshots/good.json` with it. It builds the workspace version when that release exists and falls back to the newest stable release, as on a release PR.
-- Rebuilding an older tag moves `<major>.<minor>`, `<major>` and `latest` to that older build. Only rebuild the newest stable tag.
+- Nothing is published on a pull request. The `bitbucket-pipe-image` CI job (not required) builds the Dockerfile without pushing and grades `fixtures/snapshots/good.json` with it. It builds the workspace version when that release exists and falls back to the newest stable release when the asset returns 404, as on a release PR. Any other failure to check the asset fails the job.
+- Only the newest stable tag moves `<major>.<minor>`, `<major>` and `latest`. Rebuilding an older tag pushes just its own version tag, with a notice in the job log.
 
 **One-time setup after the first push: make the package public.** The first push creates the GHCR package `mcpgrader-pipe` and it is **private** by default, and Bitbucket cannot pull a private image without credentials. On GitHub open the `mcpgrader` organisation, **Packages**, `mcpgrader-pipe`, **Package settings**, **Change visibility**, and set it to **Public**. Also check that **Manage Actions access** lists `mcpgrader/mcpgrader` with **Write**, so later pushes from the workflow work. Then check it from a machine that is not logged in to GHCR: `docker pull ghcr.io/mcpgrader/mcpgrader-pipe:<version>`.
 
