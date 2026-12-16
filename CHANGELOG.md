@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.13
+
 ### Changed
 - CLI003 accepts any versioning scheme, not only dotted numbers like `1.2.3`. A version form now counts when it exits 0 and its first line is short and holds a digit, so a build number (`build 4521`), a date (`20241215`), calver or a commit hash pass. Output that looks like help (a line starting with `usage`, or more than 20 lines) still does not count. `cli.version` in reports is filled for these tools too. The CLI rubric is now `cli-v2`.
 

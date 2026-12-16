@@ -12,7 +12,7 @@ pipelines:
         name: Grade the MCP server
         script:
           - npm ci && npm run build
-          - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+          - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
             variables:
               COMMAND: "node build/index.js"   # or URL: https://..., or SNAPSHOT: path.json
               FAIL_UNDER: "B"
@@ -24,7 +24,7 @@ pipelines:
           name: Grade the MCP server
           script:
             - npm ci && npm run build
-            - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+            - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
               variables:
                 COMMAND: "node build/index.js"
                 FAIL_UNDER: "B"
@@ -100,14 +100,14 @@ The terminal report is printed in the step log as usual.
 The image has Node.js 22 with `npx`, Python 3 and `uv` with `uvx`. A published server needs no build step:
 
 ```yaml
-- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
   variables:
     COMMAND: "npx -y @modelcontextprotocol/server-memory"
     FAIL_UNDER: "B"
 ```
 
 ```yaml
-- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
   variables:
     COMMAND: "uvx mcp-server-fetch"
     FAIL_UNDER: "B"
@@ -130,7 +130,7 @@ A server that needs other tools (a compiler, a database) is better graded from a
 ### Remote server with headers
 
 ```yaml
-- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
   variables:
     URL: "https://example.com/mcp"
     HEADERS: |
@@ -146,7 +146,7 @@ A server that needs other tools (a compiler, a database) is better graded from a
 CLI grading is experimental: see [CLI grading](cli-grading.md) for what is run and for the sandbox and its limits.
 
 ```yaml
-- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+- pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
   variables:
     CLI: "node ./dist/cli.js"
     FAIL_UNDER: "B"
@@ -176,7 +176,7 @@ has its own version tag. The tag is also the mcpgrader version inside the image.
 
 | Pin | Example | Trade-off |
 |---|---|---|
-| Exact version | `mcpgrader-pipe:0.4.12` | A known version and known grades. Update it yourself |
+| Exact version | `mcpgrader-pipe:0.4.13` | A known version and known grades. Update it yourself |
 | Minor or major | `mcpgrader-pipe:0.4`, `mcpgrader-pipe:0` | Gets fixes with no change on your side. A release can change rules and grades (the report records the rule versions) |
 | `latest` | `mcpgrader-pipe:latest` | Newest stable release. Do not use it for a build that must be repeatable |
 

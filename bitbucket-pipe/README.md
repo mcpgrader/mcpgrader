@@ -14,7 +14,7 @@ Add the following to the `script` section of a step in your `bitbucket-pipelines
     name: Grade the MCP server
     script:
       - npm ci && npm run build
-      - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+      - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
         variables:
           COMMAND: "node build/index.js"
           FAIL_UNDER: "B"
@@ -78,7 +78,7 @@ pipelines:
     "**":
       - step:
           script:
-            - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+            - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
               variables:
                 URL: "https://example.com/mcp"
                 HEADERS: "Authorization: Bearer $MCP_TOKEN"
@@ -92,7 +92,7 @@ Grade a command-line tool (experimental):
 - step:
     script:
       - npm ci && npm run build
-      - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.12
+      - pipe: docker://ghcr.io/mcpgrader/mcpgrader-pipe:0.4.13
         variables:
           CLI: "node ./dist/cli.js"
           FAIL_UNDER: "B"
