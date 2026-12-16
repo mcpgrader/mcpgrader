@@ -576,7 +576,7 @@ fn a_cli_grade_writes_an_experimental_card_without_help_text_or_paths() {
     let verified = run(&dir, &[], &["card", "verify", path(&card)]);
     assert_eq!(code(&verified), 0, "{}", text(&verified.stderr));
     assert!(
-        text(&verified.stdout).contains("CLI rubric v1"),
+        text(&verified.stdout).contains("CLI rubric v2"),
         "{}",
         text(&verified.stdout)
     );

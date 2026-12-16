@@ -1,4 +1,4 @@
-//! The CLI rules and the `cli-v1` grading, on hand-built snapshots.
+//! The CLI rules and the `cli-v2` grading, on hand-built snapshots.
 
 use mcpgrader_checks::{CLI_RUBRIC_VERSION, Grade, cli_registry, grade_cli, is_known_cli_rule};
 use mcpgrader_core::{
@@ -97,7 +97,7 @@ fn registry_matches_the_table() {
     assert_eq!(severity("CLI001"), Severity::Error);
     assert_eq!(severity("CLI009"), Severity::Info);
     assert_eq!(severity("CLI303"), Severity::Warn);
-    assert_eq!(CLI_RUBRIC_VERSION, "cli-v1");
+    assert_eq!(CLI_RUBRIC_VERSION, "cli-v2");
 }
 
 #[test]

@@ -30,7 +30,7 @@ Pressing `s` in the [interactive view](tui.md#saving-a-report-card) saves a card
 - Four category bars: Spec, Quality, Security and Performance for a server (Quality is left out for a server with no tools), Conventions, Quality, Security and Performance for a CLI.
 - Finding counts: errors, warnings and info.
 - Token cost: the `tools/list` tokens of a server, or the root help tokens of a CLI (`o200k_base`).
-- The rubric version (`rubric v3`, or `CLI rubric v1` on a CLI card) and the grading date.
+- The rubric version (`rubric v3`, or `CLI rubric v2` on a CLI card) and the grading date.
 - The mcpgrader logo, and for a CLI card an "experimental" tag, since [CLI grading](cli-grading.md) is experimental.
 - A provenance label: `self-graded`, `CI-attested` or `leaderboard` (see [Verification levels](#verification-levels)).
 

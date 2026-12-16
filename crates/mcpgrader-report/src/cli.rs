@@ -549,7 +549,7 @@ mod tests {
             assert!(value.get(key).is_some(), "{key}");
         }
         assert_eq!(value["kind"], "cli");
-        assert_eq!(value["rubric"], "cli-v1");
+        assert_eq!(value["rubric"], "cli-v2");
         assert_eq!(value["target"]["command"][2], "<redacted>");
         assert!(!value.to_string().contains("u001b"));
         assert!(

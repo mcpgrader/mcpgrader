@@ -45,7 +45,7 @@ fn a_good_tool_gets_an_a_or_b() {
     assert_eq!(code, Some(0));
     assert_eq!(report["kind"], "cli");
     assert_eq!(report["experimental"], true);
-    assert_eq!(report["rubric"], "cli-v1");
+    assert_eq!(report["rubric"], "cli-v2");
     assert_eq!(report["schemaVersion"], "1");
     let grade = report["grade"].as_str().unwrap();
     assert!(matches!(grade, "A" | "B"), "{grade}: {report}");

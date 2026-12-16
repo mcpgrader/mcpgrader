@@ -145,7 +145,7 @@ rule!(
     Warn,
     false,
     Some(GNU_STANDARDS),
-    "No version form (`--version`, `-V`, `version`) exits 0 with a version number on stdout. A command graded through prefix arguments (`tool sub`) is only checked when the prefix's own help offers one",
+    "No version form (`--version`, `-V`, `version`) exits 0 with a version on stdout (any scheme: semver, calver, a build number, a date or a commit hash). A command graded through prefix arguments (`tool sub`) is only checked when the prefix's own help offers one",
     no_version
 );
 rule!(
@@ -577,7 +577,7 @@ fn no_version(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -> Vec<Fin
         rule.at(
             &snapshot.name,
             format!(
-                "No version form prints a version number on stdout and exits 0. Tried {}.",
+                "No version form prints a version on stdout and exits 0. Tried {}.",
                 if tried.is_empty() {
                     "nothing".to_string()
                 } else {
@@ -585,7 +585,7 @@ fn no_version(rule: &CliRule, snapshot: &CliSnapshot, _: &CliMetrics) -> Vec<Fin
                 }
             ),
         )
-        .with_fix("Support `--version` and print the version number to stdout, e.g. `name 1.2.3`."),
+        .with_fix("Support `--version` and print the version to stdout, e.g. `name 1.2.3` or `name build 4521`."),
     ]
 }
 

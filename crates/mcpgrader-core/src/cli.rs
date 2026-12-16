@@ -41,11 +41,29 @@ pub fn strip_ansi(text: &str) -> String {
     out
 }
 
-/// Whether `text` has something shaped like a version number: a digit, a dot, a digit.
+/// The most non-empty lines a version form may print and still count as a version.
+const VERSION_MAX_LINES: usize = 20;
+/// The longest first line a version form may print and still count as a version.
+const VERSION_MAX_FIRST_LINE: usize = 200;
+
+/// Whether `text` reads as the output of a version form, in any versioning scheme: semver
+/// (`1.2.3`), calver (`2024.12`), a build number (`build 4521`), a date (`20241215`) or a commit
+/// hash (`a1b2c3d`). Its first non-empty line is short and holds a digit, and the output is not
+/// help text: no line starts with `usage` and it is at most a few lines long. A tool that ignores
+/// `--version` and prints its help, or nothing, does not count.
 pub fn version_like(text: &str) -> bool {
-    text.as_bytes()
-        .windows(3)
-        .any(|w| w[0].is_ascii_digit() && w[1] == b'.' && w[2].is_ascii_digit())
+    let text = strip_ansi(text);
+    let mut lines = text.lines().map(str::trim).filter(|line| !line.is_empty());
+    let Some(first) = lines.next() else {
+        return false;
+    };
+    let looks_like_help = std::iter::once(first)
+        .chain(lines.clone())
+        .any(|line| line.to_ascii_lowercase().starts_with("usage"));
+    first.chars().count() <= VERSION_MAX_FIRST_LINE
+        && first.chars().any(|c| c.is_ascii_digit())
+        && lines.count() < VERSION_MAX_LINES
+        && !looks_like_help
 }
 
 /// One run of the target command.
@@ -512,5 +530,46 @@ impl CliSnapshot {
     /// The root's entry in `commands`.
     pub fn root(&self) -> Option<&CommandProbe> {
         self.commands.iter().find(|command| command.path.is_empty())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::version_like;
+
+    #[test]
+    fn any_versioning_scheme_counts() {
+        for text in [
+            "tool 1.2.3\n",
+            "tool version 2024.12\n",
+            "build 4521\n",
+            "tool 20241215-a1b2c3d\n",
+            "20301293-239b3433\n",
+            "tool version 20301293-239b3433\n",
+            "a1b2c3d\n",
+            "r12345\n",
+            "\u{1b}[1mtool\u{1b}[0m 7\n",
+            "gcc (GCC) 14.2.0\nCopyright (C) 2024 Free Software Foundation, Inc.\n",
+        ] {
+            assert!(version_like(text), "{text:?}");
+        }
+    }
+
+    #[test]
+    fn help_text_empty_output_and_digitless_words_do_not() {
+        let long = format!("{}\n", "x".repeat(150) + &"1".repeat(60));
+        let many = "tool 1.0\n".repeat(21);
+        for text in [
+            "",
+            "\n  \n",
+            "tool\n",
+            "unknown\n",
+            "Usage: tool [OPTIONS] 1\n",
+            "tool 1.0\n\nusage: tool <command>\n",
+            long.as_str(),
+            many.as_str(),
+        ] {
+            assert!(!version_like(text), "{text:?}");
+        }
     }
 }

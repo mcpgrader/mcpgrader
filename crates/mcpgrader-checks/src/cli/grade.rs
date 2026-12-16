@@ -1,4 +1,4 @@
-//! Scoring and grading for `mcpgrader cli`, rubric `cli-v1`.
+//! Scoring and grading for `mcpgrader cli`, rubric `cli-v2`.
 //!
 //! - Conventions: 100 minus 20 per error and 6 per warn, at most 3 findings per rule counted.
 //! - Quality: share-based, like the MCP rubric: per rule `1.45 x W x sqrt(share of probed
@@ -18,7 +18,7 @@ use super::{CliMetrics, cli_metrics};
 use crate::Grade;
 
 /// Printed in every CLI report so results stay comparable over time.
-pub const CLI_RUBRIC_VERSION: &str = "cli-v1";
+pub const CLI_RUBRIC_VERSION: &str = "cli-v2";
 
 const CONVENTION_DEDUCTIONS: (u32, u32) = (20, 6);
 /// Findings of one rule that count towards Conventions.

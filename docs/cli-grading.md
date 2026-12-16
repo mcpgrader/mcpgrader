@@ -2,7 +2,7 @@
 
 `mcpgrader cli` grades a command-line tool A to F for use by people and coding agents. It reads how the tool behaves when asked for help, a version and an option it does not know, and how big and tidy its help text is. It never runs a real subcommand.
 
-This is **experimental**. The rules, weights, grades and the JSON layout may change between releases. The rubric is called `cli-v1` and is printed in every report.
+This is **experimental**. The rules, weights, grades and the JSON layout may change between releases. The rubric is called `cli-v2` and is printed in every report.
 
 ```bash
 mcpgrader cli -- gh
@@ -27,6 +27,8 @@ Only these invocations, each with the arguments shown after the command you gave
 | Unknown flag | `--mcpgrader-probe-unknown-flag` | CLI004, CLI005, CLI009 |
 | No arguments | nothing, only when the root help lists subcommands | the hang check (CLI007) |
 | Subcommand help | `<parent> help <name>` when the parent lists a `help` command, else `<parent> <name> --help`. When the `help` route fails, `<parent> <name> --help` is tried once | per command checks |
+
+A version form counts when it exits 0 and prints a version on stdout, in any scheme: semver (`1.2.3`), calver (`2024.12`), a build number (`build 4521`), a date (`20241215`) or a commit hash (`a1b2c3d`). The test is that the first non-empty line is at most 200 characters and holds a digit. Output that looks like help does not count: a line that starts with `usage`, or more than 20 non-empty lines. A tool that ignores `--version` and prints its help with exit 0 still gets CLI003.
 
 A command graded through prefix arguments (`mcpgrader cli -- gh pr`, `python3 -m pip`) is still asked `--version` with the prefix, but CLI003 only applies when the prefix's own help offers a version form: a `--version` or `-V` flag, or a `version` command. `gh pr --version` is not expected to work, so CLI003 does not fire and the report adds the probe note "Version not checked: `gh pr` is graded through a prefix whose help does not offer a version flag". `python3 -m pip` is checked, because pip's help lists `-V, --version`. The root program is never asked for its version, because the prefix is fixed. With no prefix nothing changes.
 
@@ -79,7 +81,7 @@ Notes:
 - CLI104 looks for the word "usage" or "synopsis" in the help text, whatever the parse confidence.
 - Only `--disable` is supported. Severity overrides and `fail_under` from `mcpgrader.toml` are not read by `cli`.
 
-## Scoring (`cli-v1`)
+## Scoring (`cli-v2`)
 
 | Part | Weight | How it is scored |
 |---|---|---|

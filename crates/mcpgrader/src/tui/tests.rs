@@ -131,7 +131,7 @@ fn cli_report() -> CliReport {
         kind: "cli".to_string(),
         experimental: true,
         version: "1.0.0".to_string(),
-        rubric: "cli-v1".to_string(),
+        rubric: "cli-v2".to_string(),
         target: CliTarget {
             command: vec!["gh".to_string()],
         },

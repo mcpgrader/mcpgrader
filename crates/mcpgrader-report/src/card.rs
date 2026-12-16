@@ -192,7 +192,7 @@ impl CardData {
 }
 
 impl CardData {
-    /// `rubric v3` for a server, `CLI rubric v1` for a CLI.
+    /// `rubric v3` for a server, `CLI rubric v2` for a CLI.
     pub fn rubric_label(&self) -> String {
         match self.kind {
             CardKind::Server => format!("rubric {}", self.rubric),
