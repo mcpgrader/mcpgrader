@@ -1690,38 +1690,38 @@ fn every_category_with_a_graded_row_gets_a_page_linked_from_the_breadcrumb() {
 
 #[test]
 fn a_category_page_lists_only_its_own_rows_best_first() {
-    let site = built(true);
-    let index: Vec<serde_json::Value> = fixture().index;
-    for file in site
-        .files
-        .iter()
-        .filter(|f| f.path.starts_with("categories/"))
-    {
-        let slug = &file.path["categories/".len()..file.path.len() - ".html".len()];
-        let html = file.text();
-        let body = html
-            .split("<tbody>")
-            .nth(1)
-            .unwrap()
-            .split("</tbody>")
-            .next()
+    let in_category = |name: &str, exact: f64, category: &str| {
+        let mut row = tied(name, exact, [0, 0, 0], 500);
+        row["category"] = serde_json::json!(category);
+        row
+    };
+    let site = ranked_site(vec![
+        in_category("low", 90.5, "cloud-infra"),
+        in_category("top", 97.0, "cloud-infra"),
+        in_category("other", 99.0, "database"),
+        in_category("mid", 93.2, "cloud-infra"),
+        in_category("next", 91.0, "database"),
+    ]);
+    // The server links of a category page's table, in the order they are listed.
+    let listed = |path: &str| -> Vec<String> {
+        let html = page(&site, path);
+        let body = html.split("<tbody>").nth(1).unwrap();
+        let body = body.split("</tbody>").next().unwrap();
+        body.split("href=\"../servers/")
+            .skip(1)
+            .map(|rest| rest.split(".html\"").next().unwrap().to_string())
+            .collect()
+    };
+    assert_eq!(listed("categories/cloud-infra.html"), ["top", "mid", "low"]);
+    assert_eq!(listed("categories/database.html"), ["other", "next"]);
+    // Positions count within the category, from 1.
+    let cloud = page(&site, "categories/cloud-infra.html");
+    for (n, name) in ["top", "mid", "low"].iter().enumerate() {
+        let row = cloud
+            .split("<tr ")
+            .find(|row| row.contains(&format!("servers/{name}.html")))
             .unwrap();
-        let mut scores = Vec::new();
-        for row in &index {
-            let Some(name) = row["name"].as_str() else {
-                continue;
-            };
-            let listed = body.contains(&format!("servers/{name}.html\""));
-            let graded = row["grade"].is_string() && row["score"].is_u64();
-            let ours = row["category"].as_str() == Some(slug);
-            if listed {
-                assert!(ours && graded, "{slug}: {name} does not belong");
-                scores.push(row["score"].as_u64().unwrap());
-            }
-        }
-        assert!(!scores.is_empty(), "{slug}: no rows");
-        let positions: Vec<&str> = body.split("<tr ").skip(1).collect();
-        assert!(positions.len() >= scores.len());
+        assert!(row.contains(&format!("sm:pl-5\">{}</td>", n + 1)), "{name}");
     }
 }
 
