@@ -22,11 +22,14 @@ Only these invocations, each with the arguments shown after the command you gave
 
 | Step | Invocation | Used for |
 |---|---|---|
+| Warm-up | `--help` once, only when the command runs through a package manager (`npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx`, `yarn dlx`). It may take up to 60 s, inside the overall limit, and is not graded or timed | lets the package manager download the tool first (see below) |
 | Root help | `--help`, then `-h`, then `help` (as an argument), stopping at the first that exits 0 with output. Run once more to time it | CLI001, CLI002, CLI301, CLI303 and the help parser |
 | Version | `--version`, then `-V` and `version` only when the root help mentions them | CLI003 (see below) |
 | Unknown flag | `--mcpgrader-probe-unknown-flag` | CLI004, CLI005, CLI009 |
 | No arguments | nothing, only when the root help lists subcommands | the hang check (CLI007) |
 | Subcommand help | `<parent> help <name>` when the parent lists a `help` command, else `<parent> <name> --help`. When the `help` route fails, `<parent> <name> --help` is tried once | per command checks |
+
+A package manager such as `npx` downloads and installs the tool on its first run, which can take longer than the 5 s run limit. Without a warm-up, the first `--help` would time out and cap the grade at F for a tool that answers in a fraction of a second. So for those commands the probe runs `--help` once before anything is graded, and the report adds the probe note "`npx -y tool` runs through a package manager that may download the tool first, so `--help` was run once before grading to fill its cache. That run is not graded or timed". Other commands are not warmed up.
 
 A version form counts when it exits 0 and prints a version on stdout, in any scheme: semver (`1.2.3`), calver (`2024.12`), a build number (`build 4521`), a date (`20241215`) or a commit hash (`a1b2c3d`). The test is that the first non-empty line is at most 200 characters and holds a digit. Output that looks like help does not count: a line that starts with `usage`, or more than 20 non-empty lines. A tool that ignores `--version` and prints its help with exit 0 still gets CLI003.
 

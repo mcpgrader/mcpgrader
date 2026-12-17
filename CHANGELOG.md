@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- `mcpgrader cli`: a command run through a package manager (`npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx`, `yarn dlx`) is warmed up with one `--help` run before grading, as MCP servers already are. A first run could spend longer than the 5 s run limit downloading the tool, so `--help` timed out and the grade was capped at F. The warm-up may take up to 60 s inside the overall limit, is not graded or timed, and the report adds a probe note that says so.
+
 ## 0.4.13
 
 ### Changed

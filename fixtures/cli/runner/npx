@@ -1,0 +1,33 @@
+#!/bin/sh
+# Fixture package runner named `npx`. Its first run in a HOME is slow, as if it downloaded and
+# installed the tool, and later runs are fast. Used by the mcpgrader cli warm-up tests.
+
+if [ ! -f "$HOME/.fixture-installed" ]; then
+  sleep 2
+  : > "$HOME/.fixture-installed"
+fi
+
+# Like npx: `-y` and the package name come before the tool's own arguments.
+[ "$1" = "-y" ] && shift
+shift
+
+case "$1" in
+  --help|-h)
+    cat <<'HELP'
+A tool run through a package runner, for grading tests.
+
+Usage: tool [OPTIONS]
+
+Options:
+  -h, --help     Print help
+  -V, --version  Print version
+HELP
+    ;;
+  --version|-V)
+    echo "tool 1.0.0"
+    ;;
+  *)
+    echo "error: unexpected argument '$1'" >&2
+    exit 2
+    ;;
+esac

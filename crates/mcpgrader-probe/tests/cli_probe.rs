@@ -442,3 +442,39 @@ fn keep_home_gives_the_tool_the_real_home_but_not_the_temp_directory() {
             .contains(&format!("home={real_home}\n"))
     );
 }
+
+#[test]
+fn a_package_runner_is_warmed_up_before_root_help_is_timed() {
+    // The fixture `npx` takes 2 s on its first run in a HOME, longer than the 1 s run limit.
+    let opts = CliProbeOptions {
+        invocation_timeout: Duration::from_secs(1),
+        ..CliProbeOptions::default()
+    };
+    let npx = fixture("runner/npx").to_string_lossy().into_owned();
+    let snapshot = probe_cli(vec![npx, "-y".into(), "tool".into()], &opts).expect("probe runs");
+    assert_eq!(snapshot.root_help.len(), 1, "{:?}", snapshot.root_help);
+    assert!(snapshot.root_help[0].worked(), "{:?}", snapshot.root_help);
+    assert!(snapshot.root_help_ms.is_some_and(|ms| ms < 1000));
+    assert_eq!(snapshot.version_text.as_deref(), Some("tool 1.0.0"));
+    assert!(
+        snapshot
+            .notes
+            .iter()
+            .any(|note| note.starts_with("`npx -y tool` runs through a package manager")),
+        "{:?}",
+        snapshot.notes
+    );
+}
+
+#[test]
+fn a_command_that_is_not_a_package_runner_gets_no_warm_up() {
+    let snapshot = probe("good", &CliProbeOptions::default());
+    assert!(
+        snapshot
+            .notes
+            .iter()
+            .all(|note| !note.contains("package manager")),
+        "{:?}",
+        snapshot.notes
+    );
+}

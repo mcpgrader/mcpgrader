@@ -273,6 +273,18 @@ fn scrubbed_env(
     env
 }
 
+/// Longest a package manager's warm-up run may take: enough to download and install a package.
+/// It still counts inside the overall time limit.
+const WARM_UP_TIMEOUT: Duration = Duration::from_secs(60);
+
+/// The probe note for a package-manager command that was warmed up.
+fn warm_up_note(command: &[String]) -> String {
+    format!(
+        "`{}` runs through a package manager that may download the tool first, so `--help` was run once before grading to fill its cache. That run is not graded or timed",
+        display_name(command)
+    )
+}
+
 const KEEP_HOME_NOTE: &str = "ran with the real HOME (--keep-home): the tool could read and change your home directory, so this grade is not isolated";
 
 /// The note for a root help that never worked in the throwaway home: what the tool printed,
@@ -544,6 +556,33 @@ impl Probe<'_> {
         self.remaining().is_zero()
     }
 
+    /// Run `--help` once, unmeasured, so a package manager (`npx`, `uvx`, ...) downloads and
+    /// installs the tool before any graded run. It gets `WARM_UP_TIMEOUT` instead of the
+    /// per-run limit, within the overall limit, and its result is thrown away. A command that
+    /// cannot start fails here as it would on the first graded run.
+    fn warm_up(&mut self) -> Result<(), CliProbeError> {
+        if self.runner.cancelled() {
+            return Err(CliProbeError::Interrupted);
+        }
+        let timeout = WARM_UP_TIMEOUT.min(self.remaining());
+        if timeout < MIN_RUN {
+            return Ok(());
+        }
+        match self.runner.run(&strings(&["--help"]), timeout) {
+            Ok(_) => {
+                self.first_run = false;
+                Ok(())
+            }
+            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => {
+                Err(CliProbeError::Interrupted)
+            }
+            Err(error) => Err(CliProbeError::NotStarted {
+                command: display_arg(&self.runner.program),
+                source: error,
+            }),
+        }
+    }
+
     /// Run one invocation within the per-run and overall limits.
     fn run(&mut self, args: &[String]) -> Result<Invocation, CliProbeError> {
         if self.runner.cancelled() {
@@ -683,6 +722,12 @@ pub fn probe_cli(
     if opts.keep_home {
         probe.snapshot.keep_home = true;
         probe.snapshot.notes.push(KEEP_HOME_NOTE.to_string());
+    }
+
+    // 0. A package manager may download the tool on its first run: warm it up, unmeasured.
+    if crate::stdio::is_package_runner(&command) {
+        probe.warm_up()?;
+        probe.snapshot.notes.push(warm_up_note(&command));
     }
 
     // 1. Root help: `--help`, then `-h`, then `help`, until one works.
