@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/site.rs
+assertion_line: 1114
 expression: "page(&mixed(), \"servers/gh-cli.html\")"
 ---
 <!doctype html>
@@ -10,11 +11,17 @@ expression: "page(&mixed(), \"servers/gh-cli.html\")"
 <title>gh CLI: A (97) · MCP server leaderboard</title>
 <meta name="description" content="gh CLI report card: grade A, score 97/100. Findings, fixes and grade history.">
 <link rel="canonical" href="https://o.github.io/leaderboard/servers/gh-cli.html">
+<meta property="og:url" content="https://o.github.io/leaderboard/servers/gh-cli.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="MCP server leaderboard">
 <meta property="og:title" content="gh CLI: A (97) · MCP server leaderboard">
 <meta property="og:description" content="gh CLI report card: grade A, score 97/100. Findings, fixes and grade history.">
 <meta property="og:image" content="https://o.github.io/leaderboard/og/gh-cli.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="gh CLI: A (97) · MCP server leaderboard">
+<meta name="twitter:description" content="gh CLI report card: grade A, score 97/100. Findings, fixes and grade history.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://o.github.io/leaderboard/","name":"Leaderboard","position":1},{"@type":"ListItem","item":"https://o.github.io/leaderboard/servers/gh-cli.html","name":"gh","position":2}]}</script>
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">

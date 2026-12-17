@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/site.rs
+assertion_line: 102
 expression: "page(&built(true), \"servers/github.html\")"
 ---
 <!doctype html>
@@ -10,11 +11,17 @@ expression: "page(&built(true), \"servers/github.html\")"
 <title>GitHub MCP server: B (84) · MCP server leaderboard</title>
 <meta name="description" content="GitHub MCP server report card: grade B, score 84/100. Findings, fixes and grade history.">
 <link rel="canonical" href="https://o.github.io/leaderboard/servers/github.html">
+<meta property="og:url" content="https://o.github.io/leaderboard/servers/github.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="MCP server leaderboard">
 <meta property="og:title" content="GitHub MCP server: B (84) · MCP server leaderboard">
 <meta property="og:description" content="GitHub MCP server report card: grade B, score 84/100. Findings, fixes and grade history.">
 <meta property="og:image" content="https://o.github.io/leaderboard/og/github.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="GitHub MCP server: B (84) · MCP server leaderboard">
+<meta name="twitter:description" content="GitHub MCP server report card: grade B, score 84/100. Findings, fixes and grade history.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://o.github.io/leaderboard/","name":"Leaderboard","position":1},{"@type":"ListItem","item":"https://o.github.io/leaderboard/categories/source-control.html","name":"Source control","position":2},{"@type":"ListItem","item":"https://o.github.io/leaderboard/servers/github.html","name":"GitHub","position":3}]}</script>
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
@@ -44,7 +51,7 @@ expression: "page(&built(true), \"servers/github.html\")"
     <ol class="flex items-center gap-1.5 text-faint">
       <li><a href="../index.html" class="inline-flex items-center gap-1 hover:text-ink"><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 18l-6-6 6-6"/></svg> Leaderboard</a></li>
       <li aria-hidden="true">/</li>
-      <li>Source control</li>
+      <li><a href="../categories/source-control.html" class="hover:text-ink">Source control</a></li>
       <li aria-hidden="true">/</li>
       <li aria-current="page" class="text-muted">GitHub</li>
     </ol>

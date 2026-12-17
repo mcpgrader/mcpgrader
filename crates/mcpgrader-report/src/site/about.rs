@@ -182,6 +182,7 @@ impl Builder<'_> {
                 mcpgrader_checks::rubric::RUBRIC_VERSION
             ),
             path: "about.html".into(),
+            crumbs: Vec::new(),
             og_image: None,
         };
         self.page(0, &head, Nav::About, &main)

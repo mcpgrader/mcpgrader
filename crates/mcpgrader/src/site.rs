@@ -242,7 +242,17 @@ pub fn run(args: SiteArgs) -> anyhow::Result<u8> {
                 .iter()
                 .map(|(id, _)| args.out.join("og").join(format!("{id}.png"))),
         );
-        for (dir, ext) in [("servers", "html"), ("og", "png")] {
+        // A category page is removed once no graded row of the new build is in it.
+        let old_categories: BTreeSet<&str> = previous
+            .iter()
+            .filter_map(|row| row["category"].as_str())
+            .filter(|slug| valid_site_name(slug))
+            .collect();
+        for (dir, ext, old) in [
+            ("servers", "html", &old),
+            ("og", "png", &old),
+            ("categories", "html", &old_categories),
+        ] {
             let dir = args.out.join(dir);
             let is_real_dir = std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir());
             if !is_real_dir {

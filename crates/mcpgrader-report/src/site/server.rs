@@ -6,6 +6,7 @@ use std::fmt::Write as _;
 use mcpgrader_core::excerpt;
 use serde_json::Value;
 
+use super::category::category_path;
 use super::history::{self, HistoryPoint, changes};
 use super::html::{
     CHECKS_DOC, Head, Nav, band, band_label, category_label, cmd, days_between, esc, escape,
@@ -966,11 +967,14 @@ impl Builder<'_> {
             })
             .collect();
 
-        let category = row.category.map(category_label);
-        let breadcrumb_category = category.as_deref().map_or(String::new(), |c| {
+        let category = row
+            .category
+            .map(|slug| (category_label(slug), category_path(slug)));
+        let breadcrumb_category = category.as_ref().map_or(String::new(), |(label, path)| {
             format!(
-                "\n      <li>{}</li>\n      <li aria-hidden=\"true\">/</li>",
-                esc(c)
+                "\n      <li><a href=\"{}\" class=\"hover:text-ink\">{}</a></li>\n      <li aria-hidden=\"true\">/</li>",
+                self.href(1, path),
+                esc(label)
             )
         });
         let official = if row.official {
@@ -1101,6 +1105,11 @@ impl Builder<'_> {
             ),
             description,
             path: format!("servers/{}.html", row.id),
+            crumbs: [("Leaderboard".to_string(), String::new())]
+                .into_iter()
+                .chain(category)
+                .chain([(row.name.to_string(), format!("servers/{}.html", row.id))])
+                .collect(),
             og_image: self
                 .options
                 .site_url

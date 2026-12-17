@@ -197,7 +197,10 @@ fn flags_shape_the_links() {
     assert!(links.contains(&"/lb/assets/site.css".to_string()));
     assert!(links.contains(&"/lb/assets/favicon.svg".to_string()));
     assert!(links.contains(&"https://github.com/o/r/blob/main/POLICY.md".to_string()));
-    assert!(links.contains(&"https://o.github.io/lb/index.html".to_string()));
+    // The canonical link of the home page is the folder, as in the sitemap.
+    assert!(links.contains(&"https://o.github.io/lb/".to_string()));
+    let sitemap = read(&out, "sitemap.xml");
+    assert!(sitemap.contains("<loc>https://o.github.io/lb/servers/good.html</loc>"));
 
     let page = read(&out, "servers/good.html");
     let links = hrefs(&page);

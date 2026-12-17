@@ -1,5 +1,5 @@
-//! Static leaderboard site: `index.html`, `about.html`, one page per graded server,
-//! their assets and `data/index.json`, built from the rows of a batch `index.json`,
+//! Static leaderboard site: `index.html`, `about.html`, one page per graded server and
+//! per category, `sitemap.xml` (with a site URL), their assets and `data/index.json`, built from the rows of a batch `index.json`,
 //! each server's `report.json` and optional `history.jsonl`.
 //!
 //! Every string from a server or from a data file goes through [`html::esc`] (the
@@ -20,6 +20,7 @@ use url::Url;
 use crate::card::CardData;
 
 mod about;
+mod category;
 mod history;
 mod html;
 mod index;
@@ -840,6 +841,21 @@ pub fn build_site(options: &SiteOptions, input: &SiteInput) -> Site {
         files.push(SiteFile {
             path: format!("{}.html", page.slug),
             content: builder.extra_page(page).into_bytes(),
+        });
+    }
+    let categories = builder.categories();
+    for (slug, positions) in &categories {
+        files.push(SiteFile {
+            path: category::category_path(slug),
+            content: builder
+                .category_page(slug, positions, &categories)
+                .into_bytes(),
+        });
+    }
+    if let Some(sitemap) = builder.sitemap(&categories) {
+        files.push(SiteFile {
+            path: "sitemap.xml".into(),
+            content: sitemap.into_bytes(),
         });
     }
     let mut og_cards = Vec::new();

@@ -1,0 +1,13 @@
+---
+source: crates/mcpgrader-report/tests/site.rs
+expression: "page(&built(true), \"sitemap.xml\")"
+---
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://o.github.io/leaderboard/</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://o.github.io/leaderboard/about.html</loc></url>
+  <url><loc>https://o.github.io/leaderboard/categories/source-control.html</loc><lastmod>2026-12-08</lastmod></url>
+  <url><loc>https://o.github.io/leaderboard/servers/evil.html</loc><lastmod>2026-12-05</lastmod></url>
+  <url><loc>https://o.github.io/leaderboard/servers/github.html</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://o.github.io/leaderboard/servers/sloppy.html</loc></url>
+</urlset>

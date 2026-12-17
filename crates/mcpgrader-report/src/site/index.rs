@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
+use super::category::category_path;
 use super::html::{
     Head, Nav, band, band_label, category_label, cmd, community_tag, days_between, esc, escape,
     fmt_int, fmt_tokens, grade_badge, human_date, icon, kind_chip, note_line, official_tag, plural,
@@ -258,7 +259,11 @@ impl Builder<'_> {
             let _ = writeln!(
                 out,
                 "      <td class=\"hidden px-2 py-3 text-sm text-muted lg:table-cell\">{}</td>",
-                category.as_deref().map_or("-".to_string(), esc)
+                row.category.map_or("-".to_string(), |slug| format!(
+                    "<a href=\"{}\" class=\"hover:text-ink hover:underline underline-offset-4\">{}</a>",
+                    self.href(0, &category_path(slug)),
+                    esc(&category_label(slug))
+                ))
             );
         }
         let _ = writeln!(
@@ -682,8 +687,9 @@ impl Builder<'_> {
         let head = Head {
             title: self.options.title.clone(),
             description: description.into(),
-            path: "index.html".into(),
+            path: String::new(),
             og_image: None,
+            crumbs: Vec::new(),
         };
         self.page(0, &head, Nav::Index, &main)
     }

@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/site.rs
+assertion_line: 1032
 expression: "page(&noted(LATE, \"2026-12-06\"), \"index.html\")"
 ---
 <!doctype html>
@@ -9,10 +10,16 @@ expression: "page(&noted(LATE, \"2026-12-06\"), \"index.html\")"
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MCP server leaderboard</title>
 <meta name="description" content="Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
-<link rel="canonical" href="https://o.github.io/leaderboard/index.html">
+<link rel="canonical" href="https://o.github.io/leaderboard/">
+<meta property="og:url" content="https://o.github.io/leaderboard/">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="MCP server leaderboard">
 <meta property="og:title" content="MCP server leaderboard">
 <meta property="og:description" content="Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="MCP server leaderboard">
+<meta name="twitter:description" content="Report cards for MCP servers: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">

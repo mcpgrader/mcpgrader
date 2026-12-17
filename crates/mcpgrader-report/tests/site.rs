@@ -369,9 +369,20 @@ fn assert_escaped(site: &Site) {
             continue;
         }
         let path = &file.path;
-        // Our own scripts: the theme bootstrap and the deferred asset.
-        let scripts = html.matches("<script").count();
+        // Our own scripts: the theme bootstrap and the deferred asset, and on some pages one
+        // JSON-LD block, whose body must never hold a `<` (server text could close it).
+        let ld = "<script type=\"application/ld+json\">";
+        let scripts = html.matches("<script").count() - html.matches(ld).count();
         assert_eq!(scripts, 2, "{path}: unexpected script tags");
+        assert!(
+            html.matches(ld).count() <= 1,
+            "{path}: more than one JSON-LD block"
+        );
+        for block in html.split(ld).skip(1) {
+            let body = block.split("</script>").next().unwrap();
+            assert!(!body.contains('<'), "{path}: unescaped < in JSON-LD");
+            serde_json::from_str::<serde_json::Value>(body).expect("JSON-LD parses");
+        }
         for needle in [
             "<img",
             "<iframe",
@@ -1638,4 +1649,154 @@ fn the_hero_follows_the_kinds_in_the_index() {
     assert!(html.contains("Grade your own</p>"));
     assert!(html.contains("cmd-install-cli"));
     assert!(meta_description(html).starts_with("Report cards for command-line tools: "));
+}
+
+#[test]
+fn every_category_with_a_graded_row_gets_a_page_linked_from_the_breadcrumb() {
+    let site = built(true);
+    let pages: Vec<&str> = site
+        .files
+        .iter()
+        .map(|f| f.path.as_str())
+        .filter(|p| p.starts_with("categories/"))
+        .collect();
+    assert!(!pages.is_empty());
+    for path in &pages {
+        let slug = path
+            .strip_prefix("categories/")
+            .and_then(|p| p.strip_suffix(".html"))
+            .unwrap();
+        assert!(
+            slug.chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+        );
+        let html = page(&site, path);
+        assert!(html.contains("<nav aria-label=\"Breadcrumb\""), "{path}");
+        assert!(html.contains("href=\"../index.html\""), "{path}");
+        assert!(html.contains(&format!(
+            "<link rel=\"canonical\" href=\"https://o.github.io/leaderboard/{path}\">"
+        )));
+        assert!(html.contains("\"@type\":\"BreadcrumbList\""), "{path}");
+        // Every server page of the category links back to it, and so does the index.
+        assert!(page(&site, "index.html").contains(&format!("href=\"{path}\"")));
+    }
+    let linked_from_a_server = site
+        .files
+        .iter()
+        .filter(|f| f.path.starts_with("servers/"))
+        .any(|f| f.text().contains("href=\"../categories/"));
+    assert!(linked_from_a_server);
+}
+
+#[test]
+fn a_category_page_lists_only_its_own_rows_best_first() {
+    let site = built(true);
+    let index: Vec<serde_json::Value> = fixture().index;
+    for file in site
+        .files
+        .iter()
+        .filter(|f| f.path.starts_with("categories/"))
+    {
+        let slug = &file.path["categories/".len()..file.path.len() - ".html".len()];
+        let html = file.text();
+        let body = html
+            .split("<tbody>")
+            .nth(1)
+            .unwrap()
+            .split("</tbody>")
+            .next()
+            .unwrap();
+        let mut scores = Vec::new();
+        for row in &index {
+            let Some(name) = row["name"].as_str() else {
+                continue;
+            };
+            let listed = body.contains(&format!("servers/{name}.html\""));
+            let graded = row["grade"].is_string() && row["score"].is_u64();
+            let ours = row["category"].as_str() == Some(slug);
+            if listed {
+                assert!(ours && graded, "{slug}: {name} does not belong");
+                scores.push(row["score"].as_u64().unwrap());
+            }
+        }
+        assert!(!scores.is_empty(), "{slug}: no rows");
+        let positions: Vec<&str> = body.split("<tr ").skip(1).collect();
+        assert!(positions.len() >= scores.len());
+    }
+}
+
+#[test]
+fn the_sitemap_lists_every_page_and_needs_a_site_url() {
+    assert!(built(false).files.iter().all(|f| f.path != "sitemap.xml"));
+    let site = built(true);
+    let sitemap = page(&site, "sitemap.xml");
+    assert!(sitemap.starts_with("<?xml version=\"1.0\" encoding=\"UTF-8\"?>"));
+    assert!(
+        sitemap
+            .contains("<loc>https://o.github.io/leaderboard/</loc><lastmod>2026-12-08</lastmod>")
+    );
+    for file in site.files.iter().filter(|f| f.path.ends_with(".html")) {
+        let path = if file.path == "index.html" {
+            ""
+        } else {
+            &file.path
+        };
+        assert!(
+            sitemap.contains(&format!(
+                "<loc>https://o.github.io/leaderboard/{path}</loc>"
+            )),
+            "{path} missing from the sitemap"
+        );
+    }
+    let urls = sitemap.matches("<url>").count();
+    let pages = site
+        .files
+        .iter()
+        .filter(|f| f.path.ends_with(".html"))
+        .count();
+    assert_eq!(urls, pages);
+    assert!(!sitemap.contains("<loc>https://o.github.io/leaderboard/index.html</loc>"));
+}
+
+#[test]
+fn pages_carry_social_and_robots_meta() {
+    let site = built(true);
+    let index = page(&site, "index.html");
+    assert!(index.contains("<link rel=\"canonical\" href=\"https://o.github.io/leaderboard/\">"));
+    assert!(
+        index.contains("<meta property=\"og:url\" content=\"https://o.github.io/leaderboard/\">")
+    );
+    assert!(index.contains("<meta name=\"twitter:card\" content=\"summary\">"));
+    assert!(index.contains("<meta property=\"og:site_name\" content=\"MCP server leaderboard\">"));
+    assert!(
+        index.contains("<meta name=\"robots\" content=\"index, follow, max-image-preview:large\">")
+    );
+    assert!(!index.contains("application/ld+json"));
+    let server = site
+        .files
+        .iter()
+        .find(|f| f.path.starts_with("servers/"))
+        .unwrap()
+        .text();
+    assert!(server.contains("<meta name=\"twitter:card\" content=\"summary_large_image\">"));
+    assert!(server.contains("<meta name=\"twitter:title\""));
+    assert!(server.contains("\"@type\":\"BreadcrumbList\""));
+    // Without a site URL there is nothing absolute to point at.
+    let plain = built(false);
+    for file in plain.files.iter().filter(|f| f.path.ends_with(".html")) {
+        let html = file.text();
+        assert!(!html.contains("rel=\"canonical\""));
+        assert!(!html.contains("og:url"));
+        assert!(!html.contains("application/ld+json"));
+    }
+}
+
+#[test]
+fn category_page() {
+    insta::assert_snapshot!(page(&built(true), "categories/source-control.html"));
+}
+
+#[test]
+fn sitemap() {
+    insta::assert_snapshot!(page(&built(true), "sitemap.xml"));
 }

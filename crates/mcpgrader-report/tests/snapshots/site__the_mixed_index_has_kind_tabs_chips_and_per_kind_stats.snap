@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/site.rs
+assertion_line: 1109
 expression: "page(&mixed(), \"index.html\")"
 ---
 <!doctype html>
@@ -9,10 +10,16 @@ expression: "page(&mixed(), \"index.html\")"
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MCP server leaderboard</title>
 <meta name="description" content="Report cards for MCP servers and command-line tools: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
-<link rel="canonical" href="https://o.github.io/leaderboard/index.html">
+<link rel="canonical" href="https://o.github.io/leaderboard/">
+<meta property="og:url" content="https://o.github.io/leaderboard/">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="MCP server leaderboard">
 <meta property="og:title" content="MCP server leaderboard">
 <meta property="og:description" content="Report cards for MCP servers and command-line tools: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="MCP server leaderboard">
+<meta name="twitter:description" content="Report cards for MCP servers and command-line tools: spec conformance, tool-description quality, security heuristics and token cost, graded A to F.">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
@@ -210,7 +217,7 @@ expression: "page(&mixed(), \"index.html\")"
         </div>
         <div class="mt-0.5 text-xs text-faint">GitHub<span class="md:hidden"> &middot; 2.8k tok</span></div>
       </td>
-      <td class="hidden px-2 py-3 text-sm text-muted lg:table-cell">Source control</td>
+      <td class="hidden px-2 py-3 text-sm text-muted lg:table-cell"><a href="categories/source-control.html" class="hover:text-ink hover:underline underline-offset-4">Source control</a></td>
       <td class="px-2 py-3 text-right">
         <span class="text-base font-semibold tabular-nums">84</span>
       </td>

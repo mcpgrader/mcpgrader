@@ -11,9 +11,15 @@ expression: "page(&with_privacy(), \"privacy.html\")"
 <title>Privacy &amp; data · MCP server leaderboard</title>
 <meta name="description" content="Privacy &amp; data">
 <link rel="canonical" href="https://o.github.io/leaderboard/privacy.html">
+<meta property="og:url" content="https://o.github.io/leaderboard/privacy.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="MCP server leaderboard">
 <meta property="og:title" content="Privacy &amp; data · MCP server leaderboard">
 <meta property="og:description" content="Privacy &amp; data">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Privacy &amp; data · MCP server leaderboard">
+<meta name="twitter:description" content="Privacy &amp; data">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">

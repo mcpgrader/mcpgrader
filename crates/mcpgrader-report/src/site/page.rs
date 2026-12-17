@@ -283,6 +283,7 @@ impl Builder<'_> {
             description: page.title.clone(),
             path: format!("{}.html", page.slug),
             og_image: None,
+            crumbs: Vec::new(),
         };
         let nav = if self.is_methodology(page) {
             Nav::About

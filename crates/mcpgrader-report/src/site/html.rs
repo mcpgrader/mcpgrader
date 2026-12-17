@@ -389,6 +389,7 @@ pub(super) enum Nav {
     Index,
     About,
     Server,
+    Category,
     Page,
 }
 
@@ -396,9 +397,43 @@ pub(super) enum Nav {
 pub(super) struct Head {
     pub title: String,
     pub description: String,
-    /// Path of the page below the site URL, for the canonical link.
+    /// Path of the page below the site URL, for the canonical link. Empty for the home page.
     pub path: String,
     pub og_image: Option<String>,
+    /// The trail from the home page to this page, as raw label and path. With two or more
+    /// steps and a site URL, it is given to search engines as a `BreadcrumbList`.
+    pub crumbs: Vec<(String, String)>,
+}
+
+/// `value` as JSON that is safe inside a `<script>` element: `<`, `>` and `&` are escaped,
+/// so no server text can close the element.
+fn script_json(value: &serde_json::Value) -> String {
+    serde_json::to_string(value)
+        .unwrap_or_default()
+        .replace('<', "\\u003c")
+        .replace('>', "\\u003e")
+        .replace('&', "\\u0026")
+}
+
+/// A `BreadcrumbList` for `crumbs` below `site`, as JSON-LD. Labels are bounded and cleaned.
+pub(super) fn breadcrumb_ld(site: &str, crumbs: &[(String, String)]) -> String {
+    let items: Vec<serde_json::Value> = crumbs
+        .iter()
+        .enumerate()
+        .map(|(i, (label, path))| {
+            serde_json::json!({
+                "@type": "ListItem",
+                "position": i + 1,
+                "name": excerpt(label, TEXT_MAX),
+                "item": format!("{site}/{path}"),
+            })
+        })
+        .collect();
+    script_json(&serde_json::json!({
+        "@context": "https://schema.org",
+        "@type": "BreadcrumbList",
+        "itemListElement": items,
+    }))
 }
 
 impl Builder<'_> {
@@ -485,23 +520,44 @@ impl Builder<'_> {
              <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n\
              <title>{title}</title>\n<meta name=\"description\" content=\"{description}\">\n"
         );
+        let site_name = esc(&self.options.title);
         if let Some(site) = &self.options.site_url {
+            let url = escape(&format!("{site}/{}", head.path));
+            let _ = write!(
+                out,
+                "<link rel=\"canonical\" href=\"{url}\">\n<meta property=\"og:url\" content=\"{url}\">\n"
+            );
+        }
+        let card = if head.og_image.is_some() {
+            "summary_large_image"
+        } else {
+            "summary"
+        };
+        let _ = write!(
+            out,
+            "<meta name=\"robots\" content=\"index, follow, max-image-preview:large\">\n\
+             <meta property=\"og:type\" content=\"website\">\n<meta property=\"og:site_name\" content=\"{site_name}\">\n\
+             <meta property=\"og:title\" content=\"{title}\">\n<meta property=\"og:description\" content=\"{description}\">\n"
+        );
+        if let Some(image) = &head.og_image {
             let _ = writeln!(
                 out,
-                "<link rel=\"canonical\" href=\"{}\">",
-                escape(&format!("{site}/{}", head.path))
+                "<meta property=\"og:image\" content=\"{}\">",
+                escape(image)
             );
         }
         let _ = write!(
             out,
-            "<meta property=\"og:type\" content=\"website\">\n<meta property=\"og:title\" content=\"{title}\">\n\
-             <meta property=\"og:description\" content=\"{description}\">\n"
+            "<meta name=\"twitter:card\" content=\"{card}\">\n<meta name=\"twitter:title\" content=\"{title}\">\n\
+             <meta name=\"twitter:description\" content=\"{description}\">\n"
         );
-        if let Some(image) = &head.og_image {
-            let _ = write!(
+        if let Some(site) = &self.options.site_url
+            && head.crumbs.len() >= 2
+        {
+            let _ = writeln!(
                 out,
-                "<meta property=\"og:image\" content=\"{}\">\n<meta name=\"twitter:card\" content=\"summary_large_image\">\n",
-                escape(image)
+                "<script type=\"application/ld+json\">{}</script>",
+                breadcrumb_ld(site, &head.crumbs)
             );
         }
         let _ = write!(

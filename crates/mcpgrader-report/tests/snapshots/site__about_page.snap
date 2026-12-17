@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/site.rs
+assertion_line: 107
 expression: "page(&built(true), \"about.html\")"
 ---
 <!doctype html>
@@ -10,9 +11,15 @@ expression: "page(&built(true), \"about.html\")"
 <title>Methodology · MCP server leaderboard</title>
 <meta name="description" content="How mcpgrader grades MCP servers: rubric v3 weights, caps, token bands, calibration on real servers, and the maintainer policy.">
 <link rel="canonical" href="https://o.github.io/leaderboard/about.html">
+<meta property="og:url" content="https://o.github.io/leaderboard/about.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="MCP server leaderboard">
 <meta property="og:title" content="Methodology · MCP server leaderboard">
 <meta property="og:description" content="How mcpgrader grades MCP servers: rubric v3 weights, caps, token bands, calibration on real servers, and the maintainer policy.">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="Methodology · MCP server leaderboard">
+<meta name="twitter:description" content="How mcpgrader grades MCP servers: rubric v3 weights, caps, token bands, calibration on real servers, and the maintainer policy.">
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">

@@ -1,5 +1,6 @@
 ---
 source: crates/mcpgrader-report/tests/site.rs
+assertion_line: 1037
 expression: "page(&noted(LATE, \"2026-12-06\"), \"servers/late.html\")"
 ---
 <!doctype html>
@@ -10,11 +11,17 @@ expression: "page(&noted(LATE, \"2026-12-06\"), \"servers/late.html\")"
 <title>Late MCP server: B (80) · MCP server leaderboard</title>
 <meta name="description" content="Late MCP server report card: grade B, score 80/100. Findings, fixes and grade history.">
 <link rel="canonical" href="https://o.github.io/leaderboard/servers/late.html">
+<meta property="og:url" content="https://o.github.io/leaderboard/servers/late.html">
+<meta name="robots" content="index, follow, max-image-preview:large">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="MCP server leaderboard">
 <meta property="og:title" content="Late MCP server: B (80) · MCP server leaderboard">
 <meta property="og:description" content="Late MCP server report card: grade B, score 80/100. Findings, fixes and grade history.">
 <meta property="og:image" content="https://o.github.io/leaderboard/og/late.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Late MCP server: B (80) · MCP server leaderboard">
+<meta name="twitter:description" content="Late MCP server report card: grade B, score 80/100. Findings, fixes and grade history.">
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","item":"https://o.github.io/leaderboard/","name":"Leaderboard","position":1},{"@type":"ListItem","item":"https://o.github.io/leaderboard/servers/late.html","name":"Late","position":2}]}</script>
 <meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0a0f1a" media="(prefers-color-scheme: dark)">
 <link rel="icon" href="../assets/favicon.svg" type="image/svg+xml">
