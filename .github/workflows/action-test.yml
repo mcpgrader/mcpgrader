@@ -966,7 +966,35 @@ jobs:
           comment: "false"
           binary: target/debug/mcpgrader${{ matrix.exe }}
 
+      # GitHub sometimes lists an artifact a few seconds after its upload has finished, so a
+      # download in the very next step can fail with "Artifact not found". Try up to three times.
       - name: Download the failing grade's card
+        id: download-1
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: mcpgrader-card-failing-test-${{ matrix.os }}
+          path: downloaded
+
+      - name: Wait before downloading the card again
+        if: steps.download-1.outcome == 'failure'
+        run: sleep 15
+
+      - name: Download the failing grade's card (second try)
+        id: download-2
+        if: steps.download-1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/download-artifact@v7
+        with:
+          name: mcpgrader-card-failing-test-${{ matrix.os }}
+          path: downloaded
+
+      - name: Wait before the last try
+        if: steps.download-2.outcome == 'failure'
+        run: sleep 30
+
+      - name: Download the failing grade's card (last try)
+        if: steps.download-2.outcome == 'failure'
         uses: actions/download-artifact@v7
         with:
           name: mcpgrader-card-failing-test-${{ matrix.os }}
