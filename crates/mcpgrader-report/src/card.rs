@@ -201,6 +201,61 @@ impl CardData {
     }
 }
 
+/// The version as a card draws it, from the raw version text a target reports (`--version`'s
+/// first line, or `serverInfo.version`), or `None` when nothing is left to show.
+///
+/// It drops a leading `name` (any case, then whitespace) and a leading `version` word (with or
+/// without a colon), and puts a `v` in front only of text that starts with a number:
+/// `ag 1.4.12 (abc123)` is `v1.4.12 (abc123)`, `ag dev (abc123)` is `dev (abc123)`, and
+/// `v2.0.1` stays `v2.0.1`. Only the drawing changes: reports and the card's data keep the raw
+/// text.
+pub fn display_version(raw: &str, name: &str) -> Option<String> {
+    let mut rest = raw.trim();
+    if let Some(after) = strip_word(rest, name.trim()) {
+        rest = after;
+    }
+    if let Some(after) = strip_word(rest, "version").or_else(|| strip_word(rest, "version:")) {
+        rest = after;
+    }
+    if rest.is_empty() {
+        return None;
+    }
+    Some(if starts_with_number(rest) {
+        format!("v{rest}")
+    } else {
+        rest.to_string()
+    })
+}
+
+/// Whether `text` starts with a number such as `1`, `1.4` or `2-beta`: digits followed by the
+/// end, whitespace, `.`, `-` or `+`. A commit hash such as `2d1413ec` does not.
+fn starts_with_number(text: &str) -> bool {
+    let digits = text.len() - text.trim_start_matches(|c: char| c.is_ascii_digit()).len();
+    digits > 0
+        && text[digits..]
+            .chars()
+            .next()
+            .is_none_or(|c| c.is_whitespace() || matches!(c, '.' | '-' | '+'))
+}
+
+/// `text` after a leading `word` (ASCII case ignored) and the whitespace that must follow it,
+/// or the empty string when `text` is just `word`.
+fn strip_word<'a>(text: &'a str, word: &str) -> Option<&'a str> {
+    if word.is_empty() {
+        return None;
+    }
+    let head = text.get(..word.len())?;
+    if !head.eq_ignore_ascii_case(word) {
+        return None;
+    }
+    let after = &text[word.len()..];
+    if after.is_empty() || after.starts_with(char::is_whitespace) {
+        Some(after.trim_start())
+    } else {
+        None
+    }
+}
+
 fn grade_char(grade: &str) -> char {
     grade.chars().next().unwrap_or('F')
 }
@@ -232,4 +287,49 @@ pub fn render_png(data: &CardData, theme: Theme) -> Result<Vec<u8>> {
 /// Server text for one line of an error message.
 pub(crate) fn shown(text: &str) -> String {
     clean(text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::display_version;
+
+    #[test]
+    fn display_version_drops_the_name_and_version_word() {
+        let cases = [
+            ("1.4.12", "ag", Some("v1.4.12")),
+            ("ag 1.4.12 (abc123)", "ag", Some("v1.4.12 (abc123)")),
+            ("ag version 1.4.12", "ag", Some("v1.4.12")),
+            ("ag dev (abc123)", "ag", Some("dev (abc123)")),
+            (
+                "ag 2d1413ec372ded2ccf314c2b7ee393e365a8a2ff",
+                "ag",
+                Some("2d1413ec372ded2ccf314c2b7ee393e365a8a2ff"),
+            ),
+            ("v2.0.1", "ag", Some("v2.0.1")),
+            ("V2.0.1", "ag", Some("V2.0.1")),
+            ("AG 1.0", "ag", Some("v1.0")),
+            ("agent 1.0", "ag", Some("agent 1.0")),
+            ("ag: 1.0", "ag", Some("ag: 1.0")),
+            ("version: 1.2", "ag", Some("v1.2")),
+            ("ag Version: 1.2", "ag", Some("v1.2")),
+            ("versions 1.2", "ag", Some("versions 1.2")),
+            ("  ag \t 1.0   ", "ag", Some("v1.0")),
+            ("ag unknown", "ag", Some("unknown")),
+            ("ag", "ag", None),
+            ("ag version", "ag", None),
+            ("", "ag", None),
+            ("   ", "ag", None),
+            ("1.0", "", Some("v1.0")),
+            ("ag 1234567abcdef", "ag", Some("1234567abcdef")),
+            ("ag 2", "ag", Some("v2")),
+            ("ag 1.0.0-rc.1+build", "ag", Some("v1.0.0-rc.1+build")),
+        ];
+        for (raw, name, want) in cases {
+            assert_eq!(
+                display_version(raw, name).as_deref(),
+                want,
+                "{raw:?} with name {name:?}"
+            );
+        }
+    }
 }

@@ -253,10 +253,10 @@ pub fn svg(card: &CardData, theme: Theme) -> Result<String> {
         .version
         .as_deref()
         .map(|v| metrics.prepare(v))
-        .filter(|v| !v.is_empty())
+        .and_then(|v| super::display_version(&v, &name))
         .map(|v| {
             let room = COLUMN - metrics.width(&metrics.regular, &rest, 26.0, 0.0) - 6.0;
-            xml(&metrics.fit(&metrics.regular, &format!("v{v}"), 26.0, 0.0, room))
+            xml(&metrics.fit(&metrics.regular, &v, 26.0, 0.0, room))
         });
     let mut meta = String::new();
     if let Some(version) = &version {
@@ -472,6 +472,42 @@ mod tests {
     #[test]
     fn svg_snapshot_cli_light() {
         insta::assert_snapshot!(svg(&cli_sample(), Theme::Light).unwrap());
+    }
+
+    #[test]
+    fn svg_snapshot_cli_version_line_with_its_name() {
+        let card = CardData {
+            version: Some("gh version 2.60.0 (2024-10-24)".into()),
+            ..cli_sample()
+        };
+        insta::assert_snapshot!(svg(&card, Theme::Dark).unwrap());
+    }
+
+    #[test]
+    fn the_version_drops_the_name_and_gets_one_v() {
+        let card = CardData {
+            version: Some("gh 2.60.0 (abc123)".into()),
+            ..cli_sample()
+        };
+        let drawn = svg(&card, Theme::Dark).unwrap();
+        assert!(drawn.contains(">v2.60.0 ("), "{drawn}");
+        assert!(!drawn.contains("vgh"), "{drawn}");
+
+        let card = CardData {
+            version: Some("v1.0".into()),
+            ..sample()
+        };
+        let drawn = svg(&card, Theme::Dark).unwrap();
+        assert!(drawn.contains(">v1.0 · "), "{drawn}");
+        assert!(!drawn.contains("vv1.0"), "{drawn}");
+
+        let card = CardData {
+            version: Some("gh dev (abc123)".into()),
+            ..cli_sample()
+        };
+        let drawn = svg(&card, Theme::Dark).unwrap();
+        assert!(drawn.contains(">dev ("), "{drawn}");
+        assert!(!drawn.contains("vdev"), "{drawn}");
     }
 
     #[test]
