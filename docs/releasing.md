@@ -277,6 +277,30 @@ cargo search mcpgrader --limit 1
 
 On npmjs.com each package page shows a **Provenance** badge. The GitHub **Releases** page has the release and its assets.
 
+## Update the leaderboard pin
+
+The [leaderboard](https://github.com/mcpgrader/leaderboard) does not follow new releases. It installs the version pinned in its `mcpgrader.version`, so a release that changes `mcpgrader site` output (pages, meta tags, the sitemap) or grading is not on the live site until that pin is bumped. Nothing bumps it automatically.
+
+After the release is published:
+
+1. In the leaderboard repository, branch from the latest `main`.
+2. Download the linux x86_64 tarball and check it against the release's own `.sha256`:
+
+   ```bash
+   gh release download vX.Y.Z -R mcpgrader/mcpgrader -p 'mcpgrader-x86_64-unknown-linux-gnu.tar.gz*'
+   shasum -a 256 -c mcpgrader-x86_64-unknown-linux-gnu.tar.gz.sha256
+   ```
+
+3. Extract it and take the sha256 of the `mcpgrader` binary inside, not of the tarball. That is the value `scripts/install-mcpgrader.sh` compares:
+
+   ```bash
+   tar -xzf mcpgrader-x86_64-unknown-linux-gnu.tar.gz
+   shasum -a 256 mcpgrader-x86_64-unknown-linux-gnu/mcpgrader
+   ```
+
+4. Set `tag=vX.Y.Z` and `binary_sha256_linux_x86_64=<that hash>` in `mcpgrader.version`, and open a PR titled "Pin mcpgrader X.Y.Z: <what changes on the site>". Its CI regrades the stored snapshots and shows the grade diff in the job summary: review it before merging.
+5. After the merge, the next daily run (06:00 UTC) deploys the site with the new version. Start `daily.yml` by hand to deploy sooner. Check a page the release added on `https://mcpgrader.github.io/leaderboard/` before calling the change live.
+
 ## Bad version
 
 Versions are never reused. Ship a fixed version, then mark the bad one.
