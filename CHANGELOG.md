@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.4.14
+
 ### Fixed
 - Report cards: the version under the name no longer repeats the tool's name. A CLI whose `--version` prints `ag 1.4.12 (abc123)` showed `vag 1.4.12 (abc123)` and now shows `v1.4.12 (abc123)`. The card drops a leading name and `version` word and adds a `v` only to a number, so `ag dev (abc123)` shows `dev (abc123)` and a server that reports `v1.0` no longer shows `vv1.0`. Reports and the card's embedded data keep the raw version.
 - `mcpgrader cli`: a command run through a package manager (`npx`, `uvx`, `bunx`, `pipx run`, `pnpm dlx`, `yarn dlx`) is warmed up with one `--help` run before grading, as MCP servers already are. A first run could spend longer than the 5 s run limit downloading the tool, so `--help` timed out and the grade was capped at F. The warm-up may take up to 60 s inside the overall limit, is not graded or timed, and the report adds a probe note that says so.
